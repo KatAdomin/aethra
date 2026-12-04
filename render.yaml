@@ -1,0 +1,18 @@
+# Render Blueprint: cria o servidor do Aethra automaticamente (plano grátis).
+# Em render.com: New + → Blueprint → escolha este repositório → cole o DATABASE_URL quando pedir.
+services:
+  - type: web
+    name: aethra
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: cd server && npm ci --omit=dev
+    startCommand: node server/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL   # link secreto do banco Neon (Render pede na criação; nunca vai para o repositório)
+        sync: false
+      - key: TRUST_PROXY    # o Render fica na frente do servidor: usa o IP real de cada jogador nos limites
+        value: "1"
+      - key: NODE_VERSION
+        value: "20"

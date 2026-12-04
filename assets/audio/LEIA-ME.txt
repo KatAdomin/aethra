@@ -1,0 +1,3 @@
+Pasta reservada para assets de audio.
+
+Atualmente o jogo gera tudo por código (modelos low poly em js/models.js, terreno em js/world.js, sons sintetizados em js/audio.js, animações procedurais em js/player.js). Esta pasta está vazia de propósito: coloque aqui arquivos .glb/.png/.ogg se quiser substituir os assets procedurais.

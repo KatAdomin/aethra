@@ -1,0 +1,67 @@
+// content/enemies2.js — criaturas da Atualização 2.0, descritas por dados.
+// A IA genérica (enemies.js) lê: move (melee|kite|hover|static), attacks[] e phases[].
+// Tipos de ataque: melee · lunge · leap · proj · aoe · cone · meteors · summon · blink.
+// Todo ataque com área é telegrafado (círculo vermelho) antes de acontecer.
+export const ENEMY_TYPES2 = {
+  // ---------------- ILHA DAS BRUMAS (10–20) ----------------
+  aranha: { name: 'Aranha Brumal', model: 'spider', hp: 210, dmg: 20, speed: 7.2, xp: 120, gold: [10, 20], aggro: 16, attackRange: 2.4, radius: 0.9, height: 1.1, poise: 0, move: 'melee',
+    attacks: [{ type: 'lunge', range: 6, windup: 0.4, mult: 1, cd: 2 }, { type: 'proj', range: [5, 15], windup: 0.5, speed: 16, mult: 0.5, slow: 2.5, color: 0xf0f0f0, cd: 4 }],
+    drops: [{ id: 'seda_aranha', ch: 0.7 }, { id: 'pocao_vida_g', ch: 0.06 }] },
+  sapo: { name: 'Sapo do Pântano', model: 'toad', hp: 260, dmg: 22, speed: 4, xp: 130, gold: [10, 22], aggro: 15, attackRange: 3, radius: 1.0, height: 1.3, poise: 1, move: 'melee',
+    attacks: [{ type: 'leap', range: 7, windup: 0.5, mult: 1.1, radius: 2.4, cd: 3 }, { type: 'proj', range: [4, 14], windup: 0.6, speed: 14, mult: 0.7, aoe: 1.8, gravity: 18, color: 0x9fdf4a, cd: 3.5 }],
+    drops: [{ id: 'escama_pantano', ch: 0.7 }, { id: 'cogumelo_pantano', ch: 0.35 }] },
+  cavaleiro: { name: 'Cavaleiro Afogado', model: 'knight', hp: 420, dmg: 30, speed: 3.6, xp: 190, gold: [18, 34], aggro: 15, attackRange: 3, radius: 0.75, height: 2.0, poise: 2, move: 'melee',
+    attacks: [{ type: 'melee', range: 3.1, arc: 1.8, windup: 0.75, mult: 1, cd: 1.6 }, { type: 'aoe', at: 'front', dist: 2.2, radius: 2.8, windup: 1.0, mult: 1.6, color: 0x5fe1d0, cd: 6 }],
+    drops: [{ id: 'escama_pantano', ch: 0.4 }, { id: 'prata', ch: 0.4 }, { id: 'fragmento_runico', ch: 0.06 }, { id: 'couraca_escamas', ch: 0.02 }] },
+  espectro: { name: 'Espectro da Névoa', model: 'wraith', night: true, hp: 240, dmg: 24, speed: 4.6, xp: 170, gold: [14, 28], aggro: 18, attackRange: 12, radius: 0.7, height: 2.0, poise: 0, move: 'kite', keepDist: 9, hover: 0.6,
+    attacks: [{ type: 'proj', range: [3, 18], windup: 0.7, speed: 15, mult: 0.9, slow: 2, color: 0x9bffd8, cd: 2.2, count: 1 }, { type: 'blink', range: [0, 5], dist: 7, windup: 0.3, cd: 6 }],
+    drops: [{ id: 'essencia_espectral', ch: 0.75 }, { id: 'anel_nevoa', ch: 0.03 }] },
+  hidra: { name: 'Hidra das Brumas', model: 'hydra', boss: true, regionalBoss: true, hp: 5200, dmg: 40, speed: 1.6, xp: 1600, gold: [300, 420], aggro: 24, attackRange: 8, radius: 3.2, height: 6, poise: 3, move: 'static', respawn: 300,
+    attacks: [{ type: 'proj', range: [0, 30], windup: 0.8, speed: 18, mult: 0.7, count: 3, spread: 0.25, color: 0x6fe3a0, cd: 3 },
+      { type: 'aoe', at: 'target', radius: 4, windup: 1.3, mult: 1.4, color: 0x4fe0d2, cd: 5 },
+      { type: 'melee', range: 8.5, arc: 2.4, windup: 1.0, mult: 1.3, cd: 4 }],
+    phases: [{ at: 0.5, msg: 'A Hidra se enfurece e cospe torrentes!', speed: 1, cdMult: 0.75, add: [{ type: 'meteors', count: 5, radius: 3, spread: 9, windup: 1.5, mult: 1.1, color: 0x4fe0d2, cd: 9 }] }],
+    drops: [{ id: 'escama_pantano', ch: 1 }, { id: 'machado_geada', ch: 0.25 }, { id: 'amuleto_bruma', ch: 0.35 }, { id: 'pocao_vida_s', ch: 1 }] },
+  oraculo: { name: 'Oráculo Afogado', model: 'oracle', boss: true, dungeonBoss: true, hp: 6400, dmg: 42, speed: 3, xp: 2000, gold: [400, 520], aggro: 30, attackRange: 14, radius: 1.2, height: 2.6, poise: 3, move: 'kite', keepDist: 8, hover: 0.8, respawn: 99999,
+    attacks: [{ type: 'proj', range: [0, 26], windup: 0.6, speed: 17, mult: 0.6, count: 5, spread: 0.3, color: 0x9bffd8, cd: 3 },
+      { type: 'aoe', at: 'self', radius: 6.5, windup: 1.4, mult: 1.5, color: 0x9bffd8, cd: 7 },
+      { type: 'blink', range: [0, 6], dist: 9, windup: 0.3, cd: 8 }],
+    phases: [{ at: 0.66, msg: 'O Oráculo convoca espectros!', add: [{ type: 'summon', enemy: 'espectro', count: 2, cd: 18 }] },
+      { at: 0.33, msg: 'As águas do templo se agitam!', cdMult: 0.7, add: [{ type: 'meteors', count: 6, radius: 3, spread: 10, windup: 1.4, mult: 1.2, color: 0x4fe0d2, cd: 7 }] }],
+    drops: [{ id: 'reliquia_espectral', ch: 0.6 }, { id: 'lamina_runica', ch: 0.3 }, { id: 'fragmento_runico', ch: 1 }, { id: 'pocao_vida_s', ch: 1 }] },
+  // ---------------- ILHA DO VULCÃO RUBRO (20–30) ----------------
+  salamandra: { name: 'Salamandra de Fogo', model: 'salamander', hp: 520, dmg: 36, speed: 6.4, xp: 260, gold: [24, 42], aggro: 17, attackRange: 3, radius: 1.0, height: 1.2, poise: 1, move: 'melee',
+    attacks: [{ type: 'lunge', range: 6, windup: 0.45, mult: 1, cd: 2.2 }, { type: 'cone', range: 7, windup: 0.9, mult: 1.3, color: 0xff6a2a, cd: 5 }],
+    drops: [{ id: 'carapaca_magma', ch: 0.5 }, { id: 'flor_brasa', ch: 0.25 }] },
+  diabrete: { name: 'Diabrete das Cinzas', model: 'imp', hp: 380, dmg: 30, speed: 5.6, xp: 240, gold: [22, 40], aggro: 20, attackRange: 14, radius: 0.7, height: 1.4, poise: 0, move: 'kite', keepDist: 10, hover: 2.4,
+    attacks: [{ type: 'proj', range: [2, 20], windup: 0.6, speed: 18, mult: 0.8, aoe: 2, color: 0xff7a2a, cd: 2.2 }],
+    drops: [{ id: 'cinza_viva', ch: 0.7 }, { id: 'amuleto_brasa', ch: 0.02 }] },
+  golem_magma: { name: 'Golem de Magma', model: 'golem_magma', hp: 900, dmg: 44, speed: 2.8, xp: 360, gold: [34, 60], aggro: 15, attackRange: 3.8, radius: 1.5, height: 3.4, poise: 3, move: 'melee', scale: 0.72,
+    attacks: [{ type: 'aoe', at: 'front', dist: 2.2, radius: 3.6, windup: 1.0, mult: 1.3, color: 0xff6a2a, cd: 3 }, { type: 'proj', range: [7, 20], windup: 0.9, speed: 14, mult: 0.9, aoe: 2.6, gravity: 20, color: 0xff6a2a, cd: 5 }],
+    drops: [{ id: 'carapaca_magma', ch: 0.8 }, { id: 'obsidiana', ch: 0.4 }, { id: 'rubi_igneo', ch: 0.04 }] },
+  minerador: { name: 'Minerador Corrompido', model: 'miner', hp: 640, dmg: 38, speed: 3.8, xp: 290, gold: [30, 50], aggro: 15, attackRange: 2.8, radius: 0.75, height: 2.0, poise: 1, move: 'melee',
+    attacks: [{ type: 'melee', range: 2.9, arc: 1.6, windup: 0.6, mult: 1, cd: 1.4 }, { type: 'aoe', at: 'front', dist: 1.8, radius: 2.4, windup: 0.9, mult: 1.5, color: 0xffb347, cd: 5 }],
+    drops: [{ id: 'obsidiana', ch: 0.35 }, { id: 'minerio', ch: 0.6 }, { id: 'pocao_energia_g', ch: 0.08 }] },
+  colosso: { name: 'Colosso de Obsidiana', model: 'colossus', boss: true, regionalBoss: true, hp: 11000, dmg: 58, speed: 2.4, xp: 3600, gold: [600, 800], aggro: 22, attackRange: 5.5, radius: 3.0, height: 6.4, poise: 3, move: 'melee', scale: 1.45, respawn: 360,
+    attacks: [{ type: 'aoe', at: 'front', dist: 3.6, radius: 5, windup: 1.2, mult: 1.4, color: 0xff6a2a, cd: 3.5 },
+      { type: 'proj', range: [9, 30], windup: 1.0, speed: 15, mult: 1, aoe: 3, gravity: 20, color: 0x3a2f45, cd: 5 }],
+    phases: [{ at: 0.5, msg: 'O Colosso racha e libera magma!', speed: 1.25, cdMult: 0.75, add: [{ type: 'aoe', at: 'self', radius: 8, windup: 1.6, mult: 1.6, color: 0xff3b1f, cd: 9 }] }],
+    drops: [{ id: 'obsidiana', ch: 1 }, { id: 'cutelo_vulcanico', ch: 0.3 }, { id: 'armadura_magma', ch: 0.15 }, { id: 'rubi_igneo', ch: 0.5 }] },
+  forjador: { name: 'Forjador Ancestral', model: 'forger', boss: true, dungeonBoss: true, hp: 14000, dmg: 62, speed: 2.8, xp: 4200, gold: [700, 900], aggro: 30, attackRange: 5, radius: 2.2, height: 5, poise: 3, move: 'melee', scale: 1.1, respawn: 99999,
+    attacks: [{ type: 'aoe', at: 'front', dist: 3, radius: 4.4, windup: 1.0, mult: 1.4, color: 0xffb347, cd: 3 },
+      { type: 'aoe', at: 'self', radius: 7, windup: 1.5, mult: 1.3, color: 0xff6a2a, cd: 7 },
+      { type: 'meteors', count: 4, radius: 3, spread: 8, windup: 1.4, mult: 1.0, color: 0xff6a2a, cd: 9 }],
+    phases: [{ at: 0.6, msg: 'O Forjador aquece o martelo!', speed: 1.2, cdMult: 0.8 },
+      { at: 0.3, msg: 'A forja transborda!', cdMult: 0.65, add: [{ type: 'summon', enemy: 'diabrete', count: 2, cd: 20 }] }],
+    drops: [{ id: 'coracao_vulcao', ch: 0.5 }, { id: 'machado_magma', ch: 0.3 }, { id: 'cetro_vulcao', ch: 0.3 }, { id: 'rubi_igneo', ch: 1 }] },
+  // ---------------- CHEFE MUNDIAL ----------------
+  ignarok: { name: 'Ignarok, o Dragão Rubro', model: 'dragon', boss: true, worldBoss: true, hp: 60000, dmg: 70, speed: 3.2, xp: 9000, gold: [1500, 2200], aggro: 34, attackRange: 7, radius: 4.2, height: 6, poise: 3, move: 'melee', scale: 1.6, respawn: 1800,
+    attacks: [{ type: 'melee', range: 8, arc: 2.2, windup: 0.9, mult: 1.2, cd: 2.5 },
+      { type: 'cone', range: 13, windup: 1.2, mult: 1.4, color: 0xff6a2a, cd: 6 }],
+    phases: [{ at: 0.7, msg: 'Ignarok alça voo e faz chover fogo!', add: [{ type: 'meteors', count: 8, radius: 3.5, spread: 14, windup: 1.6, mult: 1.2, color: 0xff6a2a, cd: 8 }] },
+      { at: 0.35, msg: 'Ignarok entra em fúria! O chão se parte!', speed: 1.3, cdMult: 0.7, add: [{ type: 'aoe', at: 'self', radius: 12, windup: 1.8, mult: 1.5, color: 0xff3b1f, cd: 10 }, { type: 'summon', enemy: 'diabrete', count: 3, cd: 25 }] }],
+    drops: [{ id: 'escama_dragao', ch: 1 }, { id: 'presa_ignarok', ch: 0.08 }, { id: 'coroa_brasas', ch: 0.25 }, { id: 'rubi_igneo', ch: 1 }] },
+};
+
+// Altura (para barras/acertos) dos inimigos originais.
+export const LEGACY_HEIGHTS = { slime: 1.2, wolf: 1.3, skeleton: 1.9, archer: 1.9, golem: 4.6 };

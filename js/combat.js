@@ -1,0 +1,696 @@
+// combat.js — combate de ação: combos por tipo de arma, golpe pesado carregado, defesa
+// (com bloqueio perfeito), habilidades, projéteis, detecção de acerto e dano.
+import * as THREE from './lib/three.module.min.js';
+import { angleDiff, rand, clamp } from './utils.js';
+import { SKILLS, ITEMS, ENEMY_TYPES } from './data.js';
+import { computeHit, dotDps, STATUS_INFO } from './rules.js';
+import { glowMat, mat } from './models.js';
+
+const ATK = {
+  sword: {
+    combo: [
+      { anim: 'slashR', dur: 0.42, hit: 0.42, range: 2.9, arc: 2.3, mult: 1.0, lunge: 3.5, slash: true },
+      { anim: 'slashL', dur: 0.42, hit: 0.42, range: 2.9, arc: 2.3, mult: 1.1, lunge: 3.5, slash: true, rev: true },
+      { anim: 'thrust', dur: 0.55, hit: 0.45, range: 3.5, arc: 1.1, mult: 1.6, lunge: 7, knock: 3.5 },
+    ],
+    heavy: { anim: 'overhead', dur: 0.75, hit: 0.5, range: 3.5, arc: 1.9, mult: 2.4, knock: 6, cost: 12, windup: 0.42, strike: 0.58, lunge: 3, slash: true, tilt: 1.3 },
+  },
+  axe: {
+    combo: [
+      { anim: 'axeR', dur: 0.68, hit: 0.48, range: 3.3, arc: 2.7, mult: 1.0, lunge: 2.5, knock: 2.5, windup: 0.4, strike: 0.6, slash: true },
+      { anim: 'overhead', dur: 0.85, hit: 0.52, range: 3.5, arc: 1.8, mult: 1.75, lunge: 2.5, knock: 5, windup: 0.42, strike: 0.58, slash: true, tilt: 1.3 },
+    ],
+    heavy: { anim: 'spin', dur: 1.0, hit: [0.42, 0.6, 0.78], range: 3.9, arc: 7, mult: 1.25, knock: 5, cost: 15, windup: 0.3 },
+  },
+  staff: {
+    combo: [
+      { anim: 'cast', dur: 0.45, fire: 0.42, proj: 'orb', mult: 1.0 },
+      { anim: 'cast', dur: 0.45, fire: 0.42, proj: 'orb', mult: 1.0 },
+      { anim: 'bigcast', dur: 0.62, fire: 0.5, proj: 'tri', mult: 0.85 },
+    ],
+    heavy: { anim: 'bigcast', dur: 0.8, fire: 0.5, proj: 'big', mult: 2.6, cost: 15 },
+  },
+  none: {
+    combo: [{ anim: 'thrust', dur: 0.38, hit: 0.45, range: 2.3, arc: 1.6, mult: 1.0, lunge: 3 }],
+    heavy: { anim: 'overhead', dur: 0.7, hit: 0.5, range: 2.6, arc: 1.6, mult: 2.0, knock: 4, cost: 10 },
+  },
+};
+
+export class CombatSystem {
+  constructor(game) {
+    this.game = game;
+    this.projectiles = [];
+    this.comboIndex = 0; this.lastComboEnd = -9; this.queued = false;
+    this.holdTime = 0; this.charging = false; this.chargeT = 0;
+    this.cooldowns = {};
+    this.lastAttackTime = -99;
+    this.swingSeq = 0; // identifica cada golpe (o servidor limita acertos por golpe)
+    this.orbGeo = new THREE.IcosahedronGeometry(0.22, 0);
+    this.arrowGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.9, 4).rotateX(Math.PI / 2);
+    this.rockGeo = new THREE.DodecahedronGeometry(0.8, 0);
+  }
+  get player() { return this.game.player; }
+  get stats() { return this.game.progression.stats; }
+  cancelCharge() { this.charging = false; this.chargeT = 0; this.holdTime = 0; }
+
+  weaponDamage() {
+    const w = this.game.inventory.equipment.weapon;
+    return w ? this.game.inventory.itemStat(w, 'dmg') : 5;
+  }
+  wtype() { const w = this.game.inventory.equipment.weapon; return w ? ITEMS[w.id].wtype : 'none'; }
+
+  // ---------------- ENTRADA ----------------
+  update(dt, input) {
+    const p = this.player, now = this.game.time;
+    for (const k in this.cooldowns) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
+    this.updateDelayed(dt);
+    if (p.dead) { this.updateProjectiles(dt); return; }
+    const canAct = !p.dodge && !p.swimming && p.gatherT <= 0;
+    // Ataque leve + combos
+    if (input.consume('attack') && canAct) {
+      if (!p.action) this.startCombo(now);
+      else if (p.action.kind === 'combo' && p.action.t / p.action.dur > 0.35) this.queued = true;
+    }
+    // Carregar golpe pesado segurando o ataque
+    if (input.held.attack && canAct) {
+      this.holdTime += dt;
+      if (this.holdTime > 0.38 && !p.action) {
+        if (!this.charging) { this.charging = true; this.chargeT = 0; this.game.audio.play('charge'); }
+        this.chargeT += dt;
+        if (Math.random() < dt * 30) { const wp = new THREE.Vector3(); (p.weaponMesh || p.model).getWorldPosition(wp); wp.y += 0.6; this.game.effects.trail(wp, this.chargeT > 0.35 ? 0xffd36b : 0xffffff, 0.35); }
+      }
+    } else this.holdTime = 0;
+    if (input.consume('attackUp')) {
+      if (this.charging && this.chargeT > 0.3 && !p.action && canAct) this.startHeavy(now);
+      this.cancelCharge();
+    }
+    if (this.charging) { p.vel.x *= 0.85; p.vel.z *= 0.85; }
+    // Habilidades
+    for (let i = 0; i < 4; i++) if (input.consume('skill' + i)) this.castSkill(i);
+    if (input.consume('potion')) this.game.inventory.quickPotion('vida');
+    if (input.consume('potion2')) this.game.inventory.quickPotion('energia');
+
+    // Progresso da ação atual
+    const a = p.action;
+    if (a) {
+      const prev = a.t; a.t += dt * (a.speed || 1);
+      const pr0 = prev / a.dur, pr1 = a.t / a.dur;
+      if (a.onUpdate) a.onUpdate(a, dt);
+      for (const ev of a.events || []) if (!ev.done && pr1 >= ev.at) { ev.done = true; ev.fn(a); }
+      if (a.kind === 'combo' && this.queued && pr1 > 0.72) { this.queued = false; this.startCombo(now, true); }
+      else if (a.t >= a.dur) { p.action = null; if (a.kind === 'combo') this.lastComboEnd = now; }
+    }
+    this.updateProjectiles(dt);
+  }
+
+  // ---------------- MIRA ASSISTIDA ----------------
+  autoTarget(maxDist = 7, arc = 1.9) {
+    const p = this.player, input = this.game.input;
+    let base = p.facing;
+    if (Math.hypot(input.move.x, input.move.y) > 0.2) {
+      const f = this.game.camera.forward();
+      const mx = f.x * input.move.y - f.z * input.move.x, mz = f.z * input.move.y + f.x * input.move.x;
+      base = Math.atan2(mx, mz);
+    }
+    // trava de câmera: o alvo travado (ou o que está sob a mira) tem prioridade
+    const pref = this.game.camlock?.preferred(maxDist);
+    if (pref) { p.facing = Math.atan2(pref.pos.x - p.pos.x, pref.pos.z - p.pos.z); this.game.ui.setTarget(pref); return pref; }
+    if (this.game.camlock?.mode === 'aim') { const f = this.game.camera.forward(); base = Math.atan2(f.x, f.z); arc = Math.min(arc, 0.5); }
+    let best = null, bd = Infinity;
+    for (const e of this.game.enemies.list) {
+      if (!e.alive) continue;
+      const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d > maxDist || Math.abs(e.pos.y - p.pos.y) > 4) continue;
+      const da = Math.abs(angleDiff(base, Math.atan2(dx, dz)));
+      if (da > arc) continue;
+      const score = d + da * 2.5;
+      if (score < bd) { bd = score; best = e; }
+    }
+    p.facing = best ? Math.atan2(best.pos.x - p.pos.x, best.pos.z - p.pos.z) : base;
+    if (best) this.game.ui.setTarget(best);
+    return best;
+  }
+
+  // ---------------- ATAQUES BÁSICOS ----------------
+  startCombo(now, chained = false) {
+    const def = ATK[this.wtype()], n = def.combo.length;
+    let idx;
+    if (chained) idx = this.comboIndex + 1;
+    else idx = now - this.lastComboEnd < 0.45 && this.comboIndex < n - 1 ? this.comboIndex + 1 : 0;
+    if (idx >= n) idx = 0;
+    this.comboIndex = idx;
+    this.runAttack(def.combo[idx], 'combo');
+  }
+  startHeavy() {
+    const def = ATK[this.wtype()].heavy;
+    if (this.player.energy < def.cost) { this.game.ui.notEnough('energia'); return; }
+    this.player.energy -= def.cost;
+    this.runAttack(def, 'heavy');
+    this.game.ui.log('Golpe pesado!');
+  }
+  runAttack(d, kind) {
+    const p = this.player, st = this.stats;
+    const speed = st.attackSpeed * (p.buffs.furia ? 1.15 : 1);
+    this.autoTarget(d.proj ? 22 : 7, d.proj ? 0.9 : 1.9);
+    const a = { kind, anim: d.anim, t: 0, dur: d.dur, speed, windup: d.windup, strike: d.strike, lunge: d.lunge, lungeFrom: 0.2, lungeTo: 0.55, events: [] };
+    this.lastAttackTime = this.game.time;
+    const src = kind === 'combo' ? { k: 'combo', i: this.comboIndex, s: ++this.swingSeq } : { k: 'heavy', s: ++this.swingSeq };
+    // combo perfeito (offline): último golpe encadeado sem pausa
+    const n = ATK[this.wtype()].combo.length;
+    this.perfectCombo = kind === 'combo' && this.comboIndex === n - 1 && n > 1 && this.lastSrc?.k === 'combo' && this.lastSrc.i === this.comboIndex - 1 && this.game.time - this.lastSrcT < 1.1;
+    this.lastSrc = src; this.lastSrcT = this.game.time;
+    const hits = Array.isArray(d.hit) ? d.hit : d.hit !== undefined ? [d.hit] : [];
+    for (const h of hits) a.events.push({ at: h, fn: () => {
+      this.game.audio.play(this.wtype() === 'axe' ? 'swingHeavy' : 'swing');
+      if (d.slash) this.game.effects.slash(p.pos, p.facing, kind === 'heavy' ? 0xffd36b : 0xffffff, d.range, d.arc, d.tilt || 0, d.rev);
+      if (d.anim === 'spin') this.game.effects.ring(p.pos, 0xffffff, d.range, 0.3, 1.0);
+      const reach = st.reach || 1;
+      this.meleeHit(d.range * reach, d.arc, 0, { knock: (d.knock || 1.2) * (reach > 1.1 ? 1.4 : 1), heavy: kind === 'heavy' || reach > 1.2, weaponHit: true, src });
+    } });
+    if (d.proj) a.events.push({ at: d.fire, fn: () => this.fireStaff(d, src) });
+    p.action = a;
+  }
+  physDamage(mult) {
+    const st = this.stats, wt = this.wtype();
+    const base = this.weaponDamage() * (wt === 'staff' ? st.magicMult * 0.6 : st.physMult[wt] || st.physMult.none);
+    return base * mult * (this.player.buffs.furia ? (this.player.furiaMult || 1.3) : 1) * (1 + (this.stats.dmgBonus || 0));
+  }
+  magicDamage(mult) { return this.weaponDamage() * this.stats.magicMult * mult * (this.player.buffs.furia ? 1.1 : 1) * (1 + (this.stats.dmgBonus || 0)); }
+  rollCrit(extra = 0) { return Math.random() < this.stats.crit + extra; }
+
+  meleeHit(range, arc, dmg, opts = {}) {
+    const p = this.player; let hitAny = false;
+    for (const e of this.game.enemies.list) {
+      if (!e.alive) continue;
+      const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d > range + e.radius || Math.abs(e.pos.y - p.pos.y) > 3) continue;
+      if (arc < 6.2 && d > e.radius * 0.8 && Math.abs(angleDiff(p.facing, Math.atan2(dx, dz))) > arc / 2) continue;
+      this.hitEnemy(e, dmg, { ...opts, dir: [dx / (d || 1), dz / (d || 1)] });
+      hitAny = true;
+    }
+    if (hitAny) { this.game.hitStop = opts.heavy ? 0.09 : 0.05; this.game.camera.shake(opts.heavy ? 0.18 : 0.08); }
+    return hitAny;
+  }
+  // Acerto em um inimigo. O dano é decidido por rules.computeHit:
+  //  ONLINE (inimigo compartilhado): o navegador só informa QUAL golpe acertou; o servidor calcula
+  //  dano, crítico, resistências e estados e devolve 'ehp' (o número aparece quando chega).
+  //  OFFLINE: a mesma fórmula roda aqui.
+  hitEnemy(e, _dmg, opts = {}) {
+    if (!e.alive || e.dormant || !opts.src) return;
+    const st = this.stats, p = this.player, net = this.game.net;
+    const src = opts.aoe3 ? { ...opts.src, aoe: true } : opts.src;
+    const visual = { ...opts, slow: 0, stun: 0 };
+    if (net?.isShared() && e.shared) {
+      net.send({ t: 'hit', id: e.id, src });
+      e.takeHit(0, visual); // só reação visual (empurrão, piscar); a vida vem do servidor
+      const hp = e.pos.clone(); hp.y += e.height * 0.6;
+      this.game.effects.burst(hp, opts.color ?? 0xffffff, 8, 4, 0.3);
+      this.game.audio.play('hit');
+      this.game.ui.setTarget(e);
+      return;
+    }
+    const rank = src.k === 'skill' ? this.game.progression.skills[src.id] || 0 : 0;
+    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp });
+    if (!r) return;
+    const final = r.dmg, crit = r.crit;
+    this.applyStatuses(e, r.status, final, r.bleed);
+    e.takeHit(final, { ...opts, crit, slow: r.status.slow || r.status.freeze, stun: r.status.stun || r.status.freeze, heavy: opts.heavy || r.heavy });
+    if (r.interrupt) e.interrupt?.();
+    if (r.heal) { p.hp = Math.min(st.maxHp, p.hp + r.heal); }
+    if (crit && st.critEnergy) p.energy = Math.min(st.maxEnergy, p.energy + st.critEnergy);
+    if (crit) this.game.eco.local('stat', { key: 'crits' }, { quiet: true });
+    this.showHit(e, final, crit, r.el, opts.color);
+  }
+  showHit(e, dmg, crit, el, color) {
+    if (this.game.settings.damageNumbers !== false && !this.game.settings.hideDamage) this.game.effects.text(e.pos, String(dmg), crit ? 'crit' : 'dmg' + (el && el !== 'fisico' ? ' el-' + el : ''));
+    const hp = e.pos.clone(); hp.y += e.height * 0.6;
+    const elc = { fogo: 0xff7a2a, gelo: 0x9fe8ff, natureza: 0x7dff6a, arcano: 0xd0b0ff, terra: 0xd9b07a }[el];
+    this.game.effects.burst(hp, color ?? elc ?? (crit ? 0xffd36b : 0xffffff), crit ? 18 : 10, crit ? 6 : 4, 0.3);
+    this.game.audio.play(crit ? 'crit' : 'hit');
+    this.game.ui.setTarget(e);
+    if (crit) this.game.ui.log(`Crítico! ${dmg} em ${e.name}`);
+  }
+  // Estados aplicados (offline: aqui; online: anunciados pelo servidor em 'estatus')
+  applyStatuses(e, status, hitDmg, bleed) {
+    for (const [k, dur] of Object.entries(status || {})) {
+      if (k === 'echo') { this.game.effects.text(e.pos, 'Eco!', 'perfect'); continue; }
+      if (k === 'vuln') { e.vulnT = dur; continue; }
+      if (k === 'burn' || k === 'poison') { e.dots ||= {}; e.dots[k] = { t: dur, dps: dotDps(k, hitDmg) }; }
+      if (k === 'freeze') e.freezeT = dur * (e.boss ? 0.4 : 1);
+    }
+    if (bleed) { e.dots ||= {}; e.dots.bleed = { t: 4, dps: bleed }; }
+    this.markStatus(e, status, bleed);
+    if (Object.keys(status || {}).length) this.game.eco.local('stat', { key: 'statuses', n: Object.keys(status).length }, { quiet: true });
+  }
+  markStatus(e, status, bleed) {
+    const keys = Object.keys(status || {}).filter((k) => STATUS_INFO[k]); if (bleed) keys.push('bleed');
+    e.statusShow ||= {};
+    for (const k of keys) e.statusShow[k] = (status[k] || 4);
+    if (keys.length && this.game.time - (e._stTxt || 0) > 0.8) { e._stTxt = this.game.time; this.game.effects.text(e.pos, keys.map((k) => STATUS_INFO[k]?.icon || '🩸').join(''), 'status'); }
+  }
+  // Mensagem do servidor: estados aplicados num inimigo compartilhado
+  onNetStatus(m) {
+    const e = this.game.enemies.byId(m.id); if (!e || !e.alive) return;
+    const st = m.st || {};
+    if (st.slow) e.slowT = st.slow;
+    if (st.vuln) e.vulnT = st.vuln;
+    if (st.stun || st.freeze) { if (!e.boss) { e.state = 'stagger'; e.stateT = st.stun || st.freeze; } if (st.freeze) e.freezeT = st.freeze; }
+    this.markStatus(e, st, st.bleed);
+  }
+  onPerfect(m) {
+    const p = this.player;
+    if (m.sombra) { p.sombraT = 4; this.game.effects.text(p.pos, 'Sombra!', 'perfect'); }
+    if (m.heal) { p.hp = Math.min(this.stats.maxHp, p.hp + m.heal); this.game.effects.text(p.pos, '+' + m.heal, 'heal'); }
+  }
+  onCastDenied(m) { this.cooldowns[m.skill] = Math.max(this.cooldowns[m.skill] || 0, m.left || 0.5); this.game.ui.toast(`${SKILLS[m.skill]?.name || ''}: recarregando`); }
+  // Esquiva/bloqueio perfeitos: offline conta direto; online o servidor confirma pelo registro de ataques
+  claimPerfect(kind) {
+    const g = this.game, st = this.stats, p = this.player;
+    if (g.net?.isShared()) { g.net.send({ t: 'perfect', k: kind }); return; }
+    g.eco.local('stat', { key: kind === 'block' ? 'perfectBlock' : 'perfectDodge' }, { quiet: true });
+    if (kind === 'dodge' && st.traits?.has('sombra')) this.onPerfect({ sombra: true });
+    if (kind === 'block' && st.traits?.has('baluarte')) this.onPerfect({ heal: Math.round(st.maxHp * 0.06) });
+  }
+
+  // ---------------- CAJADO / PROJÉTEIS ----------------
+  fireStaff(d, src) {
+    const p = this.player, target = this.autoTarget(24, 0.9);
+    const origin = p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 0.8, 1.5, Math.cos(p.facing) * 0.8));
+    const wcol = ITEMS[this.game.inventory.equipment.weapon?.id]?.color ?? 0x7ad7ff;
+    const dmg = this.magicDamage(d.mult);
+    const shoot = (angOff, size, opts) => {
+      const ang = p.facing + angOff;
+      const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
+      if (target && angOff === 0) { const tp = target.pos.clone(); tp.y += target.height * 0.5; dir.copy(tp.sub(origin)).normalize(); }
+      else if (!target && this.game.camlock?.mode === 'aim') { // sem alvo: vai para onde a mira aponta
+        const d0 = this.game.camlock.aimPoint(40).sub(origin).normalize();
+        dir.copy(d0).applyAxisAngle(new THREE.Vector3(0, 1, 0), angOff);
+      }
+      this.spawnProjectile({ pos: origin.clone(), vel: dir.multiplyScalar(26), owner: 'player', dmg, src, color: wcol, size, homing: angOff === 0 ? target : null, weaponHit: true, ...(this.stats.element === 'fogo' && !opts?.aoe ? { aoe: 1.6 } : {}), ...opts });
+    };
+    this.game.audio.play('magic');
+    if (d.proj === 'orb') shoot(0, 1);
+    else if (d.proj === 'tri') { shoot(0, 1); shoot(0.18, 0.9); shoot(-0.18, 0.9); }
+    else shoot(0, 2.2, { aoe: 3.2, knock: 4 });
+  }
+  spawnProjectile(o) {
+    const size = o.size || 1;
+    let mesh;
+    if (o.kind === 'arrow') { mesh = new THREE.Mesh(this.arrowGeo, mat(0xd9c7a0)); }
+    else if (o.kind === 'rock') { mesh = new THREE.Mesh(this.rockGeo, mat(0x6e6a66)); mesh.castShadow = true; }
+    else { mesh = new THREE.Mesh(this.orbGeo, glowMat(o.color ?? 0x7ad7ff, 1.4)); mesh.scale.setScalar(size); }
+    mesh.position.copy(o.pos);
+    this.game.scene.add(mesh);
+    const pr = { life: o.life ?? 1.3, radius: 0.45 * size, gravity: 0, hitSet: new Set(), ...o, mesh };
+    this.projectiles.push(pr);
+    return pr;
+  }
+  updateProjectiles(dt) {
+    const world = this.game.world, p = this.player;
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.life -= dt;
+      if (pr.homing && pr.homing.alive) {
+        const tp = pr.homing.pos.clone(); tp.y += pr.homing.height * 0.5;
+        const want = tp.sub(pr.mesh.position).normalize().multiplyScalar(pr.vel.length());
+        pr.vel.lerp(want, Math.min(1, dt * 5));
+      }
+      pr.vel.y -= pr.gravity * dt;
+      pr.mesh.position.addScaledVector(pr.vel, dt);
+      const pos = pr.mesh.position;
+      if (pr.kind === 'arrow') pr.mesh.lookAt(pos.clone().add(pr.vel));
+      else if (!pr.noSpin) pr.mesh.rotation.x += dt * 6;
+      if (pr.owner === 'player' && Math.random() < 0.7) this.game.effects.trail(pos, pr.color ?? 0x7ad7ff, 0.28 * (pr.size || 1));
+      let dead = pr.life <= 0;
+      const ground = world.getHeight(pos.x, pos.z);
+      if (pos.y < ground + 0.1) dead = true;
+      if (pr.owner === 'player') {
+        for (const e of this.game.enemies.list) {
+          if (!e.alive || pr.hitSet.has(e)) continue;
+          const ey = e.pos.y + e.height * 0.5;
+          if (Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < e.radius + pr.radius && Math.abs(ey - pos.y) < e.height * 0.6 + pr.radius) {
+            pr.hitSet.add(e);
+            if (!pr.aoe) this.hitEnemy(e, pr.dmg, { knock: pr.knock || 1, dir: [pr.vel.x / 26, pr.vel.z / 26], color: pr.color, weaponHit: pr.weaponHit, src: pr.srcFor ? pr.srcFor(e) : pr.src });
+            if (!pr.pierce) { dead = true; break; }
+          }
+        }
+      } else if (pr.owner === 'enemy' && !p.dead) {
+        const py = p.pos.y + 1.0;
+        if (Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < 0.6 + pr.radius && Math.abs(py - pos.y) < 1.2 + pr.radius) {
+          if (!pr.aoe) { this.damagePlayer(pr.dmg, pos, { attacker: pr.attacker, projectile: true, slow: pr.slow }); dead = true; }
+          else dead = true;
+        }
+      }
+      if (dead) {
+        if (pr.aoe) this.explode(pr);
+        else if (pr.owner === 'player') this.game.effects.burst(pos, pr.color ?? 0x7ad7ff, 8, 3, 0.25);
+        this.game.scene.remove(pr.mesh);
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+  explode(pr) {
+    const pos = pr.mesh.position;
+    this.game.effects.burst(pos, pr.color ?? 0xff8a3d, 30, 7, 0.45);
+    this.game.effects.ring({ x: pos.x, y: this.game.world.getHeight(pos.x, pos.z), z: pos.z }, pr.color ?? 0xff8a3d, pr.aoe, 0.4);
+    this.game.audio.play('explosion');
+    if (pr.owner === 'player') {
+      for (const e of this.game.enemies.list) {
+        if (!e.alive) continue;
+        const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z);
+        if (d < pr.aoe + e.radius) this.hitEnemy(e, 0, { knock: pr.knock || 3, dir: [(e.pos.x - pos.x) / (d || 1), (e.pos.z - pos.z) / (d || 1)], color: pr.color, src: pr.src, aoe3: !pr.hitSet.has(e) });
+      }
+      this.game.camera.shake(0.12);
+    } else if (pr.owner === 'enemy') {
+      const p = this.player;
+      if (Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < pr.aoe + 0.5 && p.pos.y - pos.y < 2.5) this.damagePlayer(pr.dmg, pos, { attacker: pr.attacker, aoe: true, slow: pr.slow });
+      if (Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < 20) this.game.camera.shake(0.2);
+    }
+  }
+
+  // ---------------- HABILIDADES ----------------
+  castSkill(slot) {
+    const prog = this.game.progression, p = this.player;
+    const id = prog.skillBar[slot];
+    if (!id) { this.game.ui.toast('Nenhuma habilidade neste espaço. Abra Habilidades (K).'); return; }
+    const sk = SKILLS[id], rank = prog.skills[id] || 0;
+    if (!rank) return;
+    if (p.dead || p.dodge || p.swimming || p.action || p.gatherT > 0) return;
+    if (this.cooldowns[id] > 0) { this.game.ui.toast(`${sk.name}: recarregando`); return; }
+    if (sk.spec && !prog.spec[sk.spec]) { this.game.ui.toast('Requer a especialização correspondente.', 'red'); return; }
+    const cost = Math.round(sk.cost * (this.stats.costMult || 1));
+    if (p.energy < cost) { this.game.ui.notEnough('energia'); return; }
+    p.energy -= cost;
+    this.cooldowns[id] = sk.cd;
+    if (p.mountId) p.setMount(null);
+    if (this.game.net?.isShared()) this.game.net.send({ t: 'cast', skill: id }); // o servidor abre a janela de acertos desta habilidade
+    const SRC = (n = 0) => ({ k: 'skill', id, n });
+    this.lastAttackTime = this.game.time;
+    const st = this.stats, rm = 1 + 0.3 * (rank - 1), fx = this.game.effects;
+    const a = { kind: 'skill', t: 0, dur: 0.6, speed: 1, events: [] };
+    this.game.ui.log(`Habilidade: ${sk.name}`);
+    switch (id) {
+      case 'investida': {
+        this.autoTarget(10, 1.2);
+        Object.assign(a, { anim: 'dash', dur: 0.42, lunge: 17, lungeFrom: 0.05, lungeTo: 0.85 });
+        p.iframe = 0.35;
+        const hitSet = new Set();
+        a.onUpdate = () => {
+          for (const e of this.game.enemies.list) if (e.alive && !hitSet.has(e) && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 1.6 + e.radius) {
+            hitSet.add(e); this.hitEnemy(e, 0, { knock: 5, dir: [Math.sin(p.facing), Math.cos(p.facing)], src: SRC() }); this.game.hitStop = 0.05;
+          }
+          if (Math.random() < 0.8) fx.trail(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xbfe6ff, 0.5);
+        };
+        this.game.audio.play('dash');
+        break;
+      }
+      case 'giro':
+        Object.assign(a, { anim: 'spin', dur: 0.62, windup: 0.12 });
+        for (const at of [0.3, 0.55]) a.events.push({ at, fn: () => { fx.ring(p.pos, 0xffffff, 4.2, 0.3, 1.0); this.game.audio.play('swingHeavy'); this.meleeHit(4.2, 7, 0, { knock: 3, src: SRC() }); } });
+        break;
+      case 'bola_fogo':
+        Object.assign(a, { anim: 'cast', dur: 0.5 });
+        a.events.push({ at: 0.42, fn: () => {
+          const tgt = this.autoTarget(26, 0.8);
+          const origin = p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 0.9, 1.5, Math.cos(p.facing) * 0.9));
+          const dir = new THREE.Vector3(Math.sin(p.facing), 0, Math.cos(p.facing));
+          if (tgt) { const tp = tgt.pos.clone(); tp.y += tgt.height * 0.5; dir.copy(tp.sub(origin)).normalize(); }
+          this.spawnProjectile({ pos: origin, vel: dir.multiplyScalar(22), owner: 'player', src: SRC(), color: 0xff7a2a, size: 1.8, aoe: 3.4, knock: 4, homing: tgt });
+          this.game.audio.play('fire');
+        } });
+        break;
+      case 'laminas':
+        Object.assign(a, { anim: 'throw', dur: 0.45 });
+        a.events.push({ at: 0.45, fn: () => {
+          const tgt = this.autoTarget(22, 0.9);
+          const origin = p.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
+          for (const off of [-0.14, 0, 0.14]) {
+            const ang = p.facing + off;
+            const pr = this.spawnProjectile({ pos: origin.clone(), vel: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(30), owner: 'player', src: SRC(), color: 0xb8f3ff, size: 0.7, pierce: true, life: 0.8, homing: off === 0 ? tgt : null });
+            pr.mesh.scale.set(0.35, 0.35, 1.8);
+          }
+          this.game.audio.play('throw');
+        } });
+        break;
+      case 'cura':
+        Object.assign(a, { anim: 'heal', dur: 0.7 });
+        a.events.push({ at: 0.5, fn: () => {
+          const amt = Math.round((30 + st.attrs.esp * 5) * (1 + 0.35 * (rank - 1)) * st.healMult);
+          p.hp = Math.min(st.maxHp, p.hp + amt);
+          fx.beam(p.pos, 0x7dff9a, 1.0, 1.1); fx.burst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x7dff9a, 24, 3, 0.4, -2);
+          fx.text(p.pos, '+' + amt, 'heal'); this.game.audio.play('heal');
+        } });
+        break;
+      case 'furia':
+        Object.assign(a, { anim: 'shout', dur: 0.6 });
+        a.events.push({ at: 0.35, fn: () => {
+          p.buffs.furia = 8 + rank; p.furiaMult = 1.25 + 0.05 * rank;
+          fx.ring(p.pos, 0xff4d3d, 5, 0.5, 0.2); fx.burst(p.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff4d3d, 26, 5, 0.4);
+          this.game.audio.play('shout'); this.game.camera.shake(0.15);
+        } });
+        break;
+      case 'terremoto':
+        Object.assign(a, { anim: 'slam', dur: 0.85, windup: 0.45, strike: 0.62 });
+        a.events.push({ at: 0.6, fn: () => {
+          const c = p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 1.6, 0, Math.cos(p.facing) * 1.6));
+          fx.ring(c, 0xffb347, 6, 0.5); fx.ring(c, 0xffffff, 4, 0.35);
+          for (let i = 0; i < 18; i++) fx.dust({ x: c.x + rand(-3, 3), y: c.y, z: c.z + rand(-3, 3) });
+          fx.burst(c, 0xc9a26b, 26, 7, 0.45, 14);
+          this.game.audio.play('slam'); this.game.camera.shake(0.4); this.game.hitStop = 0.08;
+          for (const e of this.game.enemies.list) {
+            if (!e.alive) continue;
+            const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z);
+            if (d < 5.5 + e.radius) this.hitEnemy(e, 0, { knock: 4, src: SRC(), heavy: true, dir: [(e.pos.x - c.x) / (d || 1), (e.pos.z - c.z) / (d || 1)] });
+          }
+        } });
+        break;
+      case 'nova_gelo':
+        Object.assign(a, { anim: 'bigcast', dur: 0.6 });
+        a.events.push({ at: 0.45, fn: () => {
+          fx.ring(p.pos, 0x8fe8ff, 7, 0.6); fx.ring(p.pos, 0xffffff, 5, 0.4);
+          fx.burst(p.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), 0x8fe8ff, 40, 9, 0.4, 2);
+          this.game.audio.play('ice'); this.game.camera.shake(0.15);
+          for (const e of this.game.enemies.list) {
+            if (!e.alive) continue;
+            const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+            if (d < 6.5 + e.radius) this.hitEnemy(e, 0, { knock: 2, color: 0x8fe8ff, src: SRC(), dir: [(e.pos.x - p.pos.x) / (d || 1), (e.pos.z - p.pos.z) / (d || 1)] });
+          }
+        } });
+        break;
+      // ---------------- HABILIDADES DA ATUALIZAÇÃO 2.0 ----------------
+      case 'corte_cruzado':
+        this.autoTarget(6, 1.6);
+        Object.assign(a, { anim: 'slashR', dur: 0.62, windup: 0.15, strike: 0.4, lunge: 4 });
+        a.events.push({ at: 0.3, fn: () => { fx.slash(p.pos, p.facing, 0xff8a8a, 3.3, 2.4, 0.8); this.game.audio.play('swing'); this.meleeHit(3.3 * (st.reach || 1), 2.4, 0, { knock: 1.5, src: SRC(0) }); } });
+        a.events.push({ at: 0.55, fn: () => { a.anim = 'slashL'; fx.slash(p.pos, p.facing, 0xff4d4d, 3.3, 2.4, -0.8, true); this.game.audio.play('swingHeavy'); this.meleeHit(3.3 * (st.reach || 1), 2.4, 0, { knock: 2, src: SRC(1) }); } });
+        break;
+      case 'avanco_perfurante': {
+        this.autoTarget(12, 1.0);
+        Object.assign(a, { anim: 'thrust', dur: 0.5, lunge: 24, lungeFrom: 0.1, lungeTo: 0.75, windup: 0.1, strike: 0.3 });
+        p.iframe = 0.3; const hit = new Set();
+        a.onUpdate = () => {
+          for (const e of this.game.enemies.list) if (e.alive && !hit.has(e) && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 1.8 + e.radius) { hit.add(e); this.hitEnemy(e, 0, { knock: 3, src: SRC(), dir: [Math.sin(p.facing), Math.cos(p.facing)] }); }
+          if (Math.random() < 0.9) fx.trail(p.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xffd36b, 0.5);
+        };
+        this.game.audio.play('dash');
+        break;
+      }
+      case 'quebra_defesa':
+        this.autoTarget(6, 1.4);
+        Object.assign(a, { anim: 'overhead', dur: 0.75, windup: 0.4, strike: 0.58, lunge: 3 });
+        a.events.push({ at: 0.56, fn: () => {
+          fx.slash(p.pos, p.facing, 0xc06bff, 3.4, 1.6, 1.3); fx.ring(p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 2, 0, Math.cos(p.facing) * 2)), 0xc06bff, 2.8, 0.4);
+          this.game.audio.play('slam'); this.game.camera.shake(0.2);
+          if (this.meleeHit(3.4 * (st.reach || 1), 1.6, 0, { knock: 3, heavy: true, src: SRC() })) fx.text(p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 2, 1, Math.cos(p.facing) * 2)), 'Guarda quebrada!', 'perfect');
+        } });
+        break;
+      case 'danca_laminas':
+        Object.assign(a, { anim: 'spin', dur: 1.35, windup: 0.05, lock: false });
+        for (let i = 0; i < 6; i++) a.events.push({ at: 0.1 + i * 0.15, fn: () => { fx.ring(p.pos, i % 2 ? 0xffffff : 0xffb8d0, 3.8, 0.25, 1.0); this.game.audio.play('swing'); this.meleeHit(3.8 * (st.reach || 1), 7, 0, { knock: 1, src: SRC() }); } });
+        break;
+      case 'lanca_gelo':
+        Object.assign(a, { anim: 'cast', dur: 0.48 });
+        a.events.push({ at: 0.42, fn: () => {
+          const tgt = this.autoTarget(28, 0.7);
+          const origin = p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 0.9, 1.5, Math.cos(p.facing) * 0.9));
+          const dir = new THREE.Vector3(Math.sin(p.facing), 0, Math.cos(p.facing));
+          if (tgt) { const tp = tgt.pos.clone(); tp.y += tgt.height * 0.5; dir.copy(tp.sub(origin)).normalize(); }
+          const pr = this.spawnProjectile({ pos: origin, vel: dir.multiplyScalar(34), owner: 'player', src: SRC(), color: 0x9fe8ff, size: 0.9, pierce: true, life: 1.0 });
+          pr.mesh.scale.set(0.5, 0.5, 3.2); pr.mesh.lookAt(pr.mesh.position.clone().add(pr.vel)); pr.noSpin = true;
+          this.game.audio.play('ice');
+        } });
+        break;
+      case 'raio_arcano':
+        Object.assign(a, { anim: 'cast', dur: 0.45 });
+        a.events.push({ at: 0.38, fn: () => {
+          const first = this.autoTarget(24, 0.9); if (!first) { this.game.ui.toast('Nenhum alvo ao alcance'); return; }
+          const hit = new Set([first]); let prev = p.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), cur = first;
+          for (let k = 0; k < 3 && cur; k++) {
+            const to = cur.pos.clone(); to.y += cur.height * 0.5;
+            this.bolt(prev, to, 0xd0b0ff); this.bolt(prev.clone().add(new THREE.Vector3(0, 0.15, 0)), to, 0xffffff);
+            this.hitEnemy(cur, 0, { color: 0xd0b0ff, knock: 0.5, src: SRC(k) });
+            prev = to; const nx = this.nearestEnemies(cur.pos, 9, 1, hit)[0]; if (nx) hit.add(nx); cur = nx;
+          }
+          this.game.audio.play('magic');
+        } });
+        break;
+      case 'chuva_meteoros':
+        Object.assign(a, { anim: 'bigcast', dur: 0.85 });
+        a.events.push({ at: 0.55, fn: () => {
+          const tgt = this.autoTarget(26, 0.9);
+          const c = tgt ? tgt.pos.clone() : p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 9, 0, Math.cos(p.facing) * 9));
+          const n = 5 + rank * 2;
+          for (let i = 0; i < n; i++) {
+            const x = c.x + rand(-4.5, 4.5), z = c.z + rand(-4.5, 4.5), y = this.game.world.getHeight(x, z), delay = 0.2 + i * 0.16;
+            fx.telegraph(new THREE.Vector3(x, y, z), 2.6, delay + 0.7, 0xff7a2a);
+            this.later(delay, () => this.spawnProjectile({ pos: new THREE.Vector3(x, y + 18, z), vel: new THREE.Vector3(0, -26, 0), owner: 'player', src: SRC(), color: 0xff7a2a, size: 1.6, aoe: 2.8, knock: 3, life: 1.5 }));
+          }
+          this.game.audio.play('fire');
+        } });
+        break;
+      case 'escudo_magico':
+        Object.assign(a, { anim: 'heal', dur: 0.55 });
+        a.events.push({ at: 0.4, fn: () => { p.shield = Math.round((40 + st.attrs.int * 4 + st.attrs.esp * 3) * rm); p.buffs.escudo = 10; fx.ring(p.pos, 0x8fd8ff, 2.2, 0.5, 1); fx.burst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x8fd8ff, 24, 3); this.game.audio.play('magic'); this.game.ui.toast(`Escudo Mágico: absorve ${p.shield} de dano`); } });
+        break;
+      case 'cura_area':
+        Object.assign(a, { anim: 'heal', dur: 0.7 });
+        a.events.push({ at: 0.5, fn: () => {
+          const amt = Math.round((24 + st.attrs.esp * 4.2) * (1 + 0.3 * (rank - 1)) * st.healMult);
+          p.hp = Math.min(st.maxHp, p.hp + amt); fx.text(p.pos, '+' + amt, 'heal');
+          fx.ring(p.pos, 0x7dff9a, 10, 0.7, 0.2); fx.burst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x7dff9a, 30, 5, 0.4, -2); this.game.audio.play('heal');
+          this.game.net?.sendSupport('cura', amt);
+        } });
+        break;
+      case 'protecao_espiritual':
+        Object.assign(a, { anim: 'shout', dur: 0.6 });
+        a.events.push({ at: 0.35, fn: () => { const b = { name: 'Proteção Espiritual', dr: 0.15 + 0.05 * rank }; p.addBuff('protecao', 12, b); fx.ring(p.pos, 0xfff0a0, 10, 0.6, 0.2); fx.beam(p.pos, 0xfff0a0, 0.8, 1.2); this.game.audio.play('learn'); this.game.net?.sendSupport('protecao', rank); } });
+        break;
+      case 'bencao_velocidade':
+        Object.assign(a, { anim: 'shout', dur: 0.55 });
+        a.events.push({ at: 0.35, fn: () => { p.addBuff('bencao', 10, { name: 'Bênção de Velocidade', speed: 0.15 + 0.05 * rank, atkSpeed: 0.15 + 0.05 * rank }); fx.ring(p.pos, 0x9bffd8, 10, 0.6, 0.2); fx.burst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x9bffd8, 26, 4); this.game.audio.play('dash'); this.game.net?.sendSupport('bencao', rank); } });
+        break;
+      case 'passo_fantasma': {
+        Object.assign(a, { anim: 'dash', dur: 0.25 });
+        const dist = 6 + rank * 1.5, from = p.pos.clone();
+        let tx = p.pos.x, tz = p.pos.z;
+        for (let k = 1; k <= 12; k++) { const x = from.x + Math.sin(p.facing) * dist * k / 12, z = from.z + Math.cos(p.facing) * dist * k / 12; const test = new THREE.Vector3(x, 0, z); if (this.game.world.col.resolve(test, 0.4, from.y + 0.5)) break; if (Math.abs(this.game.world.groundHeight(x, z) - from.y) > 3) break; tx = x; tz = z; }
+        p.pos.x = tx; p.pos.z = tz; p.pos.y = this.game.world.groundHeight(tx, tz, from.y + 2); p.iframe = 0.45;
+        fx.burst(from.clone().add(new THREE.Vector3(0, 1, 0)), 0xb8a8ff, 20, 3); fx.burst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xb8a8ff, 20, 3);
+        this.bolt(from.clone().add(new THREE.Vector3(0, 1, 0)), p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xb8a8ff);
+        this.game.audio.play('dodge');
+        break;
+      }
+      // ---------------- HABILIDADES DE ESPECIALIZAÇÃO (3.0) ----------------
+      case 'golpe_tempestade':
+        this.autoTarget(8, 1.4);
+        Object.assign(a, { anim: 'slam', dur: 0.8, windup: 0.4, strike: 0.6, lunge: 9, lungeFrom: 0.15, lungeTo: 0.5 });
+        a.events.push({ at: 0.58, fn: () => {
+          const c = p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 1.4, 0, Math.cos(p.facing) * 1.4));
+          fx.ring(c, 0x9fd0ff, 5, 0.45); fx.ring(c, 0xffffff, 3.2, 0.3); fx.burst(c.clone().setY(c.y + 0.5), 0x9fd0ff, 30, 8, 0.4, 10);
+          this.bolt(c.clone().setY(c.y + 9), c.clone().setY(c.y + 0.2), 0xbfe6ff);
+          this.game.audio.play('slam'); this.game.camera.shake(0.35); this.game.hitStop = 0.08;
+          for (const e of this.game.enemies.list) { if (!e.alive) continue; const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z); if (d < 4.5 + e.radius) this.hitEnemy(e, 0, { knock: 5, heavy: true, src: SRC(), dir: [(e.pos.x - c.x) / (d || 1), (e.pos.z - c.z) / (d || 1)] }); }
+        } });
+        break;
+      case 'prisao_arcana':
+        Object.assign(a, { anim: 'bigcast', dur: 0.65 });
+        a.events.push({ at: 0.5, fn: () => {
+          const tgt = this.autoTarget(22, 1.0);
+          const c = tgt ? tgt.pos.clone() : p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 7, 0, Math.cos(p.facing) * 7));
+          fx.ring(c, 0xc8a8ff, 4.5, 0.8, 0.3); fx.ring(c, 0x9fe8ff, 3, 0.6, 0.3); fx.burst(c.clone().setY(c.y + 1), 0xc8a8ff, 30, 4, 0.4, -1);
+          this.game.audio.play('ice');
+          for (const e of this.game.enemies.list) { if (!e.alive) continue; const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z); if (d < 4.5 + e.radius) this.hitEnemy(e, 0, { knock: 0, color: 0xc8a8ff, src: SRC() }); }
+        } });
+        break;
+      case 'santuario':
+        Object.assign(a, { anim: 'heal', dur: 0.75 });
+        a.events.push({ at: 0.5, fn: () => {
+          const r = rank, ticks = 8, per = Math.round((8 + st.attrs.esp * 1.4) * (1 + 0.3 * (r - 1)) * st.healMult * (st.supportMult || 1));
+          const c = p.pos.clone();
+          p.addBuff('santuario', 8, { name: 'Santuário', dr: 0.2 });
+          fx.ring(c, 0xfff0a0, 6, 1.2, 0.15); fx.beam(c, 0xfff0a0, 1.2, 1.6);
+          for (let k = 1; k <= ticks; k++) this.later(k, () => { if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 6 && !p.dead) { p.hp = Math.min(st.maxHp, p.hp + per); fx.text(p.pos, '+' + per, 'heal'); } fx.ring(c, 0xfff0a0, 6, 0.4, 0.15); });
+          this.game.audio.play('heal');
+          this.game.net?.sendSupport('santuario', per * ticks);
+        } });
+        break;
+    }
+    a.skill = id;
+    p.action = a;
+  }
+
+  // Dano de ambiente (lava, armadilhas): ignora bloqueio, respeita esquiva.
+  envDamage(amount, msg) {
+    const p = this.player; if (p.dead || p.iframe > 0) return;
+    const dmg = Math.max(1, Math.round(amount));
+    p.hp -= dmg; p.lastHitTime = this.game.time;
+    this.game.effects.text(p.pos, '-' + dmg, 'pdmg'); this.game.ui.flashDamage(); this.game.audio.play('hurt');
+    if (msg && this.game.time - (this._envMsg || -9) > 3) { this._envMsg = this.game.time; this.game.ui.toast(msg, 'red'); }
+    if (p.hp <= 0) { p.hp = 0; p.dead = true; p.action = null; this.game.onPlayerDeath(); }
+  }
+  // Ações com atraso (meteoros etc.)
+  later(t, fn) { (this.delayed ||= []).push({ t, fn }); }
+  // Troca de região: descarta projéteis, raios e ações pendentes da região anterior.
+  clearRegion() {
+    for (const pr of this.projectiles) this.game.scene.remove(pr.mesh);
+    this.projectiles = [];
+    for (const b of this.bolts || []) { this.game.scene.remove(b.mesh); b.mesh.geometry.dispose(); }
+    this.bolts = []; this.delayed = [];
+    this.cancelCharge();
+  }
+  updateDelayed(dt) {
+    if (this.delayed) for (let i = this.delayed.length - 1; i >= 0; i--) { const d = this.delayed[i]; d.t -= dt; if (d.t <= 0) { this.delayed.splice(i, 1); d.fn(); } }
+    // raios (linhas de luz)
+    if (this.bolts) for (let i = this.bolts.length - 1; i >= 0; i--) { const b = this.bolts[i]; b.life -= dt; b.mesh.material.opacity = Math.max(0, b.life / 0.3); if (b.life <= 0) { this.game.scene.remove(b.mesh); b.mesh.geometry.dispose(); this.bolts.splice(i, 1); } }
+    // bolha do Escudo Mágico
+    const p = this.player;
+    if (p.shield > 0 && p.buffs.escudo) {
+      if (!this.bubble) { this.bubble = new THREE.Mesh(new THREE.IcosahedronGeometry(1.25, 1), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.22, depthWrite: false })); this.game.scene.add(this.bubble); }
+      this.bubble.visible = true; this.bubble.position.set(p.pos.x, p.pos.y + 1, p.pos.z); this.bubble.rotation.y += dt;
+    } else if (this.bubble) this.bubble.visible = false;
+  }
+  bolt(a, b, color = 0xc8a8ff) {
+    const len = a.distanceTo(b), g = new THREE.BoxGeometry(0.12, 0.12, len);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false }));
+    m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b);
+    this.game.scene.add(m); (this.bolts ||= []).push({ mesh: m, life: 0.3 });
+  }
+  nearestEnemies(pos, maxD, n, exclude = new Set()) {
+    return this.game.enemies.list.filter((e) => e.alive && !e.dormant && !exclude.has(e) && Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < maxD)
+      .sort((a, b) => Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) - Math.hypot(b.pos.x - pos.x, b.pos.z - pos.z)).slice(0, n);
+  }
+
+  // ---------------- DANO NO JOGADOR ----------------
+  damagePlayer(amount, srcPos, opts = {}) {
+    const p = this.player, st = this.stats, now = this.game.time, fx = this.game.effects;
+    if (p.dead) return;
+    if (p.iframe > 0) { fx.text(p.pos, 'Esquiva!', 'miss'); if (p.dodge && !p.dodge.claimed) { p.dodge.claimed = true; fx.text(p.pos, 'Esquiva perfeita!', 'perfect'); this.claimPerfect('dodge'); } return; }
+    if (p.mountId) p.setMount(null);
+    let dmg = amount;
+    if (p.blocking && srcPos && !opts.aoe) {
+      const ang = Math.atan2(srcPos.x - p.pos.x, srcPos.z - p.pos.z);
+      if (Math.abs(angleDiff(p.facing, ang)) < 1.8) {
+        if (now - p.blockStart < (st.perfectWindow || 0.28)) {
+          fx.text(p.pos, 'Bloqueio perfeito!', 'perfect'); this.game.audio.play('parry'); this.claimPerfect('block');
+          p.energy = Math.min(st.maxEnergy, p.energy + 10);
+          if (opts.attacker && opts.attacker.stagger) opts.attacker.stagger(1.2);
+          fx.burst(p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing), 1.2, Math.cos(p.facing))), 0xffe08a, 16, 5, 0.3);
+          this.game.hitStop = 0.08;
+          return;
+        }
+        if (p.energy >= 8) { p.energy -= 8; dmg *= 0.25; this.game.audio.play('block'); fx.burst(p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing), 1.2, Math.cos(p.facing))), 0xffffff, 8, 3, 0.25); }
+        else { dmg *= 0.7; fx.text(p.pos, 'Defesa quebrada', 'miss'); }
+      }
+    }
+    dmg = Math.max(1, Math.round(dmg * (1 - st.dr) * (st.dmgTaken || 1)));
+    if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; fx.text(p.pos, `(${ab})`, 'miss'); if (p.shield <= 0) { delete p.buffs.escudo; } if (dmg <= 0) return; }
+    if (opts.slow) p.slowT = opts.slow;
+    p.hp -= dmg; p.lastHitTime = now;
+    fx.text(p.pos, '-' + dmg, 'pdmg');
+    this.game.ui.flashDamage();
+    this.game.camera.shake(0.14);
+    if (dmg > st.maxHp * 0.08 && !p.blocking) { p.hurtT = 0.3; if (p.action && p.action.kind !== 'skill') p.action = null; this.cancelCharge(); }
+    this.game.audio.play('hurt');
+    if (p.hp <= 0) { p.hp = 0; p.dead = true; p.action = null; this.game.onPlayerDeath(); }
+  }
+}

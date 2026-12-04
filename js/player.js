@@ -1,0 +1,354 @@
+// player.js — personagem controlável: física (gravidade, pulo, esquiva, nado, colisões),
+// aparência customizável, equipamentos visíveis e animação procedural com transições.
+import * as THREE from './lib/three.module.min.js';
+import { buildHumanoid, buildWeapon, buildHelmet, buildArmorParts, optimizeRig } from './models.js';
+import { clamp, damp, dampAngle, lerp } from './utils.js';
+import { ITEMS } from './data.js';
+import { SEA } from './world.js';
+import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS_HAIR } from './models2.js';
+import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
+import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
+
+const PI = Math.PI;
+const easeOut = (t) => 1 - (1 - t) * (1 - t);
+const easeIn = (t) => t * t;
+
+export { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES };
+
+export class Player {
+  constructor(game) {
+    this.game = game;
+    this.root = new THREE.Group();
+    this.pos = this.root.position;
+    this.vel = new THREE.Vector3();
+    this.facing = PI;
+    this.onGround = true; this.swimming = false;
+    this.action = null; this.dodge = null; this.iframe = 0;
+    this.hurtT = 0; this.dead = false; this.blocking = false; this.blockStart = 0;
+    this.gatherT = 0; this.phase = 0; this.speed2d = 0;
+    this.hp = 100; this.energy = 60; this.lastHitTime = -99;
+    this.pose = {}; this.spin = 0;
+    this.buffs = {}; this.buffInfo = {}; this.shield = 0;
+    this.radius = 0.45;
+    game.scene.add(this.root);
+  }
+  setAppearance(app) {
+    this.appearance = app;
+    if (this.model) this.root.remove(this.model);
+    this.model = buildHumanoid(humanoidOpts(app));
+    optimizeRig(this.model);
+    this.P = this.model.userData.parts;
+    this.root.add(this.model);
+    this.pose = {};
+    if (this.equipment) this.refreshEquipment(this.equipment);
+  }
+  refreshEquipment(eq) {
+    this.equipment = eq;
+    if (!this.P) return;
+    const P = this.P;
+    P.weaponSocket.clear(); P.helmet.clear();
+    const w = eq.weapon ? ITEMS[eq.weapon.id] : null;
+    this.wtype = w ? w.wtype : 'none';
+    if (w) {
+      const glow = w.rarity === 'raro' || w.rarity === 'epico' || w.rarity === 'lendario' || (eq.weapon.up || 0) >= 3;
+      this.weaponMesh = w.model ? buildWeapon2(w, glow) : buildWeapon(w.wtype, w.color, glow);
+      P.weaponSocket.add(this.weaponMesh);
+    } else this.weaponMesh = null;
+    const h = eq.helmet ? ITEMS[eq.helmet.id] : null;
+    if (h) P.helmet.add(h.model ? buildHelmet2(h) : buildHelmet(eq.helmet.id, h.color));
+    P.hairGroup.visible = !h || eq.helmet.id === 'coroa_ossos' || !!HELMET_SHOWS_HAIR[eq.helmet.id];
+    const a = eq.armor ? ITEMS[eq.armor.id] : null;
+    buildArmorParts(P, a && !a.model ? eq.armor.id : null, a ? a.color : 0);
+    if (P.skirtArmor) P.skirtArmor.clear();
+    if (a && a.model) buildArmor2(P, a);
+    buildAccessories(P, eq, ITEMS);
+    this.cosFx = applyCosmetics(P, this.appearance || {}, this.extra3 || {});
+    this.model.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+  }
+  // Extras 3.0: especialização (aura), título
+  setExtras(extra = {}) { this.extra3 = extra; if (this.P) this.cosFx = applyCosmetics(this.P, this.appearance || {}, extra); }
+  // ---- Montarias: só visual + velocidade; bloqueadas em masmorras, na água e em combate
+  canMount() {
+    const g = this.game;
+    if (MOUNT_BLOCKED_REGIONS.includes(g.world?.id) || g.world?.isDungeon) return 'Montarias não podem entrar em masmorras.';
+    if (this.swimming) return 'Não é possível montar na água.';
+    if (this.dead || this.action) return 'Agora não.';
+    if (g.time - this.lastHitTime < 4 || g.time - (g.combat.lastAttackTime || -99) < 3) return 'Não é possível montar em combate.';
+    return null;
+  }
+  setMount(id) {
+    if (this.mountId === id) return;
+    if (this.mountMesh) { this.root.remove(this.mountMesh); this.mountMesh = null; }
+    this.mountId = id && MOUNTS[id] ? id : null;
+    if (this.mountId) { this.mountMesh = buildMount(this.mountId); this.root.add(this.mountMesh); this.game.effects?.burst?.(this.pos.clone().setY(this.pos.y + 1), MOUNTS[this.mountId].glow || 0xffffff, 16, 3); }
+    if (this.model) this.model.position.y = this.mountMesh ? this.mountMesh.userData.seat - 0.6 : 0;
+  }
+  toggleMount() {
+    const g = this.game, x = g.x3;
+    if (this.mountId) { this.setMount(null); g.audio.play('click'); return; }
+    if (!x?.mount || !x.mounts?.includes(x.mount)) { g.ui.toast(x?.mounts?.length ? 'Escolha uma montaria em Coleção → Montarias.' : 'Você ainda não tem montarias.', 'red'); return; }
+    const why = this.canMount(); if (why) { g.ui.toast(why, 'red'); return; }
+    this.setMount(x.mount); g.audio.play('jump');
+  }
+  get stats() { return this.game.progression.stats; }
+  // Buff temporário com efeitos (comida, elixir, bênção). Mesmo id substitui o anterior.
+  addBuff(id, dur, info) {
+    this.buffs[id] = dur; this.buffInfo[id] = { name: info.name || id, dmg: info.dmg, hpRegen: info.hpRegen, energyRegen: info.energyRegen, maxHp: info.maxHp, speed: info.speed, atkSpeed: info.atkSpeed, dr: info.dr };
+    this.game.progression.recompute();
+  }
+  playGather() { this.gatherT = 0.7; }
+
+  respawn(x, z) {
+    this.dead = false; this.action = null; this.dodge = null;
+    this.hp = this.stats.maxHp; this.energy = this.stats.maxEnergy;
+    this.pos.set(x, this.game.world.groundHeight(x, z) + 0.1, z); this.vel.set(0, 0, 0);
+    this.pose = {};
+  }
+
+  update(dt, input, cam) {
+    const world = this.game.world, st = this.stats;
+    const now = this.game.time;
+    // Regeneração
+    if (!this.dead) {
+      const regen = st.energyRegen * (this.blocking ? 0.3 : 1) * (this.dodge ? 0 : 1);
+      this.energy = Math.min(st.maxEnergy, this.energy + regen * dt);
+      const outCombat = now - this.lastHitTime > 6 && now - (this.game.combat.lastAttackTime || -99) > 6;
+      this.hp = Math.min(st.maxHp, this.hp + st.hpRegen * (outCombat ? 4 : 1) * dt);
+    }
+    this.iframe = Math.max(0, this.iframe - dt);
+    this.hurtT = Math.max(0, this.hurtT - dt);
+    for (const k of Object.keys(this.buffs)) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) { delete this.buffs[k]; if (this.buffInfo[k]) { delete this.buffInfo[k]; this.game.progression.recompute(); } if (k === 'escudo') this.shield = 0; } }
+
+    // Direção desejada relativa à câmera
+    const f = cam.forward();
+    let mx = f.x * input.move.y + -f.z * input.move.x;
+    let mz = f.z * input.move.y + f.x * input.move.x;
+    const mag = Math.min(1, Math.hypot(mx, mz));
+    const nl = Math.hypot(mx, mz) || 1; mx /= nl; mz /= nl;
+
+    this.blocking = !this.dead && input.held.block && !this.dodge && !this.swimming && !this.action && this.gatherT <= 0;
+    if (this.blocking && !this.wasBlocking) this.blockStart = now;
+    this.wasBlocking = this.blocking;
+
+    // Esquiva
+    if (!this.dead && input.consume('dodge') && !this.dodge && !this.swimming && this.gatherT <= 0) {
+      const cost = st.dodgeCost;
+      if (this.energy >= cost) {
+        this.energy -= cost;
+        const dir = mag > 0.1 ? [mx, mz] : [Math.sin(this.facing), Math.cos(this.facing)];
+        this.facing = Math.atan2(dir[0], dir[1]);
+        this.dodge = { t: 0, dur: 0.5, dx: dir[0], dz: dir[1] };
+        this.iframe = 0.38;
+        this.action = null; this.game.combat.cancelCharge();
+        this.game.audio.play('dodge');
+      } else this.game.ui.notEnough('energia');
+    }
+
+    let targetSpeed = 0;
+    if (this.mountId && !this.remote) {
+      if (this.swimming || this.action || this.dodge || this.blocking || this.dead || now - this.lastHitTime < 0.2 || this.game.world?.isDungeon) this.setMount(null);
+    }
+    if (!this.remote && input.consume('mount')) this.toggleMount();
+    const mountMul = this.mountId ? MOUNTS[this.mountId].speed : 1;
+    let speed = st.moveSpeed * mountMul * (input.run ? 1.65 : 1) * (this.buffs.furia ? 1.15 : 1) * (this.slowT > 0 ? 0.6 : 1);
+    this.slowT = Math.max(0, (this.slowT || 0) - dt);
+    if (this.blocking) speed = 2.0;
+    if (this.swimming) speed = st.moveSpeed * 0.75;
+    // Ataques básicos (combo e pesado) deixam andar ao mesmo tempo, mais devagar.
+    const moveAtk = this.action && (this.action.kind === 'combo' || this.action.kind === 'heavy');
+    if (moveAtk) speed *= 0.62;
+    let lockMove = this.dead || this.gatherT > 0 || (this.action && this.action.lock !== false && !moveAtk);
+    // Trava de câmera: o personagem encara o alvo (ou a mira) e anda de lado.
+    const faceTo = this.remote ? null : this.game.camlock?.desiredFacing();
+    let desiredX = 0, desiredZ = 0;
+    if (this.dodge) {
+      const d = this.dodge; d.t += dt;
+      const k = 1 - d.t / d.dur;
+      const sp = 13 * Math.max(0.25, k);
+      desiredX = d.dx * sp; desiredZ = d.dz * sp;
+      if (d.t >= d.dur) this.dodge = null;
+      this.vel.x = desiredX; this.vel.z = desiredZ;
+    } else if (!lockMove && mag > 0.05) {
+      targetSpeed = speed * Math.min(1, mag * 1.25);
+      desiredX = mx * targetSpeed; desiredZ = mz * targetSpeed;
+      if (faceTo == null && !moveAtk) this.facing = dampAngle(this.facing, Math.atan2(mx, mz), 14, dt);
+    }
+    if (faceTo != null && !this.dodge && !this.dead && !this.swimming) this.facing = dampAngle(this.facing, faceTo, 16, dt);
+    if (this.action && this.action.lunge && !this.dodge && !(moveAtk && mag > 0.05)) {
+      const a = this.action, p = a.t / a.dur;
+      if (p > (a.lungeFrom ?? 0.15) && p < (a.lungeTo ?? 0.5)) { desiredX = Math.sin(this.facing) * a.lunge; desiredZ = Math.cos(this.facing) * a.lunge; }
+    }
+    if (!this.dodge) {
+      const accel = this.onGround || this.swimming ? 14 : 4;
+      this.vel.x = damp(this.vel.x, desiredX, accel, dt);
+      this.vel.z = damp(this.vel.z, desiredZ, accel, dt);
+    }
+    this.gatherT = Math.max(0, this.gatherT - dt);
+
+    // Pulo e gravidade
+    if (!this.dead && input.consume('jump') && (this.onGround || this.swimming) && !this.action && !this.dodge && !this.blocking) {
+      this.vel.y = this.swimming ? 6 : 8.8; this.onGround = false; this.swimming = false;
+      this.game.audio.play('jump');
+    }
+    this.vel.y -= 24 * dt;
+    if (this.vel.y < -40) this.vel.y = -40;
+
+    // Integração + colisões
+    const prevX = this.pos.x, prevZ = this.pos.z;
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.pos.y += this.vel.y * dt;
+    world.col.resolve(this.pos, this.radius, this.pos.y);
+    const bd = world.bounds || { cx: 0, cz: 10, r: 228 };
+    const R = Math.hypot(this.pos.x - bd.cx, this.pos.z - bd.cz);
+    if (R > bd.r) { const k = bd.r / R; this.pos.x = bd.cx + (this.pos.x - bd.cx) * k; this.pos.z = bd.cz + (this.pos.z - bd.cz) * k; if (now - (this._edgeMsg || 0) > 4) { this._edgeMsg = now; this.game.ui.toast('As correntes marítimas são fortes demais além daqui.'); } }
+    // Encostas muito íngremes não podem ser escaladas
+    const gNew = world.groundHeight(this.pos.x, this.pos.z, this.pos.y);
+    const gOld = world.groundHeight(prevX, prevZ, this.pos.y);
+    const run = Math.hypot(this.pos.x - prevX, this.pos.z - prevZ);
+    if (this.onGround && run > 0.001 && (gNew - gOld) / run > 1.9 && gNew > this.pos.y + 0.3) { this.pos.x = prevX; this.pos.z = prevZ; }
+    const ground = world.groundHeight(this.pos.x, this.pos.z, this.pos.y);
+    this.swimming = false;
+    if (ground < SEA - 1.15 && this.pos.y <= SEA - 0.95) {
+      this.swimming = true; this.pos.y = damp(this.pos.y, SEA - 1.0, 8, dt); this.vel.y = Math.max(this.vel.y, 0); this.onGround = false;
+      if (this.action) this.action = null;
+    } else if (this.pos.y <= ground) {
+      if (!this.onGround && this.vel.y < -14) this.game.camera.shake(0.12);
+      this.pos.y = ground; this.vel.y = 0; this.onGround = true;
+    } else if (this.onGround && this.pos.y - ground < 0.45 && this.vel.y <= 0) {
+      this.pos.y = ground; this.vel.y = 0; // descer degraus/encostas sem "voar"
+    } else this.onGround = false;
+
+    this.speed2d = Math.hypot(this.vel.x, this.vel.z);
+    if (this.swimming && Math.random() < dt * 4 && this.speed2d > 1) this.game.effects.splash(this.pos);
+    this.root.rotation.y = this.facing;
+    this.animate(dt);
+  }
+
+  // ---------------- ANIMAÇÃO PROCEDURAL ----------------
+  animate(dt) {
+    const P = this.P; if (!P) return;
+    const t = {
+      hipsY: 0.92, hipsRX: 0, torsoX: 0.03, torsoY: 0, torsoZ: 0, headX: 0,
+      armRX: 0.05, armRY: 0, armRZ: -0.12, foreRX: -0.2, armLX: 0.05, armLY: 0, armLZ: 0.12, foreLX: -0.2,
+      legRX: 0, shinRX: 0, legLX: 0, shinLX: 0, sockX: this.wtype === 'staff' ? 0.1 : this.wtype === 'axe' ? 1.1 : 1.25, capeX: 0.12,
+    };
+    let lambda = 14;
+    const sp = this.speed2d;
+    const time = this.game.time;
+    t.torsoX += Math.sin(time * 2) * 0.015;
+    if (this.dead) {
+      t.hipsRX = -1.45; t.hipsY = 0.3; t.armRZ = -0.9; t.armLZ = 0.9; lambda = 6;
+    } else if (this.dodge) {
+      const p = this.dodge.t / this.dodge.dur;
+      t.hipsRX = p * PI * 2; t.hipsY = 0.92 - Math.sin(p * PI) * 0.5;
+      t.legRX = t.legLX = -1.5; t.shinRX = t.shinLX = 2.1; t.armRX = t.armLX = -1.2; t.foreRX = t.foreLX = -1.4;
+      lambda = 60;
+    } else if (this.mountId) {
+      t.hipsY = 0.62; t.legRX = -1.2; t.legLX = -1.2; t.shinRX = 1.1; t.shinLX = 1.1; t.legRZ = 0; t.armRX = -0.5; t.armLX = -0.5; t.foreRX = -0.8; t.foreLX = -0.8; t.capeX = 0.3 + Math.min(1, sp * 0.08);
+      animateMount(this.mountMesh, sp, time, dt);
+    } else if (this.swimming) {
+      this.phase += dt * (2 + sp * 0.8);
+      t.hipsRX = 1.25; t.hipsY = 0.75; t.headX = -1.0;
+      t.armRX = -PI + Math.sin(this.phase) * 1.2; t.armLX = -PI - Math.sin(this.phase) * 1.2; t.armRZ = -0.4; t.armLZ = 0.4;
+      t.legRX = Math.sin(this.phase * 2) * 0.35; t.legLX = -Math.sin(this.phase * 2) * 0.35;
+      t.capeX = 1.3;
+    } else if (this.gatherT > 0) {
+      t.hipsY = 0.62; t.legRX = -1.0; t.shinRX = 1.7; t.legLX = -0.2; t.shinLX = 1.0; t.torsoX = 0.5;
+      t.armRX = -1.0 + Math.sin(time * 14) * 0.35; t.armLX = -0.9; t.capeX = 0.4;
+    } else {
+      if (!this.onGround) {
+        t.legRX = -0.6; t.shinRX = 1.0; t.legLX = 0.25; t.shinLX = 0.35; t.armRZ = -0.6; t.armLZ = 0.6; t.armRX = -0.4; t.armLX = -0.4;
+        t.capeX = this.vel.y > 0 ? 0.2 : 0.9;
+      } else if (sp > 0.4) {
+        const running = sp > this.stats.moveSpeed * 1.2;
+        this.phase += dt * sp * (running ? 1.25 : 1.75);
+        const a = running ? 0.95 : 0.55, s = Math.sin(this.phase);
+        t.legRX = s * a; t.legLX = -s * a;
+        t.shinRX = Math.max(0, -Math.sin(this.phase - 0.9)) * a * 1.5; t.shinLX = Math.max(0, Math.sin(this.phase - 0.9)) * a * 1.5;
+        t.armRX = -s * a * 0.8; t.armLX = s * a * 0.8;
+        t.foreRX = t.foreLX = running ? -1.1 : -0.35;
+        t.hipsY = 0.92 + Math.abs(Math.cos(this.phase)) * (running ? 0.08 : 0.04) - (running ? 0.05 : 0);
+        t.torsoX = running ? 0.22 : 0.06; t.torsoY = s * 0.12;
+        t.capeX = 0.15 + sp * 0.09 + Math.sin(this.phase * 2) * 0.08;
+        if (running && this.wtype === 'staff') t.sockX = 0.6;
+        lambda = 18;
+        if (Math.floor(this.phase / PI) !== this._step) { this._step = Math.floor(this.phase / PI); if (running && Math.random() < 0.5) this.game.effects.dust(this.pos); }
+      }
+      if (this.blocking) {
+        t.armLX = -1.2; t.armLZ = 0.5; t.foreLX = -1.3; t.armRX = -1.0; t.armRZ = -0.35; t.foreRX = -0.7; t.sockX = 2.4;
+        t.hipsY = Math.min(t.hipsY, 0.84); t.legRX = 0.25; t.legLX = -0.35; t.shinRX = 0.3; t.shinLX = 0.4; t.torsoX = 0.15;
+        if (this.wtype === 'staff') t.sockX = 1.6;
+        lambda = 22;
+      }
+      if (this.hurtT > 0) { t.torsoX -= this.hurtT * 1.4; t.headX -= this.hurtT * 1.2; }
+      if (this.action) {
+        const legs = sp > 0.4 && this.onGround ? [t.legRX, t.shinRX, t.legLX, t.shinLX, t.hipsY] : null;
+        this.attackPose(t, this.action); lambda = 32;
+        if (legs) [t.legRX, t.shinRX, t.legLX, t.shinLX, t.hipsY] = legs; // atacando enquanto anda: pernas continuam o passo
+      }
+    }
+    // Aplicação suave
+    const k = 1 - Math.exp(-lambda * dt), p = this.pose;
+    for (const key in t) p[key] = p[key] === undefined ? t[key] : p[key] + (t[key] - p[key]) * k;
+    if (this.dodge) p.hipsRX = t.hipsRX;
+    P.hips.position.y = p.hipsY; P.hips.rotation.x = p.hipsRX;
+    P.torso.rotation.set(p.torsoX, p.torsoY, p.torsoZ);
+    P.head.rotation.x = p.headX;
+    P.armR.rotation.set(p.armRX, p.armRY, p.armRZ); P.foreR.rotation.x = p.foreRX;
+    P.armL.rotation.set(p.armLX, p.armLY, p.armLZ); P.foreL.rotation.x = p.foreLX;
+    P.legR.rotation.x = p.legRX; P.shinR.rotation.x = p.shinRX; P.legL.rotation.x = p.legLX; P.shinL.rotation.x = p.shinLX;
+    P.weaponSocket.rotation.x = p.sockX;
+    if (P.cape) P.cape.rotation.x = p.capeX;
+    this.model.rotation.y = this.action && this.action.anim === 'spin' ? this.spin : 0;
+    if (this.weaponMesh && this.weaponMesh.userData.orb) this.weaponMesh.userData.orb.rotation.y += dt * 3;
+    if (this.cosFx && !this.game.settings.reducedFx && this.root.visible && Math.random() < dt * 3) this.game.effects.burst(this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6 + Math.random(), (Math.random() - 0.5) * 0.8)), this.cosFx, 2, 0.6, 0.6, -0.6);
+    if (P.aura3) P.aura3.material.opacity = 0.3 + Math.sin(time * 2) * 0.12;
+    if (P.relic && P.relic.userData.orb && P.relic.children.length) { P.relic.position.y = 0.85 + Math.sin(time * 2.2) * 0.06; P.relic.rotation.y += dt * 1.5; }
+  }
+
+  attackPose(t, a) {
+    const p = clamp(a.t / a.dur, 0, 1);
+    const w = a.windup ?? 0.3, s = a.strike ?? 0.55;
+    const ph = p < w ? 0 : p < s ? 1 : 2;
+    const u = ph === 0 ? easeIn(p / w) : ph === 1 ? easeOut((p - w) / (s - w)) : (p - s) / (1 - s);
+    const L = (a0, a1, a2, a3) => ph === 0 ? lerp(a0, a1, u) : ph === 1 ? lerp(a1, a2, u) : lerp(a2, a3, u);
+    t.legRX = 0.35; t.legLX = -0.4; t.shinRX = 0.3; t.shinLX = 0.2; t.hipsY = 0.86;
+    switch (a.anim) {
+      case 'slashR':
+        t.armRX = 0; t.armRY = L(0.3, -0.5, 2.5, 1.6); t.armRZ = -1.45; t.foreRX = -0.15; t.sockX = 2.7;
+        t.torsoY = L(0, -0.55, 0.55, 0.2); t.armLX = -0.5; t.armLZ = 0.5; break;
+      case 'slashL':
+        t.armRX = 0; t.armRY = L(1.8, 2.7, -0.3, 0.5); t.armRZ = -1.45; t.foreRX = -0.15; t.sockX = 2.7;
+        t.torsoY = L(0.2, 0.6, -0.55, -0.2); t.armLX = -0.5; t.armLZ = 0.5; break;
+      case 'thrust':
+        t.armRX = L(-0.4, -0.2, -1.6, -1.2); t.armRZ = -0.1; t.foreRX = L(-0.6, -1.4, 0, -0.3); t.sockX = 3.0;
+        t.torsoY = L(0, -0.45, 0.25, 0); t.torsoX = L(0, -0.05, 0.25, 0.1); t.armLX = 0.3; break;
+      case 'overhead':
+        t.armRX = L(-1, -2.9, -0.5, -0.7); t.armRZ = -0.15; t.foreRX = -0.3; t.sockX = 2.9;
+        t.armLX = L(-1, -2.8, -0.6, -0.7); t.armLZ = 0.35; t.foreLX = -0.4;
+        t.torsoX = L(0, -0.3, 0.4, 0.2); t.hipsY = L(0.9, 0.95, 0.78, 0.84); break;
+      case 'axeR':
+        t.armRX = -0.2; t.armRY = L(0.3, -0.8, 2.2, 1.7); t.armRZ = L(-1.2, -1.9, -1.2, -1.2); t.sockX = 2.6; t.foreRX = -0.2;
+        t.armLX = -0.9; t.armLZ = 0.4; t.torsoY = L(0, -0.75, 0.7, 0.3); break;
+      case 'spin':
+        t.armRX = 0; t.armRY = 1.2; t.armRZ = -1.5; t.sockX = 2.8; t.armLZ = 1.2;
+        this.spin = p < w ? 0 : -Math.min(1, (p - w) / (1 - w) * 1.3) * PI * 2; break;
+      case 'slam':
+        t.armRX = L(-1, -3.0, -0.3, -0.5); t.armLX = L(-1, -3.0, -0.3, -0.5); t.armRZ = -0.1; t.armLZ = 0.3; t.sockX = 2.9;
+        t.torsoX = L(0, -0.35, 0.6, 0.3); t.hipsY = L(0.95, 1.0, 0.6, 0.7); t.legRX = -0.7; t.shinRX = 1.1; t.legLX = 0.3; break;
+      case 'cast':
+        t.armRX = L(-0.6, -0.9, -1.6, -1.2); t.armRZ = -0.2; t.sockX = L(0.3, 0.2, 1.1, 0.8); t.foreRX = -0.1;
+        t.armLX = L(-0.4, -1.2, -1.4, -0.6); t.armLZ = 0.5; t.torsoY = L(0, -0.3, 0.2, 0); break;
+      case 'bigcast':
+        t.armRX = L(-1, -2.7, -1.6, -1.2); t.armLX = L(-1, -2.7, -1.6, -1); t.armRZ = -0.3; t.armLZ = 0.3; t.sockX = L(0.2, 0.1, 1.2, 0.8);
+        t.headX = L(0, -0.4, 0.1, 0); t.torsoX = L(0, -0.2, 0.2, 0); break;
+      case 'throw':
+        t.armRX = -0.3; t.armRY = L(0, -0.8, 1.9, 1.3); t.armRZ = -1.3; t.sockX = 1.5; t.torsoY = L(0, -0.6, 0.6, 0.2); break;
+      case 'shout':
+        t.armRZ = -1.4; t.armLZ = 1.4; t.armRX = -0.4; t.armLX = -0.4; t.headX = -0.45; t.torsoX = -0.25; t.hipsY = 0.8; break;
+      case 'heal':
+        t.armRX = -2.7; t.armLX = -2.7; t.armRZ = -0.35; t.armLZ = 0.35; t.headX = -0.35; t.sockX = 0.1; break;
+      case 'dash':
+        t.armRX = -1.5; t.armRZ = -0.3; t.sockX = 3.0; t.torsoX = 0.45; t.legRX = -0.9; t.legLX = 0.8; t.shinLX = 0.6; break;
+    }
+  }
+}

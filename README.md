@@ -1,0 +1,215 @@
+# Aethra — Crônicas do Arquipélago (versão 3.0 — O Despertar do Mundo)
+
+MMORPG de fantasia low poly em 3D para navegador (Three.js r160, HTML5, CSS3, JavaScript em módulos ES).
+Roda em PC (teclado/mouse) e iPhone/celular (toque, paisagem recomendada). Joga-se **offline** (save no navegador)
+ou **online** em um servidor real (pasta `server/`). Nenhum jogador é simulado.
+
+## Como rodar localmente
+Módulos ES não funcionam abrindo o arquivo direto (`file://`). Use um servidor estático na pasta:
+```
+python3 -m http.server 8000        # ou: npx serve .
+```
+Abra http://localhost:8000
+
+## Servidor online (multiplayer real)
+```
+cd server
+npm install
+npm start                    # ws://localhost:8080   (PORT=xxxx para mudar, DATA_DIR=... para a pasta de dados)
+```
+No jogo: título → **Jogar online** → endereço `ws://IP-do-PC:8080` → criar conta → criar personagem (até 3 por conta).
+- Na mesma rede Wi-Fi: use o IP do computador que roda o servidor (ex.: `ws://192.168.0.10:8080`) e abra o jogo
+  por `http://` (página https não pode abrir `ws://`).
+- Pela internet: o servidor precisa de **wss://** (ex.: Render — veja abaixo). O link do artefato no Claude **não**
+  consegue conectar a servidores externos (bloqueio do próprio Claude); abra o jogo pelo endereço do servidor.
+- Os dados ficam em `server/data/db.json` (gravação atômica: arquivo temporário + renomear). Guildas, contas,
+  personagens e mercado sobrevivem a reinícios do servidor.
+
+## Servidor oficial grátis (Render + Neon) — ninguém precisa abrir arquivo
+O servidor também entrega o jogo: quem abre o endereço dele (ex.: `https://aethra-xyz.onrender.com`) toca em
+**Jogar online** e já entra conectado. Dentro do Claude (link do artefato) o navegador bloqueia conexões externas,
+então lá o jogo funciona só offline e o botão leva ao endereço do servidor (configurado em `js/config.js`).
+
+Configuração (uma vez, pelo dono):
+1. **Neon** (neon.tech): crie um projeto → copie a *connection string* (`postgresql://…?sslmode=require`).
+   É um segredo: cole apenas no Render, nunca em chats ou no repositório.
+2. **GitHub**: crie um repositório e envie esta pasta (o `.gitignore` já exclui `node_modules` e dados).
+3. **Render** (render.com): **New + → Blueprint** → escolha o repositório → o `render.yaml` cria o serviço grátis →
+   cole a connection string do Neon em `DATABASE_URL` → **Apply**. Ao terminar, o Render mostra o endereço.
+4. Coloque o endereço em `OFFICIAL_SITE` (`js/config.js`) para o artefato mostrar o botão "Abrir o Aethra online".
+
+Como funciona por dentro:
+- `DATABASE_URL` presente → o banco inteiro fica na tabela `aethra_store` (cada gravação é um UPSERT atômico; 6 cópias
+  horárias). Sem ela → `server/data/db.json` como antes. Se o banco não responder ao ligar, o servidor **não sobe**
+  (nunca começa vazio por cima dos dados).
+- `TRUST_PROXY=1` (já no `render.yaml`) usa o IP do jogador informado pelo proxy do Render nos limites por IP.
+- O servidor só entrega `index.html`, `style.css`, `js/` e `assets/` (nunca `server/`, arquivos ocultos ou `..`).
+- **Salas com código**: Social → Grupo → **Criar sala** gera um código (ex.: `LOBO-4821`); o amigo usa **Entrar com
+  código**. Máx. 5 por sala; o código some quando o grupo acaba; tentativas em massa são limitadas.
+- Plano grátis: o servidor dorme após ~15 min sem acesso (o primeiro acesso espera cerca de 1 minuto); enquanto alguém
+  joga, o jogo envia um sinal leve a cada 4 min. Limites e regras dos planos grátis podem mudar.
+
+## Hospedagem gratuita do cliente
+Qualquer host estático (sem build): GitHub Pages, Netlify, Cloudflare Pages, itch.io (zip com index.html na raiz).
+
+## Controles
+PC: WASD mover · Shift correr · Espaço pular · Q/Ctrl esquivar · clique/J atacar (segure = carregado) · botão direito/F
+defender · 1–4 habilidades · R/T poções · E interagir/puxar a linha na pesca · I inventário · C personagem ·
+K habilidades · U especializações · P profissões · L missões · J diário · Y coleção · V montar · M mapa · G social · O online/chat · Esc menu · H ocultar interface · Enter chat.
+Toque: joystick à esquerda (pode ser travado em Configurações → Controles → "Travar joystick"), arraste à direita para a câmera, pinça para zoom.
+
+**Menu**: todos os menus ficam no botão ☰ (três traços) no canto superior direito; o ponto vermelho nele avisa pontos para
+distribuir ou correspondência nova.
+
+**Trava de câmera** (Tab no PC; botão de alvo acima do “Pulo” no toque): cada toque avança um modo.
+1. **Alvo**: trava no inimigo mais próximo (até ~26 m), com uma seta vermelha sobre ele. A câmera o acompanha e o
+   personagem o encara, andando de lado. Ao eliminá-lo (ou se ele se afastar demais), trava sozinha no próximo mais próximo.
+2. **Mira**: câmera sobre o ombro com retícula no centro (fica vermelha sobre um inimigo); o personagem olha para onde a
+   câmera aponta e golpes e projéteis vão para a mira. No PC, o cursor é capturado (Esc libera).
+3. **Normal**: volta à câmera livre.
+
+**Atacar andando**: golpes básicos e pesados não prendem mais o personagem; dá para se mover durante o ataque, a 62% da
+velocidade. Habilidades continuam com a animação própria.
+
+## Novidades da 3.0 — O Despertar do Mundo
+- **Ilha das Almas Perdidas (níveis 30–40)**: 14 locais. Vila de Lúmen, Ruínas de Eryndor, Coração da Ilha, Floresta dos
+  Antigos, Cemitério dos Reis, Lago das Almas (lagos luminosos), Biblioteca, Torre, Santuário de Aurelion, Jardim,
+  Mirante, Abismo, gruta secreta e pedras flutuantes. A névoa sobe à noite.
+  - Criaturas: Besta da Floresta, Espírito Errante, Guardião Rúnico, Arqueiro Esquecido, Criatura Cristalina e
+    Sentinela Antiga; **Aurelion** (chefe da ilha) e **Seraphel** (chefe mundial).
+  - NPCs: Lyra, Eron, Thoren (forja), Maelis (loja), Nym (especializações e altar), Barqueira Sael (viagem) e moradores
+    com rotina de dia/noite. Viagem: nível 28+, depois de visitar o Vulcão.
+  - 14 missões novas na ilha e 9 nas ilhas antigas (46 no total), divididas em categorias: principais, secundárias,
+    exploração, profissões e especiais.
+- **Masmorras 3.0**: Biblioteca Esquecida (30+) e Abismo Cristalino (35+), cada uma com tema próprio.
+  - Biblioteca: quebra-cabeça de três runas com inscrição-dica e baú secreto revelado pelo quebra-cabeça.
+  - Abismo: plataformas fixas e móveis sobre o vazio (cair devolve com dano) e pilares de cristal que selam a porta do chefe.
+  - O progresso da instância é compartilhado pelo grupo e guardado pelo servidor; quem reconecta reencontra o estado.
+  - Tela de conclusão ao derrotar o chefe.
+- **Combate 3.0**: o navegador envia o golpe (sequência do combo, golpe carregado, habilidade); **o servidor calcula o
+  dano**, incluindo críticos, elementos, resistências e estados (queimadura, congelamento, lentidão, sangramento…).
+  Também há combos perfeitos, interrupção, esquiva e bloqueio perfeitos, recarga e custo validados.
+- **Especializações** Combatente / Arcanista / Guardião: 18 talentos, 3 habilidades exclusivas e uma aura visível aos
+  outros jogadores. Redefinição com Nym (ouro) ou com o Tomo do Recomeço.
+- **8 montarias**: velocidade fora de combate, tecla V ou botão “Montar”, visíveis online.
+  Bloqueadas em masmorras; você desmonta ao lutar, nadar ou receber dano.
+- **Personalização**: penteados, cores, rostos, chapéus, capas, máscaras, acessórios e efeitos, liberados por conquistas,
+  relíquias e eventos. **Transmutação Visual** (guarda-roupa) e **títulos**, vistos pelos outros jogadores.
+  Tudo é só visual: nada dá vantagem.
+- **71 conquistas** em 10 categorias, **Bestiário** por ilha com recompensa de página completa, coleção de equipamentos,
+  **26 descobertas** (diários, inscrições, mapas, estátuas) e **relíquias** com recompensas.
+- **Diárias e semanais** renovadas pela meia-noite UTC (relógio do servidor online).
+- **Calendário** com Festival das Lanternas (NPC Aya, também offline), Caçada das Criaturas Raras e Invasão do Arquipélago.
+- **Chefes mundiais** Ignarok, **Nyxara** e **Seraphel**: horários fixos, vida compartilhada, fases, recompensa por
+  participação (≥1% do dano ou 8 acertos confirmados) e registro das derrotas.
+- **Correio**: ouro e até 3 itens; funciona com o destinatário offline. Os anexos ficam em custódia no servidor e são
+  recebidos uma única vez; anexos vencidos voltam ao remetente.
+- **Guildas 3.0**: nível e XP, cofre de ouro e itens com registro, emblema, descrição, mural, histórico, 4 cargos com
+  permissões configuráveis pelo líder, transferência de liderança, missões semanais e conquistas de guilda.
+- **Mercado 3.0**: busca, filtros por categoria, ordenação, favoritos, histórico pessoal, gráfico de preços por item,
+  aviso de venda e expiração (o item volta pelo correio). Não há compra com dinheiro real.
+- **Encantamento** (Altar de Encantamento em Lúmen): 11 encantos em 3 níveis, limitados pelo nível da profissão.
+  **Qualidade** de itens produzidos, de Comum a Obra-prima. **5 conjuntos** com bônus de 2, 4 e 5 peças.
+  Armas **lendárias** com traços.
+- **Rankings** de nível, conquistas, profissões, chefes, exploração, masmorras e guildas. Mostram só nome do personagem e
+  pontuação.
+- **Interface**: notificações discretas, indicador de latência, aviso “Aguardando o servidor…”, painéis Diário, Coleção,
+  Especializações e Visual, e Social com abas.
+- **Reconexão automática**: até 8 tentativas com espera crescente. A sessão é retomada, a região reentrada e as operações
+  pendentes reenviadas com o mesmo identificador; o servidor nunca aplica a mesma operação duas vezes. Pacotes atrasados
+  (revisão antiga) são ignorados. Nada é dado como concluído antes da confirmação do servidor.
+- **Áudio**: ambiente por ilha (vento, mar, fogo, sussurros), trilha com escala própria de cada ilha, novos efeitos e
+  4 volumes separados. O som só começa após o primeiro toque, como exige o iOS.
+- **Configurações e acessibilidade** (salvas): **limite de FPS** (sem limite, 30, 45, 60, 90, 120 ou 144; um limite igual ou maior que o ritmo entregue pelo navegador não descarta quadros; o contador de FPS mostra também quantos Hz o navegador está entregando — no iPhone, o Modo Pouca Energia ou o próprio sistema pode travar em 30), distância de visão, quantidade de efeitos, escala da interface, tamanho do
+  texto, alto contraste, menos tremor, menos efeitos, ocultar minimapa/registro/nomes/números de dano/notificações,
+  tamanho e opacidade dos botões de toque, joystick travado.
+- **Migração**: saves 2.0 são convertidos automaticamente. A cópia original fica em `aethra_save_v1_backup_v2` no
+  navegador e o servidor mantém backups em `server/data/backups/`. Aparências antigas são convertidas para a nova
+  paleta, segredos já usados viram bônus registrados e conquistas já merecidas são concedidas.
+
+## Recursos da 2.0 (mantidos)
+- **Ilha das Brumas (níveis 10–20)**: Posto dos Exploradores, Floresta Ancestral, Pântano Sombrio, Lago Profundo,
+  Ruínas de Aeloria, Caverna dos Ecos, Montanha Nebulosa, Templo Submerso, cachoeira e altar secretos (10 locais).
+  Aranhas, sapos, cavaleiros afogados, espectros (só à noite), Hidra (chefe).
+- **Ilha do Vulcão Rubro (níveis 20–30)**: Vila Cinzaforte, Cratera, Rio de Lava (dano ao pisar), Minas Abandonadas,
+  Ruínas de Pyros, Grande Forja, Cavernas Minerais, Portões do Coração, fontes termais e obelisco secretos (10 locais).
+  Salamandras, diabretes, golens de magma, mineradores corrompidos, Colosso de Obsidiana e **Ignarok** (chefe mundial).
+- **Viagem**: barqueiros Ivo, Maren e Brask; bloqueio por nível (Brumas 9+, Vulcão 18+ e ter visitado as Brumas);
+  tela de transição; a região atual é salva.
+- **Masmorras cooperativas**: Templo Submerso (14+) e Coração do Vulcão (24+): salas com portões, armadilhas,
+  baús, chefes (Oráculo Afogado, Forjador Ancestral). Online, cada grupo recebe sua própria instância.
+- **Profissões (1–30)**: mineração, corte de madeira, ervas, pesca (minijogo de tempo), ferraria, alquimia, carpintaria
+  e culinária, com 30 receitas e estações (bigorna, alambique, bancada, fogueira) nas três ilhas.
+- **Equipamentos**: amuleto e relíquia (novos espaços), raridade **Lendária**, armas leves/pesadas e elementais,
+  armaduras com peso (velocidade/esquiva), comidas e elixires com efeitos temporários. **13 novas habilidades** (25 no total).
+- **Eventos dinâmicos**: invasões, criaturas raras, tesouros, escolta de carroça, floradas e chefes despertos.
+- **Clima e dia/noite** (relógio compartilhado): chuva, tempestade com relâmpagos, neblina, estrelas, criaturas noturnas.
+- **Mapa por ilha** com progresso de descoberta e **recompensa de exploração**; inventário com **filtros e busca**.
+- **Online**: contas, 3 personagens por conta salvos no servidor, avatares completos dos outros jogadores (aparência,
+  equipamento, animações de ataque/esquiva/coleta, projéteis, vida e nome), inimigos compartilhados com vida no
+  servidor e recompensa por participação, grupo (até 5, XP dividida, HUD), guildas persistentes (líder/oficial/membro),
+  chat geral/grupo/guilda/privado, troca com dupla confirmação e mercado com custódia.
+
+## Segurança do servidor
+- Senhas com **scrypt** e sal aleatório (nunca em texto puro). Sessões usam token aleatório de 256 bits, do qual só o hash
+  é guardado. Bloqueio após tentativas erradas.
+- **Economia autoritativa (3.0)**: ouro, XP, itens, profissões, conquistas, coleções, missões concluídas e baús são
+  alterados **apenas pelo servidor** (`js/eco.js`, as mesmas regras usadas offline).
+  - Cada operação tem um id único; repetições são ignoradas.
+  - O servidor confere distância a baús, descobertas, segredos e estações, além de requisitos e custos.
+- **Dano calculado no servidor**; valores de dano enviados pelo navegador são ignorados.
+- Movimento com limite de velocidade e correção de posição.
+- Limites de frequência para chat, golpes, economia, coleta, pesca, mercado, correio e consultas.
+- Troca, mercado, correio e cofre da guilda funcionam em custódia, **tudo ou nada**.
+- Registro de auditoria em `server/data/audit.log`, sem senhas nem tokens.
+
+## Testes realizados (Chromium/Playwright, automatizados)
+- **2 navegadores + servidor real**: jogadores se veem e a aparência é sincronizada.
+  - Dano calculado pelo servidor: um golpe forjado com 999999 causou 10.
+  - Compra repetida 3× com o mesmo id foi cobrada 1×.
+  - Operação inexistente foi ignorada; baú distante foi recusado.
+  - Correio: 3 pedidos de retirada entregaram o anexo 1×; uma carta enviada a destinatário offline foi encontrada ao voltar.
+  - Mercado: duas tentativas de compra cobraram 1×.
+  - Ranking só com nome e pontuação; chat limitado (5 de 30 mensagens).
+  - Queda do servidor com reconexão automática, e a operação feita durante a queda concluída uma única vez.
+  - Auditoria sem senha ou token; senha fora do banco em texto puro.
+- **Ilha das Almas**: carrega em cerca de 5 s com 36 criaturas, 10 NPCs e 8 descobertas; a descoberta é registrada.
+- **Masmorras**: a ordem errada das runas reinicia o quebra-cabeça; a ordem certa abre a porta e revela o baú secreto, que
+  foi aberto. Queda no abismo devolve com dano; os pilares abrem a porta do chefe.
+- **Migração 2.0 → 3.0**: backup criado, ouro, nível e itens preservados, aparência convertida, segredo registrado e
+  configurações mantidas.
+- **Celular**: interface testada em **emulação** de iPhone 13 (paisagem) no Chromium. **Não houve teste em iPhone
+  físico** nem no Safari real.
+
+## Estado das funcionalidades e limitações (honesto)
+- **Parcial**: o movimento dos inimigos e o dano que o jogador recebe ainda são simulados no navegador, com limites no
+  servidor. O progresso de missões de “derrotar/conversar” é acompanhado pelo navegador e validado ao entregar.
+- **Parcial**: a energia das habilidades não é validada pelo servidor (custo e recarga são).
+- **Parcial**: inimigos derrotados durante uma queda de conexão não dão recompensa.
+- **Parcial**: na sala do abismo os inimigos não caem; só o jogador.
+- **Não testado com vários jogadores ao mesmo tempo**: chefes mundiais, missões e cofre de guilda, instâncias de masmorra
+  em grupo.
+- **Trava de câmera**: só ajusta câmera, direção e mira assistida no navegador; o dano continua calculado pelas mesmas
+  regras (no servidor quando online). Jogadores não são alvos da trava (não há PvP).
+- **Não implementado**: shards/várias instâncias do mundo aberto, criptografia própria (use **wss://** via proxy TLS).
+
+## Estrutura
+```
+index.html, style.css
+js/main.js          laço do jogo, regiões, viagem, masmorras
+js/world.js         Ilha do Alvorecer + base comum das regiões
+js/islands.js       Brumas, Vulcão, Ilha das Almas e masmorras (quebra-cabeças, abismo, pilares)
+js/eco.js           regras da economia/progresso (mesmo código no navegador e no servidor)
+js/ecoClient.js     envia operações ao servidor e aplica o resultado confirmado
+js/rules.js         atributos, dano, estados, especializações (compartilhado com o servidor)
+js/ui3.js           painéis e HUD da 3.0
+js/look3.js         cosméticos, auras e montarias
+js/models3.js       modelos das criaturas da 3.0
+js/environment.js   dia/noite e clima
+js/professions.js   profissões, pesca e produção
+js/events.js        eventos dinâmicos
+js/multiplayer.js   cliente de rede, avatares remotos, inimigos compartilhados, social
+js/enemies.js, combat.js, player.js, inventory.js, progression.js, quests.js, npcs.js, interface.js, save.js…
+js/content/         dados da expansão (regiões, inimigos, itens, habilidades, profissões)
+server/server.js    servidor autoritativo (Node + ws)
+```

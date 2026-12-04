@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#17363a">
+<title>Aethra — Crônicas do Arquipélago</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="fx-layer"></div>
+<div id="label-layer"></div>
+<div id="vignette"></div>
+
+<!-- ================= HUD ================= -->
+<div id="hud" class="hidden">
+  <div id="hud-tl">
+    <div id="portrait"><svg viewBox="0 0 64 64"><polygon points="32,4 58,18 58,46 32,60 6,46 6,18" class="hexbg"/><circle cx="32" cy="26" r="11" class="pface"/><path d="M14 54c4-12 32-12 36 0" class="pbody"/></svg><span id="lvl">1</span></div>
+    <div id="bars">
+      <div id="pname">Aventureiro</div>
+      <div class="bar hp"><i></i><b></b><span></span></div>
+      <div class="bar en"><i></i><b></b><span></span></div>
+      <div id="buffs"></div>
+    </div>
+  </div>
+  <div id="tracker"></div>
+  <div id="target" class="hidden"><div class="tname"></div><div class="bar thp"><i></i><span></span></div></div>
+  <div id="bossbar" class="hidden"><div class="tname">Guardião de Pedra</div><div class="bar boss"><i></i></div></div>
+  <div id="hud-tr">
+    <div id="minimap-wrap"><canvas id="minimap" width="150" height="150"></canvas><div id="compass">N</div></div>
+    <button id="btn-menu" title="Menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><i class="dot" id="dot-menu"></i></button>
+    <div id="menu-btns" class="hidden">
+      <button class="mbtn" data-menu="inventory" title="Inventário (I)"><svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8zm3 0V6a3 3 0 0 1 6 0v2"/></svg><span class="ml">Inventário</span><em>I</em></button>
+      <button class="mbtn" data-menu="character" title="Personagem e atributos (C)"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c1-6 15-6 16 0"/></svg><span class="ml">Personagem</span><em>C</em><i class="dot" id="dot-attr"></i></button>
+      <button class="mbtn" data-menu="skills" title="Habilidades (K)"><svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg><span class="ml">Habilidades</span><em>K</em><i class="dot" id="dot-skill"></i></button>
+      <button class="mbtn" data-menu="quests" title="Missões (L)"><svg viewBox="0 0 24 24"><path d="M6 3h10l3 3v15H6z"/><path d="M9 9h7M9 13h7M9 17h4"/></svg><span class="ml">Missões</span><em>L</em></button>
+      <button class="mbtn" data-menu="journal" title="Diário: diárias, descobertas e calendário (J)"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg><span class="ml">Diário</span></button>
+      <button class="mbtn" data-menu="collection" title="Coleção: conquistas, bestiário, montarias (Y)"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8 14l-2 7 6-3 6 3-2-7"/></svg><span class="ml">Coleção</span></button>
+      <button class="mbtn" data-menu="social" title="Social: grupo, guilda, mercado, correio, rankings (G)"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 14c3 0 6 1.5 6 5"/></svg><span class="ml">Social</span></button>
+      <button class="mbtn" data-menu="profs" title="Profissões (P)"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6z"/><path d="M11 7L3 15l3 3 8-8"/></svg><span class="ml">Profissões</span><em>P</em></button>
+      <button class="mbtn" data-menu="map" title="Mapa (M)"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span class="ml">Mapa</span><em>M</em></button>
+      <button class="mbtn" data-menu="online" title="Online e chat (O)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="ml">Online e chat</span><em>O</em><i class="dot net" id="dot-net"></i></button>
+      <button class="mbtn" data-menu="settings" title="Configurações (Esc)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg><span class="ml">Configurações</span><em>Esc</em></button>
+      <button class="mbtn" id="btn-hide" title="Ocultar interface (H)"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="ml">Ocultar interface</span><em>H</em></button>
+    </div>
+  </div>
+  <div id="log"></div>
+  <div id="prompt" class="hidden"><kbd>E</kbd><span></span></div>
+  <div id="skillbar">
+    <button class="slot skill" data-action="skill0" data-i="0"><span class="ic"></span><i class="cd"></i><em>1</em></button>
+    <button class="slot skill" data-action="skill1" data-i="1"><span class="ic"></span><i class="cd"></i><em>2</em></button>
+    <button class="slot skill" data-action="skill2" data-i="2"><span class="ic"></span><i class="cd"></i><em>3</em></button>
+    <button class="slot skill" data-action="skill3" data-i="3"><span class="ic"></span><i class="cd"></i><em>4</em></button>
+    <button class="slot potion" data-action="potion" id="pot-hp"><span class="ic"></span><b></b><em>R</em></button>
+    <button class="slot potion" data-action="potion2" id="pot-en"><span class="ic"></span><b></b><em>T</em></button>
+  </div>
+  <div id="touch">
+    <button class="tbtn big" data-action="attack" id="t-attack"><svg viewBox="0 0 24 24"><path d="M14 3l7 0 0 7-9 9-3-3-2 2-2-2 2-2-3-3z"/></svg></button>
+    <button class="tbtn" data-action="dodge" id="t-dodge"><span>Esquiva</span></button>
+    <button class="tbtn" data-action="jump" id="t-jump"><span>Pulo</span></button>
+    <button class="tbtn" data-action="block" id="t-block"><span>Defesa</span></button>
+    <button class="tbtn" data-action="interact" id="t-interact"><span>Usar</span></button>
+    <button class="tbtn small hidden" data-action="mount" id="t-mount"><span>Montar</span></button>
+    <button class="tbtn small" data-action="camlock" id="t-lock" title="Trava de câmera (Tab)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span>Normal</span></button>
+  </div>
+  <div id="joy" class="hidden"><div id="joy-knob"></div></div>
+  <div id="xpbar"><i></i><span></span></div>
+  <div id="fps" class="hidden"></div>
+  <div id="crosshair" class="hidden"><i></i></div>
+  <button id="btn-lock" title="Trava de câmera (Tab): alvo → mira → normal">Câmera: normal <kbd>Tab</kbd></button>
+  <div id="savedot" class="hidden">Salvo</div>
+</div>
+<button id="btn-show" class="hidden" title="Mostrar interface"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+
+<div id="toasts"></div>
+<div id="loot"></div>
+<div id="banner" class="hidden"><small></small><strong></strong></div>
+
+<!-- ================= PAINEL / MENUS ================= -->
+<div id="panel" class="hidden">
+  <div class="win">
+    <header><nav id="tabs"></nav><button class="x" id="panel-close" title="Fechar">×</button></header>
+    <section id="panel-body"></section>
+  </div>
+</div>
+
+<div id="dialog" class="hidden">
+  <div class="dwin"><div class="dname"></div><p class="dtext"></p><small class="dsub"></small><div class="dopts"></div></div>
+</div>
+
+<div id="modal" class="hidden"><div class="mwin"><p></p><div class="mopts"></div></div></div>
+
+<!-- ================= TELAS ================= -->
+<div id="loading" class="screen">
+  <div class="logo"><h1>Aethra</h1><p>Crônicas do Arquipélago</p></div>
+  <div class="lbar"><i id="load-fill"></i></div>
+  <p id="load-text">Preparando o arquipélago…</p>
+</div>
+
+<div id="title" class="screen hidden">
+  <div class="logo"><h1>Aethra</h1><p>Crônicas do Arquipélago</p></div>
+  <div class="menu">
+    <button class="btn primary" id="btn-play">Jogar (offline)</button>
+    <button class="btn" id="btn-online">Jogar online</button>
+    <button class="btn" id="btn-title-settings">Configurações</button>
+    <button class="btn" id="btn-controls">Controles</button>
+  </div>
+  <p class="foot">Versão 2.0 · Expansão do Arquipélago · jogue offline ou conecte-se a um servidor real</p>
+</div>
+
+<div id="select" class="screen hidden">
+  <h2>Escolha seu personagem</h2>
+  <div id="slots"></div>
+  <button class="btn ghost" id="btn-select-back">Voltar</button>
+</div>
+
+<div id="account" class="screen hidden">
+  <h2>Jogar online</h2>
+  <div id="acc-body" class="acc"></div>
+  <button class="btn ghost" id="btn-acc-back">Voltar</button>
+</div>
+
+<div id="partyhud" class="hidden"></div>
+
+<div id="create" class="screen hidden side">
+  <div class="cpanel">
+    <h2>Novo aventureiro</h2>
+    <label class="field">Nome<input id="c-name" maxlength="16" placeholder="Seu nome" autocomplete="off"></label>
+    <div class="field">Pele<div class="swatches" id="c-skin"></div></div>
+    <div class="field">Cabelo<div class="swatches" id="c-hair"></div></div>
+    <div class="field">Estilo<div class="chips" id="c-style"></div></div>
+    <div class="field">Roupa<div class="swatches" id="c-outfit"></div></div>
+    <div class="field">Arma inicial<div class="chips" id="c-weapon"></div><small>Sem classes: a arma inicial é só o ponto de partida. Você pode trocar quando quiser.</small></div>
+    <div class="row"><button class="btn ghost" id="btn-create-back">Voltar</button><button class="btn primary" id="btn-create-ok">Começar aventura</button></div>
+  </div>
+</div>
+
+<div id="death" class="screen hidden dim">
+  <h2>Você foi derrotado</h2>
+  <p>Você perderá 10% do seu ouro e despertará no vilarejo da ilha (ou na entrada da masmorra).</p>
+  <button class="btn primary" id="btn-respawn">Despertar</button>
+</div>
+
+<div id="transition" class="screen hidden">
+  <div class="tr-art"><svg viewBox="0 0 200 80" class="boat"><path d="M30 50h140l-20 18H50z" fill="#6b4426"/><path d="M100 8v42" stroke="#3b2a1a" stroke-width="3"/><path d="M102 10l40 34h-40z" fill="#f2e6c9"/><path d="M98 14l-30 30h30z" fill="#e8d8b0"/></svg><div class="waves"></div></div>
+  <h2></h2><small></small>
+  <div class="lbar"><i></i></div>
+  <p></p>
+</div>
+
+<div id="rotate" class="screen hidden dim">
+  <svg viewBox="0 0 64 64" class="rot"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M50 40a18 18 0 0 1-18 18"/><path d="M28 54l4 4-4 4"/></svg>
+  <h2>Gire o aparelho</h2>
+  <p>Aethra foi feito para jogar na horizontal.</p>
+  <button class="btn" id="btn-rotate-ok">Continuar mesmo assim</button>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
