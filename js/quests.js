@@ -8,16 +8,30 @@ export class QuestSystem {
     this.state = {}; // id -> { st: 'active'|'complete', prog: [] }
     this.tracked = null;
     const ev = game.events;
-    ev.on('enemyKilled', (type) => this.progress((o) => o.type === 'kill' && o.enemy === type, (q, i) => q.prog[i]++));
+    // 4.0: abates e conversas são contados pela autoridade (servidor online / eco local offline) em sk/tk
+    ev.on('enemyKilled', (type) => this.progress((o) => o.type === 'kill' && o.enemy === type, (q, i) => (q.prog[i] = q.sk ? q.sk[i] || 0 : q.prog[i] + 1)));
     ev.on('itemCollected', () => this.refreshCollect());
     ev.on('inventoryChanged', () => this.refreshCollect());
     ev.on('objectFound', (id) => this.progress((o) => o.type === 'find' && o.item === id, (q, i) => (q.prog[i] = 1)));
-    ev.on('talkedTo', (npc) => this.progress((o) => o.type === 'talk' && o.npc === npc, (q, i) => (q.prog[i] = 1)));
+    ev.on('talkedTo', (npc) => this.onTalk(npc));
     ev.on('crafted', ({ recipe }) => this.progress((o) => o.type === 'craft' && o.recipe === recipe, (q, i) => q.prog[i]++));
     ev.on('x3Changed', () => this.refreshLore());
     ev.on('locationDiscovered', (loc) => this.progress((o) => o.type === 'explore' && o.locations.includes(loc), (q, i, o) => (q.prog[i] = o.locations.filter((l) => this.game.state.discovered.includes(l)).length)));
   }
-  load(d) { this.state = d.state || {}; this.tracked = d.tracked || null; }
+  load(d) {
+    this.state = d.state || {}; this.tracked = d.tracked || null;
+    for (const [id, s] of Object.entries(this.state)) {
+      if (s?.st !== 'active' || !QUESTS[id]) continue;
+      s.prog ||= [];
+      QUESTS[id].objectives.forEach((o, i) => { if (o.type === 'kill' && s.sk) s.prog[i] = s.sk[i] || 0; if (o.type === 'talk' && s.tk) s.prog[i] = s.tk[i] ? 1 : 0; });
+    }
+  }
+  async onTalk(npc) {
+    const has = Object.entries(this.state).some(([id, s]) => s.st === 'active' && QUESTS[id].objectives.some((o, i) => o.type === 'talk' && o.npc === npc && !(s.prog[i] >= 1)));
+    if (!has) return;
+    const r = await this.game.eco.run('talk', { npc }, { key: 'talk:' + npc, quiet: true });
+    if (r.ok) this.progress((o) => o.type === 'talk' && o.npc === npc, (q, i) => (q.prog[i] = 1));
+  }
   serialize() { return { state: this.state, tracked: this.tracked }; }
 
   need(o) { return o.type === 'kill' || o.type === 'collect' || o.type === 'craft' ? o.count : o.type === 'explore' ? o.locations.length : o.type === 'lore' ? (o.ids?.length || o.count || 1) : 1; }
@@ -34,9 +48,12 @@ export class QuestSystem {
     const s = this.state[id]; if (!s || s.st !== 'active') return false;
     return QUESTS[id].objectives.every((o, i) => s.prog[i] >= this.need(o));
   }
-  accept(id) {
+  // 4.0: aceitar passa pela operação 'qaccept' (o servidor confere nível e requisitos)
+  async accept(id) {
     const q = QUESTS[id];
-    this.state[id] = { st: 'active', prog: q.objectives.map(() => 0) };
+    if (this.state[id]) return false;
+    const r = await this.game.eco.run('qaccept', { id }, { key: 'qaccept:' + id });
+    if (!r.ok || !this.state[id]) return false;
     this.tracked = id;
     // objetivos já cumpridos (ex.: locais já explorados, itens já no inventário)
     q.objectives.forEach((o, i) => {
@@ -48,6 +65,7 @@ export class QuestSystem {
     this.game.audio.play('quest');
     this.game.ui.toast(`Nova missão: ${q.name}`, 'gold');
     this.changed();
+    return true;
   }
   // Entrega: recompensas decididas pela operação 'quest' (servidor quando online)
   async turnIn(id) {

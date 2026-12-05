@@ -25,12 +25,25 @@ function grantShrine(S, SH) {
   if (SH.attr) { S.prog.bonusAttr = (S.prog.bonusAttr || 0) + SH.attr; S.prog.attrPoints = (S.prog.attrPoints || 0) + SH.attr; }
   if (SH.sp) { S.prog.bonusSkill = (S.prog.bonusSkill || 0) + SH.sp; S.prog.skillPoints = (S.prog.skillPoints || 0) + SH.sp; }
 }
+// 4.0: contadores de abate (sk) e conversa (tk) passam a ser do servidor. Saves antigos: as missões ativas
+// herdam uma única vez o progresso que já tinham (marcado com quests.v4), depois só o servidor conta.
+function migrateQuests4(S) {
+  const Q = S.quests; if (!Q || !Q.state || Q.v4) return;
+  for (const [id, s] of Object.entries(Q.state)) {
+    if (!s || s.st !== 'active' || !QUESTS[id]) continue;
+    const p = Array.isArray(s.prog) ? s.prog : [];
+    s.sk = QUESTS[id].objectives.map((o, i) => (o.type === 'kill' ? Math.min(o.count, Math.max(0, Math.floor(p[i]) || 0)) : 0));
+    s.tk = QUESTS[id].objectives.map((o, i) => (o.type === 'talk' && p[i] >= 1 ? 1 : 0));
+  }
+  Q.v4 = 1;
+}
 export function ensureX3(S) {
   const fresh = !S.x3;
   const x = (S.x3 ||= {});
   x.stats ||= {}; x.ach ||= {}; x.beast ||= {}; x.lore ||= []; x.relics ||= []; x.coll ||= {}; x.mounts ||= []; x.mount ??= null;
   x.cos ||= {}; x.wardrobe ||= []; x.tmog ||= {}; x.titles ||= []; x.title ??= null; x.buffs ||= {}; x.pages ||= []; x.bossSet ||= [];
   x.daily ||= null; x.weekly ||= null; x.fest ||= null;
+  migrateQuests4(S);
   S.state ||= {}; S.state.opened ||= []; S.state.discovered ||= []; S.state.visited ||= ['alvorecer']; S.state.mapRewards ||= []; S.state.flags ||= {};
   S.prog ||= {}; S.prog.level ||= 1; S.prog.xp ||= 0; S.prog.spec ||= {}; S.prog.specBonus ||= 0;
   S.quests ||= { state: {}, tracked: null }; S.quests.state ||= {};
@@ -227,6 +240,12 @@ export function ecoApply(S, op, ctx) {
 // Posição obrigatória: sem posição conhecida (ex.: logo após entrar na região) a ação é recusada.
 const near = (ctx, x, z, r) => !!ctx.pos && Math.hypot(ctx.pos[0] - x, ctx.pos[2] - z) <= r;
 const bad = (msg) => ({ ok: false, msg });
+function questKill(S, type) {
+  for (const [id, s] of Object.entries(S.quests?.state || {})) {
+    const q = QUESTS[id]; if (!q || s?.st !== 'active') continue;
+    q.objectives.forEach((o, i) => { if (o.type === 'kill' && o.enemy === type) { s.sk ||= []; s.sk[i] = Math.min(o.count, (s.sk[i] || 0) + 1); } });
+  }
+}
 const OPS = {
   // ---- recompensas decididas por quem é a autoridade (servidor online / jogo offline)
   kill: { internal: true, fn(S, a, ctx, fx) {
@@ -248,6 +267,7 @@ const OPS = {
     if (def.worldBoss) stat(S, 'worldBosses');
     if (def.dungeonBoss && DUNGEONS[ctx.region]) { stat(S, 'dungeons'); stat(S, 'dg.' + ctx.region); progress(S, 'dungeon', 1, fx, ctx); if ((ctx.partySize || 1) > 1) stat(S, 'dungeonsParty'); fx.push({ t: 'dungeonDone', region: ctx.region }); }
     if (a.lvl >= plvl - 6) progress(S, 'kill', 1, fx, ctx);
+    questKill(S, a.type);
     checkBestiaryPages(S, fx, ctx);
     fx.push({ t: 'kill', type: a.type, xp, gold, share: a.share, party: !!a.party, id: a.id });
   } },
@@ -401,6 +421,26 @@ const OPS = {
     invAdd(S, a.item, 1, fx, ctx.rng); fx.push({ t: 'found', item: a.item });
   } },
   // ---- missões (o progresso de abate/conversa é do navegador; o resto é conferido aqui)
+  // 4.0: aceitar missão e conversar com NPC são registrados por quem é a autoridade (servidor online)
+  qaccept: { fn(S, a, ctx, fx) {
+    const q = QUESTS[a.id]; if (!q) return bad('Missão desconhecida.');
+    S.quests ||= { state: {}, tracked: null }; S.quests.state ||= {};
+    if (S.quests.state[a.id]) return bad('Missão já aceita.');
+    if (q.minLevel && S.prog.level < q.minLevel) return bad(`Requer nível ${q.minLevel}.`);
+    for (const r of q.requires || []) if (S.quests.state[r]?.st !== 'complete') return bad('Requisitos não cumpridos.');
+    const z = q.objectives.map(() => 0);
+    S.quests.state[a.id] = { st: 'active', prog: z.slice(), sk: z.slice(), tk: z.slice(), at: ctx.now };
+    S.quests.tracked = a.id; S.quests.v4 = 1;
+    fx.push({ t: 'qaccept', id: a.id });
+  } },
+  talk: { fn(S, a, ctx, fx) {
+    let n = 0;
+    for (const [id, s] of Object.entries(S.quests?.state || {})) {
+      const q = QUESTS[id]; if (!q || s?.st !== 'active') continue;
+      q.objectives.forEach((o, i) => { if (o.type === 'talk' && o.npc === a.npc) { s.tk ||= []; s.tk[i] = 1; n++; } });
+    }
+    if (!n) return bad('Nada a registrar.');
+  } },
   quest: { fn(S, a, ctx, fx) {
     const q = QUESTS[a.id], s = S.quests.state[a.id]; if (!q || !s || s.st !== 'active') return bad('Missão não está ativa.');
     if (q.minLevel && S.prog.level < q.minLevel) return bad(`Requer nível ${q.minLevel}.`);
@@ -411,9 +451,9 @@ const OPS = {
       if (o.type === 'find' && invCount(S, o.item) < 1) return bad(`Falta ${ITEMS[o.item].name}.`);
       if (o.type === 'explore' && o.locations.some((l) => !S.state.discovered.includes(l))) return bad('Locais ainda não explorados.');
       if (o.type === 'lore' && (o.ids ? o.ids.some((l) => !S.x3.lore.includes(l)) : S.x3.lore.filter((l) => !o.island || LORE[l].island === o.island).length < need)) return bad('Descobertas ainda não registradas.');
-      if (o.type === 'kill' && ((s.prog?.[i] || 0) < need || (S.x3.stats['kill.' + o.enemy] || 0) < Math.min(need, 1))) return bad('Objetivos incompletos.');
+      if (o.type === 'kill' && ((s.sk?.[i] || 0) < need || (S.x3.stats['kill.' + o.enemy] || 0) < Math.min(need, 1))) return bad('Objetivos incompletos.');
       if (o.type === 'craft' && (S.x3.stats['craft.' + o.recipe] || 0) < need) return bad('Objetivos incompletos.');
-      if (o.type === 'talk' && !(s.prog?.[i] >= 1)) return bad('Objetivos incompletos.');
+      if (o.type === 'talk' && !(s.tk?.[i] >= 1)) return bad('Objetivos incompletos.');
     }
     for (const o of q.objectives) if (o.type === 'collect') invRemove(S, o.item, o.count);
     for (const o of q.objectives) if (o.type === 'find') invRemove(S, o.item, 1);
@@ -548,11 +588,13 @@ export function mergeClientState(srv, cli, questSP) {
   out.prog = P;
   // missões: o navegador acompanha o progresso das ativas; concluídas só pelo servidor
   const qs = { ...(srv.quests?.state || {}) };
+  // 4.0: missões só passam a existir pela operação 'qaccept'; abates (sk) e conversas (tk) são do servidor
   for (const [id, s] of Object.entries(cli.quests?.state || {})) {
-    if (!QUESTS[id] || qs[id]?.st === 'complete' || !s || s.st !== 'active') continue;
-    qs[id] = { st: 'active', prog: (Array.isArray(s.prog) ? s.prog : []).slice(0, 8).map((v) => Math.max(0, Math.min(999, Math.floor(v) || 0))) };
+    const sv = qs[id];
+    if (!QUESTS[id] || !sv || sv.st !== 'active' || !s || s.st !== 'active') continue;
+    qs[id] = { ...sv, prog: (Array.isArray(s.prog) ? s.prog : []).slice(0, 8).map((v) => Math.max(0, Math.min(999, Math.floor(v) || 0))) };
   }
-  out.quests = { state: qs, tracked: typeof cli.quests?.tracked === 'string' ? cli.quests.tracked : null };
+  out.quests = { state: qs, tracked: typeof cli.quests?.tracked === 'string' ? cli.quests.tracked : null, v4: 1 };
   out.state = { ...(cli.state || {}), ...pickKeys(srv.state, ['opened', 'discovered', 'visited', 'mapRewards']) };
   out.state.markers = Array.isArray(cli.state?.markers) ? cli.state.markers.slice(0, 30).map((m) => ({ i: String(m.i || '').slice(0, 12), x: +m.x || 0, z: +m.z || 0, c: +m.c || 0 })) : (srv.state.markers || []);
   out.prof = srv.prof; out.x3 = srv.x3;

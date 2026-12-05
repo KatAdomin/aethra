@@ -215,7 +215,22 @@ export class CombatSystem {
     if (m.sombra) { p.sombraT = 4; this.game.effects.text(p.pos, 'Sombra!', 'perfect'); }
     if (m.heal) { p.hp = Math.min(this.stats.maxHp, p.hp + m.heal); this.game.effects.text(p.pos, '+' + m.heal, 'heal'); }
   }
-  onCastDenied(m) { this.cooldowns[m.skill] = Math.max(this.cooldowns[m.skill] || 0, m.left || 0.5); this.game.ui.toast(`${SKILLS[m.skill]?.name || ''}: recarregando`); }
+  onCastDenied(m) {
+    if (m.why === 'energia') { const p = this.player; p.energy = Math.min(p.energy, m.energy ?? 0); this.cooldowns[m.skill] = 0; this.game.ui.notEnough('energia'); return; }
+    this.cooldowns[m.skill] = Math.max(this.cooldowns[m.skill] || 0, m.left || 0.5); this.game.ui.toast(`${SKILLS[m.skill]?.name || ''}: recarregando`);
+  }
+  // 4.0: correção de vida/energia vinda do servidor (livro-caixa autoritativo, server/vitals.js)
+  onVitalsFix(m) {
+    const p = this.player, fx = this.game.effects;
+    if (m.en != null) p.energy = Math.min(p.energy, m.en);
+    if (m.hp != null && !p.dead) {
+      if (m.dmg) { fx.text(p.pos, '-' + m.dmg, 'pdmg'); this.game.ui.flashDamage(); }
+      p.hp = Math.min(p.hp, m.hp);
+      if (m.dead || p.hp <= 0) { p.hp = 0; p.dead = true; p.action = null; this.game.onPlayerDeath(); }
+    }
+  }
+  // 4.0: online, cada golpe recebido é informado ao servidor (inclusive os anulados por esquiva/bloqueio/escudo)
+  reportHurt(opts, d) { const net = this.game.net; if (net?.isShared() && opts?.attacker?.id) net.send({ t: 'hurt', e: opts.attacker.id, d: Math.round(d) }); }
   // Esquiva/bloqueio perfeitos: offline conta direto; online o servidor confirma pelo registro de ataques
   claimPerfect(kind) {
     const g = this.game, st = this.stats, p = this.player;
@@ -631,6 +646,7 @@ export class CombatSystem {
     const p = this.player, st = this.stats, now = this.game.time, fx = this.game.effects;
     if (p.dead) return;
     if (this.game.sandbox?.active && this.game.sandbox.flags.god) { fx.text(p.pos, 'Imortal', 'miss'); return; }
+    this.reportHurt(opts, 0);
     if (p.iframe > 0) { fx.text(p.pos, 'Esquiva!', 'miss'); if (p.dodge && !p.dodge.claimed) { p.dodge.claimed = true; fx.text(p.pos, 'Esquiva perfeita!', 'perfect'); this.claimPerfect('dodge'); } return; }
     if (p.mountId) p.setMount(null);
     let dmg = amount;

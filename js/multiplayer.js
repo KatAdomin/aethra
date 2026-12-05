@@ -195,6 +195,7 @@ export class NetworkClient {
       case 'heal': { const p = g.player; p.hp = Math.min(g.progression.stats.maxHp, p.hp + (m.n || 0)); if (m.n >= 1) g.effects.text(p.pos, '+' + Math.round(m.n), 'heal'); break; }
       case 'energy': { const p = g.player; p.energy = Math.min(g.progression.stats.maxEnergy, p.energy + (m.n || 0)); break; }
       case 'castDenied': g.combat.onCastDenied?.(m); break;
+      case 'vfix': g.combat.onVitalsFix?.(m); break;
       case 'wboss': ui.onWorldBoss?.(m); break;
       case 'special': ui.onSpecialEvent?.(m); break;
       case 'notify': ui.notify?.(m.kind || 'info', m.msg); break;
@@ -409,7 +410,7 @@ export class NetworkClient {
       this.sendTimer -= dt;
       if (this.sendTimer <= 0) {
         this.sendTimer = 0.1; // 10 Hz
-        this.send({ t: 'state', p: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2), +p.pos.z.toFixed(2)], f: +p.facing.toFixed(2), a: p.blocking ? 'block' : (p.speed2d > 0.5 ? 'move' : 'idle'), hp: Math.round(p.hp), mhp: g.progression.stats.maxHp, sw: p.swimming, dead: p.dead, mt: p.mountId || null });
+        this.send({ t: 'state', p: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2), +p.pos.z.toFixed(2)], f: +p.facing.toFixed(2), a: p.blocking ? 'block' : (p.speed2d > 0.5 ? 'move' : 'idle'), hp: Math.round(p.hp), mhp: g.progression.stats.maxHp, sw: p.swimming, dead: p.dead, mt: p.mountId || null, blk: p.blocking ? 1 : 0 });
       }
       if (p.action && p.action !== this.lastAct) { this.lastAct = p.action; this.send({ t: 'act', k: 'a', anim: p.action.anim, dur: +p.action.dur.toFixed(2), w: p.action.windup ?? 0.3, s: p.action.strike ?? 0.55, skill: p.action.skill || '', ...(p.action.kv ? { kv: p.action.kv } : {}), ...(p.action.lift ? { lift: p.action.lift } : {}), ...(p.action.turns ? { tu: p.action.turns } : {}) }); }
       if (!p.action) this.lastAct = null;

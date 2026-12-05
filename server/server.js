@@ -30,6 +30,7 @@ import { ITEMS, ENEMY_TYPES, SPAWNS, ISLANDS, DUNGEONS, WORLD_EVENTS, RARITY, SK
   GUILD_MISSION_COUNT, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, guildBankSlots, guildMaxMembers, MOUNT_BLOCKED_REGIONS, MOUNTS, COSMETICS, ACHIEVEMENTS } from '../js/data.js';
 import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
 import { computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec } from '../js/rules.js';
+import { vitalsInit, vitalsTick, spendEnergy, gainEnergy, addHeal, skillHealBudget, itemUseBudget, reportVitals, noteHurt, noteDodge, strikeDamage, strikeCheck, clearOwed, noteShield } from './vitals.js';
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8080;
@@ -173,7 +174,7 @@ function runEco(who, k, a, extra = {}) {
 }
 const safeArgs = (a) => { const o = {}; for (const [k, v] of Object.entries(a || {})) if (['id', 'uid', 'recipe', 'node', 'loc', 'ench', 'tier', 'kind', 'n', 'item', 'station'].includes(k)) o[k] = typeof v === 'string' ? v.slice(0, 30) : v; return o; };
 // Operações que o navegador pode pedir (as demais são internas do servidor)
-const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'transmog', 'mountSet', 'title', 'death', 'shrine']);
+const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk']);
 function onEco(c, m) {
   const ch = db.chars[c.char.id];
   const k = String(m.k), opId = clean(m.opId, 40);
@@ -194,6 +195,7 @@ function onEco(c, m) {
   const a = m.a && typeof m.a === 'object' ? m.a : {};
   const res = runEco(c, k, a, { opId });
   if (opId) { ch.ops.push({ id: opId, ok: res.ok, msg: res.msg }); if (ch.ops.length > 200) ch.ops.splice(0, ch.ops.length - 200); }
+  if (res.ok && k === 'use') for (const f of res.fx || []) if (f.t === 'use') itemUseBudget(c, f.id);
   if (res.ok && k === 'appearance') { ch.appearance = { ...ch.data.x3.look }; broadcastLook(c); }
   if (res.ok && (k === 'transmog' || k === 'mountSet' || k === 'title' || k === 'spec' || k === 'respecNpc' || (k === 'use' && ch.data.x3.mount))) broadcastLook(c);
 }
@@ -208,6 +210,7 @@ function onSave(c, m) {
   if (!m.data || typeof m.data !== 'object') return;
   try { ch.data = mergeClientState(ch.data, m.data, questSP(ch.data)); }
   catch (e) { return send(c, { t: 'saveAck', ok: false, rev: ch.rev, msg: 'save inválido' }); }
+  if (c.v) { ch.data.hp = Math.round(c.v.dead ? 0 : c.v.hp); ch.data.energy = Math.round(c.v.en); }
   ch.rev++; ch.savedAt = now(); c.save = ch.data; c.statsDirty = true; markDirty();
   send(c, { t: 'saveAck', ok: true, rev: ch.rev });
 }
@@ -294,6 +297,11 @@ function onCast(c, m) {
   if (!unlocked) { c.flags++; return; }
   const t = now(), ready = c.cds[id] || 0;
   if (t < ready - 350) { c.flags++; return send(c, { t: 'castDenied', skill: id, left: +((ready - t) / 1000).toFixed(1) }); }
+  // 4.0: energia descontada pelo servidor
+  const st = statsOf(c), cost = Math.round((sk.cost || 0) * (st.costMult || 1));
+  if (!spendEnergy(c, st, t, cost)) { c.flags++; return send(c, { t: 'castDenied', skill: id, energy: Math.floor(c.v.en), why: 'energia' }); }
+  const hb = skillHealBudget(id, rank, st); if (hb) addHeal(c, hb);
+  if (id === 'escudo' || id === 'escudo_magico') noteShield(c, t, 10);
   c.cds[id] = t + sk.cd * 1000 * 0.92;
   c.casts.set(id, { t, rank, hits: new Map() });
   if (id === 'furia') { c.furiaUntil = t + (8 + rank) * 1000; c.furiaMult = 1.25 + 0.05 * rank; }
@@ -322,6 +330,8 @@ function onHit(c, m) {
       const last = c.lastSwing;
       const gap = (src.k === 'heavy' ? Math.max(0.45, mv.dur * 0.6) : (mv.gap ?? mv.dur * 0.55)) / st.attackSpeed * 0.6 * 1000;
       if (last && t - last.t < gap) { c.flags++; return; }
+      if (src.s === c.deniedS) return;
+      if (src.k === 'heavy' && !spendEnergy(c, st, t, K.heavy.cost || 0)) { c.deniedS = src.s; c.flags++; return send(c, { t: 'vfix', en: Math.floor(c.v.en) }); }
       perfectCombo = src.k === 'combo' && src.i === K.combo.length - 1 && K.combo.length > 1 && last && last.k === 'combo' && last.i === src.i - 1 && t - last.t < 1100;
       sw = { s: src.s, t, k: src.k, i: src.i, kit: st.kit, until: t + mv.win * 1000, hits: new Map(), perfect: perfectCombo };
       c.swings.set(src.s, sw); c.lastSwing = sw; c.lastSwingS = src.s;
@@ -355,8 +365,8 @@ function onHit(c, m) {
   if (res.bleed) { e.st.bleed = { until: t + 4000, dps: res.bleed, by: c.char.id }; sv.bleed = 4; }
   const stc = Object.keys(sv).length;
   if (stc) { toRegion(R.key, { t: 'estatus', id: e.id, st: sv }); runEco(c, 'stat', { key: 'statuses', n: stc }, { internal: true, silent: true }); }
-  if (res.crit) { runEco(c, 'stat', { key: 'crits' }, { internal: true, silent: true }); if (st.critEnergy) send(c, { t: 'energy', n: st.critEnergy }); }
-  if (res.heal) send(c, { t: 'heal', n: res.heal });
+  if (res.crit) { runEco(c, 'stat', { key: 'crits' }, { internal: true, silent: true }); if (st.critEnergy) { gainEnergy(c, st.critEnergy); send(c, { t: 'energy', n: st.critEnergy }); } }
+  if (res.heal) { addHeal(c, res.heal); send(c, { t: 'heal', n: res.heal }); }
   // interrupção de ataque canalizado (golpe pesado ou que atordoa, durante a preparação)
   if (res.interrupt && e.casting && t < e.casting.until) {
     e.casting = null; toRegion(R.key, { t: 'eint', id: e.id, by: c.char.name });
@@ -383,7 +393,9 @@ function killEnemy(R, e) {
   const rewarded = new Set();
   const big = def.boss || def.worldBoss || def.regionalBoss || e.elite;
   for (const [charId, dmg] of e.dmgBy) {
-    const c = online(charId); if (!c || c.rkey !== R.key) continue;
+    const c = online(charId);
+    if (!c) { offlineKill(charId, R, e, def, dmg / total, big); continue; }
+    if (c.rkey !== R.key) continue;
     const share = dmg / total;
     if (def.worldBoss) { if (share < WB_MIN_SHARE && (e.hitsBy.get(charId) || 0) < WB_MIN_HITS) { sys(c, 'Participação insuficiente para a recompensa do chefe mundial.'); continue; } }
     else if (!big && share < 0.05 && e.dmgBy.size > 1) continue;
@@ -403,6 +415,50 @@ function killEnemy(R, e) {
   e.dmgBy.clear(); e.hitsBy.clear();
   if (e.event) eventKill(e);
   if (e.dyn) R.enemies.delete(e.id);
+}
+// 4.0: quem caiu da conexão há pouco (≤ 3 min) e ajudou a derrotar o inimigo recebe a recompensa no próprio save
+// (registrada uma única vez, pelo servidor; avisada quando voltar). Antes, a recompensa se perdia.
+const OFFLINE_REWARD_MS = 180000;
+function offlineKill(charId, R, e, def, share, big) {
+  const ch = db.chars[charId]; if (!ch?.data || !ch.lastOff || now() - ch.lastOff > OFFLINE_REWARD_MS) return;
+  if (def.worldBoss ? share < WB_MIN_SHARE && (e.hitsBy.get(charId) || 0) < WB_MIN_HITS : !big && share < 0.05 && e.dmgBy.size > 1) return;
+  const res = runEco(charId, 'kill', { id: e.id, type: e.type, lvl: e.lvl, elite: e.elite, factor: big ? Math.max(0.35, share) : 1, share: +share.toFixed(2), party: false }, { internal: true, region: R.key.split('@')[0] });
+  if (res.ok) { ch.offRewards = (ch.offRewards || 0) + 1; audit('kill.offline', { name: ch.name }, { type: e.type }); }
+}
+// 4.0: golpes inimigos "claros" — no instante do impacto, jogadores bem dentro da área (metade do alcance),
+// sem esquiva registrada, precisam ter recebido o golpe. Se o navegador não informar nada em 1,6 s,
+// o servidor cobra o dano mínimo do golpe (vitals.strikeCheck) e corrige a vida do navegador.
+function strikeZone(e, a, A, tx, tz) {
+  if (A) {
+    if (A.type === 'melee') return { x: e.x, z: e.z, r: (A.range || 3) * 0.5 };
+    if (A.type === 'aoe') {
+      if (A.at === 'self') return { x: e.x, z: e.z, r: (A.radius || 3) * 0.5 };
+      if (A.at === 'front') { const dx = tx - e.x, dz = tz - e.z, L = Math.hypot(dx, dz) || 1, D = A.dist || 2; return { x: e.x + dx / L * D, z: e.z + dz / L * D, r: (A.radius || 3) * 0.5 }; }
+      return { x: tx, z: tz, r: (A.radius || 3) * 0.5 };
+    }
+    if (A.type === 'leap') return { x: tx, z: tz, r: (A.radius || 2.4) * 0.5 };
+    return null; // projéteis, investidas e feixes podem errar de verdade: o servidor não presume
+  }
+  if (a === 'swing') return { x: e.x, z: e.z, r: (e.def.attackRange || 2) * 0.5 };
+  return null;
+}
+function scheduleStrike(R, e, a, A, tx, tz) {
+  const Z = strikeZone(e, a, A, tx, tz); if (!Z) return;
+  const wind = ((A?.windup ?? 0.6) * 1000) + 120;
+  setTimeout(() => {
+    if (!e.alive || !regions.has(R.key)) return;
+    if (e.st.stun?.until > now() || e.st.freeze?.until > now()) return;
+    const t0 = now(), cands = [];
+    for (const c of clients) if (c.rkey === R.key && c.p && c.v && !c.v.dead && Math.hypot(c.p[0] - Z.x, c.p[2] - Z.z) < Z.r && t0 >= c.v.dodgeUntil) cands.push(c);
+    if (!cands.length) return;
+    setTimeout(() => {
+      for (const c of cands) {
+        if (!c.ws || c.ws.readyState !== 1 || !c.v) continue;
+        const st = statsOf(c), r = strikeCheck(c, st, now(), e, Math.round(strikeDamage(e, A, st) * 0.7), t0 - 1500);
+        if (r) { c.flags++; send(c, { t: 'vfix', hp: r.hp, dead: r.dead, dmg: r.dmg }); }
+      }
+    }, 1600);
+  }, wind);
 }
 function grantKill(c, e, factor, share, party) {
   runEco(c, 'kill', { id: e.id, type: e.type, lvl: e.lvl, elite: e.elite, factor, share: +share.toFixed(2), party }, { internal: true });
@@ -447,6 +503,7 @@ function onPerfect(c, m) {
   const kind = m.k === 'block' ? 'block' : 'dodge', st = statsOf(c);
   runEco(c, 'stat', { key: kind === 'block' ? 'perfectBlock' : 'perfectDodge' }, { internal: true, silent: true });
   if (kind === 'dodge' && st.traits.has('sombra')) c.sombraUntil = t + 4000;
+  if (kind === 'block') { clearOwed(c, t); gainEnergy(c, 10); if (st.traits.has('baluarte')) addHeal(c, st.maxHp * 0.06); }
   send(c, { t: 'perfect', k: kind, sombra: kind === 'dodge' && st.traits.has('sombra'), heal: kind === 'block' && st.traits.has('baluarte') ? Math.round(st.maxHp * 0.06) : 0 });
 }
 
@@ -503,8 +560,11 @@ function onState(c, m) {
     if (dd > maxSpeed * dt + 6) { c.flags++; send(c, { t: 'correct', p: c.p }); return; }
   }
   c.p = m.p; c.lastMove = t; c.mt = mt;
-  c.f = num(m.f); c.a = clean(m.a, 12); c.hp = Math.max(0, num(m.hp)); c.mhp = Math.max(1, num(m.mhp, 100));
-  c.sw = !!m.sw; c.dead = !!m.dead; c.lvl = d.prog.level || 1;
+  c.f = num(m.f); c.a = clean(m.a, 12); c.sw = !!m.sw; c.blocking = !!m.blk; c.lvl = d.prog.level || 1;
+  // 4.0: vida conferida pelo livro-caixa do servidor (vitals.js)
+  const st = statsOf(c), fix = reportVitals(c, st, t, num(m.hp, NaN), !!m.dead);
+  c.hp = c.v ? c.v.hp : Math.max(0, num(m.hp)); c.mhp = st.maxHp; c.dead = c.v ? c.v.dead : !!m.dead;
+  if (fix) send(c, { t: 'vfix', ...fix });
 }
 
 // ---------------------------------------------------------------- grupos (com tolerância a quedas de conexão)
@@ -1170,6 +1230,8 @@ function onChars(c, m) {
     if (!ch.data) { ch.data = newCharacter(ch.startWeapon); ch.data.x3.look = { ...defaultLook(), ...ch.appearance }; ch.fresh = true; }
     migrateChar(ch);
     c.char = { id, name: ch.name }; c.save = ch.data; c.statsDirty = true;
+    vitalsInit(c, statsOf(c), ch.data, now());
+    if (ch.offRewards) { const n = ch.offRewards; ch.offRewards = 0; setTimeout(() => notify(c, 'reward', `Você recebeu ${n} recompensa(s) de combate registradas durante a queda de conexão.`), 1500); }
     const fresh = !!ch.fresh; ch.fresh = false;
     // volta a um grupo do qual caiu há pouco (reconexão)
     const P = partyOfChar(id);
@@ -1219,7 +1281,7 @@ let nextId = 1;
 wss.on('connection', (ws, req) => {
   const c = { ws, id: 'p' + nextId++, ip: clientIp(req), user: null, char: null, save: null, rkey: null, region: null, p: null, f: 0, a: 'idle', hp: 100, mhp: 100, party: null, trade: null, invites: new Map(), flags: 0, eq: null, look: null,
     cds: {}, casts: new Map(), swings: new Map(), lastSwing: null, lastSwingS: 0, furiaUntil: 0, sombraUntil: 0, mt: null, seen: [],
-    msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
+    msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
     ecoBucket: new Bucket(6, 14), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5) };
   clients.add(c);
   send(c, { t: 'hello', proto: PROTOCOL, now: now(), motd: 'Bem-vindo ao servidor de Aethra 3.0 — O Despertar do Mundo.' });
@@ -1260,7 +1322,20 @@ wss.on('connection', (ws, req) => {
         case 'cast': return onCast(c, m);
         case 'hit': return onHit(c, m);
         case 'perfect': return onPerfect(c, m);
-        case 'eupd': { const R = regions.get(c.rkey); if (!R || R.ctrl !== c || !Array.isArray(m.l)) return; for (const u of m.l.slice(0, 120)) { const e = R.enemies.get(u[0]); if (e && Number.isFinite(u[1]) && Number.isFinite(u[2])) { e.x = u[1]; e.z = u[2]; } } toRegion(R.key, { t: 'eupd', l: m.l.slice(0, 120) }, c); return; }
+        case 'eupd': { // 4.0: posição dos inimigos vinda do controlador, limitada por velocidade e por distância da origem
+          const R = regions.get(c.rkey); if (!R || R.ctrl !== c || !Array.isArray(m.l)) return;
+          const t = now(), out = [];
+          for (const u of m.l.slice(0, 120)) {
+            const e = R.enemies.get(u[0]); if (!e || !Number.isFinite(u[1]) || !Number.isFinite(u[2])) continue;
+            const dt = Math.max(0.05, Math.min(2, (t - (e.mvT || t - 200)) / 1000)), vmax = 22 * dt + 3;
+            let x = u[1], z = u[2]; const dx = x - e.x, dz = z - e.z, L = Math.hypot(dx, dz);
+            if (L > vmax) { x = e.x + dx / L * vmax; z = e.z + dz / L * vmax; c.flags++; }
+            const leash = e.wb || e.def.boss || e.def.worldBoss ? 90 : e.dyn || e.event ? 120 : 70, ox = x - e.sx, oz = z - e.sz, O = Math.hypot(ox, oz);
+            if (O > leash) { x = e.sx + ox / O * leash; z = e.sz + oz / O * leash; }
+            e.x = x; e.z = z; e.mvT = t; out.push(x === u[1] && z === u[2] ? u : [u[0], +x.toFixed(2), +z.toFixed(2), ...u.slice(3)]);
+          }
+          toRegion(R.key, { t: 'eupd', l: out }, c); return;
+        }
         case 'eatk': {
           const R = regions.get(c.rkey); if (!R || R.ctrl !== c) return;
           const e = R.enemies.get(String(m.id)); if (!e || !e.alive) return;
@@ -1268,8 +1343,18 @@ wss.on('connection', (ws, req) => {
           if (A?.interrupt) e.casting = { until: t + (A.windup || 1) * 1000 + 150 };
           if (e.st.stun?.until > t || e.st.freeze?.until > t) return; // atordoado/congelado não ataca
           R.recentAtk.push({ t: t + (A?.windup || 0.6) * 1000, x: e.x, z: e.z }); if (R.recentAtk.length > 40) R.recentAtk.shift();
-          toRegion(R.key, { t: 'eatk', id: e.id, a: m.a, tx: num(m.tx), tz: num(m.tz), seed: num(m.seed) }, c); return;
+          toRegion(R.key, { t: 'eatk', id: e.id, a: m.a, tx: num(m.tx), tz: num(m.tz), seed: num(m.seed) }, c);
+          scheduleStrike(R, e, m.a, A, num(m.tx), num(m.tz)); return;
         }
+        case 'hurt': { // 4.0: golpe recebido; o servidor decide o dano mínimo que ele precisa causar
+          if (!c.hurtBucket.take()) return;
+          const R = regions.get(c.rkey), e = R?.enemies.get(String(m.e)); if (!e || !e.alive || !c.p) return;
+          if (Math.hypot(c.p[0] - e.x, c.p[2] - e.z) > 40) return;
+          const st = statsOf(c), minMult = Math.min(1, ...(e.def.attacks || []).map((a) => a.mult || 1));
+          const d = strikeDamage(e, { mult: minMult }, st) * 0.55 * (c.blocking ? 0.25 : 1); // folga para reduções locais (Proteção, Santuário)
+          noteHurt(c, now(), e.id, d); return;
+        }
+        case 'dodge': { const st = statsOf(c); if (spendEnergy(c, st, now(), st.dodgeCost || 20)) noteDodge(c, now()); return; }
         case 'ereset': { const R = regions.get(c.rkey); if (!R || R.ctrl !== c) return; const e = R.enemies.get(String(m.id)); if (e && e.alive && !e.wb) { e.hp = e.maxHp; e.dmgBy.clear(); e.hitsBy.clear(); toRegion(R.key, { t: 'ehp', id: e.id, hp: e.hp }); } return; }
         case 'summon': { const R = regions.get(c.rkey); if (!R || R.ctrl !== c) return; const src = R.enemies.get(String(m.src)); if (!src || !src.alive || !ENEMY_TYPES[m.type]) return; const dynCount = [...R.enemies.values()].filter((e) => e.dyn && !e.event).length; if (dynCount > 16) return; for (let i = 0; i < Math.min(4, num(m.n, 1)); i++) { const a = Math.random() * 6.28; const e = addEnemy(R, `dyn#${++R.dyn}`, m.type, Math.max(1, Math.min(40, num(m.lvl, src.lvl))), src.x + Math.sin(a) * 4, src.z + Math.cos(a) * 4, { dyn: true }); toRegion(R.key, { t: 'espawn', ...enemyState(e) }); } return; }
         case 'dgev': { // progresso compartilhado da masmorra (quebra-cabeça, pilares) — guardado na instância
@@ -1278,7 +1363,7 @@ wss.on('connection', (ws, req) => {
           if (!R.flags[k]) { R.flags[k] = 1; toRegion(R.key, { t: 'dgev', ev: clean(m.ev, 16), i: Math.floor(num(m.i)) }, c); }
           return;
         }
-        case 'support': { const P = c.party && parties.get(c.party); if (!P) return; const kind = ['cura', 'protecao', 'bencao', 'santuario'].includes(m.kind) ? m.kind : null; if (!kind) return; const sk = { cura: 'cura_area', protecao: 'protecao_espiritual', bencao: 'bencao_velocidade', santuario: 'santuario' }[kind]; const cast = c.casts.get(sk); if (!cast || now() - cast.t > 2000) return; for (const id of P.members) { const o = online(id); if (o && o !== c && o.rkey === c.rkey && o.p && c.p && dist(o.p, c.p) < 14) { send(o, { t: 'support', kind, val: Math.max(0, Math.min(kind === 'cura' ? 1500 : 5, num(m.val))), from: c.char.name }); if (kind === 'bencao') { o.bencaoUntil = now() + 10000; o.bencaoVal = 0.15 + 0.05 * cast.rank; o.statsDirty = true; } } } return; }
+        case 'support': { const P = c.party && parties.get(c.party); if (!P) return; const kind = ['cura', 'protecao', 'bencao', 'santuario'].includes(m.kind) ? m.kind : null; if (!kind) return; const sk = { cura: 'cura_area', protecao: 'protecao_espiritual', bencao: 'bencao_velocidade', santuario: 'santuario' }[kind]; const cast = c.casts.get(sk); if (!cast || now() - cast.t > 2000) return; for (const id of P.members) { const o = online(id); if (o && o !== c && o.rkey === c.rkey && o.p && c.p && dist(o.p, c.p) < 14) { { const val = Math.max(0, Math.min(kind === 'cura' ? 1500 : 5, num(m.val))); if (kind === 'cura') addHeal(o, val); send(o, { t: 'support', kind, val, from: c.char.name }); } if (kind === 'bencao') { o.bencaoUntil = now() + 10000; o.bencaoVal = 0.15 + 0.05 * cast.rank; o.statsDirty = true; } } } return; }
         case 'chat': return onChat(c, m);
         case 'party': return onParty(c, m);
         case 'guild': return onGuild(c, m);
@@ -1294,6 +1379,7 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('close', () => {
     clients.delete(c);
+    if (c.char && db.chars[c.char.id]) db.chars[c.char.id].lastOff = now();
     if (c.trade) { const T = tradeOf(c); if (T) tradeClose(T, 'O outro jogador desconectou.'); }
     leaveRegion(c);
     // grupo: tolerância de 90 s para reconectar sem perder o grupo nem a instância da masmorra

@@ -145,6 +145,7 @@ export class Player {
         const dir = mag > 0.1 ? [mx, mz] : [Math.sin(this.facing), Math.cos(this.facing)];
         this.facing = Math.atan2(dir[0], dir[1]);
         this.dodge = { t: 0, dur: 0.5, dx: dir[0], dz: dir[1] };
+        if (this.game.net?.isShared()) this.game.net.send({ t: 'dodge' }); // 4.0: o servidor confere a energia da esquiva
         this.iframe = 0.38;
         this.action = null; this.game.combat.cancelCharge();
         this.game.audio.play('dodge');
