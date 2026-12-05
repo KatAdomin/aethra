@@ -230,7 +230,7 @@ export class CombatSystem {
     }
   }
   // 4.0: online, cada golpe recebido é informado ao servidor (inclusive os anulados por esquiva/bloqueio/escudo)
-  reportHurt(opts, d) { const net = this.game.net; if (net?.isShared() && opts?.attacker?.id) net.send({ t: 'hurt', e: opts.attacker.id, d: Math.round(d) }); }
+  reportHurt(opts, d) { const net = this.game.net; if (net?.isShared() && opts?.attacker?.id) net.send({ t: 'hurt', e: opts.attacker.id, d: Math.round(d), b: this.player.blocking ? 1 : 0 }); }
   // Esquiva/bloqueio perfeitos: offline conta direto; online o servidor confirma pelo registro de ataques
   claimPerfect(kind) {
     const g = this.game, st = this.stats, p = this.player;

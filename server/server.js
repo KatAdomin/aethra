@@ -174,7 +174,7 @@ function runEco(who, k, a, extra = {}) {
 }
 const safeArgs = (a) => { const o = {}; for (const [k, v] of Object.entries(a || {})) if (['id', 'uid', 'recipe', 'node', 'loc', 'ench', 'tier', 'kind', 'n', 'item', 'station'].includes(k)) o[k] = typeof v === 'string' ? v.slice(0, 30) : v; return o; };
 // Operações que o navegador pode pedir (as demais são internas do servidor)
-const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk']);
+const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice']);
 function onEco(c, m) {
   const ch = db.chars[c.char.id];
   const k = String(m.k), opId = clean(m.opId, 40);
@@ -1350,8 +1350,10 @@ wss.on('connection', (ws, req) => {
           if (!c.hurtBucket.take()) return;
           const R = regions.get(c.rkey), e = R?.enemies.get(String(m.e)); if (!e || !e.alive || !c.p) return;
           if (Math.hypot(c.p[0] - e.x, c.p[2] - e.z) > 40) return;
-          const st = statsOf(c), minMult = Math.min(1, ...(e.def.attacks || []).map((a) => a.mult || 1));
-          const d = strikeDamage(e, { mult: minMult }, st) * 0.55 * (c.blocking ? 0.25 : 1); // folga para reduções locais (Proteção, Santuário)
+          const st = statsOf(c), minMult = e.def.attacks?.length ? Math.min(1, ...e.def.attacks.map((a) => a.mult || 1)) : 0.5;
+          // defesa declarada pelo navegador só vale se houver energia no servidor para ela (8 por golpe, como no jogo)
+          const blocked = (m.b || c.blocking) && spendEnergy(c, st, now(), 8);
+          const d = strikeDamage(e, { mult: minMult }, st) * 0.55 * (blocked ? 0.25 : 1); // folga para reduções locais (Proteção, Santuário)
           noteHurt(c, now(), e.id, d); return;
         }
         case 'dodge': { const st = statsOf(c); if (spendEnergy(c, st, now(), st.dodgeCost || 20)) noteDodge(c, now()); return; }

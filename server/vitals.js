@@ -59,10 +59,11 @@ export function reportVitals(c, st, t, hp, dead) {
   if (v.dead) {
     if (dead) return null;
     if (t - v.deadAt < VITALS.respawnMin) { v.fixes++; return { hp: 0, dead: true }; }
-    v.dead = false; v.hp = hp; v.en = Math.min(v.en, v.men); v.heal = 0; return null; // ressurgiu
+    v.dead = false; v.hp = hp; v.last = hp; v.en = Math.min(v.en, v.men); v.heal = 0; return null; // ressurgiu
   }
   if (dead || hp <= 0) { v.hp = 0; v.dead = true; v.deadAt = t; v.owed.length = 0; return null; }
-  if (hp < v.hp) { let drop = v.hp - hp; for (const o of v.owed) { const k = Math.min(drop, o.d); o.d -= k; drop -= k; if (drop <= 0) break; } v.owed = v.owed.filter((o) => o.d > 0.5); v.hp = hp; }
+  const lastRep = v.last ?? v.hp; v.last = hp;
+  if (hp < v.hp) { let drop = Math.max(0, lastRep - hp); for (const o of v.owed) { const k = Math.min(drop, o.d); o.d -= k; drop -= k; if (drop <= 0) break; } v.owed = v.owed.filter((o) => o.d > 0.5); v.hp = hp; }
   // golpes informados cujo dano mínimo o navegador não descontou dentro do prazo: o servidor desconta
   let late = 0; v.owed = v.owed.filter((o) => { if (t - o.t > VITALS.strikeGrace) { late += o.d; return false; } return true; });
   if (late > 0) {
