@@ -1,0 +1,8 @@
+# Arquivos que NÃO vão para a Square Cloud (usado pela CLI; no envio pelo site use o ZIP pronto)
+node_modules/
+server/node_modules/
+server/data/
+.git/
+.env
+*.zip
+Aethra.html

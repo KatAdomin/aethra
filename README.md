@@ -25,6 +25,10 @@ No jogo: título → **Jogar online** → endereço `ws://IP-do-PC:8080` → cri
 - Os dados ficam em `server/data/db.json` (gravação atômica: arquivo temporário + renomear). Guildas, contas,
   personagens e mercado sobrevivem a reinícios do servidor.
 
+## Servidor pago no Pix (Square Cloud + Neon)
+Sempre ligado, a partir de R$ 44,99/mês (plano Standard). Passo a passo completo em **[SQUARECLOUD.md](SQUARECLOUD.md)**;
+o pacote é gerado por `bash tools/pacote-squarecloud.sh`.
+
 ## Servidor oficial grátis (Render + Neon) — ninguém precisa abrir arquivo
 O servidor também entrega o jogo: quem abre o endereço dele (ex.: `https://aethra-xyz.onrender.com`) toca em
 **Jogar online** e já entra conectado. Dentro do Claude (link do artefato) o navegador bloqueia conexões externas,

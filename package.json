@@ -1,0 +1,17 @@
+{
+  "name": "aethra",
+  "private": true,
+  "version": "4.0.0",
+  "description": "Aethra — Crônicas do Arquipélago (raiz para hospedagens que instalam pela raiz, como a Square Cloud)",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

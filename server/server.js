@@ -1277,6 +1277,11 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const httpServer = http.createServer((req, res) => {
   const base = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   let u; try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400, base); return res.end(); }
+  // Diagnóstico de hospedagem: mostra só o IP que o servidor enxerga para QUEM pediu (para conferir TRUST_PROXY)
+  if (u.pathname === '/meuip') {
+    res.writeHead(200, { ...base, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ ip: clientIp(req), trustProxy: process.env.TRUST_PROXY === '1', hops: PROXY_HOPS }));
+  }
   if (u.pathname === '/health') {
     res.writeHead(200, { ...base, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     return res.end(JSON.stringify({ ok: true, game: 'aethra', proto: PROTOCOL }));
@@ -1299,7 +1304,9 @@ const wss = new WebSocketServer({ server: httpServer, maxPayload: 256 * 1024 });
 httpServer.listen(PORT);
 // Atrás de um proxy (Render), o IP do jogador vem em X-Forwarded-For. Só é usado com TRUST_PROXY=1.
 // Usa-se a ÚLTIMA entrada (a que o proxy acrescentou): as anteriores podem ser inventadas pelo navegador.
-const clientIp = (req) => (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean).pop()) || req.socket.remoteAddress || '?';
+// TRUST_PROXY_HOPS (padrão 1): quantos proxies da própria hospedagem ficam na frente (conta da direita para a esquerda).
+const PROXY_HOPS = Math.max(1, Math.min(5, parseInt(process.env.TRUST_PROXY_HOPS || '1', 10) || 1));
+const clientIp = (req) => { if (process.env.TRUST_PROXY === '1') { const l = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean); const ip = l[l.length - PROXY_HOPS]; if (ip) return ip; } return req.socket.remoteAddress || '?'; };
 let nextId = 1;
 wss.on('connection', (ws, req) => {
   const c = { ws, id: 'p' + nextId++, ip: clientIp(req), user: null, char: null, save: null, rkey: null, region: null, p: null, f: 0, a: 'idle', hp: 100, mhp: 100, party: null, trade: null, invites: new Map(), flags: 0, eq: null, look: null,
