@@ -1,6 +1,6 @@
 // quests.js — sistema de missões (derrotar, coletar, encontrar, explorar, conversar),
 // descoberta de locais/segredos e alvos para o mapa.
-import { QUESTS, LOCATIONS, ITEMS, ISLANDS, SPAWNS, LORE, regionIsland } from './data.js';
+import { QUESTS, LOCATIONS, ITEMS, ISLANDS, SPAWNS, LORE, STORY_SCENES, regionIsland } from './data.js';
 
 export class QuestSystem {
   constructor(game) {
@@ -32,6 +32,14 @@ export class QuestSystem {
     const r = await this.game.eco.run('talk', { npc }, { key: 'talk:' + npc, quiet: true });
     if (r.ok) this.progress((o) => o.type === 'talk' && o.npc === npc, (q, i) => (q.prog[i] = 1));
   }
+  // 4.0: escolhas de diálogo (gravadas pela autoridade em x3.story)
+  choiceOf(id) { return this.game.x3?.story?.choices?.[id] || null; }
+  needsChoice(id, npc) { const q = QUESTS[id]; return !!(q?.choice && this.isActive(id) && !this.choiceOf(id) && q.choice.npc === npc); }
+  async choose(id, opt) {
+    const r = await this.game.eco.run('choice', { id, opt }, { key: 'choice:' + id });
+    if (r.ok) { this.changed(); this.game.events.emit('storyChoice', { id, opt }); }
+    return r.ok;
+  }
   serialize() { return { state: this.state, tracked: this.tracked }; }
 
   need(o) { return o.type === 'kill' || o.type === 'collect' || o.type === 'craft' ? o.count : o.type === 'explore' ? o.locations.length : o.type === 'lore' ? (o.ids?.length || o.count || 1) : 1; }
@@ -46,6 +54,7 @@ export class QuestSystem {
   }
   ready(id) {
     const s = this.state[id]; if (!s || s.st !== 'active') return false;
+    if (QUESTS[id].choice && !this.choiceOf(id)) return false;
     return QUESTS[id].objectives.every((o, i) => s.prog[i] >= this.need(o));
   }
   // 4.0: aceitar passa pela operação 'qaccept' (o servidor confere nível e requisitos)
@@ -64,6 +73,7 @@ export class QuestSystem {
     this.refreshCollect();
     this.game.audio.play('quest');
     this.game.ui.toast(`Nova missão: ${q.name}`, 'gold');
+    if (q.scene && q.sceneAt === 'accept') this.game.ui.playScene?.(q.scene, STORY_SCENES[q.scene]);
     this.changed();
     return true;
   }
@@ -72,6 +82,7 @@ export class QuestSystem {
     if (!this.ready(id)) return false;
     const r = await this.game.eco.run('quest', { id }, { key: 'quest:' + id });
     if (!r.ok) return false;
+    { const q = QUESTS[id]; if (q.scene && q.sceneAt !== 'accept') setTimeout(() => this.game.ui.playScene?.(q.scene, STORY_SCENES[q.scene]), 600); }
     if (this.tracked === id || !this.state[this.tracked]) this.tracked = Object.keys(this.state).find((k) => this.state[k].st === 'active') || null;
     this.changed();
     return true;

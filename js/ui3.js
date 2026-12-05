@@ -8,7 +8,7 @@ import { UI, itemIcon } from './interface.js';
 import {
   ITEMS, RARITY, QUESTS, ISLANDS, DUNGEONS, ENEMY_TYPES, LOCATIONS, LORE, ACHIEVEMENTS, ACH_CATEGORIES, BESTIARY_PAGES, RELIC_REWARDS,
   MOUNTS, COSMETICS, SPECS, SKILLS, SPECIAL_EVENTS, WORLD_BOSSES, ENCHANTS, ENCHANT_TIER_LEVEL, ENCHANT_COST, QUALITY, SETS,
-  GUILD_RANKS, GUILD_RANK_NAMES, GUILD_PERMS, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, MARKET_CATEGORIES, MAIL, EQUIP_TYPES, regionIsland,
+  STORY_CHAPTERS, STORY_SCENES, GUILD_RANKS, GUILD_RANK_NAMES, GUILD_PERMS, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, MARKET_CATEGORIES, MAIL, EQUIP_TYPES, regionIsland,
 } from './data.js';
 import { refreshDailies, dailyDef, dailyReward, statValue, cosmeticUnlocked, bestiaryIsland, calendarWindow, scheduleNext } from './eco.js';
 import { NPC_ISLAND } from './npcs.js';
@@ -19,7 +19,7 @@ const P = UI.prototype;
 const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
 const fmtDate = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const TYPE_PT = { weapon: 'Arma', helmet: 'Capacete', armor: 'Armadura', ring: 'Anel', amulet: 'Amuleto', relic: 'Relíquia' };
-const CAT_PT = { main: 'Principais', side: 'Secundárias', explore: 'Exploração', prof: 'Profissões', special: 'Especiais' };
+const CAT_PT = { story: 'Campanha', main: 'Principais', side: 'Secundárias', explore: 'Exploração', prof: 'Profissões', special: 'Especiais' };
 const LORE_KIND = { diario: 'Diário', inscricao: 'Inscrição', mapa: 'Mapa', reliquia: 'Relíquia', estatua: 'Estátua', fragmento: 'Fragmento' };
 const SUBTABS = (cur, list, attr) => `<div class="subtabs">${list.map(([id, n]) => `<button class="stab ${cur === id ? 'on' : ''}" data-${attr}="${id}">${n}</button>`).join('')}</div>`;
 
@@ -132,7 +132,7 @@ P.pSettings = function (body) {
     <div class="box"><h3>Acessibilidade e interface</h3>
     ${rng('uiScale', 'Escala da interface', 0.8, 1.4, 0.05)}${rng('textSize', 'Tamanho do texto', 0.9, 1.4, 0.05)}
     ${tog('reducedShake', 'Reduzir tremor da câmera')}${tog('reducedFx', 'Reduzir efeitos visuais', 'Menos partículas e brilhos')}${tog('highContrast', 'Alto contraste', 'Painéis e textos mais legíveis')}
-    ${tog('hideMinimap', 'Ocultar minimapa')}${tog('hideChat', 'Ocultar registro de mensagens')}${tog('hideNames', 'Ocultar nomes acima das cabeças')}${tog('hideDamage', 'Ocultar números de dano')}${tog('hideNotify', 'Ocultar notificações', 'Avisos vão só para o registro')}
+    ${tog('hideMinimap', 'Ocultar minimapa')}${tog('hideChat', 'Ocultar registro de mensagens')}${tog('hideNames', 'Ocultar nomes acima das cabeças')}${tog('hideDamage', 'Ocultar números de dano')}${tog('hideNotify', 'Ocultar notificações', 'Avisos vão só para o registro')}${tog('skipScenes', 'Pular cenas da campanha', 'As cenas continuam no Diário › História')}
     <h3 style="margin-top:12px">Toque</h3>${rng('touchSize', 'Tamanho dos botões', 0.8, 1.3, 0.05)}${rng('touchOpacity', 'Opacidade dos botões', 0.3, 1, 0.05)}</div>`;
   body.appendChild(box);
   this.bindAll(box, '[data-tog3]', (el) => { s[el.dataset.tog3] = !s[el.dataset.tog3]; g.applySettings(); g.save.saveSettings(); this.renderPanel(); });
@@ -162,11 +162,26 @@ P.pQuests = function (body) {
 // ------------------------------------------------------------------ DIÁRIO
 P.p3_journal = function (body) {
   const sub = this.jTab || 'daily';
-  const head = SUBTABS(sub, [['daily', 'Diárias e semanais'], ['lore', 'Descobertas'], ['calendar', 'Calendário']], 'jtab');
+  const head = SUBTABS(sub, [['daily', 'Diárias e semanais'], ['story', 'História'], ['lore', 'Descobertas'], ['calendar', 'Calendário']], 'jtab');
   const div = document.createElement('div');
   body.innerHTML = head; body.appendChild(div);
-  ({ daily: this.jDaily, lore: this.jLore, calendar: this.jCalendar })[sub].call(this, div);
+  ({ daily: this.jDaily, story: this.jStory, lore: this.jLore, calendar: this.jCalendar })[sub].call(this, div);
   this.bindAll(body, '[data-jtab]', (el) => { this.jTab = el.dataset.jtab; this.renderPanel(); });
+};
+// 4.0: diário narrativo da campanha "O Despertar dos Antigos" (capítulos, o que já aconteceu e as escolhas feitas)
+P.jStory = function (div) {
+  const g = this.game, q = g.quests, story = Object.entries(QUESTS).filter(([, d]) => d.category === 'story');
+  const done = story.filter(([id]) => q.isComplete(id)).length;
+  const chapters = STORY_CHAPTERS.map((c) => {
+    const qs = story.filter(([, d]) => d.chapter === c.n);
+    const seen = qs.filter(([id]) => q.state[id]);
+    if (!seen.length) return `<div class="qi locked"><h4>Capítulo ${c.n}: ???</h4><p class="muted">Ainda não começou.</p></div>`;
+    const items = seen.map(([id, d]) => { const ch = q.choiceOf(id), opt = ch && d.choice.opts.find((o) => o.id === ch);
+      return `<div class="${q.isComplete(id) ? '' : 'gold'}">${q.isComplete(id) ? '✓' : '•'} <b>${esc(d.name)}</b> — ${esc(d.text)}${opt ? `<br><small class="muted">Sua escolha: “${esc(opt.label)}”</small>` : ''}${d.scene && q.isComplete(id) ? ` <button class="btn small ghost" data-rescene="${id}">Rever cena</button>` : ''}</div>`; }).join('');
+    return `<div class="qi"><h4>Capítulo ${c.n}: ${esc(c.name)} <small class="muted">${seen.filter(([id]) => q.isComplete(id)).length}/${qs.length}</small></h4><p class="muted">${esc(c.desc)}</p>${items}</div>`;
+  }).join('');
+  div.innerHTML = `<div class="box"><h3>O Despertar dos Antigos <small class="muted">${done}/${story.length} capítulos da campanha</small></h3><p class="muted">A campanha começa na Ilha das Almas (com Nym, depois de “${esc(QUESTS.q_a_abismo?.name || 'q_a_abismo')}”) e continua no Continente de Eldoria. As escolhas ficam gravadas e mudam algumas falas e recompensas.</p></div>${chapters}`;
+  this.bindAll(div, '[data-rescene]', (el) => { const d = QUESTS[el.dataset.rescene]; this.closePanel(); this.playScene(d.scene, STORY_SCENES[d.scene]); });
 };
 P.jDaily = function (div) {
   const g = this.game, S = JSON.parse(JSON.stringify({ x3: g.x3 || {} })); refreshDailies(S, this.serverNow());

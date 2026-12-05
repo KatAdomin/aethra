@@ -211,7 +211,9 @@ export const ACHIEVEMENTS = Object.fromEntries([
   A('nivel10', 'progressao', 'Aprendiz', 'Alcance o nível 10.', '⭐', 'level', 10, { gold: 300 }),
   A('nivel20', 'progressao', 'Experiente', 'Alcance o nível 20.', '🌟', 'level', 20, { gold: 1000 }),
   A('nivel30', 'progressao', 'Mestre', 'Alcance o nível 30.', '💫', 'level', 30, { gold: 3000 }),
-  A('lenda', 'progressao', 'Lenda do Arquipélago', 'Alcance o nível máximo atual (40).', '👑', 'level', 40, { cosmetic: ['hairStyle', 9], title: 'Lenda do Arquipélago' }),
+  A('lenda', 'progressao', 'Lenda do Arquipélago', 'Alcance o nível 40 (o máximo da 3.0).', '👑', 'level', 40, { cosmetic: ['hairStyle', 9], title: 'Lenda do Arquipélago' }),
+  A('lenda_eldoria', 'progressao', 'Lenda de Eldoria', 'Alcance o nível máximo atual (50).', '🏰', 'level', 50, { title: 'Lenda de Eldoria' }),
+  A('despertar', 'progressao', 'O Despertar dos Antigos', 'Conclua a campanha principal de Eldoria.', '📜', 'quest:q_s20', 1, { title: 'Guardião do Selo' }),
   A('missoes25', 'progressao', 'Prestativo', 'Conclua 25 missões.', '📌', 'quests', 25, { gold: 1200 }),
   A('especialista', 'progressao', 'Especialista', 'Gaste 10 pontos de especialização.', '🧠', 'specSpent', 10, { gold: 2000 }),
 ]);

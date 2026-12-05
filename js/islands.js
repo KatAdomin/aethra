@@ -6,11 +6,12 @@ import { World, SEA, SIZE, N, CELL } from './world.js';
 import { smoothstep, lerp, clamp, distToPolyline, makeRng } from './utils.js';
 import { Batcher, mergeColored, makeMatrix, vcMat, glowMat, pineGeo, roundTreeGeo, bushGeo, rockGeo, grassGeo, flowerGeo, mushroomGeo, palmGeo } from './models.js';
 import { LOCATIONS, DUNGEONS, ISLANDS, CHESTS } from './data.js';
+import { EldoriaWorld } from './eldoria_world.js';
 
 const addB = (world, B, material, opts) => { const m = B.build(material, opts); if (m) world.scene.add(m); return m; };
 const glowBasic = () => new THREE.MeshBasicMaterial({ vertexColors: true });
 
-function deadTreeGeo(c = 0x4a3a30) {
+export function deadTreeGeo(c = 0x4a3a30) {
   return mergeColored([
     [new THREE.CylinderGeometry(0.18, 0.32, 4.2, 5), c, makeMatrix(0, 2.1, 0)],
     [new THREE.CylinderGeometry(0.06, 0.12, 1.8, 4), c, makeMatrix(0.5, 3.2, 0, 0, 0, -0.8)],
@@ -18,7 +19,7 @@ function deadTreeGeo(c = 0x4a3a30) {
     [new THREE.CylinderGeometry(0.04, 0.08, 1.2, 4), c, makeMatrix(0.1, 3.9, -0.4, -0.7, 0, 0)],
   ]);
 }
-function giantTreeGeo(leaf = 0x2f5f4a) {
+export function giantTreeGeo(leaf = 0x2f5f4a) {
   return mergeColored([
     [new THREE.CylinderGeometry(0.55, 0.95, 6, 7), 0x4a3a2a, makeMatrix(0, 3, 0)],
     [new THREE.CylinderGeometry(0.3, 0.5, 1.6, 5), 0x4a3a2a, makeMatrix(0.9, 0.5, 0, 0, 0, -1.1)],
@@ -28,7 +29,7 @@ function giantTreeGeo(leaf = 0x2f5f4a) {
     [new THREE.IcosahedronGeometry(2.2, 0), new THREE.Color(leaf).multiplyScalar(0.85).getHex(), makeMatrix(-1.5, 8.2, -0.8, 0, 0, 0, 1, 0.7, 1)],
   ]);
 }
-function reedGeo() {
+export function reedGeo() {
   return mergeColored([0, 1, 2, 3].map((i) => [new THREE.CylinderGeometry(0.02, 0.03, 1.4 + i * 0.2, 3), i % 2 ? 0x6f8f4a : 0x8fa85a, makeMatrix(Math.sin(i * 2) * 0.15, 0.7 + i * 0.1, Math.cos(i * 2) * 0.15, Math.sin(i) * 0.1, 0, Math.cos(i) * 0.1)]).concat([[new THREE.CylinderGeometry(0.05, 0.05, 0.3, 4), 0x5a3a2a, makeMatrix(0, 1.6, 0)]]));
 }
 function spikeGeo(c = 0x2a2035) {
@@ -36,8 +37,8 @@ function spikeGeo(c = 0x2a2035) {
 }
 
 // Píer + barco (igual ao do Alvorecer), procurando a água ao sul a partir de (x, zFrom).
-function buildDock(world, B, x, zFrom) {
-  let zs = zFrom; while (zs < 210 && world.heightAt(x, zs) > -0.4) zs += 1;
+export function buildDock(world, B, x, zFrom) {
+  let zs = zFrom; while (zs < world.SIZE / 2 - 10 && world.heightAt(x, zs) > -0.4) zs += 1;
   const z0 = zs - 6, len = 18, top = 1.1;
   B.setBase(x, 0, z0 + len / 2, 0);
   B.box(3, 0.25, len, 0x8a6a48, 0, top - 0.12, 0);
@@ -1146,5 +1147,6 @@ export function createRegionWorld(game, region) {
   if (region === 'brumas') return new BrumasWorld(game);
   if (region === 'vulcao') return new VulcaoWorld(game);
   if (region === 'almas') return new AlmasWorld(game);
+  if (region === 'eldoria') return new EldoriaWorld(game);
   return new World(game, 'alvorecer');
 }

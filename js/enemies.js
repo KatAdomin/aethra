@@ -12,6 +12,7 @@ import { ENEMY_TYPES, SPAWNS, DUNGEONS, enemyScale, enemyXp, isNight } from './d
 import { buildSlime, buildWolf, buildSkeleton, buildGolem, optimizeRig, vcMat } from './models.js';
 import { CREATURE_BUILDERS } from './models2.js';
 import './models3.js';
+import './models4.js';
 import { angleDiff, clamp, damp, dampAngle, rand, randInt, makeRng } from './utils.js';
 import { SEA } from './world.js';
 
@@ -141,10 +142,10 @@ class Enemy {
     if (this.freezeT > 0) { this.freezeT -= dt; if (this.state !== 'dead') { this.vel.x = 0; this.vel.z = 0; } }
     this.vulnT = Math.max(0, (this.vulnT || 0) - dt);
     if (this.flashT > 0) { this.flashT -= dt; const f = this.flashT > 0; for (const [m, e, i] of this.mats) { if (f) { m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = 0.7; } else { m.emissive.copy(e); m.emissiveIntensity = i; } } }
-    if (this.spawnIn > 0) { this.spawnIn -= dt; this.root.scale.setScalar((this.type === 'wolf' ? 1.1 : 1) * clamp(1 - this.spawnIn / 0.6, 0.01, 1)); }
+    if (this.spawnIn > 0) { this.spawnIn -= dt; this.root.scale.setScalar(this.baseScale * clamp(1 - this.spawnIn / 0.6, 0.01, 1)); }
     if (!this.alive) {
       this.deathT += dt;
-      if (this.deathT < 1.2) { this.root.rotation.z = Math.min(1, this.deathT * 3) * (this.type === 'slime' ? 0 : 1.4); const s = 1 - Math.max(0, this.deathT - 0.6) / 0.6; this.root.scale.setScalar(Math.max(0.01, s) * (this.type === 'wolf' ? 1.1 : 1)); }
+      if (this.deathT < 1.2) { this.root.rotation.z = Math.min(1, this.deathT * 3) * (this.type === 'slime' ? 0 : 1.4); const s = 1 - Math.max(0, this.deathT - 0.6) / 0.6; this.root.scale.setScalar(Math.max(0.01, s) * this.baseScale); }
       else this.root.visible = false;
       this.respawnT -= dt;
       if (this.respawnT <= 0) { this.root.rotation.z = 0; this.reset(false); }

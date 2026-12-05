@@ -9,7 +9,7 @@ const G = () => new THREE.Group();
 const ghost = (c, o = 0.7) => mat(c, { transparent: true, opacity: o, emissive: c, emissiveIntensity: 0.35, side: THREE.DoubleSide });
 
 // golem genérico (rig 'golem': body, arms[2], legs[2], core)
-function golem({ rock, rock2, glow, size = 1, crown, runes = 6, extra }) {
+export function golem({ rock, rock2, glow, size = 1, crown, runes = 6, extra }) {
   const root = G();
   const body = G(); body.position.y = 2.2; root.add(body);
   addMesh(body, new THREE.DodecahedronGeometry(1.2, 0), mat(rock), 0, 0.3, 0).scale.set(1.15, 1, 0.9);
@@ -43,7 +43,7 @@ function golem({ rock, rock2, glow, size = 1, crown, runes = 6, extra }) {
 }
 
 // espírito / criaturas flutuantes (rig 'hover': body, arms, head)
-function spirit({ color, eyes, crown, staff, robe = 1, size = 1, wings, extra }) {
+export function spirit({ color, eyes, crown, staff, robe = 1, size = 1, wings, extra }) {
   const root = G();
   const body = G(); body.position.y = 1.0; root.add(body);
   const r = addMesh(body, new THREE.ConeGeometry(0.45 * robe, 1.6, 7, 1, true), ghost(color, 0.65), 0, 0, 0); r.userData.keep = true;
@@ -72,7 +72,7 @@ function spirit({ color, eyes, crown, staff, robe = 1, size = 1, wings, extra })
   return root;
 }
 
-function quad({ h, color, color2, glow, legsN = 4, len = 1.4, w = 0.7, legH, horns, spikes, extra, legSpeed = 2.2 }) {
+export function quad({ h, color, color2, glow, legsN = 4, len = 1.4, w = 0.7, legH, horns, spikes, extra, legSpeed = 2.2 }) {
   const root = G();
   const body = G(); body.position.y = h; root.add(body);
   addMesh(body, new THREE.DodecahedronGeometry(0.7, 0), mat(color), 0, 0, 0).scale.set(w, 0.75, len * 0.75);

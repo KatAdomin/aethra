@@ -127,6 +127,7 @@ export class UI {
     const g = this.game;
     if (k === 'camlock') { if (g.running && !this.panelOpen && !this.dialogNpc) g.camlock.cycle(); return; }
     if (k === 'escape') {
+      if (this.sceneOn) { this.endScene(); return; }
       if (!$('#menu-btns').classList.contains('hidden')) { this.menuOpen(false); return; }
       if (!$('#modal').classList.contains('hidden')) { $('#modal').classList.add('hidden'); return; }
       if (this.dialogNpc) { this.closeDialog(); return; }
@@ -265,6 +266,30 @@ export class UI {
     setTimeout(() => d.remove(), 6100);
   }
   notEnough(what) { if (this.game.time - (this._ne || -9) > 1) { this._ne = this.game.time; this.toast(`Sem ${what} suficiente`, 'red'); } }
+  // 4.0: cena curta da campanha (faixas de cinema, legendas e câmera girando devagar). Pode ser pulada
+  // a qualquer momento (botão, Esc ou toque) e nunca passa de ~7 s. Desativável nas configurações.
+  playScene(id, scene) {
+    const g = this.game; if (!scene || g.settings?.skipScenes) return;
+    this.endScene();
+    const el = document.createElement('div'); el.id = 'scene'; el.className = 'scene';
+    el.innerHTML = '<div class="bar top"></div><div class="bar bot"><p></p><button class="btn small">Pular ›</button></div>';
+    document.body.appendChild(el); this.sceneOn = { el, t: 0, i: -1, id, lines: scene.lines.slice(0, 3), pan: !!scene.pan, yaw0: g.camera?.yaw };
+    el.querySelector('button').onclick = (e) => { e.stopPropagation(); this.endScene(); };
+    el.addEventListener('pointerdown', () => this.endScene());
+    const per = 2.2, total = Math.min(7, this.sceneOn.lines.length * per + 0.6);
+    let last = performance.now();
+    const tick = (now) => {
+      const S = this.sceneOn; if (!S || S.el !== el) return;
+      const dt = Math.min(0.1, (now - last) / 1000); last = now; S.t += dt;
+      const i = Math.min(S.lines.length - 1, Math.floor(S.t / per));
+      if (i !== S.i) { S.i = i; const p = el.querySelector('p'); p.textContent = S.lines[i]; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }
+      if (g.camera && S.pan) g.camera.yaw += dt * 0.25;
+      if (S.t >= total) { this.endScene(); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  endScene() { const S = this.sceneOn; if (!S) return; this.sceneOn = null; S.el.classList.add('out'); setTimeout(() => S.el.remove(), 300); }
   banner(small, big) { const b = $('#banner'); b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; b.querySelector('small').textContent = small; b.querySelector('strong').textContent = big; clearTimeout(this._bt); this._bt = setTimeout(() => b.classList.add('hidden'), 4000); }
   saveIndicator() { const s = $('#savedot'); s.classList.remove('hidden'); s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; clearTimeout(this._st); this._st = setTimeout(() => s.classList.add('hidden'), 1600); }
   showDeath() { this.closePanel(); this.closeDialog(); setTimeout(() => this.showScreen('death'), 1200); }
@@ -466,7 +491,7 @@ export class UI {
       <div class="box"><h3>${esc(dg ? dg.name : ISLANDS[isl].name)}</h3><p class="muted">${esc(dg ? `Masmorra · nível ${dg.level}` : ISLANDS[isl].desc)}</p>
       ${dg ? '' : `<p>Locais descobertos: <b class="gold">${prog.found}/${prog.total}</b></p><p class="muted">Descubra todos os locais da ilha para ganhar a recompensa de exploração (${ISLANDS[isl].mapReward.xp} XP + itens).</p>`}
       <p class="muted">${env ? `Hora: ${env.timeLabel} · ${env.night > 0.5 ? 'Noite' : 'Dia'} · ${WEATHER_NAMES[env.weather] || ''}` : ''}</p>
-      <h3>Arquipélago</h3><div class="isls">${islands}</div><p class="muted">Viaje pelos barqueiros nos portos (Ivo, Maren, Brask).</p></div></div>`;
+      <h3>Arquipélago</h3><div class="isls">${islands}</div><p class="muted">Viaje pelos barqueiros nos portos (Ivo, Maren, Brask, Sael e a Capitã Elara em Eldoria).</p></div></div>`;
     const c = body.querySelector('#bigmap'), ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = false; ctx.drawImage(w.mapCanvas, 0, 0, 512, 512);
     const pins = [];
@@ -796,7 +821,7 @@ export class UI {
     const box = $('#dialog .dopts'); box.innerHTML = '';
     opts.forEach((o) => {
       const b = document.createElement('button'); b.className = 'btn ' + (o.cls || ''); b.textContent = o.label;
-      b.onclick = () => { this.game.audio.play('click'); const r = o.fn(); if (o.close || !r) { this.closeDialog(); return; } this.renderDialog(r, !!o.back); };
+      b.onclick = async () => { this.game.audio.play('click'); let r = o.fn(); if (r && typeof r.then === 'function') { box.querySelectorAll('button').forEach((x) => (x.disabled = true)); r = await r; } if (o.close || !r) { this.closeDialog(); return; } if (this.dialogNpc === npc) this.renderDialog(r, !!o.back); };
       box.appendChild(b);
     });
   }

@@ -1,4 +1,4 @@
-# Aethra — Crônicas do Arquipélago (versão 3.0 — O Despertar do Mundo)
+# Aethra — Crônicas do Arquipélago (versão 4.0 — Além do Arquipélago, em desenvolvimento)
 
 MMORPG de fantasia low poly em 3D para navegador (Three.js r160, HTML5, CSS3, JavaScript em módulos ES).
 Roda em PC (teclado/mouse) e iPhone/celular (toque, paisagem recomendada). Joga-se **offline** (save no navegador)
@@ -81,6 +81,17 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Mundo**: ir para qualquer ilha, masmorra ou lugar da ilha atual; travar a hora do dia e o clima.
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
+
+## Novidades da 4.0 — Além do Arquipélago (em andamento)
+
+O andamento completo, fase por fase, com o que está pronto, parcial e por fazer, está em **RELATORIO_4.0.md**.
+
+- **Continente de Eldoria (níveis 40–50):** um continente de 760 m (as ilhas têm 440 m) com 14 áreas e 4 segredos: Porto de Eldoria, Vila de Valedouro (capital, castelo do Rei Aldren), Campos Dourados (moinho), Floresta dos Gigantes, Lago Sereno, Montanhas de Gelo, Fortaleza de Arvend, Ruínas de Calther, Estrada dos Mercadores, Mina dos Anões, Vale das Flores, Bosque das Fadas, Torre do Horizonte e Trono da Coroa Antiga. Chega-se pelo barco da Barqueira Sael (Ilha das Almas) a partir do nível 40.
+- **8 NPCs:** Rei Aldren, Capitã Elara (viagens), Mestre Borin (forja), Selene (alquimia, Calther), Tavin (mercador que percorre a estrada), Aria (Bosque), Kael (desafios) e Veyra (aparece conforme a história).
+- **8 criaturas e 2 chefes regionais:** Lobos de Prata, Ursos das Montanhas, Arqueiros de Eldoria, Guardiões da Floresta, Gárgulas Antigas, Fadas Corrompidas, Cavaleiros da Coroa e Dragões Jovens; Rei das Raízes e Sentinela da Coroa (fases e invocações).
+- **Campanha “O Despertar dos Antigos”:** 20 missões em 6 capítulos (começa com Nym na Ilha das Almas), escolhas de diálogo gravadas pelo servidor (algumas mudam falas e recompensas), cenas curtas que podem ser puladas e o Diário › História. Mais 16 missões regionais.
+- **Nível máximo 50:** a curva até o 40 não mudou; do 40 ao 50 cada nível custa 4×.
+- **Servidor mais autoritativo:** energia, vida, golpes inimigos, missões (aceitar/conversar/abates) e recompensas de quem cai da conexão são conferidos pelo servidor.
 
 ## Arsenal Vivo — cada arma luta do seu jeito
 Todas as 39 armas têm um **estilo próprio** (combo, golpe pesado, animações e efeitos). Exemplos:

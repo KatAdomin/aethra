@@ -43,6 +43,7 @@ export function ensureX3(S) {
   x.stats ||= {}; x.ach ||= {}; x.beast ||= {}; x.lore ||= []; x.relics ||= []; x.coll ||= {}; x.mounts ||= []; x.mount ??= null;
   x.cos ||= {}; x.wardrobe ||= []; x.tmog ||= {}; x.titles ||= []; x.title ??= null; x.buffs ||= {}; x.pages ||= []; x.bossSet ||= [];
   x.daily ||= null; x.weekly ||= null; x.fest ||= null;
+  x.story ||= { choices: {} }; x.story.choices ||= {}; // 4.0: escolhas de diálogo da campanha (guardadas pela autoridade)
   migrateQuests4(S);
   S.state ||= {}; S.state.opened ||= []; S.state.discovered ||= []; S.state.visited ||= ['alvorecer']; S.state.mapRewards ||= []; S.state.flags ||= {};
   S.prog ||= {}; S.prog.level ||= 1; S.prog.xp ||= 0; S.prog.spec ||= {}; S.prog.specBonus ||= 0;
@@ -175,6 +176,7 @@ export function statValue(S, key) {
     case 'bosses': return x.bossSet.length;
     case 'prof.max': return Math.max(...Object.values(S.prof).map((p) => p.lvl || 1));
   }
+  if (key.startsWith('quest:')) return S.quests?.state?.[key.slice(6)]?.st === 'complete' ? 1 : 0;
   if (key.startsWith('visit.')) return (st.visited || []).includes(key.slice(6)) ? 1 : 0;
   if (key.startsWith('prof.')) return S.prof[key.slice(5)]?.lvl || 1;
   return x.stats[key] || 0;
@@ -441,8 +443,19 @@ const OPS = {
     }
     if (!n) return bad('Nada a registrar.');
   } },
+  // 4.0: escolha de diálogo da campanha. Uma vez por missão; a recompensa (quando há) vem daqui, não do navegador.
+  choice: { fn(S, a, ctx, fx) {
+    const q = QUESTS[a.id], s = S.quests?.state?.[a.id]; if (!q?.choice || !s || s.st !== 'active') return bad('Nada a responder agora.');
+    if (S.x3.story.choices[a.id]) return bad('Você já respondeu.');
+    const o = q.choice.opts.find((x) => x.id === a.opt); if (!o) return bad('Resposta inválida.');
+    S.x3.story.choices[a.id] = o.id;
+    if (o.reward?.gold) addGold(S, o.reward.gold, fx);
+    for (const [it, n] of o.reward?.items || []) invAdd(S, it, n, fx, ctx.rng);
+    fx.push({ t: 'choice', id: a.id, opt: o.id });
+  } },
   quest: { fn(S, a, ctx, fx) {
     const q = QUESTS[a.id], s = S.quests.state[a.id]; if (!q || !s || s.st !== 'active') return bad('Missão não está ativa.');
+    if (q.choice && !S.x3.story.choices[a.id]) return bad('Responda primeiro à pergunta da missão.');
     if (q.minLevel && S.prog.level < q.minLevel) return bad(`Requer nível ${q.minLevel}.`);
     for (const r of q.requires || []) if (S.quests.state[r]?.st !== 'complete') return bad('Requisitos não cumpridos.');
     for (const [i, o] of q.objectives.entries()) {

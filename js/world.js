@@ -35,7 +35,9 @@ export class World {
     this.noise = new Noise2D(this.island.seed);
     this.rng = makeRng(this.island.seed * 7 + 3);
     this.col = new CollisionWorld();
-    this.H = new Float32Array((N + 1) * (N + 1));
+    // 4.0: cada região pode ter o seu tamanho (Eldoria é um continente bem maior que as ilhas)
+    this.SIZE = this.island.size || SIZE; this.N = this.island.gridN || N; this.CELL = this.SIZE / this.N;
+    this.H = new Float32Array((this.N + 1) * (this.N + 1));
     this.interactables = [];
     this.animated = [];
     this.windUniform = { value: 0 };
@@ -95,9 +97,9 @@ export class World {
   }
   // Altura exata da malha (interpolação triangular igual à geometria renderizada)
   getHeight(x, z) {
-    const fx = clamp((x + SIZE / 2) / CELL, 0, N - 0.0001), fz = clamp((z + SIZE / 2) / CELL, 0, N - 0.0001);
+    const fx = clamp((x + this.SIZE / 2) / this.CELL, 0, this.N - 0.0001), fz = clamp((z + this.SIZE / 2) / this.CELL, 0, this.N - 0.0001);
     const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
-    const W = N + 1, H = this.H;
+    const W = this.N + 1, H = this.H;
     const h00 = H[iz * W + ix], h10 = H[iz * W + ix + 1], h01 = H[(iz + 1) * W + ix], h11 = H[(iz + 1) * W + ix + 1];
     if (tx + tz <= 1) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
     return h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
@@ -120,11 +122,11 @@ export class World {
   }
 
   buildTerrain() {
-    const W = N + 1;
-    for (let iz = 0; iz <= N; iz++) for (let ix = 0; ix <= N; ix++) {
-      this.H[iz * W + ix] = this.heightAt(-SIZE / 2 + ix * CELL, -SIZE / 2 + iz * CELL);
+    const W = this.N + 1;
+    for (let iz = 0; iz <= this.N; iz++) for (let ix = 0; ix <= this.N; ix++) {
+      this.H[iz * W + ix] = this.heightAt(-this.SIZE / 2 + ix * this.CELL, -this.SIZE / 2 + iz * this.CELL);
     }
-    const tris = N * N * 2;
+    const tris = this.N * this.N * 2;
     const pos = new Float32Array(tris * 9), colr = new Float32Array(tris * 9);
     const c = new THREE.Color();
     const sand = new THREE.Color(0xecd59c), wet = new THREE.Color(0xcdb27a), g1 = new THREE.Color(0x86c95a), g2 = new THREE.Color(0x5fae4a), forest = new THREE.Color(0x4a8f3c),
@@ -133,7 +135,7 @@ export class World {
     const n = this.noise;
     const pushTri = (ax, az, bx, bz, cx, cz) => {
       const ha = this.H[az * W + ax], hb = this.H[bz * W + bx], hc = this.H[cz * W + cx];
-      const X = (i) => -SIZE / 2 + i * CELL;
+      const X = (i) => -this.SIZE / 2 + i * this.CELL;
       const p = [X(ax), ha, X(az), X(bx), hb, X(bz), X(cx), hc, X(cz)];
       pos.set(p, o * 9);
       const mx = (p[0] + p[3] + p[6]) / 3, mz = (p[2] + p[5] + p[8]) / 3, mh = (ha + hb + hc) / 3;
@@ -158,7 +160,7 @@ export class World {
       for (let k = 0; k < 3; k++) { colr[o * 9 + k * 3] = c.r; colr[o * 9 + k * 3 + 1] = c.g; colr[o * 9 + k * 3 + 2] = c.b; }
       o++;
     };
-    for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
+    for (let iz = 0; iz < this.N; iz++) for (let ix = 0; ix < this.N; ix++) {
       pushTri(ix, iz, ix, iz + 1, ix + 1, iz);
       pushTri(ix, iz + 1, ix + 1, iz + 1, ix + 1, iz);
     }
@@ -205,12 +207,12 @@ export class World {
     scene.add(this.sky);
 
     // Água com ondas, espuma na costa e facetas low poly
-    const wg = new THREE.PlaneGeometry(900, 900, 110, 110); wg.rotateX(-Math.PI / 2);
+    const WS = Math.max(900, this.SIZE * 1.9), wg = new THREE.PlaneGeometry(WS, WS, 110, 110); wg.rotateX(-Math.PI / 2);
     const wp = wg.attributes.position;
     const depth = new Float32Array(wp.count);
     for (let i = 0; i < wp.count; i++) {
       const x = wp.getX(i), z = wp.getZ(i);
-      depth[i] = Math.abs(x) < SIZE / 2 && Math.abs(z) < SIZE / 2 ? Math.max(0, SEA - this.heightAt(x, z)) : 12;
+      depth[i] = Math.abs(x) < this.SIZE / 2 && Math.abs(z) < this.SIZE / 2 ? Math.max(0, SEA - this.heightAt(x, z)) : 12;
     }
     wg.setAttribute('aDepth', new THREE.BufferAttribute(depth, 1));
     this.waterMat = new THREE.ShaderMaterial({
@@ -631,8 +633,8 @@ export class World {
       if (t.col && colR !== false) this.col.addCircle(x, z, t.col * s * (type === 'rock' ? 0.9 : 1), y + (type === 'rock' ? s * 0.6 : 99));
       return true;
     };
-    for (let i = 0; i < 26000; i++) {
-      const x = (rng() - 0.5) * SIZE * 0.95, z = (rng() - 0.5) * SIZE * 0.95;
+    for (let i = 0, NV = Math.round(26000 * Math.min(2.2, (this.SIZE / SIZE) ** 2)); i < NV; i++) {
+      const x = (rng() - 0.5) * this.SIZE * 0.95, z = (rng() - 0.5) * this.SIZE * 0.95;
       const h = this.heightAt(x, z);
       if (h < 0.3) continue;
       const slopeH = Math.abs(this.heightAt(x + 1.5, z) - h) + Math.abs(this.heightAt(x, z + 1.5) - h);
@@ -918,7 +920,7 @@ export class World {
     const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
     const ctx = cv.getContext('2d'); const img = ctx.createImageData(S, S);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const x = -SIZE / 2 + (i / S) * SIZE, z = -SIZE / 2 + (j / S) * SIZE, h = this.getHeight(x, z);
+      const x = -this.SIZE / 2 + (i / S) * this.SIZE, z = -this.SIZE / 2 + (j / S) * this.SIZE, h = this.getHeight(x, z);
       let r, g, b;
       if (h < SEA) { const d = clamp(-h / 8, 0, 1); r = lerp(90, 30, d); g = lerp(210, 110, d); b = lerp(210, 175, d); }
       else if (h < 1.8) { r = 236; g = 213; b = 156; }
@@ -930,9 +932,9 @@ export class World {
       const k = (j * S + i) * 4; img.data[k] = r * shade; img.data[k + 1] = g * shade; img.data[k + 2] = b * shade; img.data[k + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-    this.mapCanvas = cv; this.mapSize = SIZE;
+    this.mapCanvas = cv; this.mapSize = this.SIZE;
   }
-  worldToMap(x, z, size) { return [((x + SIZE / 2) / SIZE) * size, ((z + SIZE / 2) / SIZE) * size]; }
+  worldToMap(x, z, size) { return [((x + this.SIZE / 2) / this.SIZE) * size, ((z + this.SIZE / 2) / this.SIZE) * size]; }
 
   // ---------------- ATUALIZAÇÃO ----------------
   update(dt, ppos, camera) {

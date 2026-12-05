@@ -160,6 +160,11 @@ export function buildHumanoid(o = {}) {
     addMesh(head, new THREE.CylinderGeometry(0.17, 0.2, 0.18, 8), mat(o.hatColor ?? 0x8a3a2a), 0, 0.42, 0);
     addMesh(head, new THREE.BoxGeometry(0.04, 0.16, 0.02), mat(0xffd36b), 0.12, 0.47, 0.12, 0.3, 0, 0.4);
   }
+  else if (o.hat === 'crown') { // 4.0: coroa (Rei Aldren)
+    addMesh(head, new THREE.CylinderGeometry(0.22, 0.2, 0.12, 8, 1, true), mat(o.hatColor ?? 0xffd36b, { side: THREE.DoubleSide }), 0, 0.36, 0);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; addMesh(head, new THREE.ConeGeometry(0.035, 0.1, 4), mat(o.hatColor ?? 0xffd36b), Math.sin(a) * 0.21, 0.46, Math.cos(a) * 0.21); }
+    addMesh(head, new THREE.OctahedronGeometry(0.035, 0), mat(0xff3a5a, { emissive: 0xff3a5a, emissiveIntensity: 0.5 }), 0, 0.37, 0.215);
+  }
   P.helmet = new THREE.Group(); head.add(P.helmet);
 
   // Braços

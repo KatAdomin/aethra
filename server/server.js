@@ -30,7 +30,7 @@ import { ITEMS, ENEMY_TYPES, SPAWNS, ISLANDS, DUNGEONS, WORLD_EVENTS, RARITY, SK
   GUILD_MISSION_COUNT, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, guildBankSlots, guildMaxMembers, MOUNT_BLOCKED_REGIONS, MOUNTS, COSMETICS, ACHIEVEMENTS } from '../js/data.js';
 import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
 import { computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec } from '../js/rules.js';
-import { vitalsInit, vitalsTick, spendEnergy, gainEnergy, addHeal, skillHealBudget, itemUseBudget, reportVitals, noteHurt, noteDodge, strikeDamage, strikeCheck, clearOwed, noteShield } from './vitals.js';
+import { vitalsInit, vitalsTick, spendEnergy, gainEnergy, addHeal, skillHealBudget, itemUseBudget, reportVitals, noteHurt, noteDodge, strikeDamage, strikeCheck, clearOwed, noteShield, SKILL_IFRAMES } from './vitals.js';
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8080;
@@ -302,6 +302,7 @@ function onCast(c, m) {
   if (!spendEnergy(c, st, t, cost)) { c.flags++; return send(c, { t: 'castDenied', skill: id, energy: Math.floor(c.v.en), why: 'energia' }); }
   const hb = skillHealBudget(id, rank, st); if (hb) addHeal(c, hb);
   if (id === 'escudo' || id === 'escudo_magico') noteShield(c, t, 10);
+  if (SKILL_IFRAMES[id]) noteDodge(c, t, SKILL_IFRAMES[id]);
   c.cds[id] = t + sk.cd * 1000 * 0.92;
   c.casts.set(id, { t, rank, hits: new Map() });
   if (id === 'furia') { c.furiaUntil = t + (8 + rank) * 1000; c.furiaMult = 1.25 + 0.05 * rank; }
@@ -428,33 +429,43 @@ function offlineKill(charId, R, e, def, share, big) {
 // 4.0: golpes inimigos "claros" — no instante do impacto, jogadores bem dentro da área (metade do alcance),
 // sem esquiva registrada, precisam ter recebido o golpe. Se o navegador não informar nada em 1,6 s,
 // o servidor cobra o dano mínimo do golpe (vitals.strikeCheck) e corrige a vida do navegador.
+// Diagnóstico só para testes (variável de ambiente AETHRA_DEBUG_VITALS=1); não registra dados pessoais.
+const DEBUG_VITALS = process.env.AETHRA_DEBUG_VITALS === '1';
 function strikeZone(e, a, A, tx, tz) {
+  // Mesma geometria do navegador (alcance e ângulo do golpe), com folga a favor do jogador: só é "claro" o que o
+  // navegador também consideraria acerto. arc = meio-ângulo; null = sem conferência de ângulo (área circular).
   if (A) {
-    if (A.type === 'melee') return { x: e.x, z: e.z, r: (A.range || 3) * 0.5 };
+    if (A.type === 'melee') return { x: e.x, z: e.z, r: (A.range || 3) * 0.85, arc: ((A.arc || 2) / 2) * 0.8 };
     if (A.type === 'aoe') {
-      if (A.at === 'self') return { x: e.x, z: e.z, r: (A.radius || 3) * 0.5 };
-      if (A.at === 'front') { const dx = tx - e.x, dz = tz - e.z, L = Math.hypot(dx, dz) || 1, D = A.dist || 2; return { x: e.x + dx / L * D, z: e.z + dz / L * D, r: (A.radius || 3) * 0.5 }; }
-      return { x: tx, z: tz, r: (A.radius || 3) * 0.5 };
+      if (A.at === 'self') return { x: e.x, z: e.z, r: (A.radius || 3) * 0.8 };
+      if (A.at === 'front') { const dx = tx - e.x, dz = tz - e.z, L = Math.hypot(dx, dz) || 1, D = A.dist || 2; return { x: e.x + dx / L * D, z: e.z + dz / L * D, r: (A.radius || 3) * 0.75 }; }
+      return { x: tx, z: tz, r: (A.radius || 3) * 0.6 }; // no alvo: o jogador pode sair do círculo marcado
     }
     if (A.type === 'leap') return { x: tx, z: tz, r: (A.radius || 2.4) * 0.5 };
     return null; // projéteis, investidas e feixes podem errar de verdade: o servidor não presume
   }
-  if (a === 'swing') return { x: e.x, z: e.z, r: (e.def.attackRange || 2) * 0.5 };
+  if (a === 'swing') return { x: e.x, z: e.z, r: (e.def.attackRange || 2) * 0.9, arc: 0.75 }; // navegador: alcance + 0,6 e 1,0 rad
   return null;
 }
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+const inZone = (Z, e, c) => { const dx = c.p[0] - Z.x, dz = c.p[2] - Z.z; if (Math.hypot(dx, dz) >= Z.r) return false; if (Z.arc == null) return true; if (!Number.isFinite(e.f)) return false; return Math.abs(angDiff(e.f, Math.atan2(c.p[0] - e.x, c.p[2] - e.z))) < Z.arc; };
 function scheduleStrike(R, e, a, A, tx, tz) {
   const Z = strikeZone(e, a, A, tx, tz); if (!Z) return;
-  const wind = ((A?.windup ?? 0.6) * 1000) + 120;
+  const wind = ((A?.windup ?? 0.6) * 1000) + 120, at0 = now();
   setTimeout(() => {
     if (!e.alive || !regions.has(R.key)) return;
+    // golpe recebido durante a preparação faz criaturas de pouca firmeza cambalear e perder o ataque (como no navegador)
+    if ((e.def.poise || 0) <= 1 && (e.lastHit || 0) >= at0) return;
     if (e.st.stun?.until > now() || e.st.freeze?.until > now()) return;
     const t0 = now(), cands = [];
-    for (const c of clients) if (c.rkey === R.key && c.p && c.v && !c.v.dead && Math.hypot(c.p[0] - Z.x, c.p[2] - Z.z) < Z.r && t0 >= c.v.dodgeUntil) cands.push(c);
+    for (const c of clients) if (c.rkey === R.key && c.p && c.v && !c.v.dead && inZone(Z, e, c) && t0 >= c.v.dodgeUntil) cands.push(c);
+    if (DEBUG_VITALS) for (const c of clients) if (c.rkey === R.key && c.p) console.log('[strike]', e.type, a, 'dist', Math.hypot(c.p[0] - Z.x, c.p[2] - Z.z).toFixed(2), 'r', Z.r.toFixed(2), 'ang', Number.isFinite(e.f) ? Math.abs(angDiff(e.f, Math.atan2(c.p[0] - e.x, c.p[2] - e.z))).toFixed(2) : '-', 'dodge', t0 < (c.v?.dodgeUntil || 0), 'cand', cands.includes(c));
     if (!cands.length) return;
     setTimeout(() => {
       for (const c of cands) {
         if (!c.ws || c.ws.readyState !== 1 || !c.v) continue;
         const st = statsOf(c), r = strikeCheck(c, st, now(), e, Math.round(strikeDamage(e, A, st) * 0.7), t0 - 1500);
+        if (DEBUG_VITALS) console.log('[strike] cobrado?', !!r, r ? r.dmg : '', 'hurts', JSON.stringify(c.v.hurts.slice(-3).map((h) => [h.e, t0 - h.t])));
         if (r) { c.flags++; send(c, { t: 'vfix', hp: r.hp, dead: r.dead, dmg: r.dmg }); }
       }
     }, 1600);
@@ -1332,7 +1343,8 @@ wss.on('connection', (ws, req) => {
             if (L > vmax) { x = e.x + dx / L * vmax; z = e.z + dz / L * vmax; c.flags++; }
             const leash = e.wb || e.def.boss || e.def.worldBoss ? 90 : e.dyn || e.event ? 120 : 70, ox = x - e.sx, oz = z - e.sz, O = Math.hypot(ox, oz);
             if (O > leash) { x = e.sx + ox / O * leash; z = e.sz + oz / O * leash; }
-            e.x = x; e.z = z; e.mvT = t; out.push(x === u[1] && z === u[2] ? u : [u[0], +x.toFixed(2), +z.toFixed(2), ...u.slice(3)]);
+            e.x = x; e.z = z; e.mvT = t; if (Number.isFinite(u[3])) e.f = u[3];
+            out.push(x === u[1] && z === u[2] ? u : [u[0], +x.toFixed(2), +z.toFixed(2), ...u.slice(3)]);
           }
           toRegion(R.key, { t: 'eupd', l: out }, c); return;
         }

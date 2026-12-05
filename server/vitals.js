@@ -89,7 +89,9 @@ export function noteHurt(c, t, enemyId, minDmg) {
 // bloqueio perfeito confirmado: os golpes recentes não devem nada
 export const clearOwed = (c, t) => { if (c.v) c.v.owed = c.v.owed.filter((o) => t - o.t > 1500); };
 export const noteShield = (c, t, secs) => { if (c.v) c.v.shieldUntil = t + secs * 1000; };
-export const noteDodge = (c, t) => { if (c.v) c.v.dodgeUntil = t + 650; };
+export const noteDodge = (c, t, ms = 650) => { if (c.v) c.v.dodgeUntil = Math.max(c.v.dodgeUntil, t + ms); };
+// habilidades que dão invulnerabilidade curta no navegador (mesmos tempos de combat.js + folga de rede)
+export const SKILL_IFRAMES = { investida: 600, avanco_perfurante: 550, passo_fantasma: 700 };
 
 // Dano mínimo garantido de um golpe inimigo contra este jogador (com defesa e redução do jogador).
 export function strikeDamage(e, a, st) {

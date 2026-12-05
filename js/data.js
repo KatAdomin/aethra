@@ -14,6 +14,10 @@ import { ENEMY_TYPES3, ENEMY_PATCH3 } from './content/enemies3.js';
 import { ITEMS3 } from './content/items3.js';
 import { ITEMS4 } from './content/items4.js';
 import { WEAPON_KIT } from './content/kits.js';
+import { ELDORIA_INFO, ELDORIA_LOCATIONS, ELDORIA_SPAWNS, ELDORIA_ENEMIES, ELDORIA_ITEMS, ELDORIA_SHOPS, ELDORIA_QUESTS, ELDORIA_EVENTS, ELDORIA_NODES, ELDORIA_RECIPES, ELDORIA_CHESTS, ELDORIA_LORE } from './content/eldoria.js';
+import { LORE as LORE_ALL } from './content/systems3.js';
+import { CHESTS as CHESTS_ALL, CHEST_POS as CHEST_POS_ALL } from './content/chests.js';
+export { STORY_CHAPTERS, STORY_SCENES, ELDORIA_ROADS } from './content/eldoria.js';
 import { PROFESSIONS3, STATIONS3, NODES3, FISH3, FISH_XP3, RECIPES3, SKILLS3 } from './content/systems3.js';
 export * from './content/systems3.js';
 export { CHESTS, CHEST_POS } from './content/chests.js';
@@ -174,8 +178,9 @@ export const SHOP = ['pocao_vida', 'pocao_vida_g', 'pocao_energia', 'espada_ferr
 // Registro de ilhas — estrutura preparada para novas ilhas.
 export const ISLANDS = ISLAND_INFO;
 
-export const MAX_LEVEL = 40; // 3.0: nível máximo 40 (Ilha das Almas Perdidas)
-export const xpToNext = (lvl) => Math.floor(60 * Math.pow(lvl, 1.55));
+export const MAX_LEVEL = 50; // 4.0: nível máximo 50 (Continente de Eldoria); era 40 na 3.0
+// Até o 40 a curva é a mesma da 3.0 (ninguém perde progresso); do 40 ao 50 cada nível custa 4×.
+export const xpToNext = (lvl) => Math.floor(60 * Math.pow(lvl, 1.55) * (lvl >= 40 ? 4 : 1));
 
 // ---------------- Atualização 2.0: mescla do conteúdo novo ----------------
 // Nada antigo é renomeado ou removido; apenas acrescentado.
@@ -217,6 +222,21 @@ Object.assign(NODES, NODES3);
 Object.assign(FISH, FISH3);
 Object.assign(FISH_XP, FISH_XP3);
 Object.assign(RECIPES, RECIPES3);
+// ---------------- Atualização 4.0: Continente de Eldoria (nada antigo removido) ----------------
+ISLAND_INFO.eldoria = ELDORIA_INFO;
+Object.assign(ITEMS, ELDORIA_ITEMS);
+for (const [id, t] of Object.entries(ELDORIA_ITEMS)) if (t.type === 'weapon' && !t.kit) t.kit = WEAPON_KIT[id] || t.wtype;
+Object.assign(ENEMY_TYPES, ELDORIA_ENEMIES);
+Object.assign(LOCATIONS, ELDORIA_LOCATIONS);
+Object.assign(SPAWNS, ELDORIA_SPAWNS);
+Object.assign(SHOPS, ELDORIA_SHOPS);
+Object.assign(QUESTS, ELDORIA_QUESTS);
+Object.assign(WORLD_EVENTS, ELDORIA_EVENTS);
+Object.assign(NODES, ELDORIA_NODES);
+Object.assign(RECIPES, ELDORIA_RECIPES);
+for (const [id, c] of Object.entries(ELDORIA_CHESTS)) { const { x, z, ...rest } = c; CHESTS_ALL[id] = rest; CHEST_POS_ALL[id] = [x, z]; }
+Object.assign(LORE_ALL, ELDORIA_LORE);
+FISH.eldoria = [['peixe_comum', 1, 0.3], ['peixe_lunar', 26, 0.7]];
 // categoria de missão (painel de missões 3.0); as antigas recebem uma categoria compatível
 for (const [id, q] of Object.entries(QUESTS)) q.category ||= q.requires?.length ? 'main' : 'side';
 // Região (ilha ou masmorra) → ilha "dona" (para mapa, locais, clima).
