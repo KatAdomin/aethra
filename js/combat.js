@@ -3,7 +3,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { angleDiff, rand, clamp } from './utils.js';
 import { SKILLS, ITEMS, ENEMY_TYPES } from './data.js';
-import { computeHit, dotDps, STATUS_INFO } from './rules.js';
+import { computeHit, dotDps, STATUS_INFO, takenMult, gearTrigger } from './rules.js';
 import { glowMat, mat } from './models.js';
 import { WeaponMoves } from './weaponfx.js';
 
@@ -163,7 +163,7 @@ export class CombatSystem {
       return;
     }
     const rank = src.k === 'skill' ? this.game.progression.skills[src.id] || 0 : 0;
-    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp, evHit: opts.evHit });
+    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp, evHit: opts.evHit, elite: !!e.elite, gb: this.gearBuff() });
     if (!r) return;
     const final = this.game.sandbox?.active && this.game.sandbox.flags.onehit ? Math.max(r.dmg, Math.ceil(e.hp)) : r.dmg, crit = r.crit;
     this.applyStatuses(e, r.status, final, r.bleed);
@@ -172,6 +172,8 @@ export class CombatSystem {
     if (r.heal) { p.hp = Math.min(st.maxHp, p.hp + r.heal); }
     if (crit && st.critEnergy) p.energy = Math.min(st.maxEnergy, p.energy + st.critEnergy);
     if (crit) this.game.eco.local('stat', { key: 'crits' }, { quiet: true });
+    if (crit) this.applyGearTrigger(gearTrigger(st, 'onCrit'));
+    if (!e.alive) this.applyGearTrigger(gearTrigger(st, 'onKill'));
     this.showHit(e, final, crit, r.el, opts.color);
   }
   showHit(e, dmg, crit, el, color) {
@@ -210,8 +212,20 @@ export class CombatSystem {
     if (st.stun || st.freeze) { if (!e.boss) { e.state = 'stagger'; e.stateT = st.stun || st.freeze; } if (st.freeze) e.freezeT = st.freeze; }
     this.markStatus(e, st, st.bleed);
   }
+  // 4.0: peças de assinatura — bônus temporário ativo (dano/crítico/redução) e efeitos de gatilho
+  gearBuff() { const b = this.player.gbuff; return b && b.until > this.game.time ? b : null; }
+  applyGearTrigger(r, quiet) {
+    if (!r) return;
+    const p = this.player, st = this.stats, fx = this.game.effects;
+    if (r.heal > 0 && !p.dead) { p.hp = Math.min(st.maxHp, p.hp + r.heal); if (!quiet) fx.text(p.pos, '+' + r.heal, 'heal'); }
+    if (r.energy > 0) p.energy = Math.min(st.maxEnergy, p.energy + r.energy);
+    if (r.buff) { p.gbuff = { until: this.game.time + r.buff.dur, dmg: r.buff.dmg || 0, crit: r.buff.crit || 0, dr: r.buff.dr || 0 }; fx.text(p.pos, 'Assinatura!', 'perfect'); }
+  }
+  onGearTrigger(m) { this.applyGearTrigger({ heal: 0, energy: 0, buff: m.buff || null }, true); } // online: vida/energia chegam pelas mensagens do servidor
   onPerfect(m) {
     const p = this.player;
+    if (m.gbuff) this.applyGearTrigger({ heal: 0, energy: 0, buff: m.gbuff }, true);
+    if (m.gen) p.energy = Math.min(this.stats.maxEnergy, p.energy + m.gen);
     if (m.sombra) { p.sombraT = 4; this.game.effects.text(p.pos, 'Sombra!', 'perfect'); }
     if (m.heal) { p.hp = Math.min(this.stats.maxHp, p.hp + m.heal); this.game.effects.text(p.pos, '+' + m.heal, 'heal'); }
   }
@@ -238,6 +252,7 @@ export class CombatSystem {
     g.eco.local('stat', { key: kind === 'block' ? 'perfectBlock' : 'perfectDodge' }, { quiet: true });
     if (kind === 'dodge' && st.traits?.has('sombra')) this.onPerfect({ sombra: true });
     if (kind === 'block' && st.traits?.has('baluarte')) this.onPerfect({ heal: Math.round(st.maxHp * 0.06) });
+    this.applyGearTrigger(gearTrigger(st, kind === 'block' ? 'onBlock' : 'onDodge'));
   }
 
   // ---------------- CAJADO / PROJÉTEIS ----------------
@@ -665,7 +680,7 @@ export class CombatSystem {
         else { dmg *= 0.7; fx.text(p.pos, 'Defesa quebrada', 'miss'); }
       }
     }
-    dmg = Math.max(1, Math.round(dmg * (1 - st.dr) * (st.dmgTaken || 1)));
+    dmg = Math.max(1, Math.round(dmg * takenMult(st, { selfHpFrac: p.hp / st.maxHp, attacker: opts.attacker?.type, elite: !!opts.attacker?.elite, gb: this.gearBuff() })));
     if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; fx.text(p.pos, `(${ab})`, 'miss'); if (p.shield <= 0) { delete p.buffs.escudo; } if (dmg <= 0) return; }
     if (opts.slow) p.slowT = opts.slow;
     p.hp -= dmg; p.lastHitTime = now;

@@ -456,3 +456,8 @@ body.menu-open #hud { z-index: 35; }
 .scene button { position: absolute; right: 16px; bottom: 50%; transform: translateY(50%); }
 @keyframes sceneIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sceneLine { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* 4.0: Armaduras de Assinatura */
+.perk-good { color: #7dff9a; }
+.perk-bad { color: #ff9a8a; }
+.sigtag { font-weight: 800; }
+.shopf { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }

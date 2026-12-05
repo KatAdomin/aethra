@@ -261,16 +261,16 @@ export const WB_MIN_SHARE = 0.01, WB_MIN_HITS = 8;
 // ---------------------------------------------------------------- ENCANTAMENTO
 // Um encantamento por item (substituir troca o anterior). Nível máximo do encanto limitado pela profissão.
 export const ENCHANTS = {
-  forca: { name: 'Força', slots: ['weapon', 'ring', 'amulet'], tiers: [{ attrs: { for: 2 } }, { attrs: { for: 4 } }, { attrs: { for: 6 } }] },
-  agilidade: { name: 'Agilidade', slots: ['weapon', 'ring', 'amulet'], tiers: [{ attrs: { agi: 2 } }, { attrs: { agi: 4 } }, { attrs: { agi: 6 } }] },
+  forca: { name: 'Força', slots: ['weapon', 'ring', 'amulet', 'gloves'], tiers: [{ attrs: { for: 2 } }, { attrs: { for: 4 } }, { attrs: { for: 6 } }] },
+  agilidade: { name: 'Agilidade', slots: ['weapon', 'ring', 'amulet', 'boots'], tiers: [{ attrs: { agi: 2 } }, { attrs: { agi: 4 } }, { attrs: { agi: 6 } }] },
   intelecto: { name: 'Intelecto', slots: ['weapon', 'ring', 'amulet'], tiers: [{ attrs: { int: 2 } }, { attrs: { int: 4 } }, { attrs: { int: 6 } }] },
-  vigor: { name: 'Vigor', slots: ['helmet', 'armor', 'relic'], tiers: [{ attrs: { vit: 2 } }, { attrs: { vit: 4 } }, { attrs: { vit: 6 } }] },
-  critico: { name: 'Precisão Letal', slots: ['weapon', 'ring'], tiers: [{ crit: 0.02 }, { crit: 0.03 }, { crit: 0.04 }] },
+  vigor: { name: 'Vigor', slots: ['helmet', 'armor', 'relic', 'legs'], tiers: [{ attrs: { vit: 2 } }, { attrs: { vit: 4 } }, { attrs: { vit: 6 } }] },
+  critico: { name: 'Precisão Letal', slots: ['weapon', 'ring', 'gloves'], tiers: [{ crit: 0.02 }, { crit: 0.03 }, { crit: 0.04 }] },
   energia: { name: 'Fluxo', slots: ['amulet', 'ring', 'relic'], tiers: [{ energyRegen: 0.08 }, { energyRegen: 0.14 }, { energyRegen: 0.2 }] },
-  coleta: { name: 'Mãos Ágeis', slots: ['ring', 'amulet', 'relic'], tiers: [{ gather: 0.08 }, { gather: 0.14 }, { gather: 0.2 }] },
-  res_fogo: { name: 'Resistência ao Fogo', slots: ['helmet', 'armor'], tiers: [{ res: { fogo: 0.06 } }, { res: { fogo: 0.1 } }, { res: { fogo: 0.15 } }] },
-  res_gelo: { name: 'Resistência ao Gelo', slots: ['helmet', 'armor'], tiers: [{ res: { gelo: 0.06 } }, { res: { gelo: 0.1 } }, { res: { gelo: 0.15 } }] },
-  res_arcano: { name: 'Resistência Arcana', slots: ['helmet', 'armor'], tiers: [{ res: { arcano: 0.06 } }, { res: { arcano: 0.1 } }, { res: { arcano: 0.15 } }] },
+  coleta: { name: 'Mãos Ágeis', slots: ['ring', 'amulet', 'relic', 'gloves'], tiers: [{ gather: 0.08 }, { gather: 0.14 }, { gather: 0.2 }] },
+  res_fogo: { name: 'Resistência ao Fogo', slots: ['helmet', 'armor', 'legs', 'boots'], tiers: [{ res: { fogo: 0.06 } }, { res: { fogo: 0.1 } }, { res: { fogo: 0.15 } }] },
+  res_gelo: { name: 'Resistência ao Gelo', slots: ['helmet', 'armor', 'legs', 'boots'], tiers: [{ res: { gelo: 0.06 } }, { res: { gelo: 0.1 } }, { res: { gelo: 0.15 } }] },
+  res_arcano: { name: 'Resistência Arcana', slots: ['helmet', 'armor', 'legs', 'boots'], tiers: [{ res: { arcano: 0.06 } }, { res: { arcano: 0.1 } }, { res: { arcano: 0.15 } }] },
   brilho: { name: 'Brilho (visual)', slots: ['weapon'], tiers: [{ glow: 1 }, { glow: 2 }, { glow: 3 }] },
 };
 export const ENCHANT_TIER_LEVEL = [1, 12, 24];

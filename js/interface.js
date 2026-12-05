@@ -2,6 +2,7 @@
 // configurações), loja, forja, diálogos, telas de título/seleção/criação e minimapa.
 import { ITEMS, RARITY, SKILLS, ATTRS, QUESTS, LOCATIONS, xpToNext, MAX_LEVEL, ISLANDS, DUNGEONS, PROFESSIONS, RECIPES, STATIONS, NODES, PROF_MAX, profXpToNext, regionIsland } from './data.js';
 import { EQUIP_SLOTS, INV_CATEGORIES, itemCategory } from './inventory.js';
+import { SIG_TAGS, perkLines } from './content/signature.js';
 import { NPC_ISLAND } from './npcs.js';
 import { WEATHER_NAMES } from './environment.js';
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES } from './player.js';
@@ -32,6 +33,9 @@ const ICON = {
   staff: '<path d="M6 21L16 8"/><circle cx="18" cy="6" r="3"/><path d="M14 4l-1-2M21 9l2 1"/>',
   helmet: '<path d="M4 15a8 8 0 0 1 16 0v3H4z"/><path d="M12 7v11M4 15h16"/>',
   armor: '<path d="M6 4l3-1h6l3 1 3 4-3 2v10H6V10L3 8z"/><path d="M9 3c0 3 6 3 6 0"/>',
+  gloves: '<path d="M7 21v-7L5 10l1-1 3 3V4h2v6V3h2v7V4h2v7l1-4h2l-1 7-2 7z"/>',
+  legs: '<path d="M7 3h10l1 18h-4l-2-11-2 11H6z"/><path d="M7 7h10"/>',
+  boots: '<path d="M8 3h5v10l6 3v4H5v-4l3-2z"/><path d="M5 18h14"/>',
   ring: '<circle cx="12" cy="14" r="6"/><path d="M9 6l3-3 3 3-3 2z"/>',
   potion: '<path d="M9 3h6M10 3v5L5 17a3 3 0 0 0 3 4h8a3 3 0 0 0 3-4l-5-9V3"/><path d="M7 14h10"/>',
   log: '<ellipse cx="17" cy="12" rx="3" ry="5"/><path d="M17 7H6a3 5 0 0 0 0 10h11"/>',
@@ -60,12 +64,14 @@ const MAT_ICON = { madeira: 'log', minerio: 'ore', erva_lunar: 'herb', gel_slime
 export function itemIcon(id, colorOverride) {
   const t = ITEMS[id]; let k;
   if (t.type === 'weapon') k = ICON[t.model] ? t.model : t.wtype; else if (t.type === 'consumable') k = 'potion'; else if (t.type === 'material') k = MAT_ICON[id] || 'gem'; else if (t.type === 'quest') k = 'medal'; else k = t.type;
-  return `<svg viewBox="0 0 24 24" style="color:${colorOverride || hex(t.color)}">${ICON[k]}</svg>`;
+  // 4.0: peças de assinatura muito escuras usam a cor de detalhe no ícone (fica visível no fundo escuro)
+  const col = !colorOverride && t.sig && (((t.color >> 16) & 255) * 0.3 + ((t.color >> 8) & 255) * 0.59 + (t.color & 255) * 0.11) < 60 ? t.color2 ?? t.color : t.color;
+  return `<svg viewBox="0 0 24 24" style="color:${colorOverride || hex(col)}">${ICON[k]}</svg>`;
 }
 const skillIcon = (id, c = '#ffd36b') => `<svg viewBox="0 0 24 24" style="color:${c}">${ICON[id] || ICON.gem}</svg>`;
 const TABS = [['character', 'Personagem'], ['inventory', 'Inventário'], ['skills', 'Habilidades'], ['spec', 'Especializações'], ['profs', 'Profissões'], ['quests', 'Missões'], ['journal', 'Diário'], ['collection', 'Coleção'], ['look', 'Visual'], ['map', 'Mapa'], ['social', 'Social'], ['online', 'Online'], ['settings', 'Config']];
 const BUFF_NAMES = { furia: 'Fúria', escudo: 'Escudo', grito: 'Grito de Guerra', vigor: 'Vigor', foco: 'Foco', pele: 'Pele de Pedra', forca: 'Força', regen: 'Regeneração', velocidade: 'Velocidade' };
-const TYPE_NAMES = { helmet: 'Capacete', armor: 'Armadura', ring: 'Anel', amulet: 'Amuleto', relic: 'Relíquia', consumable: 'Consumível', material: 'Material', quest: 'Item de missão' };
+const TYPE_NAMES = { helmet: 'Capacete', armor: 'Armadura', ring: 'Anel', amulet: 'Amuleto', relic: 'Relíquia', gloves: 'Luvas', legs: 'Perneiras', boots: 'Botas', consumable: 'Consumível', material: 'Material', quest: 'Item de missão' };
 
 export class UI {
   constructor(game) {
@@ -371,8 +377,13 @@ export class UI {
     if (t.buff) lines.push(`<span style="color:#9fe8ff">Efeito: ${esc(t.buff.name || BUFF_NAMES[t.buff.id] || t.buff.id)} por ${t.buff.dur}s</span>`);
     if (t.bonus) lines.push(`<span style="color:#9fe8ff">${esc(Object.entries(t.bonus).map(([k, v]) => `${{ dmg: 'Dano', hpRegen: 'Regeneração de vida', energyRegen: 'Regeneração de energia', maxHp: 'Vida', speed: 'Velocidade', atkSpeed: 'Vel. de ataque', dr: 'Redução de dano', crit: 'Crítico' }[k] || k} +${v < 1 && v > 0 ? Math.round(v * 100) + '%' : v}`).join(' · '))}</span>`);
     const at = inv.itemAttrs(inst);
-    const atxt = Object.entries(at).map(([k, v]) => `+${v} ${ATTRS.find((a) => a.id === k).name}`).join(' · ');
-    if (atxt) lines.push(`<span style="color:#7dff9a">${atxt}</span>`);
+    const atxt = Object.entries(at).map(([k, v]) => `<span style="color:${v >= 0 ? '#7dff9a' : '#ff8a80'}">${v >= 0 ? '+' : '−'}${Math.abs(v)} ${ATTRS.find((a) => a.id === k).name}</span>`).join(' · ');
+    if (atxt) lines.push(atxt);
+    if (t.sig) {
+      const tg = SIG_TAGS[t.tag];
+      lines.push(`<span class="sigtag" style="color:${tg.color}">◆ Afinidade: ${esc(tg.name)}</span> <small class="muted">· Assinatura: valores no seu nível (${inv.plvl()})</small>`);
+      for (const L of perkLines(t.perk)) lines.push(`<span class="${L.good ? 'perk-good' : 'perk-bad'}">${L.good ? '▲' : '▼'} ${esc(L.text)}</span>`);
+    }
     if (inst.up) lines.push(`Evolução: <b class="gold">+${inst.up}</b>`);
     if (t.type === 'weapon') { const K = kitOf(t); lines.push(`<span style="color:#ffd36b">Estilo: <b>${esc(K.name)}</b></span> <small class="muted">${esc(K.desc)}</small>`); }
     return `<div class="detail"><div style="display:flex;gap:10px;align-items:center"><div class="cell">${itemIcon(inst.id)}</div><h3 style="color:${RARITY[rar].color}">${esc(inv.displayName(inst))}</h3></div>${lines.map((l) => `<p>${l}</p>`).join('')}<p class="muted">${esc(t.desc || '')}</p>${ctx.actions || ''}</div>`;
@@ -387,6 +398,7 @@ export class UI {
     body.innerHTML = `<div class="cols">
       <div class="box"><h3>${esc(g.save.data.slots[g.save.slot]?.name || '')} · Nível ${prog.level}</h3>
         <div class="equip">${eqHtml}</div>
+        ${Object.keys(st.sigTags || {}).length ? `<p class="muted">Afinidades: ${Object.entries(st.sigTags).map(([k, n]) => `<b style="color:${SIG_TAGS[k].color}">${esc(SIG_TAGS[k].name)} ×${n}</b>`).join(' · ')}</p>` : ''}
         ${selEq ? this.itemDetail(selEq, { actions: '<div class="acts"><button class="btn small" id="unequip">Desequipar</button></div>' }) : '<p class="muted">Toque em um equipamento para ver detalhes. Equipe itens pelo Inventário.</p>'}
         <h3 style="margin-top:12px">Estatísticas</h3>
         <div class="stats">
@@ -783,8 +795,16 @@ export class UI {
   openForge() { this.forgeSel = null; this.openPanel('forge'); }
   pShop(body) {
     const g = this.game, inv = g.inventory;
-    const rows = inv.shopList().map((id) => { const t = ITEMS[id]; return `<div class="shoprow"><div class="cell">${itemIcon(id)}</div><div><b style="color:${RARITY[t.rarity].color}">${t.name}</b><small>${t.dmg ? 'Dano ' + t.dmg + ' · ' : ''}${t.def ? 'Defesa ' + t.def + ' · ' : ''}${t.lvl ? 'Nível ' + t.lvl + ' · ' : ''}${esc(t.desc)}</small></div><button class="btn small ${inv.gold >= t.price ? 'primary' : ''}" data-buy="${id}" ${inv.gold >= t.price ? '' : 'disabled'}>${t.price} ouro</button></div>`; }).join('');
-    body.innerHTML = `<div class="cols"><div><h3 style="color:var(--gold);margin-bottom:8px">Comprar</h3>${rows}</div><div><h3 style="color:var(--gold);margin-bottom:8px">Vender</h3><div id="sellinv"></div></div></div>`;
+    // 4.0: filtro por tipo (as peças de assinatura de cada ilha ficam no fim da lista)
+    const F = this.shopFilter || 'all', list = inv.shopList();
+    const kinds = [['all', 'Tudo'], ['base', 'Mercadorias'], ...EQUIP_SLOTS.filter(([s]) => ['helmet', 'armor', 'gloves', 'legs', 'boots'].includes(s) && list.some((id) => ITEMS[id].sig && ITEMS[id].type === s)).map(([s, n]) => [s, n])];
+    const show = list.filter((id) => { const t = ITEMS[id]; return F === 'all' || (F === 'base' ? !t.sig : t.sig && t.type === F); });
+    const rows = show.map((id) => { const t = ITEMS[id], inst = { id };
+      const extra = t.sig ? `<span style="color:${SIG_TAGS[t.tag].color}">◆ ${esc(SIG_TAGS[t.tag].name)}</span> · ${esc(TYPE_NAMES[t.type])}${t.weight ? ' ' + t.weight : ''} · ` + perkLines(t.perk).map((L) => `<span class="${L.good ? 'perk-good' : 'perk-bad'}">${esc(L.text)}</span>`).join(' · ') + '<br>' : '';
+      return `<div class="shoprow"><div class="cell">${itemIcon(id)}</div><div><b style="color:${RARITY[t.rarity].color}">${t.name}</b><small>${extra}${t.dmg ? 'Dano ' + t.dmg + ' · ' : ''}${t.def ? 'Defesa ' + (t.sig ? inv.itemStat(inst, 'def') : t.def) + ' · ' : ''}${t.lvl ? 'Nível ' + t.lvl + ' · ' : ''}${esc(t.desc)}</small></div><button class="btn small ${inv.gold >= t.price ? 'primary' : ''}" data-buy="${id}" ${inv.gold >= t.price ? '' : 'disabled'}>${t.price} ouro</button></div>`; }).join('');
+    const chips = kinds.length > 2 ? `<div class="subtabs shopf">${kinds.map(([k, n]) => `<button class="btn small ${k === F ? 'primary' : ''}" data-sf="${k}">${n}</button>`).join('')}</div>` : '';
+    body.innerHTML = `<div class="cols"><div><h3 style="color:var(--gold);margin-bottom:8px">Comprar</h3>${chips}${rows || '<p class="muted">Nada nesta categoria.</p>'}</div><div><h3 style="color:var(--gold);margin-bottom:8px">Vender</h3><div id="sellinv"></div></div></div>`;
+    this.bindAll(body, '[data-sf]', (el) => { this.shopFilter = el.dataset.sf; this.renderPanel(); });
     this.bindAll(body, '[data-buy]', (el) => { inv.buy(el.dataset.buy); });
     this.pInventory(body.querySelector('#sellinv'), true);
   }

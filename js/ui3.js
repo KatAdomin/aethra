@@ -18,7 +18,7 @@ const $ = (s) => document.querySelector(s);
 const P = UI.prototype;
 const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
 const fmtDate = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const TYPE_PT = { weapon: 'Arma', helmet: 'Capacete', armor: 'Armadura', ring: 'Anel', amulet: 'Amuleto', relic: 'Relíquia' };
+const TYPE_PT = { weapon: 'Arma', helmet: 'Capacete', armor: 'Armadura', ring: 'Anel', amulet: 'Amuleto', relic: 'Relíquia', gloves: 'Luvas', legs: 'Perneiras', boots: 'Botas' };
 const CAT_PT = { story: 'Campanha', main: 'Principais', side: 'Secundárias', explore: 'Exploração', prof: 'Profissões', special: 'Especiais' };
 const LORE_KIND = { diario: 'Diário', inscricao: 'Inscrição', mapa: 'Mapa', reliquia: 'Relíquia', estatua: 'Estátua', fragmento: 'Fragmento' };
 const SUBTABS = (cur, list, attr) => `<div class="subtabs">${list.map(([id, n]) => `<button class="stab ${cur === id ? 'on' : ''}" data-${attr}="${id}">${n}</button>`).join('')}</div>`;

@@ -5,8 +5,8 @@ import { uid, pick, randInt } from './utils.js';
 import { itemStat as rItemStat, itemAttrs as rItemAttrs, gearInfo } from './rules.js';
 
 export const SLOTS = 30;
-export const EQUIP_SLOTS = [['weapon', 'Arma'], ['helmet', 'Capacete'], ['armor', 'Armadura'], ['ring', 'Anel'], ['amulet', 'Amuleto'], ['relic', 'Relíquia']];
-const TYPE_ORDER = { weapon: 0, helmet: 1, armor: 2, ring: 3, amulet: 3.3, relic: 3.6, consumable: 4, material: 5, quest: 6 };
+export const EQUIP_SLOTS = [['weapon', 'Arma'], ['helmet', 'Capacete'], ['armor', 'Armadura'], ['ring', 'Anel'], ['amulet', 'Amuleto'], ['relic', 'Relíquia'], ['gloves', 'Luvas'], ['legs', 'Perneiras'], ['boots', 'Botas']];
+const TYPE_ORDER = { weapon: 0, helmet: 1, armor: 2, ring: 3, amulet: 3.3, relic: 3.6, gloves: 2.2, legs: 2.4, boots: 2.6, consumable: 4, material: 5, quest: 6 };
 // Categorias do inventário (filtros da interface)
 export const INV_CATEGORIES = [['all', 'Tudo'], ['equip', 'Equipamentos'], ['consumable', 'Consumíveis'], ['material', 'Materiais'], ['quest', 'Missão']];
 export const itemCategory = (t) => (EQUIP_TYPES.includes(t.type) ? 'equip' : t.type);
@@ -16,13 +16,13 @@ export class Inventory {
   constructor(game) {
     this.game = game;
     this.items = new Array(SLOTS).fill(null);
-    this.equipment = { weapon: null, helmet: null, armor: null, ring: null, amulet: null, relic: null };
+    this.equipment = { weapon: null, helmet: null, armor: null, ring: null, amulet: null, relic: null, gloves: null, legs: null, boots: null };
     this.gold = 0;
   }
   load(d) {
     this.items = new Array(SLOTS).fill(null);
     (d.items || []).forEach((it, i) => { if (it && ITEMS[it.id] && i < SLOTS) this.items[i] = it; });
-    this.equipment = { weapon: null, helmet: null, armor: null, ring: null, amulet: null, relic: null, ...(d.equipment || {}) };
+    this.equipment = { weapon: null, helmet: null, armor: null, ring: null, amulet: null, relic: null, gloves: null, legs: null, boots: null, ...(d.equipment || {}) };
     for (const k of Object.keys(this.equipment)) if (this.equipment[k] && !ITEMS[this.equipment[k].id]) this.equipment[k] = null;
     this.gold = d.gold ?? 0;
   }
@@ -34,10 +34,12 @@ export class Inventory {
   displayName(inst) { return ITEMS[inst.id].name + (inst.up ? ` +${inst.up}` : ''); }
   uidIndex(uid) { return this.items.findIndex((x) => x && x.uid === uid); }
   isEquip(inst) { return EQUIP_TYPES.includes(ITEMS[inst.id].type); }
-  itemStat(inst, key) { return rItemStat(inst, key); }
-  itemAttrs(inst) { return rItemAttrs(inst); }
+  // 4.0: peças de assinatura mostram os valores no nível atual do jogador
+  plvl() { return this.game?.progression?.level || 1; }
+  itemStat(inst, key) { return rItemStat(inst, key, this.plvl()); }
+  itemAttrs(inst) { return rItemAttrs(inst, this.plvl()); }
   weaponType() { const w = this.equipment.weapon; return w ? ITEMS[w.id].wtype : 'none'; }
-  gearStats() { const G = gearInfo(this); return { attrs: G.attrs, def: G.def, sets: G.sets, traits: G.traits }; }
+  gearStats() { const G = gearInfo(this, this.plvl()); return { attrs: G.attrs, def: G.def, sets: G.sets, traits: G.traits }; }
   count(id) { let n = 0; for (const it of this.items) if (it && it.id === id) n += it.qty; return n; }
   has(id) { return this.count(id) > 0 || Object.values(this.equipment).some((e) => e && e.id === id); }
   freeSlots() { return this.items.filter((x) => !x).length; }

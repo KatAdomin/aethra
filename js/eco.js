@@ -45,6 +45,7 @@ export function ensureX3(S) {
   x.daily ||= null; x.weekly ||= null; x.fest ||= null;
   x.story ||= { choices: {} }; x.story.choices ||= {}; // 4.0: escolhas de diálogo da campanha (guardadas pela autoridade)
   migrateQuests4(S);
+  if (S.inv?.equipment) for (const k of ['gloves', 'legs', 'boots']) S.inv.equipment[k] ??= null; // 4.0: novos espaços (aditivo)
   S.state ||= {}; S.state.opened ||= []; S.state.discovered ||= []; S.state.visited ||= ['alvorecer']; S.state.mapRewards ||= []; S.state.flags ||= {};
   S.prog ||= {}; S.prog.level ||= 1; S.prog.xp ||= 0; S.prog.spec ||= {}; S.prog.specBonus ||= 0;
   S.quests ||= { state: {}, tracked: null }; S.quests.state ||= {};
@@ -65,7 +66,7 @@ export function remapOldAppearance(a = {}) {
 }
 export function newCharacter(startWeapon, rng = Math.random) {
   const w = ['espada_treino', 'machado_lenhador', 'cajado_aprendiz'].includes(startWeapon) ? startWeapon : 'espada_treino';
-  const S = { inv: { items: new Array(INV_SLOTS).fill(null), equipment: { weapon: null, helmet: null, armor: null, ring: null, amulet: null, relic: null }, gold: 25 },
+  const S = { inv: { items: new Array(INV_SLOTS).fill(null), equipment: { weapon: null, helmet: null, armor: null, ring: null, amulet: null, relic: null, gloves: null, legs: null, boots: null }, gold: 25 },
     prog: { level: 1, xp: 0, base: { for: 5, agi: 5, vit: 5, int: 5, pre: 5, esp: 5 }, attrPoints: 0, skillPoints: 1, skills: {}, skillBar: [null, null, null, null], spec: {}, specBonus: 0 },
     prof: {}, quests: { state: {}, tracked: null }, state: { opened: [], discovered: [], flags: {}, visited: ['alvorecer'], mapRewards: [] }, region: 'alvorecer' };
   S.inv.equipment.weapon = makeItem(w, 1, rng); S.inv.equipment.armor = makeItem('tunica_viajante', 1, rng);
@@ -585,7 +586,7 @@ export function mergeClientState(srv, cli, questSP) {
   // posição e estado volátil
   for (const k of ['region', 'pos', 'hp', 'energy', 'playtime', 'savedAt', 'skillBar', 'created']) if (cli[k] !== undefined) out[k] = cli[k];
   // inventário: só reorganizar, equipar ou diminuir (consumir/descartar). Nada novo, nada maior.
-  out.inv = mergeInv(srv.inv, cli.inv);
+  out.inv = mergeInv(srv.inv, cli.inv, srv.prog?.level || 1);
   // progresso: atributos e habilidades gastos, validados contra o que o nível permite
   const P = { ...srv.prog }, cp = cli.prog || {};
   const lvl = P.level;
@@ -614,10 +615,10 @@ export function mergeClientState(srv, cli, questSP) {
   return out;
 }
 const pickKeys = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k] || []]));
-export function mergeInv(sv, cv) {
+export function mergeInv(sv, cv, level = 99) {
   const have = new Map();
   for (const it of [...sv.items, ...Object.values(sv.equipment)]) if (it) have.set(it.uid, it);
-  const used = new Set(), out = { items: new Array(INV_SLOTS).fill(null), equipment: { weapon: null, helmet: null, armor: null, ring: null, amulet: null, relic: null }, gold: sv.gold };
+  const used = new Set(), out = { items: new Array(INV_SLOTS).fill(null), equipment: { weapon: null, helmet: null, armor: null, ring: null, amulet: null, relic: null, gloves: null, legs: null, boots: null }, gold: sv.gold };
   const take = (c) => {
     if (!c || typeof c !== 'object') return null;
     const s = have.get(c.uid); if (!s || used.has(c.uid)) return null;
@@ -628,7 +629,8 @@ export function mergeInv(sv, cv) {
   (cv?.items || []).slice(0, INV_SLOTS).forEach((c, i) => { out.items[i] = take(c); });
   for (const k of Object.keys(out.equipment)) {
     const it = take(cv?.equipment?.[k]); if (!it) continue;
-    const t = ITEMS[it.id]; if (t.type !== k) { const j = out.items.indexOf(null); if (j >= 0) out.items[j] = it; continue; }
+    const t = ITEMS[it.id]; if (t.type !== k || (t.lvl || 1) > level) { // 4.0: nível exigido conferido pelo servidor (nunca some: sem espaço, fica onde estava)
+      const j = out.items.indexOf(null); if (j >= 0) { out.items[j] = it; continue; } if (t.type !== k) continue; }
     out.equipment[k] = it;
   }
   // itens que o cliente "perdeu" de vista sem consumir (ex.: corrida com uma operação) voltam ao inventário;

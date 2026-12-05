@@ -131,7 +131,7 @@ export class Sandbox {
 
 // ---------------------------------------------------------------- painel "Sandbox"
 const P = UI.prototype;
-const CATS = [['weapon', 'Armas'], ['helmet', 'Elmos'], ['armor', 'Armaduras'], ['ring', 'Anéis'], ['amulet', 'Amuletos'], ['relic', 'Relíquias'], ['consumable', 'Consumíveis'], ['material', 'Materiais'], ['other', 'Outros']];
+const CATS = [['weapon', 'Armas'], ['helmet', 'Elmos'], ['armor', 'Armaduras'], ['ring', 'Anéis'], ['amulet', 'Amuletos'], ['relic', 'Relíquias'], ['gloves', 'Luvas'], ['legs', 'Perneiras'], ['boots', 'Botas'], ['consumable', 'Consumíveis'], ['material', 'Materiais'], ['other', 'Outros']];
 const TIMES = [[null, 'Automática'], [0.08, 'Amanhecer'], [0.35, 'Meio-dia'], [0.66, 'Entardecer'], [0.86, 'Noite']];
 
 P.p3_sandbox = function (body) {

@@ -29,7 +29,7 @@ import { ITEMS, ENEMY_TYPES, SPAWNS, ISLANDS, DUNGEONS, WORLD_EVENTS, RARITY, SK
   WORLD_BOSSES, WB_MIN_SHARE, WB_MIN_HITS, SPECIAL_EVENTS, MAIL, MARKET_DAYS, GUILD_RANKS, GUILD_DEFAULT_PERMS, GUILD_LEVELS, GUILD_MISSION_POOL,
   GUILD_MISSION_COUNT, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, guildBankSlots, guildMaxMembers, MOUNT_BLOCKED_REGIONS, MOUNTS, COSMETICS, ACHIEVEMENTS } from '../js/data.js';
 import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
-import { computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec } from '../js/rules.js';
+import { EQUIP_KEYS, gearTrigger, computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec } from '../js/rules.js';
 import { vitalsInit, vitalsTick, spendEnergy, gainEnergy, addHeal, skillHealBudget, itemUseBudget, reportVitals, noteHurt, noteDodge, strikeDamage, strikeCheck, clearOwed, noteShield, SKILL_IFRAMES } from './vitals.js';
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
@@ -350,9 +350,11 @@ function onHit(c, m) {
     if (n > D.hits + (src.aoe ? 1 : 0)) return;
     cast.hits.set(e.id, n); rank = cast.rank;
   } else return;
-  const res = computeHit(st, src, e.type, { rank, furia: c.furiaUntil > t ? c.furiaMult : 0, vuln: e.vulnUntil > t, hpFrac: e.hp / e.maxHp, sombra: c.sombraUntil > t, perfectCombo, selfHpFrac: c.hp / Math.max(1, c.mhp), evHit });
+  const res = computeHit(st, src, e.type, { rank, furia: c.furiaUntil > t ? c.furiaMult : 0, vuln: e.vulnUntil > t, hpFrac: e.hp / e.maxHp, sombra: c.sombraUntil > t, perfectCombo, selfHpFrac: c.hp / Math.max(1, c.mhp), evHit, elite: !!e.elite, gb: c.gbuff && c.gbuff.until > t ? c.gbuff : null });
   if (!res) return;
   applyDamage(R, e, c, res.dmg, { crit: res.crit, el: res.el });
+  if (res.crit) gearFire(c, st, 'onCrit', t);
+  if (!e.alive) gearFire(c, st, 'onKill', t);
   // estados
   const sv = {};
   for (const [k, dur] of Object.entries(res.status)) {
@@ -382,6 +384,15 @@ function applyDamage(R, e, c, dmg, o = {}) {
   e.lastHit = now();
   toRegion(R.key, { t: 'ehp', id: e.id, hp: Math.max(0, e.hp), by: c?.id, dmg, crit: !!o.crit, el: o.el, dot: o.dot || null }, null);
   if (e.hp <= 0) killEnemy(R, e);
+}
+// 4.0: gatilhos das peças de assinatura (crítico, abate, esquiva/bloqueio perfeitos), decididos pelo servidor.
+// A vida entra no livro-caixa (addHeal) e a energia no saldo do servidor; o bônus temporário fica em c.gbuff.
+function gearFire(c, st, kind, t, quiet) {
+  const r = gearTrigger(st, kind); if (!r) return null;
+  if (r.heal > 0) { addHeal(c, r.heal); if (!quiet) send(c, { t: 'heal', n: r.heal }); }
+  if (r.energy > 0) { gainEnergy(c, r.energy); if (!quiet) send(c, { t: 'energy', n: r.energy }); }
+  if (r.buff) { c.gbuff = { until: t + r.buff.dur * 1000, dmg: r.buff.dmg || 0, crit: r.buff.crit || 0, dr: r.buff.dr || 0 }; if (!quiet) send(c, { t: 'gtrig', k: kind, buff: r.buff }); }
+  return r;
 }
 function killEnemy(R, e) {
   e.alive = false; e.hp = 0; e.st = {}; e.casting = null;
@@ -515,7 +526,8 @@ function onPerfect(c, m) {
   runEco(c, 'stat', { key: kind === 'block' ? 'perfectBlock' : 'perfectDodge' }, { internal: true, silent: true });
   if (kind === 'dodge' && st.traits.has('sombra')) c.sombraUntil = t + 4000;
   if (kind === 'block') { clearOwed(c, t); gainEnergy(c, 10); if (st.traits.has('baluarte')) addHeal(c, st.maxHp * 0.06); }
-  send(c, { t: 'perfect', k: kind, sombra: kind === 'dodge' && st.traits.has('sombra'), heal: kind === 'block' && st.traits.has('baluarte') ? Math.round(st.maxHp * 0.06) : 0 });
+  const gr = gearFire(c, st, kind === 'block' ? 'onBlock' : 'onDodge', t, true);
+  send(c, { t: 'perfect', k: kind, sombra: kind === 'dodge' && st.traits.has('sombra'), heal: (kind === 'block' && st.traits.has('baluarte') ? Math.round(st.maxHp * 0.06) : 0) + (gr?.heal || 0), gen: gr?.energy || 0, gbuff: gr?.buff || null });
 }
 
 // ---------------------------------------------------------------- chefes mundiais (agenda do servidor)
@@ -840,7 +852,7 @@ function applyOps(c, ops) {
     for (const op of ops) {
       if (op.gold) { if (inv.gold + op.gold < 0) throw new Error('ouro insuficiente'); inv.gold = Math.min(MAX_GOLD, inv.gold + op.gold); }
       if (op.remove) { const i = inv.items.findIndex((x) => x && x.uid === op.remove); if (i < 0) throw new Error('item ausente'); const it = inv.items[i]; if (op.qty && op.qty < it.qty) it.qty -= op.qty; else inv.items[i] = null; }
-      if (op.add) { const i = inv.items.indexOf(null); if (i < 0) throw new Error('inventário cheio'); inv.items[i] = op.add; (ch.data.x3.coll ||= {})[op.add.id] = 1; if (['weapon', 'helmet', 'armor', 'ring', 'amulet', 'relic'].includes(ITEMS[op.add.id].type) && !ch.data.x3.wardrobe.includes(op.add.id)) ch.data.x3.wardrobe.push(op.add.id); }
+      if (op.add) { const i = inv.items.indexOf(null); if (i < 0) throw new Error('inventário cheio'); inv.items[i] = op.add; (ch.data.x3.coll ||= {})[op.add.id] = 1; if (EQUIP_KEYS.includes(ITEMS[op.add.id].type) && !ch.data.x3.wardrobe.includes(op.add.id)) ch.data.x3.wardrobe.push(op.add.id); }
     }
   } catch (e) { ch.data.inv = JSON.parse(snap); throw e; } // tudo ou nada
   ch.rev++; ch.savedAt = now(); markDirty();
@@ -854,7 +866,7 @@ function tradeOf(c) { return c.trade && trades.get(c.trade); }
 function tradeView(T) { const view = (c) => ({ name: c.char.name, items: T.offer[c.char.id].items.map(([uid, qty]) => { const it = db.chars[c.char.id].data.inv.items.find((x) => x && x.uid === uid); return it ? { ...it, qty } : null; }).filter(Boolean), gold: T.offer[c.char.id].gold, lock: !!T.lock[c.char.id], ok: !!T.ok[c.char.id] }); return { id: T.id, a: view(T.a), b: view(T.b) }; }
 function tradeUpdate(T) { const v = tradeView(T); send(T.a, { t: 'trade', op: 'state', view: v, me: 'a' }); send(T.b, { t: 'trade', op: 'state', view: v, me: 'b' }); }
 function tradeClose(T, msg) { trades.delete(T.id); for (const c of [T.a, T.b]) { c.trade = null; send(c, { t: 'trade', op: 'closed', msg }); } }
-function syncLayout(c, m) { const ch = db.chars[c.char.id]; if (m.inv && m.rev === ch.rev) ch.data.inv = mergeInv(ch.data.inv, m.inv); }
+function syncLayout(c, m) { const ch = db.chars[c.char.id]; if (m.inv && m.rev === ch.rev) ch.data.inv = mergeInv(ch.data.inv, m.inv, ch.data.prog?.level || 1); }
 function onTrade(c, m) {
   const op = m.op;
   if (op === 'request') {
@@ -919,7 +931,7 @@ function executeTrade(T) {
 }
 
 // ---------------------------------------------------------------- mercado 3.0 (custódia, histórico, notificações)
-const itemCat = (id) => { const t = ITEMS[id].type; return t === 'weapon' ? 'weapon' : ['helmet', 'armor'].includes(t) ? 'armor' : ['ring', 'amulet', 'relic'].includes(t) ? 'acc' : ['consumable', 'material'].includes(t) ? t : 'other'; };
+const itemCat = (id) => { const t = ITEMS[id].type; return t === 'weapon' ? 'weapon' : ['helmet', 'armor', 'gloves', 'legs', 'boots'].includes(t) ? 'armor' : ['ring', 'amulet', 'relic'].includes(t) ? 'acc' : ['consumable', 'material'].includes(t) ? t : 'other'; };
 function marketList(c) {
   const ch = db.chars[c.char.id];
   send(c, { t: 'market', op: 'list', now: now(), list: db.market.map((l) => ({ id: l.id, item: l.item, price: l.price, seller: l.sellerName, mine: l.seller === c.char.id, cat: itemCat(l.item.id), at: l.created, exp: l.created + MARKET_DAYS * 86400e3 })),
@@ -1159,7 +1171,7 @@ function calendar() {
 // ---------------------------------------------------------------- aparência (validada pelo servidor)
 function lookOf(c) {
   const d = db.chars[c.char.id].data, x = d.x3, inv = d.inv;
-  const eq = ['weapon', 'helmet', 'armor', 'ring', 'amulet', 'relic'].map((k) => {
+  const eq = EQUIP_KEYS.map((k) => {
     const it = inv.equipment[k]; if (!it) return null;
     const vis = x.tmog?.[k] && x.wardrobe.includes(x.tmog[k]) ? x.tmog[k] : it.id; // transmutação visual
     return [vis, it.rarity || ITEMS[it.id].rarity, it.up || 0, it.ench?.id === 'brilho' ? it.ench.t : 0];

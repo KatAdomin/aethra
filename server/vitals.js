@@ -9,6 +9,7 @@
 //    Golpes de inimigos que o navegador "esqueceu" de aplicar são cobrados pelo servidor (enemyStrike).
 //  • MORTE/RESSURGIMENTO: vida 0 no servidor = morte; ressurgir só depois de morto há ≥2 s.
 import { SKILLS, ITEMS, ENEMY_TYPES, enemyScale } from '../js/data.js';
+import { takenMult } from '../js/rules.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const VITALS = { regenSlack: 1.35, healSlack: 1.25, energySlack: 3, hpSlack: 3, respawnMin: 2000, strikeGrace: 1600 };
@@ -96,7 +97,8 @@ export const SKILL_IFRAMES = { investida: 600, avanco_perfurante: 550, passo_fan
 // Dano mínimo garantido de um golpe inimigo contra este jogador (com defesa e redução do jogador).
 export function strikeDamage(e, a, st) {
   const sc = enemyScale(e.type, e.lvl), mult = a?.mult || 1;
-  return Math.max(1, Math.round(sc.dmg * mult * (e.elite ? 1.3 : 1) * (1 - st.dr) * (st.dmgTaken || 1)));
+  // lenient: aplica toda redução das peças de assinatura que PODERIA valer (nunca cobra a mais de um jogador honesto)
+  return Math.max(1, Math.round(sc.dmg * mult * (e.elite ? 1.3 : 1) * takenMult(st, { lenient: true })));
 }
 // Golpe "claro": o jogador estava bem dentro do alcance no instante do impacto, sem esquiva registrada.
 // Se em strikeGrace ms o navegador não informar o golpe (nem a vida cair), o servidor cobra o dano.

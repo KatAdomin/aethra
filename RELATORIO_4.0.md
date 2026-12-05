@@ -40,6 +40,22 @@ Legenda: ✅ pronto e testado · 🟡 parcial (o que falta está descrito) · �
 | Conquistas "Lenda de Eldoria" (nível 50) e "O Despertar dos Antigos" | ✅ | — |
 | Conversa com NPC e coleta de objeto de missão | 🟡 | O servidor confere que a missão está ativa, mas não a posição do NPC/objeto (limitação antiga, registrada). |
 
+## Extra (pedido à parte) — Armaduras de Assinatura ✅
+
+| Item | Estado | Como foi testado |
+|---|---|---|
+| 150 peças novas: 30 capacetes, 30 peitorais, 30 luvas, 30 perneiras, 30 botas; nomes e efeitos todos diferentes | ✅ | t8 |
+| Novos espaços Luvas, Perneiras, Botas (saves antigos ganham os espaços vazios, nada é apagado) | ✅ | t8 (servidor real), t1/t3/t5 sem regressão |
+| Efeito + contrapartida em toda peça; texto gerado dos próprios números | ✅ | t8 |
+| Valores acompanham o nível de quem veste (sem "melhor armadura" por nível) | ✅ | t8 |
+| 10 afinidades com sinergias (mesma afinidade / afinidades diferentes) | ✅ | t8 |
+| Limites dos atributos secundários (PERK_CAPS) | ✅ | t8: 3000 combinações aleatórias |
+| Efeitos de golpe, dano recebido e gatilhos (esquiva/bloqueio perfeitos, abate, crítico) decididos pelo servidor online | ✅ | t8: roubo de vida e energia por abate vindos do servidor; dano mínimo do servidor nunca maior que o honesto |
+| Nível exigido conferido pelo servidor ao equipar (peça volta para a bolsa, não some) | ✅ | t8 |
+| Visual de todas as peças no personagem e para os outros jogadores (9 espaços no visual) | ✅ | t9 (provador com as 150 peças), t8 |
+| Loja com filtro por tipo; ficha com afinidade e efeitos ▲/▼; resumo de afinidades no personagem | ✅ | t9 (fotos) |
+| Equilíbrio fino em partidas reais | 🟡 | Os números foram pensados para ter vantagem e contrapartida parecidas, mas ninguém jogou com eles por horas; ajustes podem ser necessários. As peças acrescentam defesa nos 3 espaços novos (o jogo fica um pouco mais fácil). |
+
 ## Fases seguintes
 
 | Seção do pedido | Estado |
@@ -59,7 +75,7 @@ Legenda: ✅ pronto e testado · 🟡 parcial (o que falta está descrito) · �
 | 15 Clima avançado | ⬜ |
 | 16 Profissões avançadas e quadro de encomendas | ⬜ |
 | 17 Salão da guilda | ⬜ |
-| 18 Atributos secundários | ⬜ |
+| 18 Atributos secundários | 🟡 limites (PERK_CAPS) e sinergias das Armaduras de Assinatura; o sistema completo da seção 18 ainda não |
 | 19 Melhorias de grupo | ⬜ |
 | 20 Shards reais | ⬜ |
 | 22 Documentação de hospedagem | 🟡 README atual da 3.0; será revista |
@@ -78,3 +94,5 @@ Legenda: ✅ pronto e testado · 🟡 parcial (o que falta está descrito) · �
 - t4 — Eldoria offline: continente, NPCs, criaturas, baús, descobertas, fotos
 - t5 — campanha e missões regionais pelas regras do servidor: 56/56
 - t6 — Eldoria online: inimigos compartilhados, servidor recusa nível baixo, escolha gravada e persistida: 9/9
+- t8 — Armaduras de Assinatura (dados, regras e servidor real): 18/18
+- t9 — provador visual das 150 peças e interface (Chromium, sem erros no console)

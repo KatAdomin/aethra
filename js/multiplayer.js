@@ -14,6 +14,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { Player } from './player.js';
 import { ITEMS, ENEMY_TYPES, DUNGEONS } from './data.js';
+import { EQUIP_KEYS } from './rules.js';
 
 export const NET_STATUS = { OFFLINE: 'offline', CONNECTING: 'conectando', ONLINE: 'online', ERROR: 'erro' };
 export const ONLINE_SLOT = 3; // índice do personagem online (nunca é gravado no localStorage)
@@ -35,7 +36,7 @@ class RemoteAvatar extends Player {
   setLook(look, eq) {
     if (look) this.setAppearance(look);
     const e = {};
-    const slots = ['weapon', 'helmet', 'armor', 'ring', 'amulet', 'relic'];
+    const slots = EQUIP_KEYS;
     (eq || []).forEach((x, i) => { if (x && ITEMS[x[0]]) e[slots[i]] = { id: x[0], rarity: x[1], up: x[2] || 0 }; });
     this.refreshEquipment(e);
   }
@@ -193,6 +194,7 @@ export class NetworkClient {
       case 'eint': { const e = g.enemies.byId(m.id); if (e) { e.interrupt?.(); g.effects.text(e.pos, 'Interrompido!', 'crit'); } break; }
       case 'perfect': g.combat.onPerfect?.(m); break;
       case 'heal': { const p = g.player; p.hp = Math.min(g.progression.stats.maxHp, p.hp + (m.n || 0)); if (m.n >= 1) g.effects.text(p.pos, '+' + Math.round(m.n), 'heal'); break; }
+      case 'gtrig': g.combat.onGearTrigger?.(m); break;
       case 'energy': { const p = g.player; p.energy = Math.min(g.progression.stats.maxEnergy, p.energy + (m.n || 0)); break; }
       case 'castDenied': g.combat.onCastDenied?.(m); break;
       case 'vfix': g.combat.onVitalsFix?.(m); break;
@@ -275,7 +277,7 @@ export class NetworkClient {
   sendLook() {
     if (!this.playing) return;
     const s = this.game.save.data.slots[ONLINE_SLOT], eq = this.game.inventory.equipment;
-    this.send({ t: 'look', look: s.appearance, eq: ['weapon', 'helmet', 'armor', 'ring', 'amulet', 'relic'].map((k) => (eq[k] ? [eq[k].id, eq[k].rarity || ITEMS[eq[k].id].rarity, eq[k].up || 0] : null)) });
+    this.send({ t: 'look', look: s.appearance, eq: EQUIP_KEYS.map((k) => (eq[k] ? [eq[k].id, eq[k].rarity || ITEMS[eq[k].id].rarity, eq[k].up || 0] : null)) });
   }
   // Chamado pelo SaveSystem; o envio é espaçado para respeitar o limite do servidor.
   requestSave(now = false) { if (!this.playing) return; this.savePending = true; if (now) this.saveT = 0; }

@@ -14,6 +14,7 @@ import { ENEMY_TYPES3, ENEMY_PATCH3 } from './content/enemies3.js';
 import { ITEMS3 } from './content/items3.js';
 import { ITEMS4 } from './content/items4.js';
 import { WEAPON_KIT } from './content/kits.js';
+import { SIG_ITEMS, SIG_SHOPS } from './content/signature.js';
 import { ELDORIA_INFO, ELDORIA_LOCATIONS, ELDORIA_SPAWNS, ELDORIA_ENEMIES, ELDORIA_ITEMS, ELDORIA_SHOPS, ELDORIA_QUESTS, ELDORIA_EVENTS, ELDORIA_NODES, ELDORIA_RECIPES, ELDORIA_CHESTS, ELDORIA_LORE } from './content/eldoria.js';
 import { LORE as LORE_ALL } from './content/systems3.js';
 import { CHESTS as CHESTS_ALL, CHEST_POS as CHEST_POS_ALL } from './content/chests.js';
@@ -237,11 +238,14 @@ Object.assign(RECIPES, ELDORIA_RECIPES);
 for (const [id, c] of Object.entries(ELDORIA_CHESTS)) { const { x, z, ...rest } = c; CHESTS_ALL[id] = rest; CHEST_POS_ALL[id] = [x, z]; }
 Object.assign(LORE_ALL, ELDORIA_LORE);
 FISH.eldoria = [['peixe_comum', 1, 0.3], ['peixe_lunar', 26, 0.7]];
+// ---------------- 4.0: Armaduras de Assinatura (150 peças; novos espaços: luvas, perneiras, botas) ----------------
+Object.assign(ITEMS, SIG_ITEMS);
+for (const [isl, ids] of Object.entries(SIG_SHOPS)) (SHOPS[isl] ||= []).push(...ids);
 // categoria de missão (painel de missões 3.0); as antigas recebem uma categoria compatível
 for (const [id, q] of Object.entries(QUESTS)) q.category ||= q.requires?.length ? 'main' : 'side';
 // Região (ilha ou masmorra) → ilha "dona" (para mapa, locais, clima).
 export const regionIsland = (r) => (DUNGEONS[r] ? DUNGEONS[r].island : r);
-export const EQUIP_TYPES = ['weapon', 'helmet', 'armor', 'ring', 'amulet', 'relic'];
+export const EQUIP_TYPES = ['weapon', 'helmet', 'armor', 'ring', 'amulet', 'relic', 'gloves', 'legs', 'boots'];
 // Ciclo dia/noite compartilhado por todos (servidor e clientes usam o mesmo relógio).
 export const DAY_LENGTH = 1200; // segundos reais por dia
 export const dayPhase = (t = Date.now() / 1000) => ((t / DAY_LENGTH) + 0.3) % 1; // 0..1 (0.25 = meio-dia? ver isNight)

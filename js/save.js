@@ -102,7 +102,7 @@ export function migrate(d) {
     if (!s.region) s.region = 'alvorecer';
     if (!s.prof) s.prof = {};
     s.state ||= {}; s.state.visited ||= ['alvorecer']; s.state.mapRewards ||= [];
-    if (s.inv && s.inv.equipment) { s.inv.equipment.amulet ??= null; s.inv.equipment.relic ??= null; }
+    if (s.inv && s.inv.equipment) { s.inv.equipment.amulet ??= null; s.inv.equipment.relic ??= null; s.inv.equipment.gloves ??= null; s.inv.equipment.legs ??= null; s.inv.equipment.boots ??= null; }
     // 3.0: conquistas, coleções, especializações… (bestiário/coleção partem do que o save já tem)
     if (s.prog) { const had = !!s.x3; ensureX3(s); if (!had && !s.x3.look) s.x3.look = { face: 0, hat: 0, cape: 0, mask: 0, accessory: 0, fx: 0, ...remapOldAppearance(s.appearance || {}) }; }
   }

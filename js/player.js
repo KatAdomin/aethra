@@ -1,5 +1,6 @@
 // player.js — personagem controlável: física (gravidade, pulo, esquiva, nado, colisões),
 // aparência customizável, equipamentos visíveis e animação procedural com transições.
+import { buildSigHelmet, sigHelmetShowsHair, sigChestBase, buildSigChest, buildSigGloves, buildSigLegs, buildSigBoots } from './models5.js';
 import * as THREE from './lib/three.module.min.js';
 import { buildHumanoid, buildWeapon, buildHelmet, buildArmorParts, optimizeRig } from './models.js';
 import { clamp, damp, dampAngle, lerp } from './utils.js';
@@ -62,12 +63,17 @@ export class Player {
       if (this.weaponMesh.userData.off) { this.offMesh = this.weaponMesh.userData.off; P.offSocket.add(this.offMesh); }
     } else this.weaponMesh = null;
     const h = eq.helmet ? ITEMS[eq.helmet.id] : null;
-    if (h) P.helmet.add(h.model ? buildHelmet2(h) : buildHelmet(eq.helmet.id, h.color));
-    P.hairGroup.visible = !h || eq.helmet.id === 'coroa_ossos' || !!HELMET_SHOWS_HAIR[eq.helmet.id];
+    if (h) P.helmet.add(h.sig ? buildSigHelmet(h) : h.model ? buildHelmet2(h) : buildHelmet(eq.helmet.id, h.color));
+    P.hairGroup.visible = !h || eq.helmet.id === 'coroa_ossos' || !!HELMET_SHOWS_HAIR[eq.helmet.id] || (h.sig && sigHelmetShowsHair(h));
     const a = eq.armor ? ITEMS[eq.armor.id] : null;
     buildArmorParts(P, a && !a.model ? eq.armor.id : null, a ? a.color : 0);
     if (P.skirtArmor) P.skirtArmor.clear();
-    if (a && a.model) buildArmor2(P, a);
+    if (a && a.sig) { const base = sigChestBase(a); if (base) buildArmor2(P, { ...a, model: base }); else buildSigChest(P, a); }
+    else if (a && a.model) buildArmor2(P, a);
+    // 4.0: luvas, perneiras e botas (peças de assinatura)
+    buildSigGloves(P, eq.gloves ? ITEMS[eq.gloves.id] : null);
+    buildSigLegs(P, eq.legs ? ITEMS[eq.legs.id] : null);
+    buildSigBoots(P, eq.boots ? ITEMS[eq.boots.id] : null);
     buildAccessories(P, eq, ITEMS);
     this.cosFx = applyCosmetics(P, this.appearance || {}, this.extra3 || {});
     this.model.traverse((c) => { if (c.isMesh) c.castShadow = true; });
