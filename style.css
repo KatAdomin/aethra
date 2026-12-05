@@ -437,3 +437,13 @@ body.menu-open #hud { z-index: 35; }
 .roomcode { font: 800 30px 'Courier New', monospace; letter-spacing: 3px; color: var(--gold); background: rgba(0,0,0,.3); border: 2px dashed var(--gold); border-radius: 10px; padding: 8px 14px; margin: 6px 0; text-align: center; user-select: all; }
 .roombox input { text-transform: uppercase; }
 .roombox input { flex: 2; } .roombox input::placeholder { text-transform: none; }
+/* ---- Modo Sandbox ---- */
+#sbx-badge { position: absolute; top: calc(4px + var(--st)); left: 50%; transform: translateX(-50%); font: 800 10px Nunito; letter-spacing: 2px; color: #3a2410; background: var(--gold); padding: 1px 8px; border-radius: 6px; pointer-events: none; opacity: .9; }
+.sbcats { flex-wrap: wrap; gap: 4px; }
+.sblist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 6px; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+.sbitem { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(0,0,0,.22); border-radius: 8px; }
+.sbitem > div { flex: 1; min-width: 0; } .sbitem b { display: block; font-size: 13px; } .sbitem small { color: var(--muted, #9fb3b0); font-size: 11px; }
+.sbitem .ic svg { width: 28px; height: 28px; }
+.sbflag { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.sbflag input { width: 20px; height: 20px; }
+.sbcats .btn, .subtabs .btn { flex: 0 0 auto; width: auto; }

@@ -33,6 +33,8 @@ export class SaveSystem {
           if (v < 2 && !localStorage.getItem(KEY + '_backup')) localStorage.setItem(KEY + '_backup', raw);
           if (v < 3 && !localStorage.getItem(KEY + '_backup_v2')) localStorage.setItem(KEY + '_backup_v2', raw);
           this.data = migrate({ ...this.data, ...d, settings: { ...DEFAULT_SETTINGS, ...(d.settings || {}) } });
+          if (d.sandbox) this.data.slots[4] = d.sandbox;
+          delete this.data.sandbox;
         }
       }
       localStorage.setItem(KEY + '_test', '1'); localStorage.removeItem(KEY + '_test');
@@ -42,7 +44,8 @@ export class SaveSystem {
   persist() {
     if (!this.available) return false;
     // o personagem online (índice 3) nunca vai para o localStorage: ele mora no servidor
-    try { localStorage.setItem(KEY, JSON.stringify({ ...this.data, slots: this.data.slots.slice(0, 3) })); return true; }
+    // o personagem do Modo Sandbox (índice 4) fica guardado à parte, em 'sandbox'
+    try { localStorage.setItem(KEY, JSON.stringify({ ...this.data, slots: this.data.slots.slice(0, 3), sandbox: this.data.slots[4] || null })); return true; }
     catch (e) { this.available = false; this.game.ui?.toast('Não foi possível salvar no navegador', 'red'); return false; }
   }
   saveSettings() { this.persist(); }
@@ -68,7 +71,7 @@ export class SaveSystem {
     };
     this._lastSaveTime = g.time;
     if (this.slot === 3) { if (!quiet) g.net?.requestSave(); if (!quiet) g.ui?.saveIndicator(); return; }
-    this.data.lastSlot = this.slot;
+    if (this.slot < 3) this.data.lastSlot = this.slot;
     if (this.persist()) g.ui?.saveIndicator();
   }
   // Dentro de masmorras, salva a posição de saída (a masmorra recomeça ao voltar).

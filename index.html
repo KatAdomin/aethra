@@ -37,6 +37,7 @@
     <div id="minimap-wrap"><canvas id="minimap" width="150" height="150"></canvas><div id="compass">N</div></div>
     <button id="btn-menu" title="Menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><i class="dot" id="dot-menu"></i></button>
     <div id="menu-btns" class="hidden">
+      <button class="mbtn hidden" data-menu="sandbox" id="mb-sandbox" title="Ferramentas do Sandbox"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 20l2-8h8l2 8M9 12V8a3 3 0 0 1 6 0v4"/></svg><span class="ml">Sandbox</span></button>
       <button class="mbtn" data-menu="inventory" title="Inventário (I)"><svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8zm3 0V6a3 3 0 0 1 6 0v2"/></svg><span class="ml">Inventário</span><em>I</em></button>
       <button class="mbtn" data-menu="character" title="Personagem e atributos (C)"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c1-6 15-6 16 0"/></svg><span class="ml">Personagem</span><em>C</em><i class="dot" id="dot-attr"></i></button>
       <button class="mbtn" data-menu="skills" title="Habilidades (K)"><svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg><span class="ml">Habilidades</span><em>K</em><i class="dot" id="dot-skill"></i></button>
@@ -73,6 +74,7 @@
   <div id="joy" class="hidden"><div id="joy-knob"></div></div>
   <div id="xpbar"><i></i><span></span></div>
   <div id="fps" class="hidden"></div>
+  <div id="sbx-badge" class="hidden">SANDBOX</div>
   <div id="crosshair" class="hidden"><i></i></div>
   <button id="btn-lock" title="Trava de câmera (Tab): alvo → mira → normal">Câmera: normal <kbd>Tab</kbd></button>
   <div id="savedot" class="hidden">Salvo</div>
@@ -109,6 +111,7 @@
   <div class="menu">
     <button class="btn primary" id="btn-play">Jogar (offline)</button>
     <button class="btn" id="btn-online">Jogar online</button>
+    <button class="btn" id="btn-sandbox">Modo Sandbox</button>
     <button class="btn" id="btn-title-settings">Configurações</button>
     <button class="btn" id="btn-controls">Controles</button>
   </div>

@@ -212,7 +212,7 @@ export class CombatSystem {
     const rank = src.k === 'skill' ? this.game.progression.skills[src.id] || 0 : 0;
     const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp });
     if (!r) return;
-    const final = r.dmg, crit = r.crit;
+    const final = this.game.sandbox?.active && this.game.sandbox.flags.onehit ? Math.max(r.dmg, Math.ceil(e.hp)) : r.dmg, crit = r.crit;
     this.applyStatuses(e, r.status, final, r.bleed);
     e.takeHit(final, { ...opts, crit, slow: r.status.slow || r.status.freeze, stun: r.status.stun || r.status.freeze, heavy: opts.heavy || r.heavy });
     if (r.interrupt) e.interrupt?.();
@@ -664,6 +664,7 @@ export class CombatSystem {
   damagePlayer(amount, srcPos, opts = {}) {
     const p = this.player, st = this.stats, now = this.game.time, fx = this.game.effects;
     if (p.dead) return;
+    if (this.game.sandbox?.active && this.game.sandbox.flags.god) { fx.text(p.pos, 'Imortal', 'miss'); return; }
     if (p.iframe > 0) { fx.text(p.pos, 'Esquiva!', 'miss'); if (p.dodge && !p.dodge.claimed) { p.dodge.claimed = true; fx.text(p.pos, 'Esquiva perfeita!', 'perfect'); this.claimPerfect('dodge'); } return; }
     if (p.mountId) p.setMount(null);
     let dmg = amount;

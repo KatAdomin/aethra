@@ -10,6 +10,7 @@ import { ISLANDS, DUNGEONS, regionIsland } from './data.js';
 import { Player } from './player.js';
 import { CameraController } from './camera.js';
 import { CamLock } from './camlock.js';
+import { Sandbox, SANDBOX_SLOT } from './sandbox.js';
 import { CombatSystem } from './combat.js';
 import { Effects } from './effects.js';
 import { EnemyManager } from './enemies.js';
@@ -80,6 +81,7 @@ class Game {
     this.quests = new QuestSystem(this);
     this.npcs = new NPCManager(this);
     this.camlock = new CamLock(this);
+    this.sandbox = new Sandbox(this);
     this.net = new NetworkClient(this);
     this.worldEvents = new WorldEvents(this);
     this.enemies.loadRegion('alvorecer');
@@ -184,7 +186,7 @@ class Game {
       this.ui.banner('Bem-vindo(a) à', 'Ilha do Alvorecer');
       setTimeout(() => this.ui.toast('Siga a estrada para o norte e fale com o Ancião Bram (!) na vila.', 'gold'), 2500);
       if (!this.touch) setTimeout(() => this.ui.toast('WASD para mover · clique para atacar · arraste o mouse para girar a câmera'), 5500);
-    } else this.ui.toast(`Bem-vindo(a) de volta, ${s.name}!`, 'gold');
+    } else if (i !== SANDBOX_SLOT) this.ui.toast(`Bem-vindo(a) de volta, ${s.name}!`, 'gold');
   }
   // Aparência completa (cosméticos 3.0, transmutação, título, montaria) aplicada ao modelo
   applyLook() {
@@ -340,6 +342,7 @@ class Game {
       this.time += dt;
       const p = this.player;
       this.camlock.update();
+      this.sandbox.update();
       this.combat.update(dt, this.input);
       p.update(dt, this.input, this.camera);
       this.enemies.update(dt, p);

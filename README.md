@@ -71,6 +71,17 @@ distribuir ou correspondência nova.
 **Atacar andando**: golpes básicos e pesados não prendem mais o personagem; dá para se mover durante o ataque, a 62% da
 velocidade. Habilidades continuam com a animação própria.
 
+## Modo Sandbox (offline)
+Título → **Modo Sandbox**: um personagem à parte, com tudo liberado — nível 40, todas as habilidades no máximo, pontos de
+especialização de sobra, as 4 ilhas visitadas, todos os lugares descobertos, todas as montarias, cosméticos e títulos,
+profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbox**:
+- **Arsenal**: qualquer item do jogo por categoria ou busca — *Equipar* na hora ou *Pegar* para a mochila; esvaziar mochila.
+- **Personagem**: escolher o nível (1–40), ouro, curar, +50 pontos de atributo; opções **Imortal**, **Energia infinita**,
+  **Sem recarga** e **Derrota com um golpe**; recriar o Sandbox do zero.
+- **Mundo**: ir para qualquer ilha, masmorra ou lugar da ilha atual; travar a hora do dia e o clima.
+- **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
+O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
+
 ## Novidades da 3.0 — O Despertar do Mundo
 - **Ilha das Almas Perdidas (níveis 30–40)**: 14 locais. Vila de Lúmen, Ruínas de Eryndor, Coração da Ilha, Floresta dos
   Antigos, Cemitério dos Reis, Lago das Almas (lagos luminosos), Biblioteca, Torre, Santuário de Aurelion, Jardim,

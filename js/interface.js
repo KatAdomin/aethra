@@ -87,6 +87,11 @@ export class UI {
     $('#btn-title-settings').addEventListener('click', () => { g.audio.unlock(); this.openPanel('settings'); });
     $('#btn-controls').addEventListener('click', () => this.modal(CONTROLS_TEXT, [['Fechar', () => {}]]));
     $('#btn-select-back').addEventListener('click', () => this.showScreen('title'));
+    $('#btn-sandbox').addEventListener('click', () => {
+      g.audio.unlock(); g.audio.play('click');
+      if (g.save.data.slots[4]) this.modal('Modo Sandbox: tudo liberado para explorar e testar. O progresso do Sandbox fica separado dos seus personagens.', [['Continuar', () => g.sandbox.start(false)], ['Recriar do zero', () => g.sandbox.start(true)], ['Cancelar', () => {}]]);
+      else g.sandbox.start(true);
+    });
     $('#btn-online').addEventListener('click', () => { g.audio.unlock(); g.audio.play('click'); this.openAccount(); });
     $('#btn-acc-back').addEventListener('click', () => this.showScreen('title'));
     $('#btn-create-back').addEventListener('click', () => { g.camera.menuFocus = null; if (this.createOnline) this.openAccount(); else this.showScreen('select'); });
@@ -145,6 +150,7 @@ export class UI {
     $('#dot-attr').classList.toggle('on', g.progression.attrPoints > 0);
     $('#dot-skill').classList.toggle('on', g.progression.skillPoints > 0);
     $('#dot-net').classList.toggle('on', g.net.online);
+    const sbx = !!g.sandbox?.active; if (sbx !== this.cache.sbx) { this.cache.sbx = sbx; $('#mb-sandbox').classList.toggle('hidden', !sbx); $('#sbx-badge').classList.toggle('hidden', !sbx); }
     $('#dot-menu').classList.toggle('on', g.progression.attrPoints > 0 || g.progression.skillPoints > 0 || !!document.querySelector('.mbtn .mdot:not(.hidden)'));
     const bf = Object.entries(p.buffs).map(([k, v]) => `<span class="buff">${esc(p.buffInfo?.[k]?.name || BUFF_NAMES[k] || k)} ${Math.ceil(v)}s</span>`).join('');
     if (bf !== this.cache.bf) { $('#buffs').innerHTML = bf; this.cache.bf = bf; }
@@ -292,7 +298,7 @@ export class UI {
     this.panelOpen = true; this.tab = tab; this.sel = null; this.moveMode = false;
     $('#panel').classList.remove('hidden');
     const special = { shop: 'Loja', forge: 'Forja', craft: 'Produção', travel: 'Viagem', trade: 'Troca' }[tab];
-    const tabs = special ? [[tab, tab === 'craft' ? STATIONS[this.station]?.name || special : special]] : g.running ? TABS : [['settings', 'Configurações']];
+    const tabs = special ? [[tab, tab === 'craft' ? STATIONS[this.station]?.name || special : special]] : g.running ? (g.sandbox?.active ? [['sandbox', 'Sandbox'], ...TABS] : TABS) : [['settings', 'Configurações']];
     $('#tabs').innerHTML = tabs.map(([id, n]) => `<button class="tab ${id === tab ? 'on' : ''}" data-tab="${id}">${n}</button>`).join('');
     for (const b of document.querySelectorAll('#tabs .tab')) b.onclick = () => { this.tab = b.dataset.tab; this.sel = null; this.moveMode = false; for (const x of document.querySelectorAll('#tabs .tab')) x.classList.toggle('on', x === b); this.renderPanel(); g.audio.play('click'); };
     if (g.input.locked) document.exitPointerLock?.();
@@ -790,7 +796,7 @@ export class UI {
 
   // ---------------- SELEÇÃO E CRIAÇÃO ----------------
   renderSlots() {
-    const g = this.game, slots = g.save.data.slots;
+    const g = this.game, slots = g.save.data.slots.slice(0, 3);
     $('#slots').innerHTML = slots.map((s, i) => s ? `<div class="slotcard"><div><h3>${esc(s.name)}</h3><p>Nível ${s.prog?.level || 1} · ${s.prog ? Math.floor((s.playtime || 0) / 60) + ' min jogados' : 'Novo'}</p><p>${s.inv?.gold ?? 0} ouro · ${Object.values(s.quests?.state || {}).filter((q) => q.st === 'complete').length} missões</p></div><div class="row"><button class="btn primary" data-play="${i}">Jogar</button><button class="btn ghost" data-del="${i}">Excluir</button></div></div>`
       : `<button class="slotcard empty" data-new="${i}"><h3>+ Criar personagem</h3><p>Espaço ${i + 1}</p></button>`).join('');
     this.bindAll($('#slots'), '[data-play]', (el) => { g.audio.play('click'); g.startSlot(+el.dataset.play); });
