@@ -49,7 +49,7 @@ class RemoteAvatar extends Player {
   }
   playAct(m) {
     const g = this.game;
-    if (m.k === 'a') this.action = { anim: m.anim, t: 0, dur: m.dur, windup: m.w, strike: m.s };
+    if (m.k === 'a') { this.action = { anim: m.anim, t: 0, dur: m.dur, windup: m.w, strike: m.s, lift: Math.min(4, +m.lift || 0), turns: Math.min(8, +m.tu || 0) }; if (m.kv) g.combat.replayKit(this, m.kv); }
     if (m.k === 'd') this.dodge = { t: 0, dur: m.dur || 0.45 };
     if (m.k === 'g') this.gatherT = 0.7;
     if (m.skill) { g.effects.burst(this.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffd36b, 16, 3); }
@@ -399,7 +399,7 @@ export class NetworkClient {
     queueMicrotask(() => {
       const c = g.combat; if (!c || c._netHook) return; c._netHook = true;
       const orig = c.spawnProjectile.bind(c);
-      c.spawnProjectile = (o) => { const r = orig(o); if (o.owner === 'player' && this.isShared()) this.send({ t: 'act', k: 'pr', pr: { p: o.pos.toArray().map((v) => +v.toFixed(2)), v: o.vel.toArray().map((v) => +v.toFixed(2)), c: o.color, s: o.size, k: o.kind, l: o.life } }); return r; };
+      c.spawnProjectile = (o) => { const r = orig(o); if (o.owner === 'player' && !o.ev && this.isShared()) this.send({ t: 'act', k: 'pr', pr: { p: o.pos.toArray().map((v) => +v.toFixed(2)), v: o.vel.toArray().map((v) => +v.toFixed(2)), c: o.color, s: o.size, k: o.kind, l: o.life } }); return r; };
     });
   }
   update(dt, camera) {
@@ -411,7 +411,7 @@ export class NetworkClient {
         this.sendTimer = 0.1; // 10 Hz
         this.send({ t: 'state', p: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2), +p.pos.z.toFixed(2)], f: +p.facing.toFixed(2), a: p.blocking ? 'block' : (p.speed2d > 0.5 ? 'move' : 'idle'), hp: Math.round(p.hp), mhp: g.progression.stats.maxHp, sw: p.swimming, dead: p.dead, mt: p.mountId || null });
       }
-      if (p.action && p.action !== this.lastAct) { this.lastAct = p.action; this.send({ t: 'act', k: 'a', anim: p.action.anim, dur: +p.action.dur.toFixed(2), w: p.action.windup ?? 0.3, s: p.action.strike ?? 0.55, skill: p.action.skill || '' }); }
+      if (p.action && p.action !== this.lastAct) { this.lastAct = p.action; this.send({ t: 'act', k: 'a', anim: p.action.anim, dur: +p.action.dur.toFixed(2), w: p.action.windup ?? 0.3, s: p.action.strike ?? 0.55, skill: p.action.skill || '', ...(p.action.kv ? { kv: p.action.kv } : {}), ...(p.action.lift ? { lift: p.action.lift } : {}), ...(p.action.turns ? { tu: p.action.turns } : {}) }); }
       if (!p.action) this.lastAct = null;
       if (p.dodge && p.dodge !== this.lastDodge) { this.lastDodge = p.dodge; this.send({ t: 'act', k: 'd', dur: p.dodge.dur }); }
       if (p.gatherT > 0.65 && !this._gSent) { this._gSent = true; this.send({ t: 'act', k: 'g' }); } else if (p.gatherT <= 0) this._gSent = false;

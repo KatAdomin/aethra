@@ -61,9 +61,90 @@ export function buildWeapon2(item, glowOn) {
       addMesh(g, new THREE.ConeGeometry(0.06, 0.22, 5), glowMat(0xffb347, 1.4), 0, 1.47, 0, 0, 0, 0, false);
     }
     g.userData.orb = orb;
+  } else if (m === 'twindaggers' || m === 'twinfangs') {
+    // duas lâminas curtas: a segunda vai para a mão esquerda (userData.off)
+    const fang = m === 'twinfangs';
+    const one = () => {
+      const d = G();
+      addMesh(d, new THREE.CylinderGeometry(0.026, 0.03, 0.16, 6), mat(fang ? 0x2a1a14 : 0x3a2a1e));
+      addMesh(d, new THREE.BoxGeometry(0.18, 0.035, 0.05), mat(fang ? 0x3a2a2a : 0xb8b8c0), 0, 0.09, 0);
+      if (fang) {
+        const sh = new THREE.Shape(); sh.moveTo(-0.04, 0); sh.quadraticCurveTo(0.09, 0.22, 0.02, 0.5); sh.quadraticCurveTo(0.0, 0.25, -0.04, 0);
+        const fg = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: false, curveSegments: 4 }); fg.translate(0, 0.1, -0.0125);
+        addMesh(d, fg, mat(0x3a2020, { emissive: 0xff5a1f, emissiveIntensity: 0.55 }));
+        addMesh(d, new THREE.BoxGeometry(0.018, 0.36, 0.03), glowMat(0xffb347, 1.6), 0.0, 0.3, 0, 0, 0, -0.08, false);
+      } else {
+        addMesh(d, new THREE.BoxGeometry(0.06, 0.42, 0.02), bm, 0, 0.32, 0);
+        addMesh(d, new THREE.ConeGeometry(0.043, 0.1, 4), bm, 0, 0.58, 0, 0, Math.PI / 4, 0).scale.set(1, 1, 0.3);
+      }
+      return d;
+    };
+    g.add(one()); g.userData.off = one();
+  } else if (m === 'fans') {
+    const fan = () => {
+      const d = G();
+      addMesh(d, new THREE.CylinderGeometry(0.025, 0.025, 0.18, 6), mat(0x2a3a34));
+      const fg = new THREE.CircleGeometry(0.42, 9, Math.PI / 2 - 0.9, 1.8);
+      addMesh(d, fg, new THREE.MeshStandardMaterial({ color: c, emissive: gc || 0, emissiveIntensity: 0.3, side: THREE.DoubleSide, flatShading: true }), 0, 0.06, 0);
+      for (let i = 0; i < 5; i++) addMesh(d, new THREE.BoxGeometry(0.012, 0.42, 0.012), mat(0x2a3a34), 0, 0.27, 0, 0, 0, -0.85 + i * 0.425).position.set(Math.sin(-(-0.85 + i * 0.425)) * 0.21, 0.06 + Math.cos(-0.85 + i * 0.425) * 0.21, 0);
+      return d;
+    };
+    g.add(fan()); g.userData.off = fan();
+  } else if (m === 'katana') {
+    addMesh(g, new THREE.CylinderGeometry(0.028, 0.028, 0.3, 6), mat(0x1a1a2a), 0, -0.04, 0);
+    addMesh(g, new THREE.CylinderGeometry(0.075, 0.075, 0.025, 8), mat(0xc9a64a), 0, 0.12, 0);
+    const sh = new THREE.Shape(); sh.moveTo(-0.025, 0); sh.lineTo(0.025, 0); sh.quadraticCurveTo(0.05, 0.55, 0.0, 1.05); sh.quadraticCurveTo(0.0, 0.55, -0.025, 0);
+    const kg = new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: false, curveSegments: 6 }); kg.translate(0, 0.13, -0.009);
+    addMesh(g, kg, bm);
+    if (gc) addMesh(g, new THREE.BoxGeometry(0.008, 0.8, 0.022), glowMat(gc, 1.4), 0.018, 0.55, 0, 0, 0, -0.03, false);
+  } else if (m === 'spear') {
+    addMesh(g, new THREE.CylinderGeometry(0.032, 0.036, 2.2, 6), mat(0x3a5a6a), 0, 0.45, 0);
+    for (const y of [-0.2, 0.25, 1.2]) addMesh(g, new THREE.CylinderGeometry(0.045, 0.045, 0.06, 6), mat(0xc9a64a), 0, y, 0);
+    const tip = addMesh(g, new THREE.ConeGeometry(0.09, 0.42, 4), bm, 0, 1.76, 0, 0, Math.PI / 4, 0); tip.scale.set(1, 1, 0.35);
+    addMesh(g, new THREE.TorusGeometry(0.1, 0.02, 4, 10, Math.PI), mat(0x6fd3ff, { emissive: 0x6fd3ff, emissiveIntensity: 0.4 }), 0, 1.5, 0, 0, 0, Math.PI);
+  } else if (m === 'hammer') {
+    addMesh(g, new THREE.CylinderGeometry(0.038, 0.042, 1.25, 6), mat(0x3a2a1e), 0, 0.35, 0);
+    addMesh(g, new THREE.BoxGeometry(0.5, 0.28, 0.28), bm, 0, 0.98, 0);
+    for (const x of [-0.27, 0.27]) addMesh(g, new THREE.BoxGeometry(0.05, 0.32, 0.32), mat(0x555a60), x, 0.98, 0);
+    addMesh(g, new THREE.OctahedronGeometry(0.09), glowMat(gc || 0xbfd8ff, 1.8), 0, 0.98, 0.15, 0, 0, 0, false);
+    addMesh(g, new THREE.OctahedronGeometry(0.09), glowMat(gc || 0xbfd8ff, 1.8), 0, 0.98, -0.15, 0, 0, 0, false);
+  } else if (m === 'scythe') {
+    addMesh(g, new THREE.CylinderGeometry(0.032, 0.038, 1.9, 6), mat(0x2a2030), 0, 0.42, 0);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(0.55, 0.25, 0.9, -0.25); sh.quadraticCurveTo(0.5, 0.05, 0, -0.12); sh.lineTo(0, 0);
+    const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false, curveSegments: 6 }); sg.translate(0, 0, -0.015);
+    addMesh(g, sg, mat(0x5a4a6a, { emissive: gc || 0x000000, emissiveIntensity: 0.35 }), 0.02, 1.34, 0);
+    addMesh(g, new THREE.BoxGeometry(0.1, 0.12, 0.08), mat(0x3a3040), 0, 1.33, 0);
+    addMesh(g, new THREE.OctahedronGeometry(0.06), glowMat(gc || 0xa66bff, 1.6), 0, -0.55, 0, 0, 0, 0, false);
+  } else if (m === 'flail') {
+    addMesh(g, new THREE.CylinderGeometry(0.034, 0.038, 0.5, 6), mat(0x3a2a1e), 0, 0.05, 0);
+    addMesh(g, new THREE.CylinderGeometry(0.05, 0.05, 0.06, 6), mat(0x555a60), 0, 0.31, 0);
+    const chain = G(); chain.position.y = 0.33; g.add(chain);
+    for (let i = 0; i < 4; i++) addMesh(chain, new THREE.TorusGeometry(0.035, 0.012, 4, 6), mat(0x8a8f99), 0, 0.06 + i * 0.07, 0, 0, i % 2 ? Math.PI / 2 : 0, 0);
+    const ball = addMesh(chain, new THREE.IcosahedronGeometry(0.17, 0), bm, 0, 0.42, 0);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; addMesh(chain, new THREE.ConeGeometry(0.04, 0.12, 4), mat(0x8a8f99), Math.sin(a) * 0.16, 0.42 + (i % 2 ? 0.08 : -0.08), Math.cos(a) * 0.16, Math.cos(a) * 1.5, 0, -Math.sin(a) * 1.5); }
+    if (gc) addMesh(chain, new THREE.IcosahedronGeometry(0.07, 0), glowMat(gc, 1.6), 0, 0.42, 0, 0, 0, 0, false);
+    g.userData.chain = chain; void ball;
+  } else if (m === 'stormstaff') {
+    addMesh(g, new THREE.CylinderGeometry(0.035, 0.05, 1.6, 6), mat(0x40485a), 0, 0.45, 0);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; addMesh(g, new THREE.TorusGeometry(0.16, 0.018, 4, 10, Math.PI * 1.2), mat(0x8090a8), 0, 1.3, 0, Math.PI / 2, a, 0); }
+    const orb = addMesh(g, new THREE.IcosahedronGeometry(0.11, 0), mat(c, { emissive: c, emissiveIntensity: 1.5 }), 0, 1.3, 0);
+    addMesh(g, new THREE.ConeGeometry(0.03, 0.3, 4), glowMat(0xffffff, 1.4), 0.06, 1.55, 0, 0, 0, -0.5, false);
+    addMesh(g, new THREE.ConeGeometry(0.03, 0.25, 4), glowMat(0xffffff, 1.4), -0.07, 1.5, 0, 0, 0, 0.6, false);
+    g.userData.orb = orb;
+  } else if (m === 'voidorb') {
+    // esfera que flutua acima da mão, com anéis
+    addMesh(g, new THREE.CylinderGeometry(0.05, 0.03, 0.12, 6), mat(0x2a1a3a), 0, 0.02, 0);
+    const orb = G(); orb.position.y = 0.32; g.add(orb);
+    addMesh(orb, new THREE.IcosahedronGeometry(0.15, 1), new THREE.MeshBasicMaterial({ color: 0x0a0414 }), 0, 0, 0, 0, 0, 0, false);
+    addMesh(orb, new THREE.TorusGeometry(0.22, 0.018, 4, 20), glowMat(c, 1.8), 0, 0, 0, Math.PI / 2, 0, 0, false);
+    addMesh(orb, new THREE.TorusGeometry(0.27, 0.012, 4, 20), glowMat(0xd0b0ff, 1.4), 0, 0, 0, 0.6, 0.4, 0, false);
+    g.userData.orb = orb; g.userData.float = orb;
   } else return buildWeapon(item.wtype, c, glowOn);
   return g;
 }
+// Como o personagem segura cada modelo: uma mão, duas mãos, haste, cajado, par de armas ou esfera.
+export const GRIP = { rapier: 'one', runeblade: 'one', katana: 'one', greatsword: 'two', greataxe: 'two', hammer: 'two', scythe: 'pole', spear: 'pole', flail: 'one', doubleaxe: 'one', elemaxe: 'one', twindaggers: 'dual', twinfangs: 'dual', fans: 'dual', naturestaff: 'staff', icestaff: 'staff', firestaff: 'staff', stormstaff: 'staff', voidorb: 'orb' };
+export const gripOf = (item) => (item ? GRIP[item.model] || ({ sword: 'one', axe: 'one', staff: 'staff' }[item.wtype] || 'none') : 'none');
 
 // ---------------------------------------------------------------- CAPACETES
 export function buildHelmet2(item) {

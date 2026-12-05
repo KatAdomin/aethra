@@ -5,36 +5,7 @@ import { angleDiff, rand, clamp } from './utils.js';
 import { SKILLS, ITEMS, ENEMY_TYPES } from './data.js';
 import { computeHit, dotDps, STATUS_INFO } from './rules.js';
 import { glowMat, mat } from './models.js';
-
-const ATK = {
-  sword: {
-    combo: [
-      { anim: 'slashR', dur: 0.42, hit: 0.42, range: 2.9, arc: 2.3, mult: 1.0, lunge: 3.5, slash: true },
-      { anim: 'slashL', dur: 0.42, hit: 0.42, range: 2.9, arc: 2.3, mult: 1.1, lunge: 3.5, slash: true, rev: true },
-      { anim: 'thrust', dur: 0.55, hit: 0.45, range: 3.5, arc: 1.1, mult: 1.6, lunge: 7, knock: 3.5 },
-    ],
-    heavy: { anim: 'overhead', dur: 0.75, hit: 0.5, range: 3.5, arc: 1.9, mult: 2.4, knock: 6, cost: 12, windup: 0.42, strike: 0.58, lunge: 3, slash: true, tilt: 1.3 },
-  },
-  axe: {
-    combo: [
-      { anim: 'axeR', dur: 0.68, hit: 0.48, range: 3.3, arc: 2.7, mult: 1.0, lunge: 2.5, knock: 2.5, windup: 0.4, strike: 0.6, slash: true },
-      { anim: 'overhead', dur: 0.85, hit: 0.52, range: 3.5, arc: 1.8, mult: 1.75, lunge: 2.5, knock: 5, windup: 0.42, strike: 0.58, slash: true, tilt: 1.3 },
-    ],
-    heavy: { anim: 'spin', dur: 1.0, hit: [0.42, 0.6, 0.78], range: 3.9, arc: 7, mult: 1.25, knock: 5, cost: 15, windup: 0.3 },
-  },
-  staff: {
-    combo: [
-      { anim: 'cast', dur: 0.45, fire: 0.42, proj: 'orb', mult: 1.0 },
-      { anim: 'cast', dur: 0.45, fire: 0.42, proj: 'orb', mult: 1.0 },
-      { anim: 'bigcast', dur: 0.62, fire: 0.5, proj: 'tri', mult: 0.85 },
-    ],
-    heavy: { anim: 'bigcast', dur: 0.8, fire: 0.5, proj: 'big', mult: 2.6, cost: 15 },
-  },
-  none: {
-    combo: [{ anim: 'thrust', dur: 0.38, hit: 0.45, range: 2.3, arc: 1.6, mult: 1.0, lunge: 3 }],
-    heavy: { anim: 'overhead', dur: 0.7, hit: 0.5, range: 2.6, arc: 1.6, mult: 2.0, knock: 4, cost: 10 },
-  },
-};
+import { WeaponMoves } from './weaponfx.js';
 
 export class CombatSystem {
   constructor(game) {
@@ -64,7 +35,7 @@ export class CombatSystem {
     const p = this.player, now = this.game.time;
     for (const k in this.cooldowns) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     this.updateDelayed(dt);
-    if (p.dead) { this.updateProjectiles(dt); return; }
+    if (p.dead) { this.updateProjectiles(dt); this.updateWeaponFx(dt); return; }
     const canAct = !p.dodge && !p.swimming && p.gatherT <= 0;
     // Ataque leve + combos
     if (input.consume('attack') && canAct) {
@@ -101,6 +72,7 @@ export class CombatSystem {
       else if (a.t >= a.dur) { p.action = null; if (a.kind === 'combo') this.lastComboEnd = now; }
     }
     this.updateProjectiles(dt);
+    this.updateWeaponFx(dt);
   }
 
   // ---------------- MIRA ASSISTIDA ----------------
@@ -133,7 +105,7 @@ export class CombatSystem {
 
   // ---------------- ATAQUES BÁSICOS ----------------
   startCombo(now, chained = false) {
-    const def = ATK[this.wtype()], n = def.combo.length;
+    const def = this.kit(), n = def.combo.length;
     let idx;
     if (chained) idx = this.comboIndex + 1;
     else idx = now - this.lastComboEnd < 0.45 && this.comboIndex < n - 1 ? this.comboIndex + 1 : 0;
@@ -142,38 +114,19 @@ export class CombatSystem {
     this.runAttack(def.combo[idx], 'combo');
   }
   startHeavy() {
-    const def = ATK[this.wtype()].heavy;
+    const def = this.kit().heavy;
     if (this.player.energy < def.cost) { this.game.ui.notEnough('energia'); return; }
     this.player.energy -= def.cost;
     this.runAttack(def, 'heavy');
-    this.game.ui.log('Golpe pesado!');
+    this.game.ui.log(`Golpe pesado: ${this.kit().name}`);
   }
-  runAttack(d, kind) {
-    const p = this.player, st = this.stats;
-    const speed = st.attackSpeed * (p.buffs.furia ? 1.15 : 1);
-    this.autoTarget(d.proj ? 22 : 7, d.proj ? 0.9 : 1.9);
-    const a = { kind, anim: d.anim, t: 0, dur: d.dur, speed, windup: d.windup, strike: d.strike, lunge: d.lunge, lungeFrom: 0.2, lungeTo: 0.55, events: [] };
-    this.lastAttackTime = this.game.time;
-    const src = kind === 'combo' ? { k: 'combo', i: this.comboIndex, s: ++this.swingSeq } : { k: 'heavy', s: ++this.swingSeq };
+  // Cada arma tem o seu kit (content/kits.js); weaponfx.js executa os eventos do golpe.
+  runAttack(mv, kind) {
+    const n = this.kit().combo.length;
     // combo perfeito (offline): último golpe encadeado sem pausa
-    const n = ATK[this.wtype()].combo.length;
     this.perfectCombo = kind === 'combo' && this.comboIndex === n - 1 && n > 1 && this.lastSrc?.k === 'combo' && this.lastSrc.i === this.comboIndex - 1 && this.game.time - this.lastSrcT < 1.1;
-    this.lastSrc = src; this.lastSrcT = this.game.time;
-    const hits = Array.isArray(d.hit) ? d.hit : d.hit !== undefined ? [d.hit] : [];
-    for (const h of hits) a.events.push({ at: h, fn: () => {
-      this.game.audio.play(this.wtype() === 'axe' ? 'swingHeavy' : 'swing');
-      if (d.slash) this.game.effects.slash(p.pos, p.facing, kind === 'heavy' ? 0xffd36b : 0xffffff, d.range, d.arc, d.tilt || 0, d.rev);
-      if (d.anim === 'spin') this.game.effects.ring(p.pos, 0xffffff, d.range, 0.3, 1.0);
-      const reach = st.reach || 1;
-      this.meleeHit(d.range * reach, d.arc, 0, { knock: (d.knock || 1.2) * (reach > 1.1 ? 1.4 : 1), heavy: kind === 'heavy' || reach > 1.2, weaponHit: true, src });
-    } });
-    if (d.proj) a.events.push({ at: d.fire, fn: () => this.fireStaff(d, src) });
-    p.action = a;
-  }
-  physDamage(mult) {
-    const st = this.stats, wt = this.wtype();
-    const base = this.weaponDamage() * (wt === 'staff' ? st.magicMult * 0.6 : st.physMult[wt] || st.physMult.none);
-    return base * mult * (this.player.buffs.furia ? (this.player.furiaMult || 1.3) : 1) * (1 + (this.stats.dmgBonus || 0));
+    this.lastSrc = kind === 'combo' ? { k: 'combo', i: this.comboIndex } : { k: 'heavy' }; this.lastSrcT = this.game.time;
+    this.runKitMove(mv, kind, this.comboIndex);
   }
   magicDamage(mult) { return this.weaponDamage() * this.stats.magicMult * mult * (this.player.buffs.furia ? 1.1 : 1) * (1 + (this.stats.dmgBonus || 0)); }
   rollCrit(extra = 0) { return Math.random() < this.stats.crit + extra; }
@@ -210,7 +163,7 @@ export class CombatSystem {
       return;
     }
     const rank = src.k === 'skill' ? this.game.progression.skills[src.id] || 0 : 0;
-    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp });
+    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp, evHit: opts.evHit });
     if (!r) return;
     const final = this.game.sandbox?.active && this.game.sandbox.flags.onehit ? Math.max(r.dmg, Math.ceil(e.hp)) : r.dmg, crit = r.crit;
     this.applyStatuses(e, r.status, final, r.bleed);
@@ -273,54 +226,53 @@ export class CombatSystem {
   }
 
   // ---------------- CAJADO / PROJÉTEIS ----------------
-  fireStaff(d, src) {
-    const p = this.player, target = this.autoTarget(24, 0.9);
-    const origin = p.pos.clone().add(new THREE.Vector3(Math.sin(p.facing) * 0.8, 1.5, Math.cos(p.facing) * 0.8));
-    const wcol = ITEMS[this.game.inventory.equipment.weapon?.id]?.color ?? 0x7ad7ff;
-    const dmg = this.magicDamage(d.mult);
-    const shoot = (angOff, size, opts) => {
-      const ang = p.facing + angOff;
-      const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
-      if (target && angOff === 0) { const tp = target.pos.clone(); tp.y += target.height * 0.5; dir.copy(tp.sub(origin)).normalize(); }
-      else if (!target && this.game.camlock?.mode === 'aim') { // sem alvo: vai para onde a mira aponta
-        const d0 = this.game.camlock.aimPoint(40).sub(origin).normalize();
-        dir.copy(d0).applyAxisAngle(new THREE.Vector3(0, 1, 0), angOff);
-      }
-      this.spawnProjectile({ pos: origin.clone(), vel: dir.multiplyScalar(26), owner: 'player', dmg, src, color: wcol, size, homing: angOff === 0 ? target : null, weaponHit: true, ...(this.stats.element === 'fogo' && !opts?.aoe ? { aoe: 1.6 } : {}), ...opts });
-    };
-    this.game.audio.play('magic');
-    if (d.proj === 'orb') shoot(0, 1);
-    else if (d.proj === 'tri') { shoot(0, 1); shoot(0.18, 0.9); shoot(-0.18, 0.9); }
-    else shoot(0, 2.2, { aoe: 3.2, knock: 4 });
-  }
   spawnProjectile(o) {
-    const size = o.size || 1;
-    let mesh;
-    if (o.kind === 'arrow') { mesh = new THREE.Mesh(this.arrowGeo, mat(0xd9c7a0)); }
+    const size = o.size || 1, col = o.color ?? 0x7ad7ff;
+    let mesh, orient = false;
+    if (o.kind === 'arrow') { mesh = new THREE.Mesh(this.arrowGeo, mat(0xd9c7a0)); orient = true; }
     else if (o.kind === 'rock') { mesh = new THREE.Mesh(this.rockGeo, mat(0x6e6a66)); mesh.castShadow = true; }
-    else { mesh = new THREE.Mesh(this.orbGeo, glowMat(o.color ?? 0x7ad7ff, 1.4)); mesh.scale.setScalar(size); }
+    else if (o.shape) mesh = this.projMesh(o.shape, col, size, o), orient = !['void', 'seed', 'missile'].includes(o.shape);
+    else { mesh = new THREE.Mesh(this.orbGeo, glowMat(col, 1.4)); mesh.scale.setScalar(size); }
     mesh.position.copy(o.pos);
+    if (orient) mesh.lookAt(o.pos.clone().add(o.vel));
     this.game.scene.add(mesh);
-    const pr = { life: o.life ?? 1.3, radius: 0.45 * size, gravity: 0, hitSet: new Set(), ...o, mesh };
+    const pr = { life: o.life ?? 1.3, radius: 0.45 * size * (o.shape === 'wave' ? 2.2 : 1), gravity: 0, hitSet: new Set(), ...o, orient, mesh };
     this.projectiles.push(pr);
     return pr;
+  }
+  // Formas dos projéteis das armas (lâminas, cristais, ondas cortantes...)
+  projMesh(shape, col, size, o) {
+    let m;
+    if (shape === 'wave') {
+      const g = new THREE.RingGeometry(1.0 * size, 1.35 * size, 18, 1, -1.1, 2.2);
+      m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const holder = new THREE.Group(); m.rotation.set(0, 0, Math.PI / 2 + (o.tilt || 0)); m.position.z = -0.6 * size; if (o.rev) m.scale.x = -1; holder.add(m); return holder;
+    }
+    if (shape === 'shard' || shape === 'comet') { m = new THREE.Mesh(new THREE.OctahedronGeometry(0.2 * size), glowMat(col, 1.6)); m.scale.set(0.6, 0.6, 2.6); const h = new THREE.Group(); h.add(m); return h; }
+    if (shape === 'blade') { const h = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 1.1), glowMat(col, 1.5)); h.add(b); const gd = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.06), glowMat(col, 1)); gd.position.z = -0.45; h.add(gd); return h; }
+    if (shape === 'knife') { const h = new THREE.Group(); const b = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.5, 4).rotateX(Math.PI / 2), mat(col, { emissive: col, emissiveIntensity: 0.4 })); h.add(b); return h; }
+    if (shape === 'void') { const h = new THREE.Group(); h.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * size, 1), new THREE.MeshBasicMaterial({ color: 0x0a0414 }))); const r = new THREE.Mesh(new THREE.TorusGeometry(0.42 * size, 0.05, 4, 16), glowMat(col, 1.8)); h.add(r); h.userData.ring = r; return h; }
+    if (shape === 'seed') { m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2 * size, 0), glowMat(col, 1.3)); m.scale.set(0.8, 1.2, 0.8); return m; }
+    m = new THREE.Mesh(this.orbGeo, glowMat(col, 1.6)); m.scale.setScalar(size * 0.7); return m;
   }
   updateProjectiles(dt) {
     const world = this.game.world, p = this.player;
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
+      if (pr.delayStart > 0) { pr.delayStart -= dt; pr.mesh.position.y += dt * 0.6; continue; } // espadas espectrais pairam antes de partir
       pr.life -= dt;
       if (pr.homing && pr.homing.alive) {
         const tp = pr.homing.pos.clone(); tp.y += pr.homing.height * 0.5;
         const want = tp.sub(pr.mesh.position).normalize().multiplyScalar(pr.vel.length());
-        pr.vel.lerp(want, Math.min(1, dt * 5));
+        pr.vel.lerp(want, Math.min(1, dt * (pr.turn || 5)));
       }
       pr.vel.y -= pr.gravity * dt;
       pr.mesh.position.addScaledVector(pr.vel, dt);
       const pos = pr.mesh.position;
-      if (pr.kind === 'arrow') pr.mesh.lookAt(pos.clone().add(pr.vel));
+      if (pr.orient) { pr.mesh.lookAt(pos.clone().add(pr.vel)); if (pr.shape === 'blade' || pr.shape === 'knife') pr.mesh.rotateZ(this.game.time * 20); }
       else if (!pr.noSpin) pr.mesh.rotation.x += dt * 6;
-      if (pr.owner === 'player' && Math.random() < 0.7) this.game.effects.trail(pos, pr.color ?? 0x7ad7ff, 0.28 * (pr.size || 1));
+      if (pr.mesh.userData.ring) pr.mesh.userData.ring.rotation.y += dt * 8;
+      if ((pr.owner === 'player' || pr.ev) && Math.random() < (pr.shape === 'comet' ? 1 : 0.7)) this.game.effects.trail(pos, pr.color ?? 0x7ad7ff, (pr.shape === 'comet' ? 0.6 : 0.28) * (pr.size || 1));
       let dead = pr.life <= 0;
       const ground = world.getHeight(pos.x, pos.z);
       if (pos.y < ground + 0.1) dead = true;
@@ -330,7 +282,16 @@ export class CombatSystem {
           const ey = e.pos.y + e.height * 0.5;
           if (Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < e.radius + pr.radius && Math.abs(ey - pos.y) < e.height * 0.6 + pr.radius) {
             pr.hitSet.add(e);
-            if (!pr.aoe) this.hitEnemy(e, pr.dmg, { knock: pr.knock || 1, dir: [pr.vel.x / 26, pr.vel.z / 26], color: pr.color, weaponHit: pr.weaponHit, src: pr.srcFor ? pr.srcFor(e) : pr.src });
+            if (!pr.aoe) {
+              if (pr.ev) this.wHit(pr.ctx, e, pr.src, pr.ev, { knock: pr.knock || 1, from: pos, color: pr.color });
+              else this.hitEnemy(e, pr.dmg, { knock: pr.knock || 1, dir: [pr.vel.x / 26, pr.vel.z / 26], color: pr.color, weaponHit: pr.weaponHit, src: pr.srcFor ? pr.srcFor(e) : pr.src });
+            }
+            // semente saltitante: procura o próximo inimigo
+            if (pr.bounce > 0) {
+              let nx = null, nd = 9;
+              for (const e2 of this.game.enemies.list) { if (!e2.alive || pr.hitSet.has(e2)) continue; const d = Math.hypot(e2.pos.x - pos.x, e2.pos.z - pos.z); if (d < nd) { nd = d; nx = e2; } }
+              if (nx) { pr.bounce--; pr.homing = nx; pr.turn = 12; pr.life = Math.max(pr.life, 0.9); this.game.effects.burst(pos, pr.color, 8, 3, 0.25); break; }
+            }
             if (!pr.pierce) { dead = true; break; }
           }
         }
@@ -341,9 +302,11 @@ export class CombatSystem {
           else dead = true;
         }
       }
+      if (pr.shape === 'wave' && pr.mesh.children[0]) pr.mesh.children[0].material.opacity = Math.min(0.9, pr.life * 4);
       if (dead) {
         if (pr.aoe) this.explode(pr);
-        else if (pr.owner === 'player') this.game.effects.burst(pos, pr.color ?? 0x7ad7ff, 8, 3, 0.25);
+        else if (pr.endAoe) this.explode({ ...pr, aoe: pr.endAoe, knock: 3 });
+        else if (pr.owner === 'player' || pr.ev) this.game.effects.burst(pos, pr.color ?? 0x7ad7ff, 8, 3, 0.25);
         this.game.scene.remove(pr.mesh);
         this.projectiles.splice(i, 1);
       }
@@ -358,7 +321,9 @@ export class CombatSystem {
       for (const e of this.game.enemies.list) {
         if (!e.alive) continue;
         const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z);
-        if (d < pr.aoe + e.radius) this.hitEnemy(e, 0, { knock: pr.knock || 3, dir: [(e.pos.x - pos.x) / (d || 1), (e.pos.z - pos.z) / (d || 1)], color: pr.color, src: pr.src, aoe3: !pr.hitSet.has(e) });
+        if (d >= pr.aoe + e.radius) continue;
+        if (pr.ev) this.wHit(pr.ctx, e, pr.src, pr.ev, { knock: pr.knock || 3, from: pos, color: pr.color, aoe3: !pr.hitSet.has(e) });
+        else this.hitEnemy(e, 0, { knock: pr.knock || 3, dir: [(e.pos.x - pos.x) / (d || 1), (e.pos.z - pos.z) / (d || 1)], color: pr.color, src: pr.src, aoe3: !pr.hitSet.has(e) });
       }
       this.game.camera.shake(0.12);
     } else if (pr.owner === 'enemy') {
@@ -636,6 +601,7 @@ export class CombatSystem {
     this.projectiles = [];
     for (const b of this.bolts || []) { this.game.scene.remove(b.mesh); b.mesh.geometry.dispose(); }
     this.bolts = []; this.delayed = [];
+    this.clearWeaponFx();
     this.cancelCharge();
   }
   updateDelayed(dt) {
@@ -695,3 +661,4 @@ export class CombatSystem {
     if (p.hp <= 0) { p.hp = 0; p.dead = true; p.action = null; this.game.onPlayerDeath(); }
   }
 }
+Object.assign(CombatSystem.prototype, WeaponMoves);

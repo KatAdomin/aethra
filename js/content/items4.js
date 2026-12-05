@@ -1,0 +1,14 @@
+// content/items4.js — armas novas do "Arsenal Vivo". Cada uma tem estilo de luta próprio
+// (content/kits.js → WEAPON_KIT) e modelo próprio (models2.js → buildWeapon2).
+// Pure data — também é importado pelo servidor.
+export const ITEMS4 = {
+  adagas_gemeas: { name: 'Adagas Gêmeas', type: 'weapon', wtype: 'sword', model: 'twindaggers', dmg: 17, spd: 1.2, reach: 0.9, rarity: 'incomum', lvl: 7, price: 420, color: 0xdfe6ee, stats: { agi: 2 }, desc: 'Uma adaga em cada mão. Ataques rapidíssimos e um leque de facas arremessadas.' },
+  mangual_estrela: { name: 'Mangual Estelar', type: 'weapon', wtype: 'axe', model: 'flail', dmg: 30, reach: 1.15, rarity: 'incomum', lvl: 13, price: 900, color: 0xb8b0a0, glowColor: 0xffe9a0, stats: { for: 3 }, desc: 'Bola de ferro na corrente: alcance longo e um arremesso que atordoa.' },
+  lanca_mares: { name: 'Lança das Marés', type: 'weapon', wtype: 'sword', model: 'spear', dmg: 31, spd: 0.95, reach: 1.2, rarity: 'raro', lvl: 16, price: 1400, color: 0x6fd3ff, stats: { for: 2, agi: 2 }, desc: 'Estocadas de longe e o Salto do Dragão.' },
+  cajado_tempestade: { name: 'Cajado da Tempestade', type: 'weapon', wtype: 'staff', model: 'stormstaff', element: 'arcano', dmg: 30, rarity: 'raro', lvl: 17, price: 1700, color: 0xbfe6ff, stats: { int: 4, agi: 1 }, desc: 'Relâmpagos que saltam entre inimigos e um tornado que os puxa.' },
+  martelo_trovao: { name: 'Martelo do Trovão', type: 'weapon', wtype: 'axe', model: 'hammer', element: 'arcano', dmg: 44, spd: 0.9, reach: 1.1, rarity: 'raro', lvl: 18, price: 1900, color: 0x8fa8c8, glowColor: 0xbfd8ff, stats: { for: 4, int: 1 }, desc: 'Cada pancada solta um relâmpago em cadeia. Pesado: raios caem do céu.' },
+  leques_vendaval: { name: 'Leques do Vendaval', type: 'weapon', wtype: 'sword', model: 'fans', dmg: 42, spd: 1.1, rarity: 'raro', lvl: 20, price: 2200, color: 0x7fe0c0, glowColor: 0xbff7e0, stats: { agi: 3, esp: 2 }, desc: 'Dois leques de guerra: lâminas de vento que vão e voltam.' },
+  foice_sombria: { name: 'Foice Sombria', type: 'weapon', wtype: 'axe', model: 'scythe', element: 'natureza', dmg: 72, reach: 1.15, rarity: 'epico', lvl: 27, price: 4300, color: 0x4a3a5a, glowColor: 0xa66bff, stats: { for: 4, agi: 3 }, desc: 'Ceifadas em círculo que puxam e envenenam. Pode ser arremessada.' },
+  katana_lua: { name: 'Katana da Lua', type: 'weapon', wtype: 'sword', model: 'katana', dmg: 76, spd: 1.05, rarity: 'epico', lvl: 28, price: 4600, color: 0xe6e9ff, glowColor: 0xbfc8ff, stats: { agi: 4, pre: 4 }, desc: 'Saque relâmpago: avança através do inimigo e os cortes aparecem depois.' },
+  orbe_vazio: { name: 'Orbe do Vazio', type: 'weapon', wtype: 'staff', model: 'voidorb', element: 'arcano', dmg: 86, rarity: 'epico', lvl: 32, price: 7600, color: 0x8a4dff, stats: { int: 7, esp: 2 }, desc: 'Gravidade em forma de esfera. Abre um buraco negro que puxa os inimigos.' },
+};

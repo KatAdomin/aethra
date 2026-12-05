@@ -7,7 +7,8 @@ import {
   MAX_LEVEL, EQUIP_TYPES, regionIsland,
 } from './data.js';
 import { newCharacter, ensureX3 } from './eco.js';
-import { UI, itemIcon } from './interface.js';
+import { UI, itemIcon, weaponLabel } from './interface.js';
+import { kitOf } from './content/kits.js';
 import { WEATHER_NAMES } from './environment.js';
 import { escapeHtml as esc } from './utils.js';
 
@@ -146,7 +147,7 @@ P.p3_sandbox = function (body) {
     html += `<div class="row sbcats">${CATS.map(([k, n]) => `<button class="btn small ${cat === k ? 'primary' : ''}" data-sbc="${k}">${n}</button>`).join('')}</div>
       <div class="row"><input id="sbq" placeholder="Buscar item pelo nome" value="${esc(sb.search)}"><button class="btn small ghost" id="sbclear">Esvaziar mochila</button></div>
       <p class="muted">${list.length} itens · mochila: ${g.inventory.freeSlots()} espaços livres</p>
-      <div class="sblist">${list.map(([id, t]) => `<div class="sbitem"><span class="ic">${itemIcon(id)}</span><div><b style="color:${RARITY[t.rarity]?.color || '#fff'}">${esc(t.name)}</b><small>${esc(RARITY[t.rarity]?.name || '')}${t.lvl ? ' · nível ' + t.lvl : ''}${t.wtype ? ' · ' + ({ sword: 'espada', axe: 'machado', staff: 'cajado' }[t.wtype] || esc(t.wtype)) : ''}</small></div>
+      <div class="sblist">${list.map(([id, t]) => `<div class="sbitem"><span class="ic">${itemIcon(id)}</span><div><b style="color:${RARITY[t.rarity]?.color || '#fff'}">${esc(t.name)}</b><small>${esc(RARITY[t.rarity]?.name || '')}${t.lvl ? ' · nível ' + t.lvl : ''}${t.wtype ? ' · ' + esc(weaponLabel(t).toLowerCase()) + ' · <i>' + esc(kitOf(t).name) + '</i>' : ''}</small></div>
         ${eq ? `<button class="btn small primary" data-sbeq="${id}">Equipar</button>` : ''}<button class="btn small" data-sbgive="${id}">${t.stack ? 'Pegar 10' : 'Pegar'}</button></div>`).join('') || '<p class="muted">Nada encontrado.</p>'}</div>`;
   } else if (sb.tab === 'char') {
     const pr = g.progression;

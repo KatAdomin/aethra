@@ -5,7 +5,7 @@ import { buildHumanoid, buildWeapon, buildHelmet, buildArmorParts, optimizeRig }
 import { clamp, damp, dampAngle, lerp } from './utils.js';
 import { ITEMS } from './data.js';
 import { SEA } from './world.js';
-import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS_HAIR } from './models2.js';
+import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS_HAIR, gripOf } from './models2.js';
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
 import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
 
@@ -14,6 +14,8 @@ const easeOut = (t) => 1 - (1 - t) * (1 - t);
 const easeIn = (t) => t * t;
 
 export { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES };
+
+const SPIN_ANIMS = { spin: 1, sweep: 1, reap: 1, reapL: 1, whirl: 1 };
 
 export class Player {
   constructor(game) {
@@ -46,13 +48,18 @@ export class Player {
     this.equipment = eq;
     if (!this.P) return;
     const P = this.P;
-    P.weaponSocket.clear(); P.helmet.clear();
+    P.weaponSocket.clear(); P.offSocket.clear(); P.helmet.clear();
     const w = eq.weapon ? ITEMS[eq.weapon.id] : null;
     this.wtype = w ? w.wtype : 'none';
+    this.grip = gripOf(w);
+    this.offMesh = null;
     if (w) {
       const glow = w.rarity === 'raro' || w.rarity === 'epico' || w.rarity === 'lendario' || (eq.weapon.up || 0) >= 3;
       this.weaponMesh = w.model ? buildWeapon2(w, glow) : buildWeapon(w.wtype, w.color, glow);
+      // cajados e hastes: a mão segura mais acima, a ponta de baixo fica perto do chão
+      this.weaponMesh.position.y = this.grip === 'staff' ? -0.38 : this.grip === 'pole' ? -0.5 : 0;
       P.weaponSocket.add(this.weaponMesh);
+      if (this.weaponMesh.userData.off) { this.offMesh = this.weaponMesh.userData.off; P.offSocket.add(this.offMesh); }
     } else this.weaponMesh = null;
     const h = eq.helmet ? ITEMS[eq.helmet.id] : null;
     if (h) P.helmet.add(h.model ? buildHelmet2(h) : buildHelmet(eq.helmet.id, h.color));
@@ -156,7 +163,7 @@ export class Player {
     if (this.swimming) speed = st.moveSpeed * 0.75;
     // Ataques básicos (combo e pesado) deixam andar ao mesmo tempo, mais devagar.
     const moveAtk = this.action && (this.action.kind === 'combo' || this.action.kind === 'heavy');
-    if (moveAtk) speed *= 0.62;
+    if (moveAtk) speed *= this.action.moveMul ?? 0.62;
     let lockMove = this.dead || this.gatherT > 0 || (this.action && this.action.lock !== false && !moveAtk);
     // Trava de câmera: o personagem encara o alvo (ou a mira) e anda de lado.
     const faceTo = this.remote ? null : this.game.camlock?.desiredFacing();
@@ -174,7 +181,7 @@ export class Player {
       if (faceTo == null && !moveAtk) this.facing = dampAngle(this.facing, Math.atan2(mx, mz), 14, dt);
     }
     if (faceTo != null && !this.dodge && !this.dead && !this.swimming) this.facing = dampAngle(this.facing, faceTo, 16, dt);
-    if (this.action && this.action.lunge && !this.dodge && !(moveAtk && mag > 0.05)) {
+    if (this.action && this.action.lunge && !this.dodge && (this.action.force || !(moveAtk && mag > 0.05))) {
       const a = this.action, p = a.t / a.dur;
       if (p > (a.lungeFrom ?? 0.15) && p < (a.lungeTo ?? 0.5)) { desiredX = Math.sin(this.facing) * a.lunge; desiredZ = Math.cos(this.facing) * a.lunge; }
     }
@@ -229,8 +236,12 @@ export class Player {
     const t = {
       hipsY: 0.92, hipsRX: 0, torsoX: 0.03, torsoY: 0, torsoZ: 0, headX: 0,
       armRX: 0.05, armRY: 0, armRZ: -0.12, foreRX: -0.2, armLX: 0.05, armLY: 0, armLZ: 0.12, foreLX: -0.2,
-      legRX: 0, shinRX: 0, legLX: 0, shinLX: 0, sockX: this.wtype === 'staff' ? 0.1 : this.wtype === 'axe' ? 1.1 : 1.25, capeX: 0.12,
+      legRX: 0, shinRX: 0, legLX: 0, shinLX: 0, sockX: 1.25, sockLX: Math.PI / 2, capeX: 0.12,
     };
+    // Empunhadura: o ângulo da arma é dado em relação ao mundo (t.blade: 0 = ponta para cima,
+    // 1,57 = para a frente) e convertido no giro do punho, para a arma nunca atravessar o braço.
+    const grip = this.grip || 'none';
+    this.gripPose(t, grip, false);
     let lambda = 14;
     const sp = this.speed2d;
     const time = this.game.time;
@@ -269,14 +280,16 @@ export class Player {
         t.hipsY = 0.92 + Math.abs(Math.cos(this.phase)) * (running ? 0.08 : 0.04) - (running ? 0.05 : 0);
         t.torsoX = running ? 0.22 : 0.06; t.torsoY = s * 0.12;
         t.capeX = 0.15 + sp * 0.09 + Math.sin(this.phase * 2) * 0.08;
-        if (running && this.wtype === 'staff') t.sockX = 0.6;
+        if (grip !== 'none') { this.gripPose(t, grip, true); t.armRX += -s * a * 0.25; if (grip === 'dual' || grip === 'orb') t.armLX += s * a * 0.25; }
         lambda = 18;
         if (Math.floor(this.phase / PI) !== this._step) { this._step = Math.floor(this.phase / PI); if (running && Math.random() < 0.5) this.game.effects.dust(this.pos); }
       }
       if (this.blocking) {
         t.armLX = -1.2; t.armLZ = 0.5; t.foreLX = -1.3; t.armRX = -1.0; t.armRZ = -0.35; t.foreRX = -0.7; t.sockX = 2.4;
         t.hipsY = Math.min(t.hipsY, 0.84); t.legRX = 0.25; t.legLX = -0.35; t.shinRX = 0.3; t.shinLX = 0.4; t.torsoX = 0.15;
-        if (this.wtype === 'staff') t.sockX = 1.6;
+        t.blade = undefined; t.bladeL = undefined;
+        if (grip === 'staff' || grip === 'pole' || grip === 'orb') t.sockX = 1.6;
+        if (grip === 'dual') { t.armLX = -1.2; t.armLZ = -0.2; t.foreLX = -1.2; t.sockLX = 2.3; }
         lambda = 22;
       }
       if (this.hurtT > 0) { t.torsoX -= this.hurtT * 1.4; t.headX -= this.hurtT * 1.2; }
@@ -286,9 +299,11 @@ export class Player {
         if (legs) [t.legRX, t.shinRX, t.legLX, t.shinLX, t.hipsY] = legs; // atacando enquanto anda: pernas continuam o passo
       }
     }
+    if (t.blade !== undefined) t.sockX = t.blade - (t.armRX + t.foreRX);
+    if (t.bladeL !== undefined) t.sockLX = t.bladeL - (t.armLX + t.foreLX);
     // Aplicação suave
     const k = 1 - Math.exp(-lambda * dt), p = this.pose;
-    for (const key in t) p[key] = p[key] === undefined ? t[key] : p[key] + (t[key] - p[key]) * k;
+    for (const key in t) { if (t[key] === undefined) continue; p[key] = p[key] === undefined ? t[key] : p[key] + (t[key] - p[key]) * k; }
     if (this.dodge) p.hipsRX = t.hipsRX;
     P.hips.position.y = p.hipsY; P.hips.rotation.x = p.hipsRX;
     P.torso.rotation.set(p.torsoX, p.torsoY, p.torsoZ);
@@ -297,12 +312,36 @@ export class Player {
     P.armL.rotation.set(p.armLX, p.armLY, p.armLZ); P.foreL.rotation.x = p.foreLX;
     P.legR.rotation.x = p.legRX; P.shinR.rotation.x = p.shinRX; P.legL.rotation.x = p.legLX; P.shinL.rotation.x = p.shinLX;
     P.weaponSocket.rotation.x = p.sockX;
+    P.offSocket.rotation.x = p.sockLX;
+    // giro da arma acima da cabeça (mangual) e esfera flutuante
+    const act = this.action, prog = act ? act.t / act.dur : 0;
+    P.weaponSocket.rotation.y = act && act.anim === 'twirl' && prog < (act.strike ?? 0.7) ? time * 22 : 0;
+    if (this.weaponMesh?.userData.float) { this.weaponMesh.userData.float.position.y = 0.32 + Math.sin(time * 3) * 0.05; this.weaponMesh.userData.float.rotation.y += dt * 2; }
+    // salto (golpes que pulam)
+    if (!this.mountId && this.model) {
+      let lift = 0;
+      if (act && act.lift) { const w = act.windup ?? 0.25, s2 = act.strike ?? 0.7; if (prog > w && prog < s2) lift = Math.sin(((prog - w) / (s2 - w)) * Math.PI) * act.lift; }
+      this.model.position.y = lift;
+    }
     if (P.cape) P.cape.rotation.x = p.capeX;
-    this.model.rotation.y = this.action && this.action.anim === 'spin' ? this.spin : 0;
+    this.model.rotation.y = this.action && SPIN_ANIMS[this.action.anim] ? this.spin : 0;
     if (this.weaponMesh && this.weaponMesh.userData.orb) this.weaponMesh.userData.orb.rotation.y += dt * 3;
     if (this.cosFx && !this.game.settings.reducedFx && this.root.visible && Math.random() < dt * 3) this.game.effects.burst(this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6 + Math.random(), (Math.random() - 0.5) * 0.8)), this.cosFx, 2, 0.6, 0.6, -0.6);
     if (P.aura3) P.aura3.material.opacity = 0.3 + Math.sin(time * 2) * 0.12;
     if (P.relic && P.relic.userData.orb && P.relic.children.length) { P.relic.position.y = 0.85 + Math.sin(time * 2.2) * 0.06; P.relic.rotation.y += dt * 1.5; }
+  }
+
+  // Pose base de cada empunhadura (parado ou correndo). Ângulos da arma em t.blade (mundo).
+  gripPose(t, grip, running) {
+    switch (grip) {
+      case 'one': t.armRX = -0.12; t.armRZ = -0.22; t.foreRX = -1.0; t.blade = running ? 1.1 : 0.85; break;
+      case 'two': t.armRX = -0.38; t.armRZ = 0.32; t.foreRX = -1.0; t.armLX = -0.42; t.armLZ = -0.38; t.foreLX = -1.05; t.blade = running ? 0.9 : 0.6; break;
+      case 'pole': t.armRX = -0.2; t.armRZ = -0.18; t.foreRX = -1.05; t.blade = running ? 0.55 : 0.18; break;
+      case 'staff': t.armRX = -0.15; t.armRZ = -0.22; t.foreRX = -0.95; t.blade = running ? 0.4 : 0.06; break;
+      case 'orb': t.armRX = -0.25; t.armRZ = -0.25; t.foreRX = -1.25; t.blade = 0; t.armLX = -0.2; t.foreLX = -0.9; t.armLZ = 0.2; break;
+      case 'dual': t.armRX = -0.12; t.armRZ = -0.25; t.foreRX = -1.0; t.blade = running ? 1.1 : 0.75; t.armLX = -0.12; t.armLZ = 0.25; t.foreLX = -1.0; t.bladeL = running ? 1.1 : 0.75; break;
+      default: t.sockX = 1.25;
+    }
   }
 
   attackPose(t, a) {
@@ -311,44 +350,142 @@ export class Player {
     const ph = p < w ? 0 : p < s ? 1 : 2;
     const u = ph === 0 ? easeIn(p / w) : ph === 1 ? easeOut((p - w) / (s - w)) : (p - s) / (1 - s);
     const L = (a0, a1, a2, a3) => ph === 0 ? lerp(a0, a1, u) : ph === 1 ? lerp(a1, a2, u) : lerp(a2, a3, u);
+    const two = this.grip === 'two' || this.grip === 'pole';
+    t.blade = undefined; t.bladeL = undefined;
     t.legRX = 0.35; t.legLX = -0.4; t.shinRX = 0.3; t.shinLX = 0.2; t.hipsY = 0.86;
+    // mão esquerda nas armas de duas mãos: acompanha a direita
+    const both = () => { if (two) { t.armLX = t.armRX * 0.9; t.armLY = -t.armRY * 0.6; t.armLZ = -t.armRZ * 0.35 - 0.15; t.foreLX = t.foreRX - 0.2; } };
     switch (a.anim) {
       case 'slashR':
-        t.armRX = 0; t.armRY = L(0.3, -0.5, 2.5, 1.6); t.armRZ = -1.45; t.foreRX = -0.15; t.sockX = 2.7;
+        t.armRX = 0; t.armRY = L(0.3, -0.5, 2.5, 1.6); t.armRZ = -1.45; t.foreRX = -0.15; t.sockX = 2.3;
         t.torsoY = L(0, -0.55, 0.55, 0.2); t.armLX = -0.5; t.armLZ = 0.5; break;
       case 'slashL':
-        t.armRX = 0; t.armRY = L(1.8, 2.7, -0.3, 0.5); t.armRZ = -1.45; t.foreRX = -0.15; t.sockX = 2.7;
+        t.armRX = 0; t.armRY = L(1.8, 2.7, -0.3, 0.5); t.armRZ = -1.45; t.foreRX = -0.15; t.sockX = 2.3;
         t.torsoY = L(0.2, 0.6, -0.55, -0.2); t.armLX = -0.5; t.armLZ = 0.5; break;
       case 'thrust':
         t.armRX = L(-0.4, -0.2, -1.6, -1.2); t.armRZ = -0.1; t.foreRX = L(-0.6, -1.4, 0, -0.3); t.sockX = 3.0;
         t.torsoY = L(0, -0.45, 0.25, 0); t.torsoX = L(0, -0.05, 0.25, 0.1); t.armLX = 0.3; break;
+      case 'stab': case 'stab2': {
+        const hi = a.anim === 'stab2' ? 0.25 : 0;
+        t.armRX = L(-0.6, -0.5, -1.55 - hi, -1.35); t.armRY = hi; t.armRZ = -0.1; t.foreRX = L(-1.3, -1.6, -0.05, -0.35); t.sockX = 3.05;
+        t.torsoY = L(0.1, -0.35, 0.35, 0.15); t.torsoX = L(0, -0.05, 0.2, 0.1); t.armLX = 0.4; t.armLZ = 0.6; t.foreLX = -0.6;
+        t.legRX = -0.55; t.shinRX = 0.4; t.legLX = 0.45; t.shinLX = 0.3; t.hipsY = 0.82; break;
+      }
       case 'overhead':
         t.armRX = L(-1, -2.9, -0.5, -0.7); t.armRZ = -0.15; t.foreRX = -0.3; t.sockX = 2.9;
         t.armLX = L(-1, -2.8, -0.6, -0.7); t.armLZ = 0.35; t.foreLX = -0.4;
         t.torsoX = L(0, -0.3, 0.4, 0.2); t.hipsY = L(0.9, 0.95, 0.78, 0.84); break;
+      case 'execute':
+        t.armRX = L(-1, -3.25, -0.45, -0.55); t.armRZ = -0.1; t.foreRX = -0.25; t.sockX = 2.95;
+        t.armLX = L(-1, -3.15, -0.5, -0.6); t.armLZ = 0.3; t.foreLX = -0.35;
+        t.torsoX = L(0, -0.5, 0.75, 0.55); t.hipsY = L(0.9, 0.98, 0.64, 0.68); t.legRX = -0.9; t.shinRX = 1.2; t.legLX = 0.5; t.shinLX = 0.5; break;
+      case 'uppercut':
+        t.armRX = L(0.35, 0.6, -2.7, -2.3); t.armRZ = -0.25; t.foreRX = -0.2; t.sockX = 2.5; both();
+        t.torsoX = L(0.2, 0.4, -0.3, -0.1); t.hipsY = L(0.84, 0.74, 1.0, 0.9); t.armLX = two ? t.armLX : -0.6; t.armLZ = two ? t.armLZ : 0.5; break;
       case 'axeR':
-        t.armRX = -0.2; t.armRY = L(0.3, -0.8, 2.2, 1.7); t.armRZ = L(-1.2, -1.9, -1.2, -1.2); t.sockX = 2.6; t.foreRX = -0.2;
+        t.armRX = -0.2; t.armRY = L(0.3, -0.8, 2.2, 1.7); t.armRZ = L(-1.2, -1.9, -1.2, -1.2); t.sockX = 2.4; t.foreRX = -0.2;
         t.armLX = -0.9; t.armLZ = 0.4; t.torsoY = L(0, -0.75, 0.7, 0.3); break;
-      case 'spin':
-        t.armRX = 0; t.armRY = 1.2; t.armRZ = -1.5; t.sockX = 2.8; t.armLZ = 1.2;
-        this.spin = p < w ? 0 : -Math.min(1, (p - w) / (1 - w) * 1.3) * PI * 2; break;
+      case 'axeL':
+        t.armRX = -0.2; t.armRY = L(1.9, 2.6, -0.5, -0.1); t.armRZ = L(-1.2, -1.6, -1.2, -1.2); t.sockX = 2.4; t.foreRX = -0.2;
+        t.armLX = -0.9; t.armLZ = 0.4; t.torsoY = L(0.3, 0.75, -0.7, -0.3); break;
+      case 'sweepR':
+        t.armRX = -0.3; t.armRY = L(0.6, -0.9, 2.3, 1.8); t.armRZ = -1.35; t.foreRX = -0.35; t.sockX = 2.3;
+        t.armLX = L(-0.6, -0.3, -1.3, -1.1); t.armLZ = 0.7; t.foreLX = -0.9; t.torsoY = L(0, -0.9, 0.85, 0.4); t.hipsY = 0.82;
+        t.legRX = 0.5; t.legLX = -0.5; break;
+      case 'sweepL':
+        t.armRX = -0.3; t.armRY = L(1.9, 2.6, -0.6, -0.2); t.armRZ = -1.35; t.foreRX = -0.35; t.sockX = 2.3;
+        t.armLX = L(-1.2, -1.3, -0.4, -0.6); t.armLZ = 0.7; t.foreLX = -0.9; t.torsoY = L(0.3, 0.9, -0.85, -0.4); t.hipsY = 0.82;
+        t.legRX = -0.4; t.legLX = 0.45; break;
+      case 'spin': case 'sweep': case 'reap': case 'reapL': case 'whirl': {
+        const low = a.anim !== 'spin' && a.anim !== 'whirl';
+        t.armRX = low ? -0.4 : 0; t.armRY = 1.2; t.armRZ = low ? -1.15 : -1.5; t.sockX = 2.5; t.armLZ = 1.2; t.foreRX = -0.15;
+        if (two || a.anim === 'reap' || a.anim === 'reapL') { t.armLX = -0.9; t.armLZ = 0.2; t.foreLX = -0.6; }
+        if (low) { t.hipsY = 0.72; t.torsoX = 0.35; t.legRX = -0.9; t.shinRX = 1.3; t.legLX = 0.5; t.shinLX = 0.5; }
+        const turns = a.anim === 'whirl' ? (a.turns || 3) : 1, dirn = a.anim === 'reapL' ? 1 : -1;
+        this.spin = p < w ? 0 : dirn * Math.min(1, ((p - w) / (1 - w)) * 1.3) * PI * 2 * turns; break;
+      }
       case 'slam':
         t.armRX = L(-1, -3.0, -0.3, -0.5); t.armLX = L(-1, -3.0, -0.3, -0.5); t.armRZ = -0.1; t.armLZ = 0.3; t.sockX = 2.9;
         t.torsoX = L(0, -0.35, 0.6, 0.3); t.hipsY = L(0.95, 1.0, 0.6, 0.7); t.legRX = -0.7; t.shinRX = 1.1; t.legLX = 0.3; break;
+      case 'plant':
+        t.armRX = L(-1.2, -2.8, -0.9, -0.9); t.armLX = L(-1.2, -2.7, -0.95, -0.95); t.armRZ = 0.05; t.armLZ = -0.05; t.foreRX = L(-0.5, -0.3, -0.2, -0.2); t.foreLX = -0.3;
+        t.sockX = L(2.9, 3.1, 4.25, 4.25); t.torsoX = L(0, -0.25, 0.55, 0.5); t.hipsY = L(0.9, 0.98, 0.7, 0.72);
+        t.legRX = -0.8; t.shinRX = 1.2; t.legLX = 0.3; t.shinLX = 0.6; break;
       case 'cast':
-        t.armRX = L(-0.6, -0.9, -1.6, -1.2); t.armRZ = -0.2; t.sockX = L(0.3, 0.2, 1.1, 0.8); t.foreRX = -0.1;
+        t.armRX = L(-0.6, -0.9, -1.6, -1.2); t.armRZ = -0.2; t.foreRX = -0.1; t.blade = L(0.1, 0, 1.0, 0.6);
         t.armLX = L(-0.4, -1.2, -1.4, -0.6); t.armLZ = 0.5; t.torsoY = L(0, -0.3, 0.2, 0); break;
       case 'bigcast':
-        t.armRX = L(-1, -2.7, -1.6, -1.2); t.armLX = L(-1, -2.7, -1.6, -1); t.armRZ = -0.3; t.armLZ = 0.3; t.sockX = L(0.2, 0.1, 1.2, 0.8);
+        t.armRX = L(-1, -2.7, -1.6, -1.2); t.armLX = L(-1, -2.7, -1.6, -1); t.armRZ = -0.3; t.armLZ = 0.3; t.foreRX = -0.1; t.blade = L(0, -0.15, 1.0, 0.6);
         t.headX = L(0, -0.4, 0.1, 0); t.torsoX = L(0, -0.2, 0.2, 0); break;
+      case 'channel':
+        t.armRX = L(-0.4, -1.3, -1.45, -1.3); t.armRZ = -0.08; t.foreRX = L(-0.5, -0.2, -0.05, -0.2); t.sockX = L(1.8, 2.9, 3.05, 3.0);
+        t.armLX = L(-0.4, -1.1, -1.3, -1.1); t.armLZ = -0.3; t.foreLX = -0.5; t.torsoY = L(0, 0.25, 0.2, 0.1);
+        t.legRX = -0.45; t.legLX = 0.4; t.hipsY = 0.84; break;
+      case 'raise':
+        t.armRX = L(-0.6, -2.95, -2.95, -2.6); t.armLX = L(-0.6, -2.6, -2.6, -2.3); t.armRZ = -0.15; t.armLZ = 0.4; t.foreRX = -0.1; t.foreLX = -0.3;
+        t.blade = 0; t.headX = L(0, -0.4, -0.35, -0.2); t.torsoX = L(0, -0.2, -0.15, -0.05); t.hipsY = L(0.86, 0.95, 0.92, 0.88); break;
+      case 'summon':
+        t.armRX = L(-0.8, -2.6, -1.7, -1.5); t.armRZ = -0.15; t.foreRX = -0.1; t.sockX = 2.4;
+        t.armLX = L(-0.5, -2.8, -2.8, -2.0); t.armLZ = 0.6; t.headX = -0.3; break;
+      case 'book':
+        t.armRX = L(-0.4, -1.0, -1.5, -1.3); t.armRZ = -0.15; t.foreRX = -0.2; t.blade = L(0.2, 0.3, 1.2, 0.9);
+        t.armLX = L(-0.4, -1.3, -1.5, -1.2); t.armLZ = -0.3; t.foreLX = -0.3; t.torsoY = L(0, 0.2, -0.15, 0); break;
+      case 'twinR':
+        t.armRX = -0.1; t.armRY = L(0.5, -0.2, 2.2, 1.6); t.armRZ = -1.2; t.foreRX = -0.3; t.sockX = 2.0;
+        t.armLX = -1.0; t.armLZ = 0.3; t.foreLX = -1.2; t.bladeL = 1.4; t.torsoY = L(0, -0.4, 0.45, 0.2); break;
+      case 'twinL':
+        t.armLX = -0.1; t.armLY = L(-0.5, 0.2, -2.2, -1.6); t.armLZ = 1.2; t.foreLX = -0.3; t.sockLX = 2.0;
+        t.armRX = -1.0; t.armRZ = -0.3; t.foreRX = -1.2; t.blade = 1.4; t.torsoY = L(0, 0.4, -0.45, -0.2); break;
+      case 'twinX':
+        t.armRX = -0.2; t.armRZ = -1.3; t.armLZ = 1.3; t.armLX = -0.2; t.armRY = L(-0.3, -0.8, 2.0, 1.6); t.armLY = L(0.3, 0.8, -2.0, -1.6);
+        t.sockX = 2.1; t.sockLX = 2.1; t.foreRX = -0.3; t.foreLX = -0.3; t.torsoX = L(0, -0.2, 0.3, 0.1); t.hipsY = L(0.88, 0.92, 0.8, 0.84); break;
+      case 'flurry': {
+        const k = Math.sin(a.t * 48);
+        t.armRX = -1.45 + k * 0.15; t.foreRX = -0.55 + Math.max(0, k) * 0.5; t.armRY = k * 0.3; t.armRZ = -0.1; t.sockX = 3.05;
+        t.torsoY = 0.25 * k; t.armLX = 0.4; t.armLZ = 0.6; t.legRX = -0.55; t.shinRX = 0.4; t.legLX = 0.45; t.hipsY = 0.82; break;
+      }
+      case 'blink': case 'iai':
+        t.armRX = L(-0.6, -0.5, -0.2, -0.3); t.armRY = L(0.9, 1.0, 2.5, 2.2); t.armRZ = L(0.35, 0.4, -1.45, -1.3); t.foreRX = -0.3; t.sockX = L(1.8, 1.8, 2.4, 2.3);
+        t.armLX = -0.7; t.armLZ = -0.2; t.foreLX = -0.8; t.torsoY = L(0.5, 0.6, -0.6, -0.4); t.torsoX = 0.35;
+        t.hipsY = 0.74; t.legRX = -0.9; t.shinRX = 0.9; t.legLX = 0.7; t.shinLX = 0.6; break;
+      case 'iaiheavy':
+        t.armRX = L(-0.6, -0.55, -0.1, -0.2); t.armRY = L(0.9, 1.0, 2.6, 2.4); t.armRZ = L(0.4, 0.45, -1.5, -1.4); t.foreRX = -0.3; t.sockX = L(1.8, 1.8, 2.4, 2.3);
+        t.armLX = -0.8; t.armLZ = -0.25; t.foreLX = -0.9; t.torsoY = L(0.5, 0.7, -0.7, -0.5); t.torsoX = L(0.2, 0.45, 0.3, 0.2);
+        t.hipsY = L(0.8, 0.66, 0.7, 0.74); t.legRX = -1.0; t.shinRX = 1.2; t.legLX = 0.8; t.shinLX = 0.7; break;
+      case 'cross':
+        t.armRX = L(-1, -2.9, -0.6, -0.8); t.armLX = L(-1, -2.9, -0.6, -0.8); t.armRZ = L(-0.2, -0.55, 0.25, 0.1); t.armLZ = L(0.2, 0.55, -0.25, -0.1);
+        t.foreRX = -0.3; t.foreLX = -0.3; t.sockX = 2.8; t.sockLX = 2.8; t.torsoX = L(0, -0.3, 0.4, 0.2); t.hipsY = L(0.9, 0.95, 0.8, 0.84); break;
+      case 'spear':
+        t.armRX = L(-0.6, -0.5, -1.5, -1.3); t.armRZ = 0.1; t.foreRX = L(-1.3, -1.6, -0.1, -0.3); t.sockX = 3.05;
+        t.armLX = L(-0.8, -0.7, -1.4, -1.3); t.armLZ = -0.3; t.foreLX = -0.4; t.torsoY = L(0.3, 0.55, -0.2, 0); t.hipsY = 0.82;
+        t.legRX = -0.6; t.shinRX = 0.4; t.legLX = 0.5; t.shinLX = 0.3; break;
+      case 'leap':
+        t.armRX = L(-0.6, -3.0, -0.6, -0.7); t.armLX = L(-0.6, -2.9, -0.7, -0.7); t.armRZ = -0.1; t.armLZ = 0.3; t.foreRX = -0.3; t.foreLX = -0.4;
+        t.sockX = this.grip === 'pole' ? L(2.9, 3.0, 4.2, 4.2) : 2.9; t.torsoX = L(0.3, -0.35, 0.55, 0.35);
+        t.hipsY = L(0.7, 0.9, 0.66, 0.72); t.legRX = L(-0.8, -1.2, -0.8, -0.8); t.shinRX = L(1.4, 1.6, 1.1, 1.1); t.legLX = L(-0.4, -0.9, 0.3, 0.3); t.shinLX = L(1.0, 1.4, 0.6, 0.6); break;
+      case 'execute2': break;
+      case 'twirl':
+        t.armRX = L(-2.9, -2.95, -1.2, -1.0); t.armRZ = -0.3; t.foreRX = -0.2; t.sockX = L(1.6, 1.6, 2.8, 2.6);
+        t.armLX = -0.8; t.armLZ = 0.6; t.torsoY = L(0, -0.3, 0.5, 0.2); t.headX = -0.15; break;
+      case 'fanR':
+        t.armRX = -0.3; t.armRY = L(0, -0.8, 1.9, 1.3); t.armRZ = -1.3; t.sockX = 1.8; t.bladeL = 1.3; t.armLX = -0.8; t.foreLX = -1.0; t.armLZ = 0.3;
+        t.torsoY = L(0, -0.6, 0.6, 0.2); break;
+      case 'fanL':
+        t.armLX = -0.3; t.armLY = L(0, 0.8, -1.9, -1.3); t.armLZ = 1.3; t.sockLX = 1.8; t.blade = 1.3; t.armRX = -0.8; t.foreRX = -1.0; t.armRZ = -0.3;
+        t.torsoY = L(0, 0.6, -0.6, -0.2); break;
+      case 'throw2':
+        t.armRX = L(-0.3, 0.5, -1.6, -1.2); t.armLX = L(-0.3, 0.5, -1.6, -1.2); t.armRZ = -0.25; t.armLZ = 0.25; t.sockX = 2.2; t.sockLX = 2.2;
+        t.torsoX = L(0, -0.45, 0.2, 0); t.hipsY = L(0.9, 1.0, 0.86, 0.88); t.legRX = L(0.35, 0.8, 0.4, 0.35); break;
       case 'throw':
         t.armRX = -0.3; t.armRY = L(0, -0.8, 1.9, 1.3); t.armRZ = -1.3; t.sockX = 1.5; t.torsoY = L(0, -0.6, 0.6, 0.2); break;
       case 'shout':
         t.armRZ = -1.4; t.armLZ = 1.4; t.armRX = -0.4; t.armLX = -0.4; t.headX = -0.45; t.torsoX = -0.25; t.hipsY = 0.8; break;
       case 'heal':
-        t.armRX = -2.7; t.armLX = -2.7; t.armRZ = -0.35; t.armLZ = 0.35; t.headX = -0.35; t.sockX = 0.1; break;
+        t.armRX = -2.7; t.armLX = -2.7; t.armRZ = -0.35; t.armLZ = 0.35; t.headX = -0.35; t.blade = 0; t.foreRX = 0; break;
       case 'dash':
         t.armRX = -1.5; t.armRZ = -0.3; t.sockX = 3.0; t.torsoX = 0.45; t.legRX = -0.9; t.legLX = 0.8; t.shinLX = 0.6; break;
     }
+    // armas duplas: a mão esquerda também segura a sua lâmina num ângulo natural se a pose não definiu
+    if (this.grip === 'dual' && t.bladeL === undefined && t.sockLX === Math.PI / 2) t.bladeL = 1.2;
   }
 }

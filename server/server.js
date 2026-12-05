@@ -29,7 +29,7 @@ import { ITEMS, ENEMY_TYPES, SPAWNS, ISLANDS, DUNGEONS, WORLD_EVENTS, RARITY, SK
   WORLD_BOSSES, WB_MIN_SHARE, WB_MIN_HITS, SPECIAL_EVENTS, MAIL, MARKET_DAYS, GUILD_RANKS, GUILD_DEFAULT_PERMS, GUILD_LEVELS, GUILD_MISSION_POOL,
   GUILD_MISSION_COUNT, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, guildBankSlots, guildMaxMembers, MOUNT_BLOCKED_REGIONS, MOUNTS, COSMETICS, ACHIEVEMENTS } from '../js/data.js';
 import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
-import { computeStats, computeHit, ATK_MULT, SKILL_DMG, dotDps, specSpent, mainSpec } from '../js/rules.js';
+import { computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec } from '../js/rules.js';
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8080;
@@ -303,24 +303,35 @@ function onHit(c, m) {
   const e = R.enemies.get(String(m.id)); if (!e || !e.alive) return;
   if (!c.hitBucket.take()) return;
   if (c.p && Math.hypot(c.p[0] - e.x, c.p[2] - e.z) > 40) return; // longe demais do alvo
-  const src = m.src && typeof m.src === 'object' ? { k: String(m.src.k), i: Math.floor(num(m.src.i)), id: m.src.id ? String(m.src.id) : null, n: Math.floor(num(m.src.n)), s: Math.floor(num(m.src.s)), aoe: !!m.src.aoe } : null;
+  const src = m.src && typeof m.src === 'object' ? { k: String(m.src.k), i: Math.floor(num(m.src.i)), e: Math.floor(num(m.src.e)), id: m.src.id ? String(m.src.id) : null, n: Math.floor(num(m.src.n)), s: Math.floor(num(m.src.s)), aoe: !!m.src.aoe } : null;
   if (!src) return;
-  const st = statsOf(c), t = now(), A = ATK_MULT[st.wtype] || ATK_MULT.none;
-  let rank = 0, perfectCombo = false;
+  const st = statsOf(c), t = now(), K = kitFor(st);
+  let rank = 0, perfectCombo = false, evHit = 0;
   if (src.k === 'combo' || src.k === 'heavy') {
-    // cada "golpe" (s) pode atingir vários inimigos; golpes novos respeitam o ritmo da arma
-    const sw = c.swing;
-    if (!sw || sw.s !== src.s) {
-      const gap = (src.k === 'heavy' ? 0.45 : (A.minGap[src.i] ?? 0.2)) / st.attackSpeed * 0.6 * 1000;
-      if (sw && t - sw.t < gap) { c.flags++; return; }
-      if (src.k === 'combo' && (src.i < 0 || src.i >= A.combo.length)) return;
-      perfectCombo = src.k === 'combo' && src.i === A.combo.length - 1 && A.combo.length > 1 && sw && sw.k === 'combo' && sw.i === src.i - 1 && t - sw.t < 1100;
-      c.swing = { s: src.s, t, k: src.k, i: src.i, hits: new Map(), perfect: perfectCombo };
+    // Cada arma tem o seu kit (js/content/kits.js). Cada "golpe" (s) pode atingir vários inimigos;
+    // cada EVENTO do golpe (corte, onda, campo...) tem um limite de acertos por inimigo, e o golpe
+    // só vale durante a sua janela (campos e armas arremessadas acertam depois da animação).
+    if (src.k === 'combo' && (src.i < 0 || src.i >= K.combo.length)) return;
+    const mv = src.k === 'combo' ? K.combo[src.i] : K.heavy, ev = mv?.fx[src.e];
+    if (!mv || !ev || !ev.eh || src.e < 0) return;
+    c.swings ||= new Map();
+    let sw = c.swings.get(src.s);
+    if (!sw) {
+      // golpe novo: número maior que o último e respeitando o ritmo da arma
+      if (src.s <= (c.lastSwingS || 0)) { c.flags++; return; }
+      const last = c.lastSwing;
+      const gap = (src.k === 'heavy' ? Math.max(0.45, mv.dur * 0.6) : (mv.gap ?? mv.dur * 0.55)) / st.attackSpeed * 0.6 * 1000;
+      if (last && t - last.t < gap) { c.flags++; return; }
+      perfectCombo = src.k === 'combo' && src.i === K.combo.length - 1 && K.combo.length > 1 && last && last.k === 'combo' && last.i === src.i - 1 && t - last.t < 1100;
+      sw = { s: src.s, t, k: src.k, i: src.i, kit: st.kit, until: t + mv.win * 1000, hits: new Map(), perfect: perfectCombo };
+      c.swings.set(src.s, sw); c.lastSwing = sw; c.lastSwingS = src.s;
+      if (c.swings.size > 8) c.swings.delete(c.swings.keys().next().value);
       if (perfectCombo) runEco(c, 'stat', { key: 'perfectCombo' }, { internal: true, silent: true });
     }
-    const n = (c.swing.hits.get(e.id) || 0) + 1;
-    if (n > (src.k === 'heavy' ? A.heavyHits : 1) + (src.aoe ? 1 : 0)) return;
-    c.swing.hits.set(e.id, n); perfectCombo = c.swing.perfect;
+    if (sw.k !== src.k || sw.i !== src.i || sw.kit !== st.kit || t > sw.until) return; // golpe trocado ou fora da janela
+    const key = src.e + ':' + e.id, n = (sw.hits.get(key) || 0) + 1;
+    if (n > ev.eh + (src.aoe ? 1 : 0)) return;
+    sw.hits.set(key, n); perfectCombo = sw.perfect; evHit = n;
   } else if (src.k === 'skill') {
     const cast = c.casts.get(src.id), D = SKILL_DMG[src.id];
     if (!cast || !D || t - cast.t > 4500) { c.flags++; return; }
@@ -328,7 +339,7 @@ function onHit(c, m) {
     if (n > D.hits + (src.aoe ? 1 : 0)) return;
     cast.hits.set(e.id, n); rank = cast.rank;
   } else return;
-  const res = computeHit(st, src, e.type, { rank, furia: c.furiaUntil > t ? c.furiaMult : 0, vuln: e.vulnUntil > t, hpFrac: e.hp / e.maxHp, sombra: c.sombraUntil > t, perfectCombo, selfHpFrac: c.hp / Math.max(1, c.mhp) });
+  const res = computeHit(st, src, e.type, { rank, furia: c.furiaUntil > t ? c.furiaMult : 0, vuln: e.vulnUntil > t, hpFrac: e.hp / e.maxHp, sombra: c.sombraUntil > t, perfectCombo, selfHpFrac: c.hp / Math.max(1, c.mhp), evHit });
   if (!res) return;
   applyDamage(R, e, c, res.dmg, { crit: res.crit, el: res.el });
   // estados
@@ -1207,8 +1218,8 @@ const clientIp = (req) => (process.env.TRUST_PROXY === '1' && String(req.headers
 let nextId = 1;
 wss.on('connection', (ws, req) => {
   const c = { ws, id: 'p' + nextId++, ip: clientIp(req), user: null, char: null, save: null, rkey: null, region: null, p: null, f: 0, a: 'idle', hp: 100, mhp: 100, party: null, trade: null, invites: new Map(), flags: 0, eq: null, look: null,
-    cds: {}, casts: new Map(), swing: null, furiaUntil: 0, sombraUntil: 0, mt: null, seen: [],
-    msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(24, 36), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
+    cds: {}, casts: new Map(), swings: new Map(), lastSwing: null, lastSwingS: 0, furiaUntil: 0, sombraUntil: 0, mt: null, seen: [],
+    msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
     ecoBucket: new Bucket(6, 14), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5) };
   clients.add(c);
   send(c, { t: 'hello', proto: PROTOCOL, now: now(), motd: 'Bem-vindo ao servidor de Aethra 3.0 — O Despertar do Mundo.' });
@@ -1245,7 +1256,7 @@ wss.on('connection', (ws, req) => {
         case 'state': return onState(c, m);
         case 'tp': if (tpAllowed(c.region, m.p || [])) { c.p = m.p; c.lastMove = now(); } return;
         case 'look': return broadcastLook(c);
-        case 'act': if (c.rkey) toRegion(c.rkey, { t: 'act', id: c.id, k: clean(m.k, 10), anim: clean(m.anim, 12), dur: Math.min(3, num(m.dur, 0.5)), w: num(m.w, 0.3), s: num(m.s, 0.55), skill: clean(m.skill, 20), pr: m.pr && Array.isArray(m.pr.p) ? m.pr : undefined }, c); return;
+        case 'act': if (c.rkey) toRegion(c.rkey, { t: 'act', id: c.id, k: clean(m.k, 10), anim: clean(m.anim, 12), dur: Math.min(3, num(m.dur, 0.5)), w: num(m.w, 0.3), s: num(m.s, 0.55), skill: clean(m.skill, 20), pr: m.pr && Array.isArray(m.pr.p) ? m.pr : undefined, kv: Array.isArray(m.kv) ? [clean(m.kv[0], 16), Math.max(-1, Math.min(9, Math.floor(num(m.kv[1])))), Number.isFinite(m.kv[2]) ? +num(m.kv[2]).toFixed(1) : null, Number.isFinite(m.kv[3]) ? +num(m.kv[3]).toFixed(1) : null] : undefined, lift: m.lift ? Math.min(4, num(m.lift)) : undefined, tu: m.tu ? Math.min(8, num(m.tu)) : undefined }, c); return;
         case 'cast': return onCast(c, m);
         case 'hit': return onHit(c, m);
         case 'perfect': return onPerfect(c, m);

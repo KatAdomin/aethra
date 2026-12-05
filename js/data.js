@@ -12,6 +12,8 @@ export { PROFESSIONS, STATIONS, NODES, RECIPES, FISH, FISH_XP, PROF_MAX, profXpT
 import { ALMAS_INFO, ALMAS_DUNGEONS, ALMAS_LOCATIONS, ALMAS_SPAWNS, EXTRA_SPAWNS, ALMAS_SHOPS, ALMAS_QUESTS, QUESTS3_OLD, ALMAS_EVENTS } from './content/almas.js';
 import { ENEMY_TYPES3, ENEMY_PATCH3 } from './content/enemies3.js';
 import { ITEMS3 } from './content/items3.js';
+import { ITEMS4 } from './content/items4.js';
+import { WEAPON_KIT } from './content/kits.js';
 import { PROFESSIONS3, STATIONS3, NODES3, FISH3, FISH_XP3, RECIPES3, SKILLS3 } from './content/systems3.js';
 export * from './content/systems3.js';
 export { CHESTS, CHEST_POS } from './content/chests.js';
@@ -190,6 +192,13 @@ SHOPS.alvorecer = SHOP;
 
 // ---------------- Atualização 3.0: mescla do conteúdo novo (nada antigo removido) ----------------
 Object.assign(ITEMS, ITEMS3);
+// Arsenal Vivo: armas novas e o estilo de luta (kit) de cada arma
+Object.assign(ITEMS, ITEMS4);
+for (const [id, t] of Object.entries(ITEMS)) if (t.type === 'weapon') t.kit = WEAPON_KIT[id] || t.wtype;
+ITEMS.presa_ignarok.model = 'twinfangs';
+SHOP.push('adagas_gemeas');
+SHOPS.brumas.push('mangual_estrela', 'lanca_mares', 'cajado_tempestade', 'martelo_trovao');
+SHOPS.vulcao.push('leques_vendaval', 'foice_sombria', 'katana_lua');
 Object.assign(SKILLS, SKILLS3);
 Object.assign(ENEMY_TYPES, ENEMY_TYPES3);
 for (const [id, patch] of Object.entries(ENEMY_PATCH3)) if (ENEMY_TYPES[id]) Object.assign(ENEMY_TYPES[id], patch);
@@ -199,6 +208,7 @@ Object.assign(LOCATIONS, ALMAS_LOCATIONS);
 Object.assign(SPAWNS, ALMAS_SPAWNS);
 for (const [r, list] of Object.entries(EXTRA_SPAWNS)) SPAWNS[r] = [...(SPAWNS[r] || []), ...list];
 Object.assign(SHOPS, ALMAS_SHOPS);
+SHOPS.almas.push('orbe_vazio');
 Object.assign(QUESTS, ALMAS_QUESTS, QUESTS3_OLD);
 Object.assign(WORLD_EVENTS, ALMAS_EVENTS);
 Object.assign(PROFESSIONS, PROFESSIONS3);

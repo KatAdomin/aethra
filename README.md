@@ -82,6 +82,18 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Arsenal Vivo — cada arma luta do seu jeito
+Todas as 39 armas têm um **estilo próprio** (combo, golpe pesado, animações e efeitos). Exemplos:
+- **Cajado de Aprendiz**: continua igual (orbes que perseguem o alvo).
+- **Cajado da Geada — Nevasca**: sopro gélido em cone; o 3º golpe ergue o cajado e a neve explode em volta; o pesado cria uma nevasca que segue você e congela no fim.
+- **Presa de Ignarok — Presas de Magma**: duas lâminas, cinco cortes muito rápidos, explosão de lava e um tornado de magma que atravessa os inimigos.
+- Florete (Mil Estocadas), Montante (salto esmagador), Lâmina Rúnica (espadas espectrais), Espada de Obsidiana (trilha de lava), Espada de Eryndor (avanço-relâmpago), Lâmina Prismática (fragmentos em órbita + raio), Machado de Guerra e Sentinela (arremesso que volta), Rachador Titânico (salto até o alvo), Machado de Batalha (redemoinho), Cutelo (Execução), Machado de Magma (gêiser), Cajado de Cristal (lanças perfurantes), Cajado das Raízes (espinhos sob o alvo), Cetro do Vulcão (meteoros), Cajado de Lúmen (raio de luz e sol), Grimório (mísseis e páginas giratórias)...
+- **9 armas novas**: Adagas Gêmeas, Mangual Estelar, Lança das Marés, Cajado da Tempestade, Martelo do Trovão, Leques do Vendaval, Foice Sombria, Katana da Lua e Orbe do Vazio (lojas das ilhas e Sandbox).
+- O estilo aparece na descrição da arma ("Estilo: ...").
+- **Empunhadura corrigida**: o ângulo da arma é calculado em relação ao mundo; espadas ficam em guarda, cajados de pé ao lado do corpo (sem atravessar o braço), armas de duas mãos com as duas mãos, adagas/leques uma em cada mão, o orbe flutua sobre a mão.
+
+Segurança: os kits ficam em `js/content/kits.js`, usado pelo jogo e pelo servidor. Online o navegador só informa *qual evento de qual golpe* acertou; o servidor confere o ritmo da arma, a janela de tempo do golpe e o limite de acertos de cada evento por inimigo, e calcula o dano. Outros jogadores veem os efeitos dos seus golpes (só visual).
+
 ## Novidades da 3.0 — O Despertar do Mundo
 - **Ilha das Almas Perdidas (níveis 30–40)**: 14 locais. Vila de Lúmen, Ruínas de Eryndor, Coração da Ilha, Floresta dos
   Antigos, Cemitério dos Reis, Lago das Almas (lagos luminosos), Biblioteca, Torre, Santuário de Aurelion, Jardim,

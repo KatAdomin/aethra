@@ -8,12 +8,25 @@ import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES } from './player.j
 import { escapeHtml as esc } from './utils.js';
 import { NET_STATUS, ONLINE_SLOT } from './multiplayer.js';
 import { OFFICIAL_SITE, detectHomeServer } from './config.js';
+import { kitOf } from './content/kits.js';
+// nome do tipo de arma pelo modelo (armas novas têm formas próprias)
+const WEAPON_LABEL = { twindaggers: 'Adagas', twinfangs: 'Lâminas duplas', spear: 'Lança', katana: 'Katana', fans: 'Leques', hammer: 'Martelo', scythe: 'Foice', flail: 'Mangual', voidorb: 'Orbe', greatsword: 'Espada de duas mãos', greataxe: 'Machado grande', rapier: 'Florete' };
+export const weaponLabel = (t) => WEAPON_LABEL[t.model] || ({ sword: 'Espada', axe: 'Machado', staff: 'Cajado' }[t.wtype] || 'Arma');
 
 const $ = (s) => document.querySelector(s);
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 // Ícones SVG desenhados com traço (currentColor)
 const ICON = {
+  twindaggers: '<path d="M4 20l7-7M9 11l3 3"/><path d="M20 20l-7-7M15 11l-3 3"/><path d="M11 13l6-9M13 13L7 4"/>',
+  twinfangs: '<path d="M5 21c2-6 5-10 9-14M7 15l3 3"/><path d="M19 21c-2-6-5-10-9-14M17 15l-3 3"/>',
+  spear: '<path d="M4 21L18 7"/><path d="M18 7l3-4-4 1zM14 8l2 2"/>',
+  katana: '<path d="M4 21l3-3M6 16l2 2"/><path d="M8 16C13 12 17 8 21 3"/>',
+  fans: '<path d="M4 20l6-6M20 20l-6-6"/><path d="M10 14L4 8a8 8 0 0 1 8-4z"/><path d="M14 14l6-6a8 8 0 0 0-8-4z"/>',
+  hammer: '<path d="M6 21l8-10"/><path d="M11 6l5-3 5 7-5 3z"/>',
+  scythe: '<path d="M7 21L17 4"/><path d="M17 4c-5-1-10 1-13 5 4-2 8-2 11-1"/>',
+  flail: '<path d="M4 21l5-6M9 15l2-2"/><path d="M11 13l2-2 2-1"/><circle cx="17" cy="8" r="3.5"/><path d="M17 3v1.5M21.5 8H20M17 13v-1.5"/>',
+  voidorb: '<circle cx="12" cy="10" r="4"/><ellipse cx="12" cy="10" rx="8" ry="2.5"/><path d="M8 21c1-3 7-3 8 0"/>',
   sword: '<path d="M19 3l2 0 0 2-11 11-2-2z"/><path d="M6 13l5 5M4 20l3-3M7 15l-3 3 2 2 3-3"/>',
   axe: '<path d="M8 21L18 5"/><path d="M14 4c3-2 7 0 7 4-2 0-4 1-5 3z"/>',
   staff: '<path d="M6 21L16 8"/><circle cx="18" cy="6" r="3"/><path d="M14 4l-1-2M21 9l2 1"/>',
@@ -46,7 +59,7 @@ const ICON = {
 const MAT_ICON = { madeira: 'log', minerio: 'ore', erva_lunar: 'herb', gel_slime: 'blob', presa_lobo: 'fang', osso: 'bone', cristal: 'gem', nucleo_pedra: 'gem' };
 export function itemIcon(id, colorOverride) {
   const t = ITEMS[id]; let k;
-  if (t.type === 'weapon') k = t.wtype; else if (t.type === 'consumable') k = 'potion'; else if (t.type === 'material') k = MAT_ICON[id] || 'gem'; else if (t.type === 'quest') k = 'medal'; else k = t.type;
+  if (t.type === 'weapon') k = ICON[t.model] ? t.model : t.wtype; else if (t.type === 'consumable') k = 'potion'; else if (t.type === 'material') k = MAT_ICON[id] || 'gem'; else if (t.type === 'quest') k = 'medal'; else k = t.type;
   return `<svg viewBox="0 0 24 24" style="color:${colorOverride || hex(t.color)}">${ICON[k]}</svg>`;
 }
 const skillIcon = (id, c = '#ffd36b') => `<svg viewBox="0 0 24 24" style="color:${c}">${ICON[id] || ICON.gem}</svg>`;
@@ -325,7 +338,7 @@ export class UI {
   itemDetail(inst, ctx = {}) {
     const g = this.game, inv = g.inventory, t = ITEMS[inst.id], rar = inv.rarity(inst);
     const lines = [];
-    lines.push(`<span style="color:${RARITY[rar].color}">${RARITY[rar].name}</span> · ${t.type === 'weapon' ? ({ sword: 'Espada', axe: 'Machado', staff: 'Cajado' }[t.wtype] + (t.weight ? ` · ${t.weight === 'pesada' ? 'pesada' : t.weight === 'leve' ? 'leve' : 'média'}` : '') + (t.element ? ` · ${t.element}` : '')) : (TYPE_NAMES[t.type] || t.type)}${t.weight && t.type === 'armor' ? ` · ${t.weight}` : ''}${t.lvl ? ` · Requer nível ${t.lvl}` : ''}`);
+    lines.push(`<span style="color:${RARITY[rar].color}">${RARITY[rar].name}</span> · ${t.type === 'weapon' ? (weaponLabel(t) + (t.weight ? ` · ${t.weight === 'pesada' ? 'pesada' : t.weight === 'leve' ? 'leve' : 'média'}` : '') + (t.element ? ` · ${t.element}` : '')) : (TYPE_NAMES[t.type] || t.type)}${t.weight && t.type === 'armor' ? ` · ${t.weight}` : ''}${t.lvl ? ` · Requer nível ${t.lvl}` : ''}`);
     const eq = t.type in inv.equipment ? inv.equipment[t.type] : null;
     if (t.dmg) { const v = inv.itemStat(inst, 'dmg'); const cur = eq && eq !== inst ? inv.itemStat(eq, 'dmg') : null; lines.push(`Dano: <b>${v}</b>${cur !== null ? ` <span style="color:${v >= cur ? '#7dff9a' : '#ff8a80'}">(${v >= cur ? '+' : ''}${v - cur})</span>` : ''}`); }
     if (t.def) { const v = inv.itemStat(inst, 'def'); const cur = eq && eq !== inst ? inv.itemStat(eq, 'def') : null; lines.push(`Defesa: <b>${v}</b>${cur !== null ? ` <span style="color:${v >= cur ? '#7dff9a' : '#ff8a80'}">(${v >= cur ? '+' : ''}${v - cur})</span>` : ''}`); }
@@ -336,6 +349,7 @@ export class UI {
     const atxt = Object.entries(at).map(([k, v]) => `+${v} ${ATTRS.find((a) => a.id === k).name}`).join(' · ');
     if (atxt) lines.push(`<span style="color:#7dff9a">${atxt}</span>`);
     if (inst.up) lines.push(`Evolução: <b class="gold">+${inst.up}</b>`);
+    if (t.type === 'weapon') { const K = kitOf(t); lines.push(`<span style="color:#ffd36b">Estilo: <b>${esc(K.name)}</b></span> <small class="muted">${esc(K.desc)}</small>`); }
     return `<div class="detail"><div style="display:flex;gap:10px;align-items:center"><div class="cell">${itemIcon(inst.id)}</div><h3 style="color:${RARITY[rar].color}">${esc(inv.displayName(inst))}</h3></div>${lines.map((l) => `<p>${l}</p>`).join('')}<p class="muted">${esc(t.desc || '')}</p>${ctx.actions || ''}</div>`;
   }
 

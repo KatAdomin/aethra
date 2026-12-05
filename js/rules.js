@@ -2,6 +2,7 @@
 // Atributos derivados, itens (qualidade/encantos/conjuntos), especializações e o cálculo de dano.
 // Online, o servidor usa exatamente estas funções sobre a SUA cópia do personagem para decidir
 // o dano de cada golpe (o navegador só informa qual golpe acertou qual inimigo).
+import { KITS, kitIdOf } from './content/kits.js';
 import { ITEMS, RARITY, ATTRS, WEIGHTS, SKILLS, SETS, SPECS, SPEC_LEVELS, ENCHANTS, QUALITY, ENEMY_TYPES, MAX_LEVEL, xpToNext } from './data.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -113,6 +114,7 @@ export function computeStats(inv, prog, buffs = []) {
   s.attackSpeed = clamp(1 + A.agi * 0.012, 1, 1.6) * (wt2?.spd || 1) * (1 + B.atkSpeed + (SB.atkSpeed || 0));
   s.reach = wt2?.reach || 1;
   s.element = wt2?.element || null;
+  s.kit = kitIdOf(wt2);
   s.dmgBonus = B.dmg;
   s.crit = clamp(0.05 + A.pre * 0.008 + A.agi * 0.002 + r('olho_aguia') * 0.04 + G.extra.crit + (sb.crit || 0) + (SB.crit || 0) + B.crit, 0, 0.75);
   s.critMult = 1.5 + A.pre * 0.02;
@@ -139,13 +141,10 @@ export function computeStats(inv, prog, buffs = []) {
 function itemDefSum(G) { return G.def; }
 
 // ---------------------------------------------------------------- golpes e dano
-// Multiplicadores dos ataques básicos (a animação/alcance ficam em combat.js; aqui só o que decide dano).
-export const ATK_MULT = {
-  sword: { combo: [1.0, 1.1, 1.6], heavy: 2.4, heavyHits: 1, minGap: [0.24, 0.24, 0.3] },
-  axe: { combo: [1.0, 1.75], heavy: 1.25, heavyHits: 3, minGap: [0.36, 0.45] },
-  staff: { combo: [1.0, 1.0, 0.85], heavy: 2.6, heavyHits: 1, minGap: [0.24, 0.24, 0.3], magic: true },
-  none: { combo: [1.0], heavy: 2.0, heavyHits: 1, minGap: [0.2] },
-};
+// Ataques básicos: cada arma tem o seu kit (content/kits.js). Aqui só o que decide dano:
+// multiplicador por acerto, acertos por evento e estados. A animação/efeitos ficam em combat.js.
+export { KITS };
+export const kitFor = (s) => KITS[s.kit] || KITS[s.wtype] || KITS.none;
 const rm = (rank) => 1 + 0.3 * (rank - 1);
 // Habilidades: fórmula de dano, elemento, estados e limite de acertos por alvo (anti-abuso no servidor).
 export const SKILL_DMG = {
@@ -174,19 +173,23 @@ export function phys(s, mult) {
 export function magic(s, mult) { return s.weaponDmg * s.magicMult * mult * (s.furia ? 1.1 : 1) * (1 + (s.dmgBonus || 0)); }
 export const resOf = (type, el) => { const d = ENEMY_TYPES[type]; return (d?.res && el && d.res[el] != null) ? d.res[el] : 1; };
 
-// src (o que o navegador informa): { k:'combo', i } | { k:'heavy', n } | { k:'skill', id, n } | aoe: true (explosão, 85%)
+// src (o que o navegador informa): { k:'combo', i, e } | { k:'heavy', e } (e = evento do golpe) | { k:'skill', id, n } | aoe: true (explosão, 85%)
 // ctx: { rank, furia, vuln, hpFrac, sombra, perfectCombo, rng }
 // Devolve { dmg, crit, el, status:{}, heavy, interrupt, bleed, heal } ou null se o golpe for inválido.
 export function computeHit(s, src, enemyType, ctx = {}) {
   if (ctx.furia) s = { ...s, furia: ctx.furia };
-  const rng = ctx.rng || Math.random, wt = s.wtype || 'none', A = ATK_MULT[wt] || ATK_MULT.none;
+  const rng = ctx.rng || Math.random, K = kitFor(s);
   let base, el = null, status = {}, heavy = false, critBonus = 0, interrupt = false, bleed = 0, weaponHit = false;
   if (src.k === 'combo' || src.k === 'heavy') {
-    const m = src.k === 'combo' ? A.combo[src.i | 0] : A.heavy; if (m == null) return null;
-    base = A.magic ? magic(s, m) : phys(s, m);
+    const mv = src.k === 'combo' ? K.combo[src.i | 0] : K.heavy; if (!mv) return null;
+    const ev = mv.fx[src.e | 0]; if (!ev || !ev.eh) return null;
+    let m = ev.m ?? mv.m;
+    status = { ...(ev.st || mv.st || {}) };
+    if (ev.last && ctx.evHit === ev.eh) { if (ev.last.m) m = ev.last.m; for (const [k, v] of Object.entries(ev.last)) if (k !== 'm') status[k] = v; }
+    base = K.magic ? magic(s, m) : phys(s, m);
     heavy = src.k === 'heavy'; weaponHit = true; el = s.element;
-    if (src.k === 'combo' && (src.i | 0) === A.combo.length - 1 && A.combo.length > 1 && ctx.perfectCombo) base *= 1 + (s.finisher || 0) + 0.1;
-    if (heavy) interrupt = true;
+    if (src.k === 'combo' && (src.i | 0) === K.combo.length - 1 && K.combo.length > 1 && ctx.perfectCombo) base *= 1 + (s.finisher || 0) + 0.1;
+    if (heavy || status.stun) interrupt = true;
   } else if (src.k === 'skill') {
     const D = SKILL_DMG[src.id]; if (!D || !ctx.rank) return null;
     base = D.f(s, ctx.rank, src.n | 0); el = D.el || null; status = { ...(D.status || {}) }; heavy = !!D.heavy; critBonus = D.critBonus || 0; interrupt = !!(D.interrupt || D.status?.stun);
