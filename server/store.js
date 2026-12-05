@@ -9,9 +9,28 @@ import path from 'node:path';
 const KEEP_BACKUPS = 6; // cópias horárias guardadas no banco (o plano grátis tem pouco espaço)
 
 export async function openStore({ dataDir }) {
-  const url = process.env.DATABASE_URL;
+  const url = cleanDbUrl(process.env.DATABASE_URL);
   if (url) return openPg(url);
   return openFile(dataDir);
+}
+
+// Limpa o valor colado no painel: espaços, aspas, "DATABASE_URL=" e o comando "psql '...'" que o Neon às vezes mostra.
+export function cleanDbUrl(raw) {
+  let u = String(raw || '').trim();
+  if (!u) return '';
+  u = u.replace(/^DATABASE_URL\s*=\s*/i, '').replace(/^psql\s+/i, '').trim();
+  while (u.length > 1 && /^['"`]/.test(u) && u[u.length - 1] === u[0]) u = u.slice(1, -1).trim();
+  u = u.replace(/^['"`]+|['"`]+$/g, '').trim();
+  return u;
+}
+// Diagnóstico SEM segredos: só diz o formato, nunca usuário, senha ou endereço completo.
+export function dbUrlHint(url) {
+  const out = [];
+  if (!/^postgres(ql)?:\/\//i.test(url)) out.push('o valor não começa com postgresql:// (confira se copiou a string inteira)');
+  try { const h = new URL(url).hostname; if (!h) out.push('sem endereço do servidor'); else if (!/\./.test(h)) out.push('endereço do servidor incompleto'); else out.push('servidor termina em …' + h.split('.').slice(-2).join('.')); }
+  catch { out.push('formato inválido'); }
+  if (/\*{3,}/.test(url)) out.push('a senha parece estar com asteriscos (clique em "Show password" no Neon antes de copiar)');
+  return out.join('; ');
 }
 
 async function openPg(url) {
@@ -28,7 +47,7 @@ async function openPg(url) {
   // o banco grátis pode estar "dormindo": tenta algumas vezes antes de desistir
   for (let i = 1; ; i++) {
     try { await pool.query('CREATE TABLE IF NOT EXISTS aethra_store (k text PRIMARY KEY, v text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())'); break; }
-    catch (e) { if (i >= 6) throw new Error('não foi possível conectar ao banco (' + (e.code || e.message) + ')'); await new Promise((r) => setTimeout(r, 3000 * i)); }
+    catch (e) { if (i >= 6) throw new Error('não foi possível conectar ao banco (' + (e.code || 'erro') + ') — ' + dbUrlHint(url)); await new Promise((r) => setTimeout(r, 3000 * i)); }
   }
   const put = (k, v) => pool.query('INSERT INTO aethra_store (k, v, updated_at) VALUES ($1, $2, now()) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now()', [k, v]);
   return {
