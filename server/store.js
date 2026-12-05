@@ -21,7 +21,8 @@ export function cleanDbUrl(raw) {
   u = u.replace(/^DATABASE_URL\s*=\s*/i, '').replace(/^psql\s+/i, '').trim();
   while (u.length > 1 && /^['"`]/.test(u) && u[u.length - 1] === u[0]) u = u.slice(1, -1).trim();
   u = u.replace(/^['"`]+|['"`]+$/g, '').trim();
-  return u;
+  return u.replace(/\s+/g, ''); // uma URL nunca tem espaço: tira quebras de linha de cópia manual
+
 }
 // Diagnóstico SEM segredos: só diz o formato, nunca usuário, senha ou endereço completo.
 export function dbUrlHint(url) {
