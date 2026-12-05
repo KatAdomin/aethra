@@ -15,6 +15,8 @@ import * as THREE from './lib/three.module.min.js';
 import { Player } from './player.js';
 import { ITEMS, ENEMY_TYPES, DUNGEONS } from './data.js';
 import { EQUIP_KEYS } from './rules.js';
+import { normMove } from './content/kits.js';
+import { textureFromDataUrl } from './brushfx.js';
 
 export const NET_STATUS = { OFFLINE: 'offline', CONNECTING: 'conectando', ONLINE: 'online', ERROR: 'erro' };
 export const ONLINE_SLOT = 3; // índice do personagem online (nunca é gravado no localStorage)
@@ -50,7 +52,7 @@ class RemoteAvatar extends Player {
   }
   playAct(m) {
     const g = this.game;
-    if (m.k === 'a') { this.action = { anim: m.anim, t: 0, dur: m.dur, windup: m.w, strike: m.s, lift: Math.min(4, +m.lift || 0), turns: Math.min(8, +m.tu || 0) }; if (m.kv) g.combat.replayKit(this, m.kv); }
+    if (m.k === 'a') { this.action = { anim: m.anim, t: 0, dur: m.dur, windup: m.w, strike: m.s, lift: Math.min(4, +m.lift || 0), turns: Math.min(8, +m.tu || 0) }; if (m.kv) { if (String(m.kv[0]).startsWith('#')) g.combat.replayMove(this, m.kv); else g.combat.replayKit(this, m.kv); } }
     if (m.k === 'd') this.dodge = { t: 0, dur: m.dur || 0.45 };
     if (m.k === 'g') this.gatherT = 0.7;
     if (m.skill) { g.effects.burst(this.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffd36b, 16, 3); }
@@ -100,7 +102,12 @@ export class NetworkClient {
     this.lastAct = null; this.lastDodge = null; this.saveT = 0; this.savePending = false;
     try { this.session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { this.session = null; }
     const ev = game.events;
-    ev.on('equipmentChanged', () => this.sendLook());
+    ev.on('equipmentChanged', () => {
+      this.sendLook();
+      // 4.1: trocar de arma é salvo logo (o servidor apaga o desenho do Pincel e confere as habilidades secretas)
+      const wu = this.game.inventory.equipment.weapon?.uid || null;
+      if (this.playing && wu !== this._lastWeaponUid) { this._lastWeaponUid = wu; this.game.save.save(); this.requestSave(true); }
+    });
     this.hookProjectiles();
   }
   get online() { return this.status === NET_STATUS.ONLINE; }
@@ -167,6 +174,7 @@ export class NetworkClient {
       case 'hello':
         this.setStatus(NET_STATUS.ONLINE);
         if (m.now) this.timeOffset = m.now - Date.now();
+        this.brushAi = !!m.brushAi;
         if (this.reconn) { ui.netState?.('reconnecting', 'Restaurando sessão…'); if (this.session) this.send({ t: 'resume', token: this.session.token }); break; }
         ui.chatSystem(m.motd || 'Conectado.');
         if (this.session && this.session.url === this.url) this.send({ t: 'resume', token: this.session.token });
@@ -196,6 +204,13 @@ export class NetworkClient {
       case 'heal': { const p = g.player; p.hp = Math.min(g.progression.stats.maxHp, p.hp + (m.n || 0)); if (m.n >= 1) g.effects.text(p.pos, '+' + Math.round(m.n), 'heal'); break; }
       case 'gtrig': g.combat.onGearTrigger?.(m); break;
       case 'energy': { const p = g.player; p.energy = Math.min(g.progression.stats.maxEnergy, p.energy + (m.n || 0)); break; }
+      // 4.1 — Pincel dos Sonhos e Traço Vivo
+      case 'brush': ui.painter?.onServer(m); break;
+      case 'brushSkill': { const r = this.remotes.get(m.id); if (r && m.mv?.fx) { r.brushMv = normMove(m.mv); r.brushTex?.dispose?.(); r.brushTex = m.img ? textureFromDataUrl(m.img) : null; } else if (!r) (this.pendingBrush ||= {})[m.id] = m; break; }
+      case 'brushClear': { const r = this.remotes.get(m.id); if (r) { r.brushMv = null; r.brushTex?.dispose?.(); r.brushTex = null; } if (this.pendingBrush) delete this.pendingBrush[m.id]; break; }
+      case 'trail': { const r = this.remotes.get(m.id); if (r) g.combat.startTrailLine(r, false); break; }
+      case 'trailfx': g.combat.onTrailFx(m); break;
+      case 'blind': g.combat.blind(m.secs || 3, m.by); break;
       case 'castDenied': g.combat.onCastDenied?.(m); break;
       case 'vfix': g.combat.onVitalsFix?.(m); break;
       case 'wboss': ui.onWorldBoss?.(m); break;
@@ -309,6 +324,7 @@ export class NetworkClient {
       if (!r) {
         r = new RemoteAvatar(g, s); this.remotes.set(s.id, r);
         const pl = this.pendingLooks?.[s.id]; if (pl) { r.setLook(pl.look, pl.eq); delete this.pendingLooks[s.id]; }
+        const pb = this.pendingBrush?.[s.id]; if (pb) { delete this.pendingBrush[s.id]; this.onMessage(pb); }
         r.partyMate = !!(this.party && this.party.members.some((x) => x.id === s.id));
       }
       r.push(s);
@@ -335,6 +351,7 @@ export class NetworkClient {
       else if (x.dyn) { e.pos.x = x.x; e.pos.z = x.z; }
     }
     this.regionJoined = true;
+    if (this.game.settings?.noPranks) this.send({ t: 'prefs', noPranks: true });
     this.applyModes();
   }
   onEnemyHp(m) {

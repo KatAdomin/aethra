@@ -2,6 +2,7 @@
 // amuletos/relíquias visíveis no personagem e 13 criaturas novas (incluindo chefes e o dragão).
 import * as THREE from './lib/three.module.min.js';
 import { mat, glowMat, addMesh, buildHumanoid, buildWeapon } from './models.js';
+import { buildWeapon6, GRIP6 } from './models6.js';
 
 const G = () => new THREE.Group();
 const blade = (color, glow) => (glow ? mat(color, { emissive: glow === true ? color : glow, emissiveIntensity: 0.5 }) : mat(color));
@@ -10,6 +11,7 @@ const blade = (color, glow) => (glow ? mat(color, { emissive: glow === true ? co
 // Retorna um grupo no mesmo referencial de buildWeapon (cabo na origem, lâmina em +Y).
 export function buildWeapon2(item, glowOn) {
   const m = item.model, c = item.color, gc = item.glowColor || (glowOn ? c : 0);
+  const w6 = buildWeapon6(item); if (w6) return w6;
   const bm = blade(c, gc ? gc : false);
   const g = G();
   if (m === 'rapier') {
@@ -143,7 +145,7 @@ export function buildWeapon2(item, glowOn) {
   return g;
 }
 // Como o personagem segura cada modelo: uma mão, duas mãos, haste, cajado, par de armas ou esfera.
-export const GRIP = { rapier: 'one', runeblade: 'one', katana: 'one', greatsword: 'two', greataxe: 'two', hammer: 'two', scythe: 'pole', spear: 'pole', flail: 'one', doubleaxe: 'one', elemaxe: 'one', twindaggers: 'dual', twinfangs: 'dual', fans: 'dual', naturestaff: 'staff', icestaff: 'staff', firestaff: 'staff', stormstaff: 'staff', voidorb: 'orb' };
+export const GRIP = { rapier: 'one', runeblade: 'one', katana: 'one', greatsword: 'two', greataxe: 'two', hammer: 'two', scythe: 'pole', spear: 'pole', flail: 'one', doubleaxe: 'one', elemaxe: 'one', twindaggers: 'dual', twinfangs: 'dual', fans: 'dual', naturestaff: 'staff', icestaff: 'staff', firestaff: 'staff', stormstaff: 'staff', voidorb: 'orb', ...GRIP6 };
 export const gripOf = (item) => (item ? GRIP[item.model] || ({ sword: 'one', axe: 'one', staff: 'staff' }[item.wtype] || 'none') : 'none');
 
 // ---------------------------------------------------------------- CAPACETES

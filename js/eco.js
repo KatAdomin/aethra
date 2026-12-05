@@ -8,6 +8,12 @@ import { ITEMS, RARITY, RARITY_ORDER, ATTRS, EQUIP_TYPES, SHOPS, NODES, FISH, FI
   DAILY_POOL, WEEKLY_POOL, DAILY_COUNT, WEEKLY_COUNT, ENCHANTS, ENCHANT_TIER_LEVEL, ENCHANT_COST, ENCHANT_XP, QUALITY, SPECIAL_EVENTS,
   enemyXp, xpToNext, isNight, regionIsland, MAX_LEVEL } from './data.js';
 import { addXpPure, canSpec, specSpent, computeStats } from './rules.js';
+import { MASTERY, masteryTier, ELEM_IDS, ELEM_RARITY_ROLL, SECRET_SKILLS, secretsOf } from './content/elemental.js';
+
+// 4.1: quem decide se uma arma elemental tem a CONDIÇÃO OCULTA. O servidor instala um oráculo com o seu
+// segredo (HMAC do uid); o navegador nunca recebe essa informação até a arma despertar.
+let hiddenOracle = () => false;
+export const setHiddenOracle = (fn) => { hiddenOracle = typeof fn === 'function' ? fn : () => false; };
 
 export const INV_SLOTS = 30;
 const MAX_GOLD = 50_000_000, MAX_UP = 5;
@@ -73,7 +79,32 @@ export function newCharacter(startWeapon, rng = Math.random) {
   invAdd(S, 'pocao_vida', 3, null, rng);
   return ensureX3(S);
 }
-export function makeItem(id, qty = 1, rng = Math.random) { return { uid: hex(rng), id, qty, up: 0, rarity: ITEMS[id].rarity, bonus: {} }; }
+export function makeItem(id, qty = 1, rng = Math.random) {
+  const inst = { uid: hex(rng), id, qty, up: 0, rarity: ITEMS[id].rarity, bonus: {} };
+  if (ITEMS[id].elem) { // 4.1: armas elementais nascem com raridade sorteada (+ atributos extras como as quedas)
+    const r = rng(); let acc = 0, rar = 'comum';
+    for (const [k, ch] of ELEM_RARITY_ROLL) { acc += ch; if (r < acc) { rar = k; break; } }
+    inst.rarity = rar; inst.mx = 0;
+    const nb = RARITY_ORDER.indexOf(rar);
+    for (let k = 0; k < nb; k++) { const a = ATTRS[Math.floor(rng() * ATTRS.length)].id; inst.bonus[a] = (inst.bonus[a] || 0) + 1 + Math.floor(rng() * 3); }
+  }
+  return inst;
+}
+// 4.1: abate com uma arma elemental equipada → pontos de maestria; desperta a condição oculta e libera as habilidades
+function weaponMastery(S, a, def, fx) {
+  const w = S.inv.equipment.weapon; if (!w || !ITEMS[w.id]?.elem || a.party) return;
+  if (a.lvl < S.prog.level - MASTERY.minLvlGap && !def.boss && !def.worldBoss && !def.regionalBoss && !def.dungeonBoss) return;
+  const P = MASTERY.points, pts = def.worldBoss ? P.worldBoss : (def.boss || def.regionalBoss || def.dungeonBoss) ? P.boss : a.elite ? P.elite : P.normal;
+  const before = w.mx || 0; w.mx = before + pts;
+  if (!w.aw && w.mx >= MASTERY.reveal && hiddenOracle(w.uid)) {
+    w.aw = 1; stat(S, 'awakened');
+    fx.push({ t: 'msg', text: `✦ A sua ${ITEMS[w.id].name} desperta! Ela escondia uma condição: cada abate agora libera poderes secretos.`, cls: 'gold' }, { t: 'awaken', uid: w.uid, id: w.id }, { t: 'sound', s: 'levelup' });
+  }
+  if (w.aw) {
+    const t0 = masteryTier(before), t1 = masteryTier(w.mx);
+    if (t1 > t0) for (const sid of secretsOf(w.id)) if (SECRET_SKILLS[sid].tier === t1) fx.push({ t: 'msg', text: `✦ Maestria ${['I', 'II', 'III'][t1 - 1]}: habilidade secreta "${SECRET_SKILLS[sid].name}" liberada (tecla ${['Z', 'X', 'B'][t1 - 1]}).`, cls: 'gold' }, { t: 'secret', id: sid }, { t: 'sound', s: 'questdone' });
+  }
+}
 function noteItem(S, id) {
   const x = S.x3; if (!x) return;
   x.coll[id] = 1;
@@ -96,15 +127,15 @@ export function roomFor(S, id, qty) {
 }
 export function invAdd(S, id, qty, fx, rng = Math.random) {
   const t = ITEMS[id]; if (!t || qty <= 0) return 0;
-  let left = qty;
+  let left = qty, last = null;
   if (t.stack) for (const it of S.inv.items) { if (!left) break; if (it && it.id === id && it.qty < t.stack) { const k = Math.min(left, t.stack - it.qty); it.qty += k; left -= k; } }
   while (left > 0) {
     const i = S.inv.items.indexOf(null); if (i < 0) break;
     const k = t.stack ? Math.min(left, t.stack) : 1;
-    S.inv.items[i] = makeItem(id, k, rng); left -= k;
+    S.inv.items[i] = makeItem(id, k, rng); left -= k; last = S.inv.items[i];
   }
   const got = qty - left;
-  if (got > 0) { noteItem(S, id); fx?.push({ t: 'item', id, qty: got, rarity: t.rarity }); }
+  if (got > 0) { noteItem(S, id); fx?.push({ t: 'item', id, qty: got, rarity: t.elem && last ? last.rarity : t.rarity }); }
   if (left > 0) fx?.push({ t: 'msg', text: 'Inventário cheio! Parte dos itens foi perdida.', cls: 'red' });
   return got;
 }
@@ -260,7 +291,10 @@ const OPS = {
     if (!a.party) {
       for (const dr of def.drops || []) if (rng() < dr.ch * (def.worldBoss ? Math.max(0.5, factor) : 1)) invAdd(S, dr.id, 1, fx, rng);
       if (rng() < (def.boss || def.regionalBoss || a.elite ? 0.5 : 0.045)) randomEquip(S, a.lvl, fx, rng);
+      // 4.1: armas elementais também caem das criaturas (raridade sorteada ao nascer)
+      if (rng() < (def.boss || def.regionalBoss || def.worldBoss ? 0.06 : a.elite ? 0.03 : 0.004)) invAdd(S, ELEM_IDS[Math.floor(rng() * ELEM_IDS.length)], 1, fx, rng);
     }
+    weaponMastery(S, a, def, fx);
     const x = S.x3;
     stat(S, 'kills'); stat(S, 'kill.' + a.type);
     const first = !x.beast[a.type]; x.beast[a.type] = { k: (x.beast[a.type]?.k || 0) + 1, d: x.beast[a.type]?.d || ctx.now };

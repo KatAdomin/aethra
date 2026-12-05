@@ -6,6 +6,8 @@ import { SKILLS, ITEMS, ENEMY_TYPES } from './data.js';
 import { computeHit, dotDps, STATUS_INFO, takenMult, gearTrigger } from './rules.js';
 import { glowMat, mat } from './models.js';
 import { WeaponMoves } from './weaponfx.js';
+import { SpecialMoves, imgSprite } from './brushfx.js';
+import { BRUSH_SKILLS } from './content/elemental.js';
 
 export class CombatSystem {
   constructor(game) {
@@ -35,6 +37,7 @@ export class CombatSystem {
     const p = this.player, now = this.game.time;
     for (const k in this.cooldowns) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     this.updateDelayed(dt);
+    this.updateTrails(dt);
     if (p.dead) { this.updateProjectiles(dt); this.updateWeaponFx(dt); return; }
     const canAct = !p.dodge && !p.swimming && p.gatherT <= 0;
     // Ataque leve + combos
@@ -58,6 +61,7 @@ export class CombatSystem {
     if (this.charging) { p.vel.x *= 0.85; p.vel.z *= 0.85; }
     // Habilidades
     for (let i = 0; i < 4; i++) if (input.consume('skill' + i)) this.castSkill(i);
+    for (let i = 0; i < 3; i++) if (input.consume('secret' + i)) this.castSecret(i);
     if (input.consume('potion')) this.game.inventory.quickPotion('vida');
     if (input.consume('potion2')) this.game.inventory.quickPotion('energia');
 
@@ -163,7 +167,7 @@ export class CombatSystem {
       return;
     }
     const rank = src.k === 'skill' ? this.game.progression.skills[src.id] || 0 : 0;
-    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp, evHit: opts.evHit, elite: !!e.elite, gb: this.gearBuff() });
+    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp, evHit: opts.evHit, elite: !!e.elite, gb: this.gearBuff(), ms: src.k === 'mskill' ? this.msMoves?.[src.id] : undefined });
     if (!r) return;
     const final = this.game.sandbox?.active && this.game.sandbox.flags.onehit ? Math.max(r.dmg, Math.ceil(e.hp)) : r.dmg, crit = r.crit;
     this.applyStatuses(e, r.status, final, r.bleed);
@@ -261,7 +265,7 @@ export class CombatSystem {
     let mesh, orient = false;
     if (o.kind === 'arrow') { mesh = new THREE.Mesh(this.arrowGeo, mat(0xd9c7a0)); orient = true; }
     else if (o.kind === 'rock') { mesh = new THREE.Mesh(this.rockGeo, mat(0x6e6a66)); mesh.castShadow = true; }
-    else if (o.shape) mesh = this.projMesh(o.shape, col, size, o), orient = !['void', 'seed', 'missile'].includes(o.shape);
+    else if (o.shape) mesh = this.projMesh(o.shape, col, size, o), orient = !['void', 'seed', 'missile', 'img'].includes(o.shape);
     else { mesh = new THREE.Mesh(this.orbGeo, glowMat(col, 1.4)); mesh.scale.setScalar(size); }
     mesh.position.copy(o.pos);
     if (orient) mesh.lookAt(o.pos.clone().add(o.vel));
@@ -282,6 +286,7 @@ export class CombatSystem {
     if (shape === 'blade') { const h = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 1.1), glowMat(col, 1.5)); h.add(b); const gd = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.06), glowMat(col, 1)); gd.position.z = -0.45; h.add(gd); return h; }
     if (shape === 'knife') { const h = new THREE.Group(); const b = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.5, 4).rotateX(Math.PI / 2), mat(col, { emissive: col, emissiveIntensity: 0.4 })); h.add(b); return h; }
     if (shape === 'void') { const h = new THREE.Group(); h.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * size, 1), new THREE.MeshBasicMaterial({ color: 0x0a0414 }))); const r = new THREE.Mesh(new THREE.TorusGeometry(0.42 * size, 0.05, 4, 16), glowMat(col, 1.8)); h.add(r); h.userData.ring = r; return h; }
+    if (shape === 'img') { const h = new THREE.Group(); h.add(imgSprite(o.ctx?.tex, 1.3 * size)); return h; }
     if (shape === 'seed') { m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2 * size, 0), glowMat(col, 1.3)); m.scale.set(0.8, 1.2, 0.8); return m; }
     m = new THREE.Mesh(this.orbGeo, glowMat(col, 1.6)); m.scale.setScalar(size * 0.7); return m;
   }
@@ -297,6 +302,7 @@ export class CombatSystem {
         pr.vel.lerp(want, Math.min(1, dt * (pr.turn || 5)));
       }
       pr.vel.y -= pr.gravity * dt;
+      pr._lp = pr.mesh.position.clone();
       pr.mesh.position.addScaledVector(pr.vel, dt);
       const pos = pr.mesh.position;
       if (pr.orient) { pr.mesh.lookAt(pos.clone().add(pr.vel)); if (pr.shape === 'blade' || pr.shape === 'knife') pr.mesh.rotateZ(this.game.time * 20); }
@@ -304,6 +310,7 @@ export class CombatSystem {
       if (pr.mesh.userData.ring) pr.mesh.userData.ring.rotation.y += dt * 8;
       if ((pr.owner === 'player' || pr.ev) && Math.random() < (pr.shape === 'comet' ? 1 : 0.7)) this.game.effects.trail(pos, pr.color ?? 0x7ad7ff, (pr.shape === 'comet' ? 0.6 : 0.28) * (pr.size || 1));
       let dead = pr.life <= 0;
+      if (pr.owner === 'player' && pr.ev?.ink && this.inkCheckPlayers(pr)) dead = true;
       const ground = world.getHeight(pos.x, pos.z);
       if (pos.y < ground + 0.1) dead = true;
       if (pr.owner === 'player') {
@@ -366,7 +373,8 @@ export class CombatSystem {
   // ---------------- HABILIDADES ----------------
   castSkill(slot) {
     const prog = this.game.progression, p = this.player;
-    const id = prog.skillBar[slot];
+    const id = this.effBar()[slot];
+    if (BRUSH_SKILLS[id]) return this.castBrush(id);
     if (!id) { this.game.ui.toast('Nenhuma habilidade neste espaço. Abra Habilidades (K).'); return; }
     const sk = SKILLS[id], rank = prog.skills[id] || 0;
     if (!rank) return;
@@ -693,3 +701,4 @@ export class CombatSystem {
   }
 }
 Object.assign(CombatSystem.prototype, WeaponMoves);
+Object.assign(CombatSystem.prototype, SpecialMoves);

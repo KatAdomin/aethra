@@ -10,8 +10,10 @@ import { escapeHtml as esc } from './utils.js';
 import { NET_STATUS, ONLINE_SLOT } from './multiplayer.js';
 import { OFFICIAL_SITE, detectHomeServer } from './config.js';
 import { kitOf } from './content/kits.js';
+import { Painter } from './painter.js';
+import { MASTERY, masteryTier, SECRET_SKILLS, secretsOf, BRUSH_SKILLS, SECRET_KEYS } from './content/elemental.js';
 // nome do tipo de arma pelo modelo (armas novas têm formas próprias)
-const WEAPON_LABEL = { twindaggers: 'Adagas', twinfangs: 'Lâminas duplas', spear: 'Lança', katana: 'Katana', fans: 'Leques', hammer: 'Martelo', scythe: 'Foice', flail: 'Mangual', voidorb: 'Orbe', greatsword: 'Espada de duas mãos', greataxe: 'Machado grande', rapier: 'Florete' };
+const WEAPON_LABEL = { icedaggers: 'Adagas', firegloves: 'Luvas de combate', stormshield: 'Escudo', trident: 'Tridente', earthmace: 'Maça', brush: 'Pincel', twindaggers: 'Adagas', twinfangs: 'Lâminas duplas', spear: 'Lança', katana: 'Katana', fans: 'Leques', hammer: 'Martelo', scythe: 'Foice', flail: 'Mangual', voidorb: 'Orbe', greatsword: 'Espada de duas mãos', greataxe: 'Machado grande', rapier: 'Florete' };
 export const weaponLabel = (t) => WEAPON_LABEL[t.model] || ({ sword: 'Espada', axe: 'Machado', staff: 'Cajado' }[t.wtype] || 'Arma');
 
 const $ = (s) => document.querySelector(s);
@@ -58,6 +60,16 @@ const ICON = {
   passo_agil: '<path d="M5 20l4-8 4 2 2-6 4 1"/><path d="M3 14h4M2 10h5"/>',
   mente_arcana: '<circle cx="12" cy="12" r="8"/><path d="M12 6v12M6 12h12"/><circle cx="12" cy="12" r="3"/>',
   olho_aguia: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  icedaggers: '<path d="M4 20l5-5M7 13l3 3"/><path d="M9 15l7-12 1 6z"/><path d="M20 20l-5-5M17 13l-3 3"/>',
+  firegloves: '<path d="M7 21v-6L5 11l1-1 3 3V6h2v5V5h2v6V6h2v7l2-3h2l-2 7-2 4z"/><path d="M12 3c1 1 2 2 1 3"/>',
+  stormshield: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M13 7l-3 5h3l-2 5"/>',
+  trident: '<path d="M12 22V8"/><path d="M7 3v5h10V3M12 3v5"/><path d="M9 13h6"/>',
+  earthmace: '<path d="M6 21l7-9"/><circle cx="15" cy="8" r="4"/><path d="M15 2v2M21 8h-2M19 3l-1.5 1.5M11 3l1.5 1.5"/>',
+  brush: '<path d="M4 21c2 0 4-1 4-3 0-1.5-1-2.5-2.5-2.5S3 17 3 19c0 1-.5 1.5-1 2z"/><path d="M8 15L20 3l1 1L9 16"/>',
+  pincel_desenho: '<rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21l4-4 4 4"/><path d="M7 13c2-4 4-1 6-5 1 3 3 3 4 1"/>',
+  pincel_traco: '<path d="M3 18c3-6 6 2 9-4s5-6 9-8"/><circle cx="12" cy="14" r="1"/>',
+  pincel_tinta: '<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/><path d="M9 14a3 3 0 0 0 3 3"/>',
+  secret: '<path d="M12 2l2.5 7H22l-6 4.5 2.3 7.5L12 16.5 5.7 21 8 13.5 2 9h7.5z"/>',
   coin: '<circle cx="12" cy="12" r="8"/><path d="M12 7v10M9 10h5M9 14h5"/>',
 };
 const MAT_ICON = { madeira: 'log', minerio: 'ore', erva_lunar: 'herb', gel_slime: 'blob', presa_lobo: 'fang', osso: 'bone', cristal: 'gem', nucleo_pedra: 'gem' };
@@ -68,7 +80,7 @@ export function itemIcon(id, colorOverride) {
   const col = !colorOverride && t.sig && (((t.color >> 16) & 255) * 0.3 + ((t.color >> 8) & 255) * 0.59 + (t.color & 255) * 0.11) < 60 ? t.color2 ?? t.color : t.color;
   return `<svg viewBox="0 0 24 24" style="color:${colorOverride || hex(col)}">${ICON[k]}</svg>`;
 }
-const skillIcon = (id, c = '#ffd36b') => `<svg viewBox="0 0 24 24" style="color:${c}">${ICON[id] || ICON.gem}</svg>`;
+const skillIcon = (id, c = '#ffd36b') => `<svg viewBox="0 0 24 24" style="color:${c}">${ICON[id] || (SECRET_SKILLS[id] ? ICON.secret : ICON.gem)}</svg>`;
 const TABS = [['character', 'Personagem'], ['inventory', 'Inventário'], ['skills', 'Habilidades'], ['spec', 'Especializações'], ['profs', 'Profissões'], ['quests', 'Missões'], ['journal', 'Diário'], ['collection', 'Coleção'], ['look', 'Visual'], ['map', 'Mapa'], ['social', 'Social'], ['online', 'Online'], ['settings', 'Config']];
 const BUFF_NAMES = { furia: 'Fúria', escudo: 'Escudo', grito: 'Grito de Guerra', vigor: 'Vigor', foco: 'Foco', pele: 'Pele de Pedra', forca: 'Força', regen: 'Regeneração', velocidade: 'Velocidade' };
 const TYPE_NAMES = { helmet: 'Capacete', armor: 'Armadura', ring: 'Anel', amulet: 'Amuleto', relic: 'Relíquia', gloves: 'Luvas', legs: 'Perneiras', boots: 'Botas', consumable: 'Consumível', material: 'Material', quest: 'Item de missão' };
@@ -78,6 +90,7 @@ export class UI {
     this.game = game;
     this.panelOpen = false; this.tab = null; this.sel = null; this.moveMode = false; this.forgeSel = null;
     this.cache = {};
+    this.painter = new Painter(game); this.painterOpen = false;
     this.hudMode = 0;
     this.mm = $('#minimap').getContext('2d');
     this.chat = [];
@@ -190,15 +203,30 @@ export class UI {
   }
   updateSkillbar(force = false) {
     const g = this.game, prog = g.progression, p = g.player;
-    document.querySelectorAll('#skillbar .skill').forEach((el) => {
-      const i = +el.dataset.i, id = prog.skillBar[i];
-      const key = (id || '') + (prog.skills[id] || 0);
-      if (force || el.dataset.k !== key) { el.querySelector('.ic').innerHTML = id ? skillIcon(id) : ''; el.dataset.k = key; el.title = id ? SKILLS[id].name : 'Vazio'; }
-      if (id) {
-        const cd = g.combat.cooldowns[id] || 0;
-        el.querySelector('.cd').style.transform = `scaleY(${cd / SKILLS[id].cd})`;
-        el.classList.toggle('nores', p.energy < SKILLS[id].cost);
+    // 4.1: o Pincel troca as três primeiras habilidades; armas despertadas mostram Z/X/B
+    const C = g.combat, bar = C.effBar ? C.effBar() : prog.skillBar, mult = g.progression.stats.costMult || 1;
+    const defOf = (id) => SKILLS[id] || C.skillDef?.(id);
+    document.querySelectorAll('#skillbar .skill:not(.secret)').forEach((el) => {
+      const i = +el.dataset.i, id = bar[i];
+      const D = id && defOf(id);
+      const key = (id || '') + (prog.skills[id] || 0) + (D?.name || '');
+      if (force || el.dataset.k !== key) { el.querySelector('.ic').innerHTML = id ? skillIcon(id, BRUSH_SKILLS[id] ? '#ff9ae0' : '#ffd36b') : ''; el.dataset.k = key; el.title = D ? D.name : 'Vazio'; el.classList.toggle('brushslot', !!BRUSH_SKILLS[id]); }
+      if (D) {
+        const cd = C.cooldowns[id] || 0;
+        el.querySelector('.cd').style.transform = `scaleY(${Math.min(1, cd / (D.cd || 1))})`;
+        el.classList.toggle('nores', p.energy < Math.round((D.cost || 0) * mult));
       } else el.querySelector('.cd').style.transform = 'scaleY(0)';
+    });
+    const sl = C.secretList ? C.secretList() : [];
+    document.querySelectorAll('#skillbar .skill.secret').forEach((el) => {
+      const i = +el.dataset.s, s = sl[i];
+      el.classList.toggle('hidden', !s);
+      if (!s) return;
+      const S = SECRET_SKILLS[s.id], key = s.id + s.ready;
+      if (force || el.dataset.k !== key) { el.querySelector('.ic').innerHTML = skillIcon(s.id, s.ready ? '#9fe8ff' : '#556'); el.dataset.k = key; el.title = s.ready ? `${S.name} (${SECRET_KEYS[i]})` : `${S.name}: requer Maestria ${['I', 'II', 'III'][S.tier - 1]}`; el.classList.toggle('locked', !s.ready); }
+      const cd = C.cooldowns[s.id] || 0;
+      el.querySelector('.cd').style.transform = `scaleY(${s.ready ? Math.min(1, cd / S.cd) : 1})`;
+      el.classList.toggle('nores', s.ready && p.energy < Math.round(S.cost * mult));
     });
     const inv = g.inventory;
     const hpN = inv.count('pocao_vida') + inv.count('pocao_vida_g'), enN = inv.count('pocao_energia');
@@ -209,6 +237,7 @@ export class UI {
       $('#pot-hp').classList.toggle('nores', !hpN); $('#pot-en').classList.toggle('nores', !enN);
     }
   }
+  openPainter() { this.painter.show(); }
   updateTracker() {
     const g = this.game, q = g.quests;
     let html = '';
@@ -386,6 +415,15 @@ export class UI {
     }
     if (inst.up) lines.push(`Evolução: <b class="gold">+${inst.up}</b>`);
     if (t.type === 'weapon') { const K = kitOf(t); lines.push(`<span style="color:#ffd36b">Estilo: <b>${esc(K.name)}</b></span> <small class="muted">${esc(K.desc)}</small>`); }
+    if (t.elem) {
+      // a condição oculta só aparece depois de despertar (o servidor decide e guarda isso)
+      if (inst.aw) {
+        const tier = masteryTier(inst.mx || 0), next = MASTERY.tiers[tier];
+        lines.push(`<span class="awk">✦ Condição Oculta despertada · Maestria ${['—', 'I', 'II', 'III'][tier]}</span> <small class="muted">${inst.mx || 0}${next ? ` / ${next}` : ''} pontos</small>`);
+        secretsOf(inst.id).forEach((id, i) => { const S = SECRET_SKILLS[id], ok = tier >= S.tier; lines.push(`<span class="${ok ? 'perk-good' : 'muted'}">${ok ? '◆' : '◇'} [${SECRET_KEYS[i]}] <b>${esc(S.name)}</b> · ${MASTERY.tiers[S.tier - 1]} pts · ${S.cost} energia · ${S.cd}s — ${esc(S.desc)}</span>`); });
+      } else lines.push(`<small class="muted">Arma elemental: algumas raras escondem um segredo que só desperta em batalha.</small>`);
+    }
+    if (t.brush) for (const [id, B] of Object.entries(BRUSH_SKILLS)) lines.push(`<span style="color:#ff9ae0">[${B.key}] <b>${esc(B.name)}</b></span> <small class="muted">${esc(B.desc)}</small>`);
     return `<div class="detail"><div style="display:flex;gap:10px;align-items:center"><div class="cell">${itemIcon(inst.id)}</div><h3 style="color:${RARITY[rar].color}">${esc(inv.displayName(inst))}</h3></div>${lines.map((l) => `<p>${l}</p>`).join('')}<p class="muted">${esc(t.desc || '')}</p>${ctx.actions || ''}</div>`;
   }
 
@@ -699,6 +737,7 @@ export class UI {
       ${rng('density', 'Densidade de vegetação', 0.2, 1, 0.1)}
       ${tog('fps', 'Mostrar FPS')}
       ${tog('damageNumbers', 'Números de dano')}
+      ${tog('noPranks', 'Recusar Tinta Branca', 'Outros jogadores não conseguem te cegar com o Pincel')}
       <h3 style="margin-top:12px">Áudio</h3>${rng('sfx', 'Efeitos', 0, 1, 0.05)}${rng('music', 'Música', 0, 1, 0.05)}</div>
       <div class="box"><h3>Controles</h3>${rng('sensitivity', 'Sensibilidade da câmera', 0.3, 2.5, 0.1)}${tog('invertY', 'Inverter eixo vertical')}${tog('autoCam', 'Câmera automática (toque)', 'Alinha atrás do personagem ao andar')}${tog('autoRun', 'Correr por padrão (teclado)', 'Shift passa a andar')}${tog('pointerLock', 'Travar mouse ao clicar', 'Controle a câmera movendo o mouse')}${tog('joyFixed', 'Travar joystick (toque)', 'O joystick fica fixo no canto inferior esquerdo, sempre visível')}
       <button class="btn small" id="ctrl" style="margin-top:8px">Ver controles</button>
@@ -707,7 +746,7 @@ export class UI {
       <div class="row" style="flex-wrap:wrap">${g.running ? '<button class="btn small" id="savenow">Salvar agora</button>' : ''}<button class="btn small" id="exp">Copiar código de save</button></div>
       <textarea class="code" id="code" placeholder="Cole aqui um código de save para importar"></textarea>
       <div class="row"><button class="btn small" id="imp">Importar código</button>${g.running ? '<button class="btn small" id="quit">Sair para o menu</button>' : ''}</div></div></div>`;
-    this.bindAll(body, '[data-tog]', (el) => { s[el.dataset.tog] = !s[el.dataset.tog]; g.applySettings(); g.save.saveSettings(); this.renderPanel(); });
+    this.bindAll(body, '[data-tog]', (el) => { s[el.dataset.tog] = !s[el.dataset.tog]; g.applySettings(); g.save.saveSettings(); if (el.dataset.tog === 'noPranks' && g.net?.isShared?.()) g.net.send({ t: 'prefs', noPranks: !!s.noPranks }); this.renderPanel(); });
     for (const el of body.querySelectorAll('[data-rng]')) el.addEventListener('input', () => { const k = el.dataset.rng; s[k] = +el.value; body.querySelector('#v-' + k).textContent = (+el.value).toFixed(+el.step < 1 ? 2 : 0); g.applySettings(); });
     for (const el of body.querySelectorAll('[data-rng]')) el.addEventListener('change', () => g.save.saveSettings());
     body.querySelector('#fpscap').onchange = (e) => { s.fpsCap = +e.target.value; g.lastDraw = 0; const hz = Math.round(1000 / (g.rafDt || 16.7)); g.save.saveSettings(); this.toast(s.fpsCap > hz + 2 ? `Limite ${s.fpsCap}, mas o navegador/sistema entrega só ${hz} Hz agora` : s.fpsCap ? `FPS limitado a ${s.fpsCap}` : `FPS sem limite (navegador: ${hz} Hz)`); };

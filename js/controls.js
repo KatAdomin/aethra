@@ -5,6 +5,7 @@ const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'run', ShiftRight: 'run', Space: 'jump', KeyJ: 'attack', KeyQ: 'dodge', ControlLeft: 'dodge', KeyF: 'block', KeyE: 'interact', KeyV: 'mount',
   Digit1: 'skill0', Digit2: 'skill1', Digit3: 'skill2', Digit4: 'skill3', KeyR: 'potion', Digit5: 'potion', KeyT: 'potion2', Digit6: 'potion2',
+  KeyZ: 'secret0', KeyX: 'secret1', KeyB: 'secret2',
 };
 const MENU_KEYS = { KeyI: 'inventory', KeyC: 'character', KeyK: 'skills', KeyL: 'quests', KeyM: 'map', KeyO: 'online', KeyP: 'profs', KeyG: 'social', KeyJ: 'journal', KeyY: 'collection', KeyU: 'spec', Escape: 'escape', KeyH: 'hideui', Enter: 'chat', Tab: 'camlock' };
 
@@ -29,6 +30,7 @@ export class Input {
   _bind() {
     window.addEventListener('keydown', (e) => {
       if (this.isTyping()) { if (e.code === 'Escape') document.activeElement.blur(); return; }
+      if (this.game.ui?.painterOpen) { if (e.code === 'Escape') this.game.ui.painter.close(); return; }
       if (MENU_KEYS[e.code]) { e.preventDefault(); if (!e.repeat) this.game.ui.hotkey(MENU_KEYS[e.code]); return; }
       const a = KEYMAP[e.code];
       if (!a) return;

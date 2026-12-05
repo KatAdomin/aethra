@@ -28,8 +28,12 @@ import { fileURLToPath } from 'node:url';
 import { ITEMS, ENEMY_TYPES, SPAWNS, ISLANDS, DUNGEONS, WORLD_EVENTS, RARITY, SKILLS, QUESTS, MAX_LEVEL, enemyScale, regionIsland,
   WORLD_BOSSES, WB_MIN_SHARE, WB_MIN_HITS, SPECIAL_EVENTS, MAIL, MARKET_DAYS, GUILD_RANKS, GUILD_DEFAULT_PERMS, GUILD_LEVELS, GUILD_MISSION_POOL,
   GUILD_MISSION_COUNT, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, guildBankSlots, guildMaxMembers, MOUNT_BLOCKED_REGIONS, MOUNTS, COSMETICS, ACHIEVEMENTS } from '../js/data.js';
+import { setHiddenOracle } from '../js/eco.js';
 import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
-import { EQUIP_KEYS, gearTrigger, computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec } from '../js/rules.js';
+import { EQUIP_KEYS, gearTrigger, computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec, moveSkill } from '../js/rules.js';
+import { SECRET_SKILLS, BRUSH, MASTERY, classifyTrail, TRAIL_WALL } from '../js/content/elemental.js';
+import { normMove } from '../js/content/kits.js';
+import { AI_ON, aiStatus, checkPng, moderateDrawing, interpretAttack, buildBrushMove } from './brush.js';
 import { vitalsInit, vitalsTick, spendEnergy, gainEnergy, addHeal, skillHealBudget, itemUseBudget, reportVitals, noteHurt, noteDodge, strikeDamage, strikeCheck, clearOwed, noteShield, SKILL_IFRAMES } from './vitals.js';
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
@@ -58,6 +62,9 @@ try {
   }
 } catch (e) { console.error('Falha ao abrir/ler o banco; abortando para não sobrescrever:', e.message); process.exit(1); }
 db.mail ||= []; db.marketHist ||= []; db.bossLog ||= [];
+// 4.1: segredo do servidor para a condição oculta das armas elementais (nunca enviado a ninguém)
+if (!db.hsecret) { db.hsecret = crypto.randomBytes(32).toString('hex'); }
+setHiddenOracle((uid) => parseInt(crypto.createHmac('sha256', db.hsecret).update('oculta:' + String(uid)).digest('hex').slice(0, 8), 16) / 0x100000000 < MASTERY.hiddenChance);
 for (const ch of Object.values(db.chars)) migrateChar(ch);
 for (const G of Object.values(db.guilds)) migrateGuild(G);
 db.version = 3;
@@ -208,10 +215,12 @@ function onSave(c, m) {
   const ch = db.chars[c.char.id];
   if (m.rev !== ch.rev) return send(c, { t: 'saveAck', ok: false, rev: ch.rev, msg: 'stale' });
   if (!m.data || typeof m.data !== 'object') return;
+  const wBefore = ch.data.inv?.equipment?.weapon?.uid || null;
   try { ch.data = mergeClientState(ch.data, m.data, questSP(ch.data)); }
   catch (e) { return send(c, { t: 'saveAck', ok: false, rev: ch.rev, msg: 'save inválido' }); }
   if (c.v) { ch.data.hp = Math.round(c.v.dead ? 0 : c.v.hp); ch.data.energy = Math.round(c.v.en); }
   ch.rev++; ch.savedAt = now(); c.save = ch.data; c.statsDirty = true; markDirty();
+  if (wBefore !== (ch.data.inv?.equipment?.weapon?.uid || null)) brushClear(c);
   send(c, { t: 'saveAck', ok: true, rev: ch.rev });
 }
 // Combate: estatísticas do personagem calculadas pelo servidor (cache invalidado a cada mudança)
@@ -275,6 +284,9 @@ function joinRegion(c, region, p) {
   pickController(R);
   toRegion(c.rkey, { t: 'join', id: c.id, name: c.char.name }, c);
   for (const o of regionClients(c.rkey)) if (o !== c && o.look) send(c, { t: 'look', id: o.id, look: o.look, eq: o.eq, extra: o.lookExtra });
+  for (const o of regionClients(c.rkey)) if (o !== c && o.brush) send(c, brushView(o));
+  if (c.brush) toRegion(c.rkey, brushView(c), c);
+  c.trail = null;
   const ev = activeEvents.get(region); if (ev && !DUNGEONS[region]) send(c, eventMsg(ev, 'start'));
   // primeira visita a uma ilha: registrada pelo servidor (requisito de viagem, conquistas)
   if (ISLANDS[region]) runEco(c, 'visit', { island: region }, { internal: true });
@@ -290,7 +302,23 @@ function leaveRegion(c) {
 // ---------------------------------------------------------------- combate autoritativo
 // Golpes conhecidos por cliente: o servidor confere tempo de recarga, janela da habilidade,
 // número de acertos por alvo, intervalo entre golpes do combo e distância.
+// 4.1: habilidades com eventos (secretas das armas elementais, Pincel dos Sonhos)
+function castMove(c, id) {
+  const d = db.chars[c.char.id].data, t = now();
+  const mv = id === 'pincel_desenho' ? (c.brush && c.brush.uid === d.inv.equipment.weapon?.uid ? moveSkill(d.inv, id, { brush: c.brush.mv }) : null) : moveSkill(d.inv, id);
+  if (!mv) { c.flags++; return send(c, { t: 'castDenied', skill: id, why: 'indisponível' }); }
+  const S = SECRET_SKILLS[id], cd = S ? S.cd : id === 'pincel_tinta' ? BRUSH.ink.cd : c.brush.cd, cost = S ? S.cost : id === 'pincel_tinta' ? BRUSH.ink.cost : c.brush.cost;
+  if (c.brushLock > t && id === 'pincel_desenho') return send(c, { t: 'castDenied', skill: id, left: +((c.brushLock - t) / 1000).toFixed(1) });
+  const ready = c.cds[id] || 0;
+  if (t < ready - 350) { c.flags++; return send(c, { t: 'castDenied', skill: id, left: +((ready - t) / 1000).toFixed(1) }); }
+  const st = statsOf(c);
+  if (!spendEnergy(c, st, t, Math.round(cost * (st.costMult || 1)))) { c.flags++; return send(c, { t: 'castDenied', skill: id, energy: Math.floor(c.v.en), why: 'energia' }); }
+  c.cds[id] = t + cd * 1000 * 0.92;
+  c.casts.set(id, { t, mv, until: t + (mv.win || 3) * 1000 + 600, hits: new Map() });
+  if (mv.lunge && mv.fx.some((e) => e.t === 'dash')) noteDodge(c, t, 500);
+}
 function onCast(c, m) {
+  if (SECRET_SKILLS[m.skill] || ['pincel_desenho', 'pincel_tinta'].includes(m.skill)) return castMove(c, String(m.skill));
   const id = String(m.skill), sk = SKILLS[id]; if (!sk || sk.kind !== 'active') return;
   const d = db.chars[c.char.id].data, rank = d.prog.skills?.[id] || 0;
   const unlocked = rank > 0 && (!sk.spec || (d.prog.spec?.[sk.spec] || 0) > 0);
@@ -315,7 +343,7 @@ function onHit(c, m) {
   const src = m.src && typeof m.src === 'object' ? { k: String(m.src.k), i: Math.floor(num(m.src.i)), e: Math.floor(num(m.src.e)), id: m.src.id ? String(m.src.id) : null, n: Math.floor(num(m.src.n)), s: Math.floor(num(m.src.s)), aoe: !!m.src.aoe } : null;
   if (!src) return;
   const st = statsOf(c), t = now(), K = kitFor(st);
-  let rank = 0, perfectCombo = false, evHit = 0;
+  let rank = 0, perfectCombo = false, evHit = 0, ms = null;
   if (src.k === 'combo' || src.k === 'heavy') {
     // Cada arma tem o seu kit (js/content/kits.js). Cada "golpe" (s) pode atingir vários inimigos;
     // cada EVENTO do golpe (corte, onda, campo...) tem um limite de acertos por inimigo, e o golpe
@@ -343,6 +371,14 @@ function onHit(c, m) {
     const key = src.e + ':' + e.id, n = (sw.hits.get(key) || 0) + 1;
     if (n > ev.eh + (src.aoe ? 1 : 0)) return;
     sw.hits.set(key, n); perfectCombo = sw.perfect; evHit = n;
+  } else if (src.k === 'mskill') {
+    const cast = c.casts.get(src.id); if (!cast || !cast.mv || t > cast.until) { c.flags++; return; }
+    const ev = cast.mv.fx[src.e]; if (!ev || !ev.eh || src.e < 0) return;
+    const key = src.e + ':' + e.id, n = (cast.hits.get(key) || 0) + 1;
+    if (n > ev.eh + (src.aoe ? 1 : 0)) return;
+    cast.hits.set(key, n); evHit = n; ms = cast.mv;
+    // parede do Traço Vivo: só acerta quem está perto da linha desenhada
+    if (cast.wall && !nearWall(cast.wall, e)) return;
   } else if (src.k === 'skill') {
     const cast = c.casts.get(src.id), D = SKILL_DMG[src.id];
     if (!cast || !D || t - cast.t > 4500) { c.flags++; return; }
@@ -350,7 +386,7 @@ function onHit(c, m) {
     if (n > D.hits + (src.aoe ? 1 : 0)) return;
     cast.hits.set(e.id, n); rank = cast.rank;
   } else return;
-  const res = computeHit(st, src, e.type, { rank, furia: c.furiaUntil > t ? c.furiaMult : 0, vuln: e.vulnUntil > t, hpFrac: e.hp / e.maxHp, sombra: c.sombraUntil > t, perfectCombo, selfHpFrac: c.hp / Math.max(1, c.mhp), evHit, elite: !!e.elite, gb: c.gbuff && c.gbuff.until > t ? c.gbuff : null });
+  const res = computeHit(st, src, e.type, { ms, rank, furia: c.furiaUntil > t ? c.furiaMult : 0, vuln: e.vulnUntil > t, hpFrac: e.hp / e.maxHp, sombra: c.sombraUntil > t, perfectCombo, selfHpFrac: c.hp / Math.max(1, c.mhp), evHit, elite: !!e.elite, gb: c.gbuff && c.gbuff.until > t ? c.gbuff : null });
   if (!res) return;
   applyDamage(R, e, c, res.dmg, { crit: res.crit, el: res.el });
   if (res.crit) gearFire(c, st, 'onCrit', t);
@@ -514,6 +550,114 @@ function tickDots() {
     }
   }
 }
+// ---------------------------------------------------------------- 4.1: Pincel dos Sonhos
+const brushOn = (c) => { const w = db.chars[c.char.id].data.inv.equipment.weapon; return !!(w && ITEMS[w.id]?.brush); };
+const clientById = (id) => { for (const o of clients) if (o.id === id) return o; return null; };
+function nearWall(W, e) {
+  const dx = e.x - W.cx, dz = e.z - W.cz;
+  const along = dx * Math.sin(W.ang) + dz * Math.cos(W.ang), across = dx * Math.cos(W.ang) - dz * Math.sin(W.ang);
+  return Math.abs(along) <= W.len / 2 + 2 && Math.abs(across) <= 3.2;
+}
+// castigo por desenho/descrição inapropriados: perde 25% da vida (nunca morre por isso) e fica 1 min sem a habilidade
+function brushPunish(c, reason) {
+  const t = now(), st = statsOf(c);
+  if (c.v && !c.v.dead) { vitalsTick(c, st, t); const dmg = Math.round(c.v.mhp * BRUSH.punish.hpFrac); c.v.hp = Math.max(1, c.v.hp - dmg); c.v.last = c.v.hp; c.v.heal = 0; send(c, { t: 'vfix', hp: Math.round(c.v.hp), dmg }); }
+  c.brushLock = t + BRUSH.punish.lockMs; c.brushDraft = null;
+  audit('brush.punish', c, {}); // sem o conteúdo
+  send(c, { t: 'brush', op: 'punished', reason: reason || 'Conteúdo inapropriado.', lockMs: BRUSH.punish.lockMs });
+}
+function brushClear(c, quiet) {
+  if (!c.brush && !c.brushDraft) return;
+  c.brush = null; c.brushDraft = null;
+  if (c.rkey) toRegion(c.rkey, { t: 'brushClear', id: c.id });
+  if (!quiet) send(c, { t: 'brush', op: 'cleared' });
+}
+async function onBrush(c, m) {
+  const t = now(), d = db.chars[c.char.id].data;
+  if (!brushOn(c)) return send(c, { t: 'brush', op: 'error', msg: 'Equipe o Pincel dos Sonhos.' });
+  if (m.op === 'cancel') { c.brushDraft = null; return; }
+  if (c.brushLock > t) return send(c, { t: 'brush', op: 'locked', left: Math.ceil((c.brushLock - t) / 1000) });
+  if (c.brushBusy) return send(c, { t: 'brush', op: 'busy' });
+  if (!c.brushBucket.take()) return send(c, { t: 'brush', op: 'error', msg: 'Calma! Espere alguns segundos antes de pintar de novo.' });
+  if (m.op === 'img') {
+    const b64 = checkPng(m.img); if (!b64) return send(c, { t: 'brush', op: 'error', msg: 'Imagem inválida.' });
+    const status = Object.hasOwn(BRUSH.statuses, m.status) ? m.status : 'nenhum';
+    const attr = ['for', 'agi', 'vit', 'int', 'pre', 'esp'].includes(m.attr) ? m.attr : 'int';
+    const st = statsOf(c), maxDmg = BRUSH.maxDmg(st.attrs[attr] || 1, d.prog.level);
+    const dmg = Math.max(1, Math.min(maxDmg, Math.round(num(m.dmg, maxDmg))));
+    c.brushBusy = true;
+    let r; try { r = await moderateDrawing(b64); } finally { c.brushBusy = false; }
+    if (!c.ws || c.ws.readyState !== 1) return;
+    if (!r.ok) return brushPunish(c, r.reason);
+    c.brushDraft = { b64, status, attr, dmg, maxDmg, moderated: r.ai, uid: d.inv.equipment.weapon.uid, t };
+    return send(c, { t: 'brush', op: 'imgOk', moderated: r.ai, maxDmg, dmg, why: r.why || null });
+  }
+  if (m.op === 'text') {
+    const D = c.brushDraft; if (!D || t - D.t > 10 * 60e3 || D.uid !== d.inv.equipment.weapon.uid) return send(c, { t: 'brush', op: 'error', msg: 'Pinte e confirme o desenho primeiro.' });
+    const text = clean(m.text, BRUSH.textMax); if (text.length < 3) return send(c, { t: 'brush', op: 'error', msg: 'Descreva o ataque (pelo menos 3 letras).' });
+    c.brushBusy = true;
+    let r; try { r = await interpretAttack(text, D.b64); } finally { c.brushBusy = false; }
+    if (!c.ws || c.ws.readyState !== 1) return;
+    if (!r.ok) return brushPunish(c, r.reason);
+    const B = buildBrushMove(r.spec, { dmg: D.dmg, maxDmg: D.maxDmg, status: D.status });
+    const name = r.spec.nome || 'Obra-Prima';
+    // a imagem só vai para os outros jogadores se passou pela moderação da IA
+    const img = 'data:image/png;base64,' + D.b64;
+    c.brush = { mv: B.mv, cd: B.cd, cost: B.cost, name, frase: r.spec.frase, spec: B.spec, uid: D.uid, img: D.moderated ? img : null, dmg: D.dmg, status: D.status };
+    c.brushDraft = null; delete c.cds.pincel_desenho;
+    send(c, { t: 'brush', op: 'skill', name, frase: r.spec.frase, spec: B.spec, mv: B.mv, cd: B.cd, cost: B.cost, dmg: D.dmg, status: D.status, ai: r.ai, shared: !!c.brush.img, why: r.why || null });
+    if (c.rkey) toRegion(c.rkey, brushView(c), c);
+    return;
+  }
+}
+const brushView = (c) => ({ t: 'brushSkill', id: c.id, name: c.brush.name, mv: c.brush.mv, img: c.brush.img });
+// Traço Vivo: o servidor grava as posições do próprio jogador por 3 s e reconhece o desenho
+function onTrail(c) {
+  const t = now(); if (!brushOn(c) || c.trail || !c.p) return;
+  const ready = c.cds.pincel_traco || 0;
+  if (t < ready - 350) return send(c, { t: 'castDenied', skill: 'pincel_traco', left: +((ready - t) / 1000).toFixed(1) });
+  const st = statsOf(c);
+  if (!spendEnergy(c, st, t, Math.round(BRUSH.trail.cost * (st.costMult || 1)))) return send(c, { t: 'castDenied', skill: 'pincel_traco', energy: Math.floor(c.v.en), why: 'energia' });
+  c.cds.pincel_traco = t + BRUSH.trail.cd * 1000 * 0.92;
+  c.trail = { t0: t, pts: [[c.p[0], c.p[2]]] };
+  if (c.rkey) toRegion(c.rkey, { t: 'trail', id: c.id, op: 'start' }, c);
+}
+function trailSample(c) { const T = c.trail; if (!T || !c.p) return; const l = T.pts[T.pts.length - 1]; if (Math.hypot(c.p[0] - l[0], c.p[2] - l[1]) > 0.15) T.pts.push([c.p[0], c.p[2]]); if (T.pts.length > 120) T.pts.shift(); }
+function tickTrails() {
+  const t = now();
+  for (const c of clients) {
+    const T = c.trail; if (!T || t - T.t0 < BRUSH.trail.secs * 1000 + 150) continue;
+    c.trail = null;
+    const res = classifyTrail(T.pts);
+    if (!c.rkey || !brushOn(c)) continue;
+    if (res.kind === 'line') {
+      const mv = normMove(TRAIL_WALL(+res.len.toFixed(1), 0.55));
+      const W = { cx: res.cx, cz: res.cz, ang: res.ang, len: res.len };
+      c.casts.set('pincel_traco', { t, mv, wall: W, until: t + (BRUSH.trail.wallSecs + 1.5) * 1000, hits: new Map() });
+      const msg = { t: 'trailfx', id: c.id, kind: 'line', cx: +W.cx.toFixed(2), cz: +W.cz.toFixed(2), ang: +W.ang.toFixed(3), len: +W.len.toFixed(1) };
+      toRegion(c.rkey, msg, c); send(c, { ...msg, mine: 1 });
+    } else if (res.kind === 'circle') {
+      const st = statsOf(c), n = Math.round(st.maxHp * BRUSH.trail.heal);
+      if (c.v && !c.v.dead) { addHeal(c, n); send(c, { t: 'heal', n }); }
+      const msg = { t: 'trailfx', id: c.id, kind: 'circle', cx: +res.cx.toFixed(2), cz: +res.cz.toFixed(2), r: +res.r.toFixed(2) };
+      toRegion(c.rkey, msg, c); send(c, { ...msg, mine: 1 });
+    } else send(c, { t: 'trailfx', id: c.id, kind: 'none', mine: 1 });
+  }
+}
+// Tinta Branca em outro jogador: só cega (sem dano). Quem desligou "brincadeiras" nas configurações não é afetado.
+function onPlayerHit(c, m) {
+  const t = now(), cast = c.casts.get('pincel_tinta');
+  if (!cast || t > cast.until || !c.p) return;
+  const o = clientById(String(m.id)); if (!o || o === c || o.rkey !== c.rkey || !o.p || o.dead) return;
+  cast.phits ||= new Set(); if (cast.phits.has(o.id)) return;
+  if (dist(c.p, o.p) > BRUSH.ink.range + 4) return;
+  cast.phits.add(o.id);
+  if (o.noPranks) return send(c, { t: 'notify', kind: 'info', msg: `${o.char.name} desligou as brincadeiras de tinta.` });
+  if ((o.blindImm || 0) > t) return;
+  o.blindImm = t + (BRUSH.ink.blind + BRUSH.ink.blindImmune) * 1000;
+  send(o, { t: 'blind', secs: BRUSH.ink.blind, by: c.char.name });
+  send(c, { t: 'notify', kind: 'info', msg: `Você cegou ${o.char.name} com tinta branca!` });
+}
 // Esquiva/bloqueio perfeitos: só contam se uma criatura próxima atacou há pouco (registro do servidor)
 function onPerfect(c, m) {
   if (!c.perfBucket.take()) return;
@@ -583,6 +727,7 @@ function onState(c, m) {
     if (dd > maxSpeed * dt + 6) { c.flags++; send(c, { t: 'correct', p: c.p }); return; }
   }
   c.p = m.p; c.lastMove = t; c.mt = mt;
+  if (c.trail) trailSample(c);
   c.f = num(m.f); c.a = clean(m.a, 12); c.sw = !!m.sw; c.blocking = !!m.blk; c.lvl = d.prog.level || 1;
   // 4.0: vida conferida pelo livro-caixa do servidor (vitals.js)
   const st = statsOf(c), fix = reportVitals(c, st, t, num(m.hp, NaN), !!m.dead);
@@ -866,7 +1011,13 @@ function tradeOf(c) { return c.trade && trades.get(c.trade); }
 function tradeView(T) { const view = (c) => ({ name: c.char.name, items: T.offer[c.char.id].items.map(([uid, qty]) => { const it = db.chars[c.char.id].data.inv.items.find((x) => x && x.uid === uid); return it ? { ...it, qty } : null; }).filter(Boolean), gold: T.offer[c.char.id].gold, lock: !!T.lock[c.char.id], ok: !!T.ok[c.char.id] }); return { id: T.id, a: view(T.a), b: view(T.b) }; }
 function tradeUpdate(T) { const v = tradeView(T); send(T.a, { t: 'trade', op: 'state', view: v, me: 'a' }); send(T.b, { t: 'trade', op: 'state', view: v, me: 'b' }); }
 function tradeClose(T, msg) { trades.delete(T.id); for (const c of [T.a, T.b]) { c.trade = null; send(c, { t: 'trade', op: 'closed', msg }); } }
-function syncLayout(c, m) { const ch = db.chars[c.char.id]; if (m.inv && m.rev === ch.rev) ch.data.inv = mergeInv(ch.data.inv, m.inv, ch.data.prog?.level || 1); }
+function syncLayout(c, m) {
+  const ch = db.chars[c.char.id]; if (!(m.inv && m.rev === ch.rev)) return;
+  const before = ch.data.inv.equipment.weapon?.uid || null;
+  ch.data.inv = mergeInv(ch.data.inv, m.inv, ch.data.prog?.level || 1);
+  // 4.1: desequipar o pincel (ou trocar de arma) apaga a habilidade pintada
+  if (before !== (ch.data.inv.equipment.weapon?.uid || null)) { c.statsDirty = true; brushClear(c); }
+}
 function onTrade(c, m) {
   const op = m.op;
   if (op === 'request') {
@@ -1312,9 +1463,9 @@ wss.on('connection', (ws, req) => {
   const c = { ws, id: 'p' + nextId++, ip: clientIp(req), user: null, char: null, save: null, rkey: null, region: null, p: null, f: 0, a: 'idle', hp: 100, mhp: 100, party: null, trade: null, invites: new Map(), flags: 0, eq: null, look: null,
     cds: {}, casts: new Map(), swings: new Map(), lastSwing: null, lastSwingS: 0, furiaUntil: 0, sombraUntil: 0, mt: null, seen: [],
     msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
-    ecoBucket: new Bucket(6, 14), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5) };
+    ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5) };
   clients.add(c);
-  send(c, { t: 'hello', proto: PROTOCOL, now: now(), motd: 'Bem-vindo ao servidor de Aethra 3.0 — O Despertar do Mundo.' });
+  send(c, { t: 'hello', proto: PROTOCOL, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 3.0 — O Despertar do Mundo.' });
   ws.on('message', async (raw) => {
     if (!c.msgBucket.take()) { if (++c.flags > 200) ws.close(); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1350,6 +1501,10 @@ wss.on('connection', (ws, req) => {
         case 'look': return broadcastLook(c);
         case 'act': if (c.rkey) toRegion(c.rkey, { t: 'act', id: c.id, k: clean(m.k, 10), anim: clean(m.anim, 12), dur: Math.min(3, num(m.dur, 0.5)), w: num(m.w, 0.3), s: num(m.s, 0.55), skill: clean(m.skill, 20), pr: m.pr && Array.isArray(m.pr.p) ? m.pr : undefined, kv: Array.isArray(m.kv) ? [clean(m.kv[0], 16), Math.max(-1, Math.min(9, Math.floor(num(m.kv[1])))), Number.isFinite(m.kv[2]) ? +num(m.kv[2]).toFixed(1) : null, Number.isFinite(m.kv[3]) ? +num(m.kv[3]).toFixed(1) : null] : undefined, lift: m.lift ? Math.min(4, num(m.lift)) : undefined, tu: m.tu ? Math.min(8, num(m.tu)) : undefined }, c); return;
         case 'cast': return onCast(c, m);
+        case 'brush': return await onBrush(c, m);
+        case 'trail': return onTrail(c);
+        case 'phit': return onPlayerHit(c, m);
+        case 'prefs': c.noPranks = !!m.noPranks; return;
         case 'hit': return onHit(c, m);
         case 'perfect': return onPerfect(c, m);
         case 'eupd': { // 4.0: posição dos inimigos vinda do controlador, limitada por velocidade e por distância da origem
@@ -1434,6 +1589,7 @@ setInterval(() => {
     const players = list.map((c) => ({ id: c.id, name: c.char.name, p: c.p, f: c.f, a: c.a, hp: Math.round(c.hp), mhp: Math.round(c.mhp), lvl: c.lvl, sw: c.sw, dead: c.dead, party: c.party, guild: guildOf(c)?.name || null, mt: c.mt, ti: c.lookExtra?.title || null, sp: c.lookExtra?.spec || null }));
     for (const c of list) send(c, { t: 'snap', players, now: now() });
   }
+  tickTrails();
   if (tick % 10 === 0) { tickRegions(); tickDots(); tickEvents(); tickWorldBosses(); for (const P of parties.values()) partyUpdate(P); }
   if (tick % 50 === 0) for (const c of clients) if (c.char && c.rkey) { const R = regions.get(c.rkey); if (R) send(c, { t: 'esync', l: [...R.enemies.values()].map((e) => [e.id, e.alive ? 1 : 0, e.hp]) }); }
   if (tick % 600 === 0) { tickMarket(); tickMail(); }

@@ -5,7 +5,17 @@
 // cair, as operações pendentes são reenviadas com o mesmo id — o servidor nunca as aplica duas vezes.
 import * as THREE from './lib/three.module.min.js';
 import { ITEMS, RARITY, LOCATIONS, LORE, ISLANDS, ACHIEVEMENTS, ENEMY_TYPES, MOUNTS, QUESTS, PROFESSIONS, COSMETICS, regionIsland } from './data.js';
-import { ecoApply, ensureX3 } from './eco.js';
+import { ecoApply, ensureX3, setHiddenOracle } from './eco.js';
+import { MASTERY } from './content/elemental.js';
+
+// Modo OFFLINE: a condição oculta das armas elementais é sorteada a partir de um segredo guardado só
+// neste navegador (online quem decide é o servidor, com o segredo dele).
+function offlineOracle() {
+  let sec = null;
+  try { sec = localStorage.getItem('aethra_hsecret'); if (!sec) { sec = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('aethra_hsecret', sec); } } catch (_) { sec = 'aethra-offline'; }
+  return (uid) => { let h = 2166136261; for (const ch of 'oculta:' + sec + ':' + uid) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) / 4294967296) < MASTERY.hiddenChance; };
+}
+setHiddenOracle(offlineOracle());
 
 let seq = 0;
 const newOpId = () => Date.now().toString(36) + '-' + (++seq).toString(36) + '-' + Math.random().toString(36).slice(2, 7);

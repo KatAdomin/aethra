@@ -37,7 +37,7 @@ O zip já vem com tudo que a Square Cloud precisa na **raiz**:
 | Arquivo | Para quê |
 |---|---|
 | `squarecloud.app` | configuração: arquivo principal `server/server.js`, 1024 MB de RAM, subdomínio, reinício automático |
-| `package.json` | dependências do servidor (`ws` e `pg`); a Square Cloud instala sozinha |
+| `package.json` | dependências do servidor (`ws`, `pg` e `@anthropic-ai/sdk`); a Square Cloud instala sozinha |
 | `index.html`, `style.css`, `js/`, `assets/` | o jogo (o servidor entrega esses arquivos) |
 | `server/` | o servidor (sem `node_modules` e sem dados locais) |
 
@@ -61,6 +61,16 @@ Abra a aplicação, vá em **Settings → Environment variables (Variáveis de a
 | `TRUST_PROXY` | `1` |
 
 Salve e clique em **Restart**. A Square Cloud define `PORT` sozinha, e o servidor já lê essa variável.
+
+**Opcional — IA do Pincel dos Sonhos (4.1):** para a moderação e a interpretação dos desenhos, crie também as variáveis abaixo (detalhes e custos em ARMAS-ELEMENTAIS.md):
+
+| Nome | Valor |
+|---|---|
+| `ANTHROPIC_API_KEY` | a chave gerada em console.anthropic.com. **É uma senha**: só no painel. A Anthropic cobra no cartão, não no Pix |
+| `AETHRA_AI_MODEL` | `claude-haiku-5-5` (recomendado, o mais barato) |
+| `AETHRA_AI_DAILY` | limite de chamadas por dia, por exemplo `200` |
+
+Sem essas variáveis o Pincel funciona com um intérprete simples e sem moderação de imagem; nesse caso o desenho não é mostrado aos outros jogadores.
 
 ## 6. Conferir se está no ar
 1. Abra `https://SEU-SUBDOMINIO.squareweb.app/health`. Deve aparecer algo como `{"ok":true,"game":"aethra",...}`.

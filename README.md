@@ -1,4 +1,4 @@
-# Aethra — Crônicas do Arquipélago (versão 4.0 — Além do Arquipélago, em desenvolvimento)
+# Aethra — Crônicas do Arquipélago (versão 4.1 — Armas Elementais e Pincel dos Sonhos)
 
 MMORPG de fantasia low poly em 3D para navegador (Three.js r160, HTML5, CSS3, JavaScript em módulos ES).
 Roda em PC (teclado/mouse) e iPhone/celular (toque, paisagem recomendada). Joga-se **offline** (save no navegador)
@@ -85,6 +85,18 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Mundo**: ir para qualquer ilha, masmorra ou lugar da ilha atual; travar a hora do dia e o clima.
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
+
+## Novidades da 4.1 — Armas Elementais e Pincel dos Sonhos
+- **5 armas elementais:** Adagas de Gelo, Escudo Trovoada, Luvas de Fogo, Tridente dos Mares e Maça da Terra.
+  - Raridade aleatória; vendidas nas lojas e com chance de cair de criaturas.
+  - Cerca de 3% delas escondem uma **Condição Oculta**: depois de 150 pontos de abates a arma desperta.
+  - A maestria libera 3 **habilidades secretas** (Z, X, B) com 1.500, 5.000 e 12.000 pontos.
+- **Pincel dos Sonhos:** kit fixo de três habilidades.
+  - **Desenhar:** você pinta, descreve o ataque e a IA transforma tudo numa habilidade com o seu desenho. Desenhos e textos inapropriados custam 25% da vida e 1 minuto de bloqueio.
+  - **Traço Vivo:** uma reta vira parede de chamas; um círculo cura.
+  - **Tinta Branca:** cega jogadores por 3 s e paralisa criaturas por 1,5 s.
+- Guia completo, custos da IA e testes em **[ARMAS-ELEMENTAIS.md](ARMAS-ELEMENTAIS.md)**.
+- A IA é opcional e precisa de `ANTHROPIC_API_KEY` no painel do servidor. Recomendo `AETHRA_AI_MODEL=claude-haiku-5-5`.
 
 ## Novidades da 4.0 — Além do Arquipélago (em andamento)
 

@@ -15,6 +15,7 @@ import { ITEMS3 } from './content/items3.js';
 import { ITEMS4 } from './content/items4.js';
 import { WEAPON_KIT } from './content/kits.js';
 import { SIG_ITEMS, SIG_SHOPS } from './content/signature.js';
+import { ELEM_ITEMS, ELEM_IDS } from './content/elemental.js';
 import { ELDORIA_INFO, ELDORIA_LOCATIONS, ELDORIA_SPAWNS, ELDORIA_ENEMIES, ELDORIA_ITEMS, ELDORIA_SHOPS, ELDORIA_QUESTS, ELDORIA_EVENTS, ELDORIA_NODES, ELDORIA_RECIPES, ELDORIA_CHESTS, ELDORIA_LORE } from './content/eldoria.js';
 import { LORE as LORE_ALL } from './content/systems3.js';
 import { CHESTS as CHESTS_ALL, CHEST_POS as CHEST_POS_ALL } from './content/chests.js';
@@ -241,6 +242,10 @@ FISH.eldoria = [['peixe_comum', 1, 0.3], ['peixe_lunar', 26, 0.7]];
 // ---------------- 4.0: Armaduras de Assinatura (150 peças; novos espaços: luvas, perneiras, botas) ----------------
 Object.assign(ITEMS, SIG_ITEMS);
 for (const [isl, ids] of Object.entries(SIG_SHOPS)) (SHOPS[isl] ||= []).push(...ids);
+// ---------------- 4.1: Armas Elementais (condição oculta + maestria) e Pincel dos Sonhos ----------------
+Object.assign(ITEMS, ELEM_ITEMS);
+for (const isl of ['alvorecer', 'brumas', 'vulcao', 'almas', 'eldoria']) if (SHOPS[isl]) SHOPS[isl].push(...ELEM_IDS);
+SHOPS.alvorecer.push('pincel_sonhos');
 // categoria de missão (painel de missões 3.0); as antigas recebem uma categoria compatível
 for (const [id, q] of Object.entries(QUESTS)) q.category ||= q.requires?.length ? 'main' : 'side';
 // Região (ilha ou masmorra) → ilha "dona" (para mapa, locais, clima).

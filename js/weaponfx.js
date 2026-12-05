@@ -12,6 +12,7 @@ import { angleDiff, rand } from './utils.js';
 import { ITEMS } from './data.js';
 import { KITS, kitIdOf } from './content/kits.js';
 import { glowMat, mat } from './models.js';
+import { imgSprite } from './brushfx.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -122,6 +123,12 @@ export const WeaponMoves = {
     p.y = this.game.world.getHeight(p.x, p.z); return p;
   },
   groundY(x, z) { return this.game.world.getHeight(x, z); },
+  // desenho do Pincel aparecendo num ponto (cresce e some)
+  imgPop(ctx, pos, size = 2, life = 0.7, rise = 0) {
+    const sp = imgSprite(ctx?.tex, size); const y0 = pos.y + size * 0.55;
+    sp.position.set(pos.x, y0, pos.z);
+    this.game.effects._add(sp, life, (it, f) => { const g = 1 - f; sp.scale.setScalar(size * (0.6 + Math.min(1, g * 4) * 0.4)); sp.material.opacity = Math.min(1, f * 2.5); sp.position.y = y0 + rise * g; });
+  },
 
   // ------------------------------------------------------------ CORTE
   evMelee(ev, src, ctx, k = 0) {
@@ -167,6 +174,7 @@ export const WeaponMoves = {
     return { from: ev.at, to: ev.to, fn: () => {
       const a = ctx.actor;
       if (Math.random() < 0.9) fx.trail(a.pos.clone().add(v3(rand(-0.3, 0.3), rand(0.5, 1.6), rand(-0.3, 0.3))), ev.color ?? ctx.color, 0.5);
+      if (ev.img && Math.random() < 0.25) this.imgPop(ctx, a.pos.clone(), 1.3, 0.4);
       if (ctx.visual) return;
       for (const e of this.enemiesNear(a.pos, ev.r || 1.6)) {
         const last = seen.get(e);
@@ -210,7 +218,7 @@ export const WeaponMoves = {
     const a = ctx.actor, col = ev.color ?? ctx.color, speed = ev.speed || 22;
     const dir = v3(Math.sin(a.facing), 0, Math.cos(a.facing));
     if (ctx.target?.alive) { const tp = ctx.target.pos.clone().sub(a.pos); tp.y = 0; if (tp.lengthSq() > 0.1) dir.copy(tp.normalize()); }
-    this.spawnProjectile({ pos: a.pos.clone().add(v3(dir.x * 1.2, 1.1, dir.z * 1.2)), vel: dir.multiplyScalar(speed), owner: ctx.visual ? 'visual' : 'player', src, ev, ctx, color: col, size: ev.size || 1.1, shape: 'wave', tilt: ev.tilt || 0, rev: ev.rev, pierce: true, life: (ev.len || 10) / speed, weaponHit: true, dmg: 0, noSpin: true });
+    this.spawnProjectile({ pos: a.pos.clone().add(v3(dir.x * 1.2, 1.1, dir.z * 1.2)), vel: dir.multiplyScalar(speed), owner: ctx.visual ? 'visual' : 'player', src, ev, ctx, color: col, size: ev.size || 1.1, shape: ev.img ? 'img' : 'wave', tilt: ev.tilt || 0, rev: ev.rev, pierce: true, life: (ev.len || 10) / speed, weaponHit: true, dmg: 0, noSpin: true });
   },
 
   // ------------------------------------------------------------ EXPLOSÃO EM VOLTA
@@ -219,6 +227,7 @@ export const WeaponMoves = {
     const c = ev.center === 'front' ? this.frontSpot(ctx, ev.dist || 2) : ev.center === 'target' ? this.aimSpot(ctx, ev) : a.pos.clone();
     const r = ev.r || 3;
     this.areaFx(ev.fx, c, r, col);
+    if (ev.fx === 'img') this.imgPop(ctx, c, r * 1.3, 0.8, 0.6);
     if (!ctx.visual) this.game.camera.shake(ctx.kind === 'heavy' ? 0.3 : 0.15);
     if (ev.fxOnly || ctx.visual) return;
     let any = false;
@@ -247,6 +256,7 @@ export const WeaponMoves = {
     const segs = [[o, o.clone().addScaledVector(dir, len)]];
     if (ev.prism) { const mid = o.clone().addScaledVector(dir, len * 0.6); for (const s of [0.35, -0.35]) segs.push([mid, mid.clone().addScaledVector(dir.clone().applyAxisAngle(UP, s), len * 0.45)]); }
     for (const [p0, p1] of segs) this.lineFx(p0, p1, col, w * 0.35, 0.35);
+    if (ev.img) for (let k = 1; k <= 5; k++) this.later(k * 0.03, () => this.imgPop(ctx, o.clone().addScaledVector(dir, (len * k) / 5.5).setY(o.y - 0.8), 1.2 * w + 0.6, 0.45));
     this.game.effects.burst(segs[0][1], col, 14, 4, 0.35);
     if (ctx.visual) return;
     for (const e of this.game.enemies.list) {
@@ -275,7 +285,7 @@ export const WeaponMoves = {
     const a = ctx.actor, colors = { ice: 0xbff2ff, lava: 0xff6a2a, thorn: 0x5fbf4a, rock: 0x8a7a6a };
     const col = ev.color ?? colors[ev.fx] ?? 0xffffff, r = ev.r || 1.3;
     const erupt = (pos, h = 1.4) => {
-      this.spike(pos, col, h, 0.6);
+      if (ev.fx === 'img') this.imgPop(ctx, pos, r * 1.5, 0.6, 0.8); else this.spike(pos, col, h, 0.6);
       if (ev.fx === 'lava') { this.game.effects.burst(pos.clone().setY(pos.y + 0.4), 0xff7a2a, 10, 4, 0.4, 4); this.spike(pos, 0xffd36b, h * 0.6, 0.5); }
       else if (ev.fx === 'thorn') { for (let i = 0; i < 3; i++) this.spike(pos.clone().add(v3(rand(-0.5, 0.5), 0, rand(-0.5, 0.5))), 0x3f7f2a, h * rand(0.6, 1), 0.65); }
       else if (ev.fx === 'ice') this.game.effects.burst(pos.clone().setY(pos.y + 0.5), 0xffffff, 8, 3, 0.3, 4);
@@ -295,7 +305,7 @@ export const WeaponMoves = {
       if (ev.delay) { const ring = this.game.effects.telegraph(p, r, ev.delay, col); void ring; this.later(ev.delay, () => erupt(p, 1.8)); } else erupt(p, 1.8);
       return;
     }
-    const f = a.facing, x0 = a.pos.x, z0 = a.pos.z;
+    const f = a.facing + (ev.ang || 0), x0 = a.pos.x, z0 = a.pos.z;
     for (let k = 0; k < (ev.n || 1); k++) {
       const d = (ev.start || 2) + k * (ev.step || 1.8);
       this.later((ev.delay || 0) + k * (ev.every || 0.06), () => { const p = v3(x0 + Math.sin(f) * d, 0, z0 + Math.cos(f) * d); p.y = this.groundY(p.x, p.z); erupt(p, 1.2 + k * 0.08); });
@@ -326,7 +336,7 @@ export const WeaponMoves = {
         if (ev.fx !== 'bolt') this.game.effects.telegraph(p, r, delay, col);
         this.fallFx(ev, p, delay, col, ctx);
         this.later(delay, () => {
-          this.impactFx(ev.fx, p, r, col);
+          if (ev.fx === 'img') { this.imgPop(ctx, p, r * 1.2, 0.6); this.game.effects.ring(p, col, r, 0.35); } else this.impactFx(ev.fx, p, r, col);
           if (ctx.visual) return;
           for (const e of this.enemiesNear(p, r, 5)) this.wHit(ctx, e, src, ev, { knock: ev.knock ?? 3, from: p, color: col });
           this.game.camera.shake(0.15);
@@ -338,7 +348,9 @@ export const WeaponMoves = {
     const fx = this.game.effects;
     if (ev.fx === 'bolt' || ev.fx === 'geyser') return;
     let mesh, from;
-    if (ev.fx === 'iron') {
+    if (ev.fx === 'img') {
+      mesh = imgSprite(ctx?.tex, 1.4); from = p.clone().add(v3(rand(-3, 3), 16, rand(-3, 3)));
+    } else if (ev.fx === 'iron') {
       mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat(0x6a6a72, { emissive: col, emissiveIntensity: 0.3 }));
       const hand = v3(); (ctx.actor.weaponMesh || ctx.actor.model).getWorldPosition(hand); from = hand;
     } else {
@@ -350,7 +362,7 @@ export const WeaponMoves = {
     fx._add(mesh, delay, (it, f) => {
       const g = 1 - f; mesh.position.lerpVectors(from, p, g);
       if (ev.fx === 'iron') mesh.position.y += Math.sin(g * Math.PI) * 3;
-      mesh.rotation.x += 0.2; mesh.rotation.z += 0.15;
+      if (!mesh.isSprite) { mesh.rotation.x += 0.2; mesh.rotation.z += 0.15; }
       if (Math.random() < 0.8) fx.trail(mesh.position, ev.fx === 'fire' ? 0xff7a2a : col, ev.fx === 'fire' ? 0.7 : 0.4);
     });
   },
@@ -381,7 +393,7 @@ export const WeaponMoves = {
     for (let k = 0; k < (ev.n || 3) && cur; k++) {
       const to = cur.pos.clone(); to.y += cur.height * 0.55;
       const pv = prev.clone(), e = cur;
-      this.later(k * 0.07, () => { this.bolt(pv, to, col); this.bolt(pv.clone().add(v3(0, 0.15, 0)), to, 0xffffff); this.wHit(ctx, e, src, ev, { knock: 1.5, color: col }); });
+      this.later(k * 0.07, () => { this.bolt(pv, to, col); this.bolt(pv.clone().add(v3(0, 0.15, 0)), to, 0xffffff); if (ev.img) this.imgPop(ctx, to.clone().setY(to.y - 1), 1.4, 0.5); this.wHit(ctx, e, src, ev, { knock: 1.5, color: col }); });
       hit.add(cur); prev = to;
       let nx = null, nd = Infinity;
       for (const e2 of this.enemiesNear(cur.pos, ev.range || 8)) { if (hit.has(e2)) continue; const d = Math.hypot(e2.pos.x - cur.pos.x, e2.pos.z - cur.pos.z); if (d < nd) { nd = d; nx = e2; } }
@@ -394,10 +406,11 @@ export const WeaponMoves = {
   evBoom(ev, src, ctx) {
     const a = ctx.actor, col = ev.color ?? ctx.color;
     let mesh;
-    if (ev.shape === 'axe' && a.weaponMesh) { mesh = a.weaponMesh.clone(); mesh.scale.setScalar(1.1); }
+    if (ev.shape === 'img') mesh = imgSprite(ctx.tex, 1.6);
+    else if (ev.shape === 'axe' && a.weaponMesh) { mesh = a.weaponMesh.clone(); mesh.scale.setScalar(1.1); }
     else { mesh = new THREE.Mesh(new THREE.CircleGeometry(0.45, 7, 0, Math.PI), addMat(col, 0.9)); }
     const holder = new THREE.Group(); holder.add(mesh);
-    if (ev.shape === 'axe') mesh.rotation.z = Math.PI / 2; else mesh.rotation.x = -Math.PI / 2;
+    if (ev.shape === 'axe') mesh.rotation.z = Math.PI / 2; else if (ev.shape !== 'img') mesh.rotation.x = -Math.PI / 2;
     const dir = v3(Math.sin(a.facing), 0, Math.cos(a.facing));
     if (ctx.target?.alive) { const tp = ctx.target.pos.clone().sub(a.pos); tp.y = 0; if (tp.lengthSq() > 0.2) dir.copy(tp.normalize()); }
     dir.applyAxisAngle(UP, ev.ang || 0);
@@ -467,12 +480,12 @@ export const WeaponMoves = {
     this.fields ||= [];
     const shared = { tick: 0 };
     for (const c of centers) {
-      const f = { ev, src, ctx, pos: c, t: 0, dur: ev.dur || 2, every: (ev.dur || 2) / (ev.ticks || 1), next: ev.fx === 'tree' || ev.fx === 'scythe' ? 0.45 : 0.15, tick: 0, shared, facing: a.facing, dir: v3(Math.sin(a.facing), 0, Math.cos(a.facing)), parts: this.fieldMesh(ev, c, a) };
+      const f = { ev, src, ctx, pos: c, t: 0, dur: ev.dur || 2, every: (ev.dur || 2) / (ev.ticks || 1), next: ev.fx === 'tree' || ev.fx === 'scythe' ? 0.45 : 0.15, tick: 0, shared, facing: a.facing, dir: v3(Math.sin(a.facing), 0, Math.cos(a.facing)), parts: this.fieldMesh(ev, c, a, ctx.tex) };
       this.fields.push(f);
     }
     if (ev.hide && a.weaponMesh) a.weaponMesh.visible = false;
   },
-  fieldMesh(ev, c, a) {
+  fieldMesh(ev, c, a, tex = null) {
     const grp = new THREE.Group(), col = ev.color ?? 0xffffff, r = ev.r || 3;
     const disc = new THREE.Mesh(ev.shape === 'wall' ? new THREE.PlaneGeometry(ev.len || 8, r * 2) : new THREE.CircleGeometry(r, 36), addMat(col, 0.18));
     disc.rotation.x = -Math.PI / 2; disc.position.y = 0.12; grp.add(disc);
@@ -490,6 +503,9 @@ export const WeaponMoves = {
     if (ev.fx === 'scythe' && a.weaponMesh) { const sc = a.weaponMesh.clone(); sc.rotation.z = Math.PI / 2; const h = new THREE.Group(); h.add(sc); h.position.y = 1.1; grp.add(h); parts.scythe = h; }
     if (ev.fx === 'pages') { parts.pages = []; for (let i = 0; i < 6; i++) { const pg = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.55), new THREE.MeshBasicMaterial({ color: 0xfff6e0, side: THREE.DoubleSide })); grp.add(pg); parts.pages.push(pg); } }
     if (ev.fx === 'roots' || ev.fx === 'thorn') { for (let i = 0; i < (ev.fx === 'thorn' ? 14 : 9); i++) { const an = (i / (ev.fx === 'thorn' ? 14 : 9)) * 6.28, rr = ev.fx === 'thorn' ? r * 0.92 : rand(0.3, r * 0.8); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.3, 5), mat(ev.fx === 'thorn' ? 0x3f7f2a : 0x6b4a2a)); sp.position.set(Math.sin(an) * rr, -0.7, Math.cos(an) * rr); sp.rotation.z = rand(-0.3, 0.3); grp.add(sp); (parts.spikes ||= []).push(sp); } }
+    if (ev.img === 'orbit') { parts.imgs = []; for (let i = 0; i < 3; i++) { const sp = imgSprite(tex, 1.1); grp.add(sp); parts.imgs.push(sp); } }
+    else if (ev.img === 'walker') { const sp = imgSprite(tex, Math.max(1.6, r * 1.1)); sp.position.y = r * 0.6; grp.add(sp); parts.walker = sp; }
+    else if (ev.img || ev.fx === 'img') { const sp = imgSprite(tex, Math.min(3, r * 0.9)); sp.position.y = 1.6; grp.add(sp); parts.float = sp; }
     grp.position.copy(c);
     this.game.scene.add(grp);
     return parts;
@@ -518,6 +534,9 @@ export const WeaponMoves = {
       if (P.tree) P.tree.scale.setScalar(Math.max(0.01, Math.min(1, f.t * 2.5) * fade));
       if (P.scythe) { P.scythe.rotation.y += dt * 16; }
       if (P.pages) P.pages.forEach((pg, k) => { const an = f.t * 3.4 + (k / P.pages.length) * 6.28; pg.position.set(Math.sin(an) * r * 0.85, 1.1 + Math.sin(f.t * 4 + k) * 0.35, Math.cos(an) * r * 0.85); pg.rotation.set(0.3, an, Math.sin(f.t * 6 + k) * 0.4); });
+      if (P.imgs) P.imgs.forEach((sp, k) => { const an = f.t * 3 + (k / P.imgs.length) * 6.28; sp.position.set(Math.sin(an) * r * 0.75, 1.2 + Math.sin(f.t * 4 + k) * 0.2, Math.cos(an) * r * 0.75); sp.material.opacity = fade; });
+      if (P.walker) { P.walker.position.y = (ev.r || 2) * 0.6 + Math.abs(Math.sin(f.t * 7)) * 0.35; P.walker.material.opacity = fade; }
+      if (P.float) { P.float.position.y = 1.6 + Math.sin(f.t * 3) * 0.2; P.float.material.opacity = fade; }
       if (P.spikes) P.spikes.forEach((sp) => { sp.position.y = -0.7 + Math.min(1, f.t * 5) * fade * 0.85; });
       // puxar / empurrar inimigos (posição prevista; o controlador da região confirma)
       if ((ev.pull || ev.push) && !f.ctx.visual) for (const e of this.enemiesNear(f.pos, r * 1.6)) {

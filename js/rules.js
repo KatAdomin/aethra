@@ -3,6 +3,7 @@
 // Online, o servidor usa exatamente estas funções sobre a SUA cópia do personagem para decidir
 // o dano de cada golpe (o navegador só informa qual golpe acertou qual inimigo).
 import { KITS, kitIdOf } from './content/kits.js';
+import { SECRET_SKILLS, MASTERY, masteryTier, INK_MOVE } from './content/elemental.js';
 import { ITEMS, RARITY, ATTRS, WEIGHTS, SKILLS, SETS, SPECS, SPEC_LEVELS, ENCHANTS, QUALITY, ENEMY_TYPES, MAX_LEVEL, xpToNext } from './data.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,7 +19,7 @@ export const qualityOf = (inst) => clamp(Math.floor(inst?.q || 0), 0, QUALITY.le
 // 4.0: peças de assinatura (content/signature.js) acompanham o nível de quem veste — referência no nível 40
 export const sigScale = (lvl) => clamp((10 + (lvl || 1)) / 50, 0.22, 1.2);
 export function itemStat(inst, key, lvl) {
-  const t = ITEMS[inst.id]; const base = (t[key] || 0) * (t.sig ? sigScale(lvl ?? 40) : 1);
+  const t = ITEMS[inst.id]; const base = (t[key] || 0) * (t.sig || t.lvscale ? sigScale(lvl ?? 40) : 1);
   const rar = RARITY[inst.rarity] ? inst.rarity : t.rarity;
   return Math.round(base * RARITY[rar].mult / RARITY[t.rarity].mult * (1 + 0.12 * (inst.up || 0)) * QUALITY[qualityOf(inst)].mult);
 }
@@ -28,7 +29,7 @@ export function enchantInfo(inst) {
   return { id: e.id, tier, def: ENCHANTS[e.id], eff: ENCHANTS[e.id].tiers[tier - 1] };
 }
 export function itemAttrs(inst, lvl) {
-  const t0 = ITEMS[inst.id], sc = t0.sig ? sigScale(lvl ?? 40) : 1;
+  const t0 = ITEMS[inst.id], sc = t0.sig || t0.lvscale ? sigScale(lvl ?? 40) : 1;
   const out = {};
   for (const [k, v] of Object.entries(t0.stats || {})) out[k] = sc === 1 ? v : Math.sign(v) * Math.max(1, Math.round(Math.abs(v) * sc));
   for (const [k, v] of Object.entries(inst.bonus || {})) out[k] = (out[k] || 0) + v;
@@ -93,7 +94,7 @@ export function gearTrigger(s, kind) {
   const T = s.gp?.[kind]; if (!T) return null;
   return { heal: Math.round((T.heal || 0) * s.maxHp), energy: Math.round(T.energy || 0), buff: T.buff && T.buff.dur ? { ...T.buff } : null };
 }
-export function weaponDamage(inv) { const w = inv.equipment?.weapon; return w ? itemStat(w, 'dmg') : 5; }
+export function weaponDamage(inv, lvl) { const w = inv.equipment?.weapon; return w ? itemStat(w, 'dmg', lvl) : 5; }
 export function weaponType(inv) { const w = inv.equipment?.weapon; return w ? ITEMS[w.id].wtype : 'none'; }
 
 // Soma do equipamento: atributos, defesa, conjuntos, características (traits) e encantos.
@@ -196,7 +197,7 @@ export function computeStats(inv, prog, buffs = []) {
   s.profXp = (sb.profXp || 0) + (G.traits.has('trilha') ? 0.15 : 0);
   s.quality = (sb.quality || 0) + (G.traits.has('mestria') ? 0.1 : 0);
   s.res = { ...G.extra.res }; for (const [k, v] of Object.entries(GP.res || {})) s.res[k] = (s.res[k] || 0) + v;
-  s.weaponDmg = weaponDamage(inv);
+  s.weaponDmg = weaponDamage(inv, lvl);
   s.skillsUnlocked = SB.skills;
   return s;
 }
@@ -252,6 +253,16 @@ export function computeHit(s, src, enemyType, ctx = {}) {
     heavy = src.k === 'heavy'; weaponHit = true; el = s.element;
     if (src.k === 'combo' && (src.i | 0) === K.combo.length - 1 && K.combo.length > 1 && ctx.perfectCombo) base *= 1 + (s.finisher || 0) + 0.1;
     if (heavy || status.stun) interrupt = true;
+  } else if (src.k === 'mskill') {
+    // 4.1: habilidades secretas, Pincel dos Sonhos (golpes com eventos, como os kits). ctx.ms = golpe já validado
+    const mv = ctx.ms; if (!mv) return null;
+    const ev = mv.fx[src.e | 0]; if (!ev || !ev.eh) return null;
+    let m = ev.m ?? mv.m ?? 1;
+    status = { ...(ev.st || mv.st || {}) };
+    if (ev.last && ctx.evHit === ev.eh) { if (ev.last.m) m = ev.last.m; for (const [k, v] of Object.entries(ev.last)) if (k !== 'm') status[k] = v; }
+    base = mv.fixed ? mv.fixed * m : mv.magic ? magic(s, m) : phys(s, m);
+    el = mv.el || (mv.fixed ? null : s.element); heavy = !!mv.heavy; interrupt = !!status.stun;
+    if (mv.bleed) bleed = base * 0.2;
   } else if (src.k === 'skill') {
     const D = SKILL_DMG[src.id]; if (!D || !ctx.rank) return null;
     base = D.f(s, ctx.rank, src.n | 0); el = D.el || null; status = { ...(D.status || {}) }; heavy = !!D.heavy; critBonus = D.critBonus || 0; interrupt = !!(D.interrupt || D.status?.stun);
@@ -272,7 +283,7 @@ export function computeHit(s, src, enemyType, ctx = {}) {
     let g = gb?.dmg || 0;
     if (src.k === 'heavy') g += GP.heavy || 0;
     if (src.k === 'combo') g += GP.combo || 0;
-    if (src.k === 'skill') g += GP.skill || 0;
+    if (src.k === 'skill' || src.k === 'mskill') g += GP.skill || 0;
     if (src.aoe) g += GP.aoe || 0;
     g += GP.el?.[el || 'fisico'] || 0;
     const big = isBig(enemyType) || !!ctx.elite;
@@ -320,3 +331,21 @@ export function addXpPure(prog, n) {
 export function maxAttrTotal(level) { return 30 + 4 * (level - 1); }
 export function skillPointsEarned(level, questSP) { return 1 + (level - 1) + questSP; }
 export function skillRanksSpent(prog) { return Object.entries(prog.skills || {}).reduce((a, [id, r]) => a + (SKILLS[id] ? Math.max(0, Math.floor(r) || 0) : 0), 0); }
+
+// ---------------------------------------------------------------- 4.1: armas elementais e Pincel dos Sonhos
+// Habilidade secreta disponível com a arma equipada? (desperta = aw; limiar de maestria = mx)
+export function secretReady(inv, id) {
+  const S = SECRET_SKILLS[id], w = inv?.equipment?.weapon; if (!S || !w || w.id !== S.weapon) return false;
+  return !!w.aw && masteryTier(w.mx) >= S.tier;
+}
+// Golpe de uma habilidade com eventos (src.k === 'mskill'). extra: { brush (golpe do desenho), wall (parede do traço) }
+export function moveSkill(inv, id, extra = {}) {
+  if (SECRET_SKILLS[id]) return secretReady(inv, id) ? SECRET_SKILLS[id].mv : null;
+  const w = inv?.equipment?.weapon, brush = !!(w && ITEMS[w.id]?.brush);
+  if (!brush) return null;
+  if (id === 'pincel_tinta') return INK_MOVE;
+  if (id === 'pincel_desenho') return extra.brush || null;
+  if (id === 'pincel_traco') return extra.wall || null;
+  return null;
+}
+export { MASTERY, masteryTier };

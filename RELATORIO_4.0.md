@@ -56,6 +56,39 @@ Legenda: ✅ pronto e testado · 🟡 parcial (o que falta está descrito) · �
 | Loja com filtro por tipo; ficha com afinidade e efeitos ▲/▼; resumo de afinidades no personagem | ✅ | t9 (fotos) |
 | Equilíbrio fino em partidas reais | 🟡 | Os números foram pensados para ter vantagem e contrapartida parecidas, mas ninguém jogou com eles por horas; ajustes podem ser necessários. As peças acrescentam defesa nos 3 espaços novos (o jogo fica um pouco mais fácil). |
 
+## Extra (pedido à parte) — 4.1: Armas Elementais e Pincel dos Sonhos ✅ (IA real não testada)
+
+Detalhes e números em **ARMAS-ELEMENTAIS.md**.
+
+| Item | Estado | Como foi testado |
+|---|---|---|
+| 5 armas elementais (Adagas de Gelo, Escudo Trovoada, Luvas de Fogo, Tridente dos Mares, Maça da Terra), cada uma com estilo próprio | ✅ | t10, b1 |
+| Modelos 3D, empunhadura e ícones | ✅ | b1 (fotos) |
+| Raridade aleatória | ✅ | u1: 20.000 sorteios |
+| Condição Oculta: ~3% das armas, decidida por segredo do servidor | ✅ | t10: arma com condição desperta aos 150 pontos; arma sem condição não desperta |
+| Maestria por abates (I 1.500 · II 5.000 · III 12.000) | ✅ | t10, u1 |
+| 15 habilidades secretas (Z/X/B) conferidas pelo servidor | ✅ | t10: maestria insuficiente e arma errada são recusadas; b1: dano no navegador |
+| Pincel dos Sonhos: kit fixo de 3 habilidades | ✅ | b1, b2 |
+| Desenhar: tela de pintura, efeito, atributo e dano com teto | ✅ | b1, t10 |
+| Desenhar: moderação e interpretação pela IA (13 formas de ataque) | ✅ | t10/b2 com **IA simulada** |
+| Desenhar: castigo de −25% de vida e 1 min de bloqueio | ✅ | t10 |
+| Desenhar: desenho visível para os amigos; vale até trocar de arma | ✅ | b2 |
+| Traço Vivo: reta vira parede de chamas; círculo cura 10% | ✅ | t10 (servidor reconhece pelas posições), b1, b2 |
+| Tinta Branca: cega jogadores 3 s, paralisa criaturas 1,5 s; sem dano; imunidade e opção de recusar | ✅ | t10, b1, b2 |
+| Qualidade real da moderação/interpretação do Claude | ⬜ **não testado** | Sem chave da API neste ambiente. Os testes trocam a API por uma simulação local |
+| Equilíbrio fino (dano das habilidades secretas, tempo para maestria) | 🟡 | Ninguém jogou por horas; pode precisar de ajuste |
+
+**Carga com 5 jogadores de teste** (t11, bots de protocolo só no ambiente de teste, 90 s):
+- **Atividade:** andar, golpes, as 3 habilidades do Pincel com IA simulada (1,5 s de resposta) e habilidades secretas ao mesmo tempo.
+- **Servidor:** CPU média 1,2%, memória de 147 MB para 169 MB, nenhum erro.
+- **Ping:** mediana 0 ms e p95 2 ms (rede local da máquina de teste).
+- **Limites da medida:**
+  - foi neste contêiner, não na Square Cloud;
+  - não houve navegadores desenhando o mundo;
+  - a latência da internet real não entra no ping medido.
+
+  Por isso não afirmo uma capacidade para a hospedagem.
+
 ## Fases seguintes
 
 | Seção do pedido | Estado |
@@ -79,7 +112,7 @@ Legenda: ✅ pronto e testado · 🟡 parcial (o que falta está descrito) · �
 | 19 Melhorias de grupo | ⬜ |
 | 20 Shards reais | ⬜ |
 | 22 Documentação de hospedagem | 🟡 README atual da 3.0; será revista |
-| 23 Testes de carga (2, 5, 10 jogadores simulados só no ambiente de teste) | ⬜ |
+| 23 Testes de carga (2, 5, 10 jogadores simulados só no ambiente de teste) | 🟡 5 jogadores de teste (t11, acima); 2 e 10 ainda não |
 | 24 Revisão iPhone/Safari | ⬜ Sem iPhone físico disponível: só emulação de Chromium, que NÃO é Safari |
 | 25 Predefinições de qualidade | ⬜ |
 | 26–30 Atividades, menus, coleções, perfil, títulos | ⬜ |
@@ -96,3 +129,9 @@ Legenda: ✅ pronto e testado · 🟡 parcial (o que falta está descrito) · �
 - t6 — Eldoria online: inimigos compartilhados, servidor recusa nível baixo, escolha gravada e persistida: 9/9
 - t8 — Armaduras de Assinatura (dados, regras e servidor real): 18/18
 - t9 — provador visual das 150 peças e interface (Chromium, sem erros no console)
+- t10 — 4.1 no servidor real com IA simulada (Pincel, Traço Vivo, Tinta Branca, habilidades secretas, despertar): 30/30
+- u1 — 4.1 regras puras (traço, golpes do pincel, filtro, raridade, maestria): 21/21
+- b1 — 4.1 no navegador offline (pintura, habilidades, visuais, Z/X/B, detalhe da arma): 14/14
+- b2 — 4.1 com 2 navegadores online (desenho visto pelo amigo, traço, cegueira, troca de arma): 8/8
+- t11 — carga com 5 jogadores de teste (resultado acima)
+- Regressão depois da 4.1: t1 23/23, t2 ok, t3 15/15, t5 56/56, t6 ok, t8 18/18
