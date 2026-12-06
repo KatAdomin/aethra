@@ -93,6 +93,7 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
 - **Rostos**: personagens e NPCs ganharam branco dos olhos com brilho, sobrancelhas da cor do cabelo e boca.
 - **Interface**: janelas, abas, botões, espaços da barra e do inventário com relevo e brilho; título dourado no menu; ícone na aba do navegador.
 - Menu inicial mostra a versão certa (4.3).
+- **4.3.1**: corrigida a tremedeira das pernas da montaria e da cauda/asas das raças ao começar a andar ou mudar de direção (a animação agora acumula o passo em vez de recalcular pelo relógio).
 
 ## Novidades da 4.2 — Raças
 

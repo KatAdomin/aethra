@@ -149,13 +149,21 @@ export function buildRace(model, P, app = {}, skin, hair) {
 // Balanço da cauda, bater de asas e órbitas (chamado a cada quadro pelo Player)
 export function animateRace(A, dt, speed2d = 0) {
   if (!A) return;
+  // 4.3.1: velocidade suavizada + fases acumuladas, para a cauda/asas não "tremerem" ao andar ou virar
+  dt = Math.min(dt || 0, 0.1);
   A.t += dt;
-  const t = A.t;
+  A.v = (A.v ?? speed2d) + (speed2d - (A.v ?? speed2d)) * (1 - Math.exp(-5 * dt));
+  const m = Math.min(1, A.v / 5);
   if (A.tail) {
-    const amp = (A.tailAmp || 0.2) * (1 + Math.min(1, speed2d / 5) * 0.6), sp = (A.tailSpeed || 2) * (1 + Math.min(1, speed2d / 5));
-    A.tail.root.rotation.z = Math.sin(t * sp) * amp;
-    A.tail.segs.forEach((s, i) => { if (i) { s.rotation.z = Math.sin(t * sp - i * 0.6) * amp * 0.8; s.rotation.x = (A.tailCurl ?? 0.12) * (i / A.tail.segs.length + 0.3); } });
+    const amp = (A.tailAmp || 0.2) * (1 + m * 0.6), sp = (A.tailSpeed || 2) * (1 + m);
+    A.tph = ((A.tph || 0) + sp * dt) % (Math.PI * 200);
+    A.tail.root.rotation.z = Math.sin(A.tph) * amp;
+    A.tail.segs.forEach((s, i) => { if (i) { s.rotation.z = Math.sin(A.tph - i * 0.6) * amp * 0.8; s.rotation.x = (A.tailCurl ?? 0.12) * (i / A.tail.segs.length + 0.3); } });
   }
-  if (A.wings) { const f = speed2d > 0.5 ? 9 : 4.5, a = speed2d > 0.5 ? 0.55 : 0.3; for (const [g, s] of A.wings) g.rotation.y = s * (0.5 + Math.sin(t * f) * a); }
-  if (A.ring) { A.ring.rotation.y = t * 1.2; A.ring.position.y = 0.35 + Math.sin(t * 1.7) * 0.06; }
+  if (A.wings) {
+    const f = 4.5 + 4.5 * m, a = 0.3 + 0.25 * m;
+    A.wph = ((A.wph || 0) + f * dt) % (Math.PI * 200);
+    for (const [g, s] of A.wings) g.rotation.y = s * (0.5 + Math.sin(A.wph) * a);
+  }
+  if (A.ring) { A.ring.rotation.y = A.t * 1.2; A.ring.position.y = 0.35 + Math.sin(A.t * 1.7) * 0.06; }
 }

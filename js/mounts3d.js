@@ -147,19 +147,25 @@ export function buildMount2(id) {
 // Galope: pernas em pares diagonais com joelho dobrando, corpo subindo e descendo, cabeça e cauda balançando
 export function animateMount2(mt, speed, time, dt) {
   const U = mt?.userData; if (!U?.legs) return;
-  const k = Math.min(1, speed / 6), f = 5 + speed * 0.9;
+  // 4.3.1: a velocidade é suavizada e a fase do passo é ACUMULADA (fase += ritmo × dt).
+  // Antes era tempo × ritmo: ao começar a andar ou virar o ritmo mudava e a pose pulava (tremedeira).
+  dt = Math.min(dt || 0, 0.1);
+  U.spd = (U.spd ?? speed) + (speed - (U.spd ?? speed)) * (1 - Math.exp(-6 * dt));
+  const v = U.spd, k = Math.min(1, v / 6), f = 5 + v * 0.9;
+  U.ph = ((U.ph || 0) + f * dt) % (PI * 200); U.idle = ((U.idle || 0) + dt) % 1000;
+  const P = U.ph, idleT = U.idle;
   if (U.bug) {
-    U.legs.forEach((g, i) => { const ph = time * f * 1.6 + (i % 2) * PI + Math.floor(i / 3) * PI; g.rotation.y = Math.sin(ph) * 0.45 * k; });
-    U.body.position.y = Math.abs(Math.sin(time * f * 1.6)) * 0.03 * k; return;
+    U.legs.forEach((g, i) => { const ph = P * 1.6 + (i % 2) * PI + Math.floor(i / 3) * PI; g.rotation.y = Math.sin(ph) * 0.45 * k; });
+    U.body.position.y = Math.abs(Math.sin(P * 1.6)) * 0.03 * k; return;
   }
   U.legs.forEach((g, i) => {
-    const front = i < 2, ph = time * f + (i === 0 || i === 3 ? 0 : PI) + (front ? 0 : 0.5);
+    const front = i < 2, ph = P + (i === 0 || i === 3 ? 0 : PI) + (front ? 0 : 0.5);
     g.rotation.x = Math.sin(ph) * 0.75 * k;
     U.knees[i].rotation.x = (front ? 1 : -1) * Math.max(0, Math.sin(ph + (front ? -1.2 : 1.2))) * 1.1 * k;
   });
-  U.body.position.y = Math.abs(Math.sin(time * f)) * 0.07 * k;
-  U.body.rotation.x = Math.sin(time * f) * 0.04 * k;
-  const idle = Math.sin(time * 1.3) * 0.05;
-  if (U.neck) { U.neck.userData.base ??= U.neck.rotation.x; U.neck.rotation.x = U.neck.userData.base + Math.sin(time * f + 0.8) * 0.12 * k + idle * (1 - k); }
-  if (U.tail) { U.tail.userData.base ??= U.tail.rotation.x; U.tail.rotation.x = U.tail.userData.base + 0.35 * k + Math.sin(time * f) * 0.1 * k; U.tail.rotation.z = Math.sin(time * 1.7) * 0.15 * (1 - k) + Math.sin(time * f) * 0.1 * k; }
+  U.body.position.y = Math.abs(Math.sin(P)) * 0.07 * k;
+  U.body.rotation.x = Math.sin(P) * 0.04 * k;
+  const idle = Math.sin(idleT * 1.3) * 0.05;
+  if (U.neck) { U.neck.userData.base ??= U.neck.rotation.x; U.neck.rotation.x = U.neck.userData.base + Math.sin(P + 0.8) * 0.12 * k + idle * (1 - k); }
+  if (U.tail) { U.tail.userData.base ??= U.tail.rotation.x; U.tail.rotation.x = U.tail.userData.base + 0.35 * k + Math.sin(P) * 0.1 * k; U.tail.rotation.z = Math.sin(idleT * 1.7) * 0.15 * (1 - k) + Math.sin(P) * 0.1 * k; }
 }
