@@ -570,6 +570,24 @@ const OPS = {
     if (!RACES[a.race]) return bad('Raça inválida.');
     S.prog.race = a.race; fx.push({ t: 'look' }, { t: 'msg', text: `Agora você é ${RACES[a.race].name}!`, cls: 'gold' });
   } },
+  // ---- inventário: descartar e ordenar feitos aqui (no servidor quando online), nunca pelo salvamento
+  discard: { fn(S, a) {
+    const i = S.inv.items.findIndex((x) => x && x.uid === a.uid); if (i < 0) return bad('Item não encontrado.');
+    const it = S.inv.items[i]; if (ITEMS[it.id].type === 'quest') return bad('Itens de missão não podem ser descartados');
+    const n = Math.floor(a.qty || it.qty);
+    if (n >= it.qty) S.inv.items[i] = null; else if (n > 0) it.qty -= n; else return bad('?');
+  } },
+  sort: { fn(S) {
+    const merged = [];
+    for (const it of S.inv.items.filter(Boolean)) {
+      const t = ITEMS[it.id], ex = t.stack && merged.find((m) => m.id === it.id && m.qty < t.stack && (m.q || 0) === (it.q || 0));
+      if (ex) { const k = Math.min(it.qty, t.stack - ex.qty); ex.qty += k; it.qty -= k; if (it.qty > 0) merged.push(it); } else merged.push(it);
+    }
+    const TO = { weapon: 0, helmet: 1, armor: 2, gloves: 2.2, legs: 2.4, boots: 2.6, ring: 3, amulet: 3.3, relic: 3.6, consumable: 4, mount: 4.5, material: 5, quest: 6 };
+    const rk = (x) => RARITY_ORDER.indexOf(x.rarity || ITEMS[x.id].rarity);
+    merged.sort((a, b) => ((TO[ITEMS[a.id].type] ?? 5) - (TO[ITEMS[b.id].type] ?? 5)) || (rk(b) - rk(a)) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name));
+    S.inv.items = new Array(INV_SLOTS).fill(null); merged.forEach((m, i) => (S.inv.items[i] = m));
+  } },
   transmog: { fn(S, a, ctx, fx) {
     if (!EQUIP_TYPES.includes(a.slot)) return bad('?');
     if (a.id == null) { delete S.x3.tmog[a.slot]; fx.push({ t: 'look' }); return; }
@@ -656,6 +674,10 @@ export function mergeClientState(srv, cli, questSP) {
   return out;
 }
 const pickKeys = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k] || []]));
+// 4.2: o SERVIDOR é o dono do inventário de cada jogador. O navegador só informa a ARRUMAÇÃO
+// (em que espaço fica cada item e o que está equipado). Quantidades são sempre as do servidor e
+// nenhum item some por causa do salvamento: o que o navegador não listar volta para um espaço livre.
+// Tirar itens do inventário só por operações do servidor (usar, vender, descartar, ordenar, trocar…).
 export function mergeInv(sv, cv, level = 99) {
   const have = new Map();
   for (const it of [...sv.items, ...Object.values(sv.equipment)]) if (it) have.set(it.uid, it);
@@ -664,17 +686,27 @@ export function mergeInv(sv, cv, level = 99) {
     if (!c || typeof c !== 'object') return null;
     const s = have.get(c.uid); if (!s || used.has(c.uid)) return null;
     used.add(c.uid);
-    const qty = Math.max(1, Math.min(s.qty, Math.floor(c.qty) || 1));
-    return { ...s, qty };
+    return { ...s }; // quantidade e atributos: sempre os do servidor
   };
-  (cv?.items || []).slice(0, INV_SLOTS).forEach((c, i) => { out.items[i] = take(c); });
+  (Array.isArray(cv?.items) ? cv.items : []).slice(0, INV_SLOTS).forEach((c, i) => { out.items[i] = take(c); });
   for (const k of Object.keys(out.equipment)) {
     const it = take(cv?.equipment?.[k]); if (!it) continue;
-    const t = ITEMS[it.id]; if (t.type !== k || (t.lvl || 1) > level) { // 4.0: nível exigido conferido pelo servidor (nunca some: sem espaço, fica onde estava)
-      const j = out.items.indexOf(null); if (j >= 0) { out.items[j] = it; continue; } if (t.type !== k) continue; }
+    const t = ITEMS[it.id];
+    if (t.type !== k || (t.lvl || 1) > level) { used.delete(it.uid); continue; } // não pode ir nesse espaço: volta abaixo
     out.equipment[k] = it;
   }
-  // itens que o cliente "perdeu" de vista sem consumir (ex.: corrida com uma operação) voltam ao inventário;
-  // consumíveis e itens descartados pelo jogador somem de verdade (cliente pode diminuir)
+  // tudo que o navegador "esqueceu" volta: primeiro ao espaço de equipamento onde estava, depois a um espaço livre
+  for (const [k, it] of Object.entries(sv.equipment)) if (it && !used.has(it.uid) && !out.equipment[k]) { out.equipment[k] = { ...it }; used.add(it.uid); }
+  for (const it of have.values()) {
+    if (used.has(it.uid)) continue;
+    const j = out.items.indexOf(null);
+    if (j < 0) return JSON.parse(JSON.stringify(sv)); // sem espaço para devolver: ignora a arrumação do navegador
+    out.items[j] = { ...it }; used.add(it.uid);
+  }
   return out;
+}
+// Mesmo conteúdo (ids, quantidades e itens), ignorando a arrumação
+export function invSig(inv) {
+  const l = []; for (const it of [...(inv?.items || []), ...Object.values(inv?.equipment || {})]) if (it) l.push(it.uid + ':' + it.qty);
+  return l.sort().join('|') + '#' + (inv?.gold ?? 0);
 }

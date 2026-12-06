@@ -134,20 +134,10 @@ export class Inventory {
     if (!id) { this.game.ui.toast(kind === 'vida' ? 'Sem poções de vida' : 'Sem poções de energia'); return; }
     this.use(this.items.findIndex((x) => x && x.id === id));
   }
-  discard(i) { if (!this.items[i]) return; if (ITEMS[this.items[i].id].type === 'quest') { this.game.ui.toast('Itens de missão não podem ser descartados'); return; } this.items[i] = null; this.changed(); }
+  // 4.2: descartar e ordenar são operações confirmadas (pelo servidor quando online): o salvamento nunca apaga itens
+  discard(i) { const it = this.items[i]; if (!it) return; if (ITEMS[it.id].type === 'quest') { this.game.ui.toast('Itens de missão não podem ser descartados'); return; } return this.game.eco.run('discard', { uid: it.uid }, { key: 'inv' }); }
   move(from, to) { const t = this.items[to]; this.items[to] = this.items[from]; this.items[from] = t; this.changed(); }
-  sort() {
-    // junta pilhas e ordena por tipo, raridade e nome
-    const merged = [];
-    for (const it of this.items.filter(Boolean)) {
-      const t = ITEMS[it.id];
-      const ex = t.stack && merged.find((m) => m.id === it.id && m.qty < t.stack);
-      if (ex) { const k = Math.min(it.qty, t.stack - ex.qty); ex.qty += k; it.qty -= k; if (it.qty > 0) merged.push(it); } else merged.push(it);
-    }
-    merged.sort((a, b) => (TYPE_ORDER[ITEMS[a.id].type] - TYPE_ORDER[ITEMS[b.id].type]) || (RARITY_ORDER.indexOf(this.rarity(b)) - RARITY_ORDER.indexOf(this.rarity(a))) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name));
-    this.items = new Array(SLOTS).fill(null); merged.forEach((m, i) => (this.items[i] = m));
-    this.changed(); this.game.audio.play('click');
-  }
+  sort() { this.game.audio.play('click'); return this.game.eco.run('sort', {}, { key: 'inv' }); }
   // ---------------- LOJA ----------------
   sellPrice(inst) { return Math.max(1, Math.floor(ITEMS[inst.id].price * 0.4 * RARITY[this.rarity(inst)].mult * (1 + 0.3 * (inst.up || 0)))); }
   sell(i, n = 1) {

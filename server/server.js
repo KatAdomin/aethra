@@ -29,7 +29,7 @@ import { ITEMS, ENEMY_TYPES, SPAWNS, ISLANDS, DUNGEONS, WORLD_EVENTS, RARITY, SK
   WORLD_BOSSES, WB_MIN_SHARE, WB_MIN_HITS, SPECIAL_EVENTS, MAIL, MARKET_DAYS, GUILD_RANKS, GUILD_DEFAULT_PERMS, GUILD_LEVELS, GUILD_MISSION_POOL,
   GUILD_MISSION_COUNT, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, guildBankSlots, guildMaxMembers, MOUNT_BLOCKED_REGIONS, MOUNTS, COSMETICS, ACHIEVEMENTS } from '../js/data.js';
 import { setHiddenOracle } from '../js/eco.js';
-import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
+import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, invSig, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
 import { EQUIP_KEYS, gearTrigger, computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec, moveSkill } from '../js/rules.js';
 import { validRace } from '../js/content/races.js';
 import { SECRET_SKILLS, BRUSH, MASTERY, classifyTrail, TRAIL_WALL } from '../js/content/elemental.js';
@@ -187,7 +187,7 @@ function runEco(who, k, a, extra = {}) {
 }
 const safeArgs = (a) => { const o = {}; for (const [k, v] of Object.entries(a || {})) if (['id', 'uid', 'recipe', 'node', 'loc', 'ench', 'tier', 'kind', 'n', 'item', 'station'].includes(k)) o[k] = typeof v === 'string' ? v.slice(0, 30) : v; return o; };
 // Operações que o navegador pode pedir (as demais são internas do servidor)
-const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'race', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice']);
+const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'race', 'discard', 'sort', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice']);
 function onEco(c, m) {
   const ch = db.chars[c.char.id];
   const k = String(m.k), opId = clean(m.opId, 40);
@@ -228,6 +228,8 @@ function onSave(c, m) {
   ch.rev++; ch.savedAt = now(); c.save = ch.data; c.statsDirty = true; markDirty();
   if (wBefore !== (ch.data.inv?.equipment?.weapon?.uid || null)) brushClear(c);
   send(c, { t: 'saveAck', ok: true, rev: ch.rev });
+  // o navegador estava com o inventário diferente do servidor (ex.: um item que ele não viu chegar): manda a versão certa
+  if (invSig(m.data.inv) !== invSig(ch.data.inv)) send(c, { t: 'eco', k: 'sync', ok: true, fx: [], data: snapshot(ch.data), rev: ch.rev });
   if (eqBefore !== eqSigOf(ch.data.inv)) broadcastLook(c); // os outros veem a armadura nova
 }
 function eqSigOf(inv) {
