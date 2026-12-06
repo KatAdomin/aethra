@@ -135,6 +135,11 @@ class Bucket { constructor(rate, burst) { this.rate = rate; this.burst = burst; 
 const ipBuckets = new Map();
 const ipBucket = (ip, kind, rate, burst) => { const k = ip + '|' + kind; let b = ipBuckets.get(k); if (!b) ipBuckets.set(k, (b = new Bucket(rate, burst))); return b; };
 const failedLogins = new Map(); // usuário → {n, until}
+// limpeza a cada 10 min: contadores cheios (sem uso recente) e bloqueios vencidos não ficam na memória para sempre
+setInterval(() => {
+  for (const [k, b] of ipBuckets) { b.take(0); if (b.t >= b.burst) ipBuckets.delete(k); }
+  for (const [k, f] of failedLogins) if (f.until < now() && now() - (f.at || 0) > 3600e3) failedLogins.delete(k);
+}, 600e3).unref?.();
 
 // ---------------------------------------------------------------- utilidades
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);
@@ -1359,7 +1364,7 @@ async function onAuth(c, m) {
     const acc = db.accounts[key];
     const hash = await hashPass(pass, acc ? Buffer.from(acc.salt, 'hex') : crypto.randomBytes(16)); // tempo constante mesmo sem conta
     if (!acc || !crypto.timingSafeEqual(hash, Buffer.from(acc.hash, 'hex'))) {
-      const f = failedLogins.get(key) || { n: 0, until: 0 }; f.n++; if (f.n >= 8) { f.until = now() + 5 * 60e3; f.n = 0; } failedLogins.set(key, f);
+      const f = failedLogins.get(key) || { n: 0, until: 0 }; f.n++; f.at = now(); if (f.n >= 8) { f.until = now() + 5 * 60e3; f.n = 0; } failedLogins.set(key, f);
       audit('account.login_fail', { user: key });
       return send(c, { t: 'auth', ok: false, msg: 'Usuário ou senha incorretos.' });
     }
@@ -1424,6 +1429,16 @@ function onChars(c, m) {
 // HTTP: /health (para acordar o servidor e para o Render saber que está vivo) + os arquivos do jogo
 // (assim o próprio endereço do servidor também abre o jogo). Só serve a pasta do cliente, nunca server/.
 const WEB_ROOT = path.resolve(__dir, '..');
+// Versão dos arquivos do jogo (muda a cada atualização enviada): o navegador compara e avisa "Nova versão disponível".
+function buildId() {
+  const h = crypto.createHash('sha256');
+  const walk = (d) => { for (const n of fs.readdirSync(d).sort()) { const f = path.join(d, n), st = fs.statSync(f); if (st.isDirectory()) walk(f); else if (/\.(js|css|html)$/.test(n)) { h.update(path.relative(WEB_ROOT, f)); h.update(fs.readFileSync(f)); } } };
+  try { for (const f of ['index.html', 'style.css']) { h.update(f); h.update(fs.readFileSync(path.join(WEB_ROOT, f))); } walk(path.join(WEB_ROOT, 'js')); } catch (e) { return 'dev'; }
+  return h.digest('hex').slice(0, 12);
+}
+const BUILD = buildId();
+let indexCache = null;
+const indexHtml = () => (indexCache ||= Buffer.from(fs.readFileSync(path.join(WEB_ROOT, 'index.html'), 'utf8').replace('<head>', `<head>\n<meta name="aethra-build" content="${BUILD}">`)));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };
 const httpServer = http.createServer((req, res) => {
   const base = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
@@ -1435,7 +1450,7 @@ const httpServer = http.createServer((req, res) => {
   }
   if (u.pathname === '/health') {
     res.writeHead(200, { ...base, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
-    return res.end(JSON.stringify({ ok: true, game: 'aethra', proto: PROTOCOL }));
+    return res.end(JSON.stringify({ ok: true, game: 'aethra', proto: PROTOCOL, build: BUILD }));
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, base); return res.end(); }
   let rel; try { rel = decodeURIComponent(u.pathname); } catch { res.writeHead(400, base); return res.end(); }
@@ -1444,9 +1459,18 @@ const httpServer = http.createServer((req, res) => {
   const file = path.resolve(WEB_ROOT, '.' + rel);
   const type = MIME[path.extname(file).toLowerCase()];
   if (!okPath || !type || !file.startsWith(WEB_ROOT + path.sep)) { res.writeHead(404, base); return res.end('Não encontrado'); }
+  if (rel === '/index.html') {
+    let body; try { body = indexHtml(); } catch { res.writeHead(404, base); return res.end('Não encontrado'); }
+    res.writeHead(200, { ...base, 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': 'no-cache' });
+    return res.end(req.method === 'HEAD' ? undefined : body);
+  }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, base); return res.end('Não encontrado'); }
-    res.writeHead(200, { ...base, 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': rel === '/index.html' ? 'no-cache' : 'public, max-age=300' });
+    // "no-cache" + ETag: o navegador guarda o arquivo, mas confere a cada abertura (resposta 304 é minúscula)
+    const etag = `"${BUILD}-${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    const head = { ...base, 'Cache-Control': 'no-cache', ETag: etag };
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
+    res.writeHead(200, { ...head, 'Content-Type': type, 'Content-Length': st.size });
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).pipe(res);
   });
@@ -1465,7 +1489,7 @@ wss.on('connection', (ws, req) => {
     msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
     ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5) };
   clients.add(c);
-  send(c, { t: 'hello', proto: PROTOCOL, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 3.0 — O Despertar do Mundo.' });
+  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.1 — Armas Elementais e Pincel dos Sonhos.' });
   ws.on('message', async (raw) => {
     if (!c.msgBucket.take()) { if (++c.flags > 200) ws.close(); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1596,4 +1620,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 3.0 ouvindo na porta ${PORT} (ws:// e http://) · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.1 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

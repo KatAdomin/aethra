@@ -98,3 +98,7 @@ let _uid = Date.now() % 100000;
 export const uid = () => (++_uid).toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 
 export const isTouchDevice = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+// Libera da placa de vídeo as geometrias de um objeto que saiu de cena (materiais são compartilhados e ficam).
+// O three.js reenvia uma geometria compartilhada sozinho se ela for usada de novo, então isso é sempre seguro.
+export function disposeGeometries(root) { root?.traverse?.((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }

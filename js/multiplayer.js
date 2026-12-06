@@ -17,6 +17,7 @@ import { ITEMS, ENEMY_TYPES, DUNGEONS } from './data.js';
 import { EQUIP_KEYS } from './rules.js';
 import { normMove } from './content/kits.js';
 import { textureFromDataUrl } from './brushfx.js';
+import { disposeGeometries } from './utils.js';
 
 export const NET_STATUS = { OFFLINE: 'offline', CONNECTING: 'conectando', ONLINE: 'online', ERROR: 'erro' };
 export const ONLINE_SLOT = 3; // índice do personagem online (nunca é gravado no localStorage)
@@ -89,7 +90,7 @@ class RemoteAvatar extends Player {
     if (v.z > 1 || !this.root.visible) this.label.style.display = 'none';
     else { this.label.style.display = 'block'; this.label.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; }
   }
-  dispose() { this.game.scene.remove(this.root); this.label.remove(); }
+  dispose() { this.game.scene.remove(this.root); disposeGeometries(this.root); this.label.remove(); }
 }
 
 export class NetworkClient {
@@ -139,9 +140,9 @@ export class NetworkClient {
     if ((was || this.reconn) && inGame && this.session) {
       const R = (this.reconn ||= { tries: 0, charId: this.charId });
       R.tries++;
-      if (R.tries <= 8) {
+      if (R.tries <= 12) {
         const wait = Math.min(15000, 1000 * 2 ** (R.tries - 1));
-        g.ui.netState?.('reconnecting', `Reconectando… (tentativa ${R.tries}/8)`);
+        g.ui.netState?.('reconnecting', `Reconectando… (tentativa ${R.tries}/12)`);
         g.running = true; // o mundo continua visível; ações econômicas aguardam a confirmação
         clearTimeout(this._rcT); this._rcT = setTimeout(() => this.connect(this.url, true), wait);
         return;
@@ -150,7 +151,7 @@ export class NetworkClient {
     }
     this.user = null; this.party = null; this.guild = null;
     g.ui.partyHud?.(null); g.ui.netState?.('offline');
-    if (inGame) g.ui.modal('A conexão com o servidor caiu e não foi possível reconectar. Tudo o que o servidor confirmou está salvo na sua conta.', [['Voltar ao menu', () => { this.charId = null; g.quitToMenu(); }]]);
+    if (inGame) g.ui.modal('A conexão com o servidor caiu e não foi possível reconectar. Tudo o que o servidor confirmou está salvo na sua conta.', [['Voltar ao menu', () => { this.charId = null; g.quitToMenu(); }]], { locked: true });
     else this.charId = null;
   }
   disconnect(keepChar = false) {
@@ -159,6 +160,19 @@ export class NetworkClient {
     const was = this.online; this.setStatus(NET_STATUS.OFFLINE);
     if (!keepChar) { this.reconn = null; this.afterClose(false); this.charId = null; }
     return was;
+  }
+  // Atualização do jogo: a página guarda a versão com que abriu; se o servidor estiver com outra, avisa para recarregar.
+  checkBuild(build) {
+    const mine = document.querySelector('meta[name="aethra-build"]')?.content;
+    if (!mine || !build || mine === build || document.getElementById('update-bar')) return;
+    const bar = document.createElement('div'); bar.id = 'update-bar';
+    bar.innerHTML = '<span>✨ Nova versão do jogo disponível.</span><button class="btn small">Recarregar agora</button>';
+    bar.querySelector('button').onclick = () => {
+      bar.querySelector('button').disabled = true;
+      try { if (this.game.running) this.game.save.save(); this.flushSave?.(); } catch {}
+      setTimeout(() => location.reload(), 600); // tempo para o último salvamento chegar ao servidor
+    };
+    document.body.appendChild(bar);
   }
   // Latência: ping a cada 3 s (o servidor responde com a hora dele)
   ping() { this._pingAt = performance.now(); this.send({ t: 'ping', c: Math.round(this._pingAt) }); }
@@ -173,6 +187,7 @@ export class NetworkClient {
     switch (m.t) {
       case 'hello':
         this.setStatus(NET_STATUS.ONLINE);
+        this.checkBuild(m.build);
         if (m.now) this.timeOffset = m.now - Date.now();
         this.brushAi = !!m.brushAi;
         if (this.reconn) { ui.netState?.('reconnecting', 'Restaurando sessão…'); if (this.session) this.send({ t: 'resume', token: this.session.token }); break; }

@@ -6,6 +6,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { WORLD_EVENTS, ITEMS, regionIsland } from './data.js';
 import { buildChest, mat } from './models.js';
+import { disposeGeometries } from './utils.js';
 
 const FLORA_NODE = { alvorecer: 'herb', brumas: 'musgo', vulcao: 'flor_brasa' };
 
@@ -18,7 +19,7 @@ export class WorldEvents {
   get online() { return !!this.game.net?.isShared?.(); }
   list() { return WORLD_EVENTS[regionIsland(this.game.world.id)] || []; }
   clear() {
-    for (const o of this.objs) { o.parent?.remove(o); }
+    for (const o of this.objs) { o.parent?.remove(o); disposeGeometries(o); }
     const w = this.game.world;
     if (w && this.active) w.interactables = w.interactables.filter((it) => !it.eventObj);
     this.objs = []; this.active = null; this.game.ui?.eventHud(null);

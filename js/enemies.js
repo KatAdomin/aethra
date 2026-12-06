@@ -13,7 +13,7 @@ import { buildSlime, buildWolf, buildSkeleton, buildGolem, optimizeRig, vcMat } 
 import { CREATURE_BUILDERS } from './models2.js';
 import './models3.js';
 import './models4.js';
-import { angleDiff, clamp, damp, dampAngle, rand, randInt, makeRng } from './utils.js';
+import { angleDiff, clamp, damp, dampAngle, rand, randInt, makeRng, disposeGeometries } from './utils.js';
 import { SEA } from './world.js';
 
 const barGeo = new THREE.PlaneGeometry(1.3, 0.14);
@@ -656,7 +656,7 @@ export class EnemyManager {
     });
   }
   clear() {
-    for (const e of this.list) { e.root.parent?.remove(e.root); }
+    for (const e of this.list) { e.root.parent?.remove(e.root); disposeGeometries(e.root); }
     this.list = []; this.game.ui?.bossBar(null);
   }
   byId(id) { return this.list.find((e) => e.id === id); }
@@ -678,7 +678,7 @@ export class EnemyManager {
       if (e) e.target = src.target;
     }
   }
-  removeDynamic(e) { const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1); e.root.parent?.remove(e.root); }
+  removeDynamic(e) { const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1); e.root.parent?.remove(e.root); disposeGeometries(e.root); }
   // Abate local (modo offline). Online, a recompensa vem do servidor (mensagem 'eco' com efeito 'kill').
   onKilled(e) {
     const g = this.game;

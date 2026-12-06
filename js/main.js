@@ -236,12 +236,13 @@ class Game {
   // Troca a região ativa: descarta a geometria antiga e constrói a nova.
   async loadRegion(region, spawn, silent = false, kind = 'boat') {
     if (this.busy) return; this.busy = true;
-    const wasRunning = this.running;
+    const wasRunning = this.running; let failed = false;
     this.running = false;
     if (wasRunning) this.save.save();
     const isDg = !!DUNGEONS[region], name = isDg ? DUNGEONS[region].name : ISLANDS[region].name;
     this.ui.transition(true, kind, name, ISLANDS[regionIsland(region)]?.level);
     const t0 = performance.now();
+    try {
     await new Promise((r) => setTimeout(r, 30));
     // limpeza de tudo que pertence à região antiga
     this.combat.clearRegion?.();
@@ -272,15 +273,21 @@ class Game {
     // a transição tem duração mínima para a viagem de barco ser perceptível
     const minT = silent ? 0 : kind === 'boat' ? 1600 : 700;
     const left = minT - (performance.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left));
+    } catch (e) {
+      // nunca deixa o jogo preso na tela de carregamento: avisa e devolve o controle ao jogador
+      console.error('Falha ao carregar a região', region, e);
+      this.ui.toast('Não foi possível carregar essa área. Tente de novo.', 'red');
+      failed = true;
+    }
     this.ui.transition(false);
     this.busy = false;
     if (wasRunning) {
       this.running = true; this.ui.hideJoystick();
       this.save.save();
-      if (!isDg) this.ui.banner(kind === 'boat' ? 'Você chegou à' : 'De volta à', name);
+      if (!isDg && !failed) this.ui.banner(kind === 'boat' ? 'Você chegou à' : 'De volta à', name);
       this.ui.updateTracker();
     }
-    this.events.emit('regionChanged', region);
+    if (!failed) this.events.emit('regionChanged', region);
   }
   quitToMenu() {
     if (this.running) this.save.save();

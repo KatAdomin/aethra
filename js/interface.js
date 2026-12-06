@@ -148,7 +148,7 @@ export class UI {
     if (k === 'escape') {
       if (this.sceneOn) { this.endScene(); return; }
       if (!$('#menu-btns').classList.contains('hidden')) { this.menuOpen(false); return; }
-      if (!$('#modal').classList.contains('hidden')) { $('#modal').classList.add('hidden'); return; }
+      if (!$('#modal').classList.contains('hidden')) { if ($('#modal').dataset.locked) return; $('#modal').classList.add('hidden'); const nx = this.modalQueue?.shift(); if (nx) this.modal(...nx); return; }
       if (this.dialogNpc) { this.closeDialog(); return; }
       if (this.panelOpen) { this.closePanel(); return; }
       if (g.input.locked) { document.exitPointerLock?.(); }
@@ -885,11 +885,20 @@ export class UI {
     });
   }
   closeDialog() { $('#dialog').classList.add('hidden'); this.dialogNpc = null; }
-  modal(text, buttons) {
-    const m = $('#modal'); m.classList.remove('hidden');
+  // Janelas de aviso/convite entram numa fila: uma nova nunca apaga a que ainda está esperando resposta.
+  // opts.locked: só fecha pelos botões (Esc não fecha), para avisos que exigem uma escolha
+  modal(text, buttons, opts = {}) {
+    const m = $('#modal');
+    if (!m.classList.contains('hidden')) {
+      (this.modalQueue ||= []);
+      if (!this.modalQueue.some((q) => q[0] === text) && m.querySelector('p').textContent !== text) this.modalQueue.push([text, buttons, opts]);
+      return;
+    }
+    m.classList.remove('hidden'); m.dataset.locked = opts.locked ? '1' : '';
     m.querySelector('p').textContent = text;
     const box = m.querySelector('.mopts'); box.innerHTML = '';
-    for (const [label, fn] of buttons) { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = label; b.onclick = () => { m.classList.add('hidden'); fn(); }; box.appendChild(b); }
+    for (const [label, fn] of buttons) { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = label;
+      b.onclick = () => { m.classList.add('hidden'); try { fn(); } finally { const nx = this.modalQueue?.shift(); if (nx) this.modal(...nx); } }; box.appendChild(b); }
   }
 
   // ---------------- SELEÇÃO E CRIAÇÃO ----------------

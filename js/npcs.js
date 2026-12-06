@@ -4,7 +4,7 @@ import * as THREE from './lib/three.module.min.js';
 import { buildHumanoid, buildWeapon, optimizeRig } from './models.js';
 import { QUESTS, ISLANDS, DUNGEONS } from './data.js';
 import { calendarWindow as calendarWindowSafe } from './eco.js';
-import { dampAngle, damp } from './utils.js';
+import { dampAngle, damp, disposeGeometries } from './utils.js';
 
 function markerSprite(ch, color) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -127,7 +127,7 @@ export const NPC_ISLAND = { bram: 'alvorecer', lyra: 'alvorecer', tessa: 'alvore
 
 export class NPCManager {
   constructor(game) { this.game = game; this.list = []; this.layer = document.getElementById('label-layer'); this.v = new THREE.Vector3(); }
-  clear() { for (const n of this.list) { n.root.parent?.remove(n.root); n.label?.remove(); } this.list = []; }
+  clear() { for (const n of this.list) { n.root.parent?.remove(n.root); disposeGeometries(n.root); n.label?.remove(); } this.list = []; }
   loadRegion(region) {
     this.clear();
     if (region === 'alvorecer') this.loadAlvorecer();

@@ -8,7 +8,7 @@
 //
 // ctx.visual = true: só os efeitos (golpes de outros jogadores vistos na tela, sem dano).
 import * as THREE from './lib/three.module.min.js';
-import { angleDiff, rand } from './utils.js';
+import { angleDiff, rand, disposeGeometries } from './utils.js';
 import { ITEMS } from './data.js';
 import { KITS, kitIdOf } from './content/kits.js';
 import { glowMat, mat } from './models.js';
@@ -583,7 +583,7 @@ export const WeaponMoves = {
   },
   updateWeaponFx(dt) { this.updateFields(dt); this.updateBooms(dt); this.updateOrbs(dt); },
   clearWeaponFx() {
-    for (const f of this.fields || []) this.game.scene.remove(f.parts.grp);
+    for (const f of this.fields || []) { this.game.scene.remove(f.parts.grp); disposeGeometries(f.parts.grp); }
     for (const b of this.booms || []) this.game.scene.remove(b.holder);
     for (const o of this.orbs || []) this.game.scene.remove(o.mesh);
     this.fields = []; this.booms = []; this.orbs = []; this.swHits = new Map();

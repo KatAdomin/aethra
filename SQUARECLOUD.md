@@ -74,7 +74,7 @@ Sem essas variáveis o Pincel funciona com um intérprete simples e sem moderaç
 
 ## 6. Conferir se está no ar
 1. Abra `https://SEU-SUBDOMINIO.squareweb.app/health`. Deve aparecer algo como `{"ok":true,"game":"aethra",...}`.
-2. Nos **Logs** da aplicação deve aparecer a linha `Servidor Aethra ... ouvindo na porta 80 ... dados: PostgreSQL (DATABASE_URL)`.
+2. Nos **Logs** da aplicação deve aparecer a linha `Servidor Aethra 4.1 ouvindo na porta 80 ... versão xxxxxxxx · dados: PostgreSQL (DATABASE_URL)`.
    - Se aparecer `dados: arquivo ...`, a variável `DATABASE_URL` não foi lida. Confira o nome, salve e reinicie.
 3. Abra `https://SEU-SUBDOMINIO.squareweb.app/`. O jogo carrega e, ao abrir **Conta**, conecta sozinho ao servidor (`wss://`).
 4. Crie uma conta, crie um personagem e entre no mundo. Abra o mesmo link em outro aparelho e confira se os dois jogadores se veem.
@@ -95,7 +95,13 @@ Os limites de frequência por IP precisam do IP **real** de cada jogador, e não
 
 ## 9. Atualizar o jogo depois
 1. Gere o zip de novo (`bash tools/pacote-squarecloud.sh`).
-2. No Dashboard, vá em **Commit / Upload** e envie o zip novo.
+2. Na aplicação, toque em **Enviar arquivos** e envie o zip novo. Depois toque em **Reiniciar**.
+3. Confira nos Logs a linha `dados: PostgreSQL`.
+
+O que acontece com quem está jogando:
+- O servidor salva todo mundo antes de desligar.
+- O jogo reconecta sozinho por até cerca de 2 minutos, sem precisar logar de novo.
+- Aparece um aviso **"Nova versão do jogo disponível — Recarregar agora"**. Clicar recarrega a página com os arquivos novos. Os arquivos nunca se misturam: o navegador confere cada um a cada abertura.
 
 As contas e os personagens ficam no Neon e **não são apagados** quando você atualiza. As variáveis de ambiente continuam salvas no painel.
 

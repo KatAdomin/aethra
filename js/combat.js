@@ -312,7 +312,9 @@ export class CombatSystem {
       let dead = pr.life <= 0;
       if (pr.owner === 'player' && pr.ev?.ink && this.inkCheckPlayers(pr)) dead = true;
       const ground = world.getHeight(pos.x, pos.z);
-      if (pos.y < ground + 0.1) dead = true;
+      // a Tinta Branca rola por cima do relevo (um morrinho entre você e o alvo não "come" o arremesso)
+      if (pr.ev?.ink && pos.y < ground + 0.6) { pos.y = ground + 0.6; if (pr.vel.y < 0) pr.vel.y = 0; }
+      else if (pos.y < ground + 0.1) dead = true;
       if (pr.owner === 'player') {
         for (const e of this.game.enemies.list) {
           if (!e.alive || pr.hitSet.has(e)) continue;

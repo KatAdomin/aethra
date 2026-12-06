@@ -28,7 +28,7 @@ export function cleanDbUrl(raw) {
 export function dbUrlHint(url) {
   const out = [];
   if (!/^postgres(ql)?:\/\//i.test(url)) out.push('o valor não começa com postgresql:// (confira se copiou a string inteira)');
-  try { const h = new URL(url).hostname; if (!h) out.push('sem endereço do servidor'); else if (!/\./.test(h)) out.push('endereço do servidor incompleto'); else out.push('servidor termina em …' + h.split('.').slice(-2).join('.')); }
+  try { const h = new URL(url).hostname; if (!h) out.push('sem endereço do servidor'); else if (!/\./.test(h) && h !== 'localhost') out.push('endereço do servidor incompleto'); else out.push('servidor termina em …' + h.split('.').slice(-2).join('.')); }
   catch { out.push('formato inválido'); }
   if (/\*{3,}/.test(url)) out.push('a senha parece estar com asteriscos (clique em "Show password" no Neon antes de copiar)');
   return out.join('; ');
@@ -36,11 +36,16 @@ export function dbUrlHint(url) {
 
 async function openPg(url) {
   const { default: pg } = await import('pg');
+  // O SSL é configurado aqui embaixo (sempre conferindo o certificado); os parâmetros sslmode/channel_binding da
+  // string são tirados para a biblioteca não imprimir avisos sobre o significado deles em versões futuras.
+  const noSsl = /sslmode=disable/.test(url);
+  let conn = url;
+  try { const U = new URL(url); for (const k of ['sslmode', 'channel_binding', 'uselibpqcompat']) U.searchParams.delete(k); conn = U.toString(); } catch {}
   const pool = new pg.Pool({
-    connectionString: url,
+    connectionString: conn,
     max: 2,
     // Neon e a maioria dos bancos na nuvem exigem conexão cifrada
-    ssl: /sslmode=disable/.test(url) ? false : { rejectUnauthorized: true },
+    ssl: noSsl ? false : { rejectUnauthorized: true },
     connectionTimeoutMillis: 20000,
     idleTimeoutMillis: 60000,
   });
