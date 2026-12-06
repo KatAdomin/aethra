@@ -71,6 +71,10 @@ const ICON = {
   pincel_traco: '<path d="M3 18c3-6 6 2 9-4s5-6 9-8"/><circle cx="12" cy="14" r="1"/>',
   pincel_tinta: '<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/><path d="M9 14a3 3 0 0 0 3 3"/>',
   secret: '<path d="M12 2l2.5 7H22l-6 4.5 2.3 7.5L12 16.5 5.7 21 8 13.5 2 9h7.5z"/>',
+  amulet: '<path d="M6 3c0 5 3 8 6 9 3-1 6-4 6-9"/><path d="M12 12v2"/><path d="M12 14l4 4-4 4-4-4z"/><circle cx="12" cy="18" r="1"/>',
+  relic: '<path d="M12 2l7 6-3 13H8L5 8z"/><path d="M5 8h14M12 2v19M8.5 8L12 21l3.5-13"/>',
+  tool: '<path d="M4 21l10-10"/><path d="M9 6c4-3 9-3 12 0-3 0-6 1-8 4z"/><path d="M13 7l4 4"/>',
+  mount: '<path d="M4 12c0-3 3-5 8-5s8 2 8 5v2H4z"/><path d="M7 7c0-2 2-4 5-4s5 2 5 4"/><path d="M6 14v5M18 14v5"/><circle cx="6" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M9 11h6"/>',
   coin: '<circle cx="12" cy="12" r="8"/><path d="M12 7v10M9 10h5M9 14h5"/>',
 };
 const MAT_ICON = { madeira: 'log', minerio: 'ore', erva_lunar: 'herb', gel_slime: 'blob', presa_lobo: 'fang', osso: 'bone', cristal: 'gem', nucleo_pedra: 'gem' };
@@ -473,6 +477,7 @@ export class UI {
       const a = [];
       if (inv.isEquip(it)) a.push('<button class="btn small primary" data-act="equip">Equipar</button>');
       if (t.type === 'consumable') a.push('<button class="btn small primary" data-act="use">Usar</button>');
+      if (t.type === 'mount') a.push(`<button class="btn small primary" data-act="use">${this.game.x3?.mounts?.includes(t.mount) ? 'Já aprendida' : 'Aprender montaria'}</button>`);
       a.push(`<button class="btn small" data-act="move">${this.moveMode ? 'Cancelar mover' : 'Mover'}</button>`);
       if (shop) a.push(`<button class="btn small" data-act="sell">Vender (${inv.sellPrice(it)} ouro)</button>`);
       else if (t.type !== 'quest') a.push('<button class="btn small" data-act="drop">Descartar</button>');

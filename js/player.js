@@ -100,6 +100,7 @@ export class Player {
     this.mountId = id && MOUNTS[id] ? id : null;
     if (this.mountId) { this.mountMesh = buildMount(this.mountId); this.root.add(this.mountMesh); this.game.effects?.burst?.(this.pos.clone().setY(this.pos.y + 1), MOUNTS[this.mountId].glow || 0xffffff, 16, 3); }
     if (this.model) this.model.position.y = this.mountMesh ? this.mountMesh.userData.seat - 0.6 : 0;
+    if (!this.remote) this.game.ui?.updateMountBtn?.(); // botão Montar / Desmontar
   }
   toggleMount() {
     const g = this.game, x = g.x3;

@@ -40,7 +40,7 @@ P.init3 = function () {
   g.events.on('x3Changed', () => { this.updateMountBtn(); if (this.panelOpen && ['journal', 'collection', 'spec', 'look'].includes(this.tab)) this.renderPanel(); });
   g.events.on('regionChanged', () => { this.updateMountBtn(); this.dgStart = DUNGEONS[g.world.id] ? performance.now() : null; });
   g.events.on('lookChanged', () => this.updateMountBtn());
-  const tm = $('#t-mount'); if (tm) tm.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); g.player.toggleMount?.(); });
+  // o botão Montar (data-action="mount") já passa pelos controles: ligá-lo aqui também montava e desmontava no mesmo toque
 };
 P.updateMountBtn = function () {
   const g = this.game, b = $('#t-mount'); if (!b) return;

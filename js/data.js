@@ -245,7 +245,7 @@ for (const [isl, ids] of Object.entries(SIG_SHOPS)) (SHOPS[isl] ||= []).push(...
 // ---------------- 4.1: Armas Elementais (condição oculta + maestria) e Pincel dos Sonhos ----------------
 Object.assign(ITEMS, ELEM_ITEMS);
 for (const isl of ['alvorecer', 'brumas', 'vulcao', 'almas', 'eldoria']) if (SHOPS[isl]) SHOPS[isl].push(...ELEM_IDS);
-SHOPS.alvorecer.push('pincel_sonhos');
+SHOPS.alvorecer.push('pincel_sonhos', 'montaria_cavalo'); // o Cavalo das Planícies também é vendido pela Tessa (como a coleção promete)
 // categoria de missão (painel de missões 3.0); as antigas recebem uma categoria compatível
 for (const [id, q] of Object.entries(QUESTS)) q.category ||= q.requires?.length ? 'main' : 'side';
 // Região (ilha ou masmorra) → ilha "dona" (para mapa, locais, clima).
