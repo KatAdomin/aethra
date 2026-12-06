@@ -10,6 +10,7 @@ import { escapeHtml as esc } from './utils.js';
 import { NET_STATUS, ONLINE_SLOT } from './multiplayer.js';
 import { OFFICIAL_SITE, detectHomeServer } from './config.js';
 import { kitOf } from './content/kits.js';
+import { RACES, RACE_IDS, raceOf } from './content/races.js';
 import { Painter } from './painter.js';
 import { MASTERY, masteryTier, SECRET_SKILLS, secretsOf, BRUSH_SKILLS, SECRET_KEYS } from './content/elemental.js';
 // nome do tipo de arma pelo modelo (armas novas têm formas próprias)
@@ -904,7 +905,7 @@ export class UI {
   // ---------------- SELEÇÃO E CRIAÇÃO ----------------
   renderSlots() {
     const g = this.game, slots = g.save.data.slots.slice(0, 3);
-    $('#slots').innerHTML = slots.map((s, i) => s ? `<div class="slotcard"><div><h3>${esc(s.name)}</h3><p>Nível ${s.prog?.level || 1} · ${s.prog ? Math.floor((s.playtime || 0) / 60) + ' min jogados' : 'Novo'}</p><p>${s.inv?.gold ?? 0} ouro · ${Object.values(s.quests?.state || {}).filter((q) => q.st === 'complete').length} missões</p></div><div class="row"><button class="btn primary" data-play="${i}">Jogar</button><button class="btn ghost" data-del="${i}">Excluir</button></div></div>`
+    $('#slots').innerHTML = slots.map((s, i) => s ? `<div class="slotcard"><div><h3>${esc(s.name)}</h3><p>${raceOf(s.prog?.race || s.appearance?.race).icon} ${esc(raceOf(s.prog?.race || s.appearance?.race).name)} · Nível ${s.prog?.level || 1} · ${s.prog ? Math.floor((s.playtime || 0) / 60) + ' min jogados' : 'Novo'}</p><p>${s.inv?.gold ?? 0} ouro · ${Object.values(s.quests?.state || {}).filter((q) => q.st === 'complete').length} missões</p></div><div class="row"><button class="btn primary" data-play="${i}">Jogar</button><button class="btn ghost" data-del="${i}">Excluir</button></div></div>`
       : `<button class="slotcard empty" data-new="${i}"><h3>+ Criar personagem</h3><p>Espaço ${i + 1}</p></button>`).join('');
     this.bindAll($('#slots'), '[data-play]', (el) => { g.audio.play('click'); g.startSlot(+el.dataset.play); });
     this.bindAll($('#slots'), '[data-del]', (el) => this.modal(`Excluir ${slots[+el.dataset.del].name}? Esta ação não pode ser desfeita.`, [['Excluir', () => { g.save.deleteSlot(+el.dataset.del); this.renderSlots(); }], ['Cancelar', () => {}]]));
@@ -913,12 +914,16 @@ export class UI {
   openCreate(slot, online = false) {
     const g = this.game;
     this.createSlot = slot; this.createOnline = online;
-    this.app = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0 };
+    this.app = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, race: 'humano' };
     this.startWeapon = 'espada_treino';
     $('#c-name').value = '';
     const sw = (id, colors, key) => { $(id).innerHTML = colors.map((c, i) => `<button class="sw ${this.app[key] === i ? 'on' : ''}" style="background:${hex(c)}" data-k="${key}" data-v="${i}" aria-label="Cor ${i + 1}"></button>`).join(''); };
     const render = () => {
-      sw('#c-skin', SKIN_COLORS, 'skin'); sw('#c-hair', HAIR_COLORS, 'hairColor'); sw('#c-outfit', OUTFIT_COLORS, 'outfit');
+      $('#c-race').innerHTML = RACE_IDS.map((id) => `<button class="race ${this.app.race === id ? 'on' : ''}" data-race="${id}"><b>${RACES[id].icon}</b>${esc(RACES[id].name)}</button>`).join('');
+      const R = RACES[this.app.race];
+      $('#c-race-info').innerHTML = `<p>${esc(R.lore)}</p><ul>${R.buffs.map((t) => `<li class="up">${esc(t)}</li>`).join('')}${R.nerfs.map((t) => `<li class="down">${esc(t)}</li>`).join('')}</ul>`;
+      for (const b of document.querySelectorAll('#create [data-race]')) b.onclick = () => { this.app.race = b.dataset.race; render(); g.previewCharacter(this.app, this.startWeapon); g.audio.play('click'); };
+      sw('#c-skin', R.skins.map((c) => parseInt(c.slice(1), 16)), 'skin'); sw('#c-hair', HAIR_COLORS, 'hairColor'); sw('#c-outfit', OUTFIT_COLORS, 'outfit');
       $('#c-style').innerHTML = HAIR_STYLES.map((n, i) => `<button class="chip ${this.app.hairStyle === i ? 'on' : ''}" data-k="hairStyle" data-v="${i}">${n}</button>`).join('');
       $('#c-weapon').innerHTML = [['espada_treino', 'Espada'], ['machado_lenhador', 'Machado'], ['cajado_aprendiz', 'Cajado']].map(([id, n]) => `<button class="chip ${this.startWeapon === id ? 'on' : ''}" data-w="${id}">${n}</button>`).join('');
       for (const b of document.querySelectorAll('#create [data-k]')) b.onclick = () => { this.app[b.dataset.k] = +b.dataset.v; render(); g.previewCharacter(this.app, this.startWeapon); g.audio.play('click'); };
@@ -933,7 +938,7 @@ export class UI {
     if (name.length < 2) { this.toast('Digite um nome com pelo menos 2 letras', 'red'); $('#c-name').focus(); return; }
     if (this.createOnline) {
       if (name.length < 3) { this.toast('Personagens online precisam de 3 a 16 letras', 'red'); return; }
-      this.game.net.send({ t: 'charCreate', name, appearance: this.app, startWeapon: this.startWeapon });
+      this.game.net.send({ t: 'charCreate', name, appearance: this.app, race: this.app.race, startWeapon: this.startWeapon });
       this.game.camera.menuFocus = null; this.game.player.root.visible = false;
       this.openAccount(); return;
     }

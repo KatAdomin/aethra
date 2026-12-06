@@ -31,6 +31,7 @@ import { ITEMS, ENEMY_TYPES, SPAWNS, ISLANDS, DUNGEONS, WORLD_EVENTS, RARITY, SK
 import { setHiddenOracle } from '../js/eco.js';
 import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
 import { EQUIP_KEYS, gearTrigger, computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec, moveSkill } from '../js/rules.js';
+import { validRace } from '../js/content/races.js';
 import { SECRET_SKILLS, BRUSH, MASTERY, classifyTrail, TRAIL_WALL } from '../js/content/elemental.js';
 import { normMove } from '../js/content/kits.js';
 import { AI_ON, aiStatus, checkPng, moderateDrawing, interpretAttack, buildBrushMove } from './brush.js';
@@ -186,7 +187,7 @@ function runEco(who, k, a, extra = {}) {
 }
 const safeArgs = (a) => { const o = {}; for (const [k, v] of Object.entries(a || {})) if (['id', 'uid', 'recipe', 'node', 'loc', 'ench', 'tier', 'kind', 'n', 'item', 'station'].includes(k)) o[k] = typeof v === 'string' ? v.slice(0, 30) : v; return o; };
 // Operações que o navegador pode pedir (as demais são internas do servidor)
-const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice']);
+const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'race', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice']);
 function onEco(c, m) {
   const ch = db.chars[c.char.id];
   const k = String(m.k), opId = clean(m.opId, 40);
@@ -209,7 +210,7 @@ function onEco(c, m) {
   if (opId) { ch.ops.push({ id: opId, ok: res.ok, msg: res.msg }); if (ch.ops.length > 200) ch.ops.splice(0, ch.ops.length - 200); }
   if (res.ok && k === 'use') for (const f of res.fx || []) if (f.t === 'use') itemUseBudget(c, f.id);
   if (res.ok && k === 'appearance') { ch.appearance = { ...ch.data.x3.look }; broadcastLook(c); }
-  if (res.ok && (k === 'transmog' || k === 'mountSet' || k === 'title' || k === 'spec' || k === 'respecNpc' || (k === 'use' && ch.data.x3.mount))) broadcastLook(c);
+  if (res.ok && (k === 'race' || k === 'transmog' || k === 'mountSet' || k === 'title' || k === 'spec' || k === 'respecNpc' || (k === 'use' && ch.data.x3.mount))) broadcastLook(c);
 }
 const pickCli = (x) => { const o = {}; for (const k of ['inv', 'prog', 'quests']) if (x[k] && typeof x[k] === 'object') o[k] = x[k]; return o; };
 const snapshotClient = (d) => ({ region: d.region, pos: d.pos, hp: d.hp, energy: d.energy, inv: d.inv, prog: d.prog, quests: d.quests, state: d.state });
@@ -1336,7 +1337,7 @@ function lookOf(c) {
     const vis = x.tmog?.[k] && x.wardrobe.includes(x.tmog[k]) ? x.tmog[k] : it.id; // transmutação visual
     return [vis, it.rarity || ITEMS[it.id].rarity, it.up || 0, it.ench?.id === 'brilho' ? it.ench.t : 0];
   });
-  return { look: { ...defaultLook(), ...(x.look || db.chars[c.char.id].appearance) }, eq, extra: { title: x.title, spec: mainSpec(d.prog), mount: x.mount } };
+  return { look: { ...defaultLook(), ...(x.look || db.chars[c.char.id].appearance), race: validRace(d.prog.race) }, eq, extra: { title: x.title, spec: mainSpec(d.prog), mount: x.mount } };
 }
 function broadcastLook(c) {
   const L = lookOf(c); c.look = L.look; c.eq = L.eq; c.lookExtra = L.extra;
@@ -1344,7 +1345,7 @@ function broadcastLook(c) {
 }
 
 // ---------------------------------------------------------------- contas e personagens
-function charSummary(id) { const ch = db.chars[id]; return { id, name: ch.name, appearance: ch.data?.x3?.look || ch.appearance, level: ch.data?.prog?.level || 1, region: ch.data?.region || 'alvorecer', savedAt: ch.savedAt, guild: ch.guild ? db.guilds[ch.guild]?.name : null }; }
+function charSummary(id) { const ch = db.chars[id]; return { id, name: ch.name, race: validRace(ch.data?.prog?.race), appearance: ch.data?.x3?.look || ch.appearance, level: ch.data?.prog?.level || 1, region: ch.data?.region || 'alvorecer', savedAt: ch.savedAt, guild: ch.guild ? db.guilds[ch.guild]?.name : null }; }
 function sendChars(c) { const acc = db.accounts[c.user]; send(c, { t: 'chars', list: acc.chars.filter((id) => db.chars[id]).map(charSummary), max: MAX_CHARS }); }
 async function onAuth(c, m) {
   const ip = c.ip;
@@ -1391,7 +1392,7 @@ function onChars(c, m) {
     if (Object.values(db.chars).some((x) => x.name.toLowerCase() === name.toLowerCase())) return send(c, { t: 'charErr', msg: 'Esse nome já está em uso.' });
     const id = newId('c');
     const ap = m.appearance || {}, appearance = { ...defaultLook(), skin: Math.floor(num(ap.skin)) % 8, hairColor: Math.floor(num(ap.hairColor)) % 10, hairStyle: Math.floor(num(ap.hairStyle)) % 8, outfit: Math.floor(num(ap.outfit)) % 10 };
-    const data = newCharacter(m.startWeapon); data.x3.look = appearance; data.created = now(); // dados iniciais criados AQUI (não pelo navegador)
+    const data = newCharacter(m.startWeapon); data.prog.race = validRace(m.race); appearance.race = data.prog.race; data.x3.look = appearance; data.created = now(); // dados iniciais criados AQUI (não pelo navegador)
     db.chars[id] = { id, owner: c.user, name, appearance, startWeapon: data.inv.equipment.weapon.id, created: now(), rev: 1, data, guild: null, ops: [], fresh: true };
     acc.chars.push(id); markDirty(); saveNow(); audit('char.create', { user: c.user, name });
     return sendChars(c);
@@ -1493,7 +1494,7 @@ wss.on('connection', (ws, req) => {
     msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
     ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5) };
   clients.add(c);
-  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.1 — Armas Elementais e Pincel dos Sonhos.' });
+  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.2 — agora com 8 raças!' });
   ws.on('message', async (raw) => {
     if (!c.msgBucket.take()) { if (++c.flags > 200) ws.close(); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1624,4 +1625,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.1 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.2 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

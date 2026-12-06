@@ -57,6 +57,12 @@ kbd { font: 700 12px Nunito; background: var(--gold); color: #3a2410; padding: 1
 .sw.on { opacity: 1; transform: scale(1.12); filter: drop-shadow(0 0 0 #fff); box-shadow: inset 0 0 0 3px #fff; }
 .chip { min-height: 40px; padding: 6px 14px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 20px; font-weight: 700; }
 .chip.on { background: var(--gold); color: #3a2410; }
+.races { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.race { min-height: 54px; padding: 4px 2px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 10px; font-size: 11px; font-weight: 700; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.race b { font-size: 20px; } .race.on { background: var(--gold); color: #3a2410; }
+.race-info { margin-top: 6px; padding: 8px 10px; background: rgba(0, 0, 0, .3); border-radius: 10px; font-size: 13px; line-height: 1.35; }
+.race-info p { margin: 0 0 4px; opacity: .85; } .race-info .up { color: #8ee07a; } .race-info .down { color: #ff8a7a; }
+.race-info ul { margin: 2px 0 0; padding-left: 16px; }
 .row { display: flex; gap: 10px; } .row .btn { flex: 1; }
 #death h2, #rotate h2 { font-size: 34px; color: var(--coral); }
 #death p, #rotate p { margin: 0; max-width: 420px; }

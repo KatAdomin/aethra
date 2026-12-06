@@ -74,7 +74,7 @@ Sem essas variáveis o Pincel funciona com um intérprete simples e sem moderaç
 
 ## 6. Conferir se está no ar
 1. Abra `https://SEU-SUBDOMINIO.squareweb.app/health`. Deve aparecer algo como `{"ok":true,"game":"aethra",...}`.
-2. Nos **Logs** da aplicação deve aparecer a linha `Servidor Aethra 4.1 ouvindo na porta 80 ... versão xxxxxxxx · dados: PostgreSQL (DATABASE_URL)`.
+2. Nos **Logs** da aplicação deve aparecer a linha `Servidor Aethra 4.2 ouvindo na porta 80 ... versão xxxxxxxx · dados: PostgreSQL (DATABASE_URL)`.
    - Se aparecer `dados: arquivo ...`, a variável `DATABASE_URL` não foi lida. Confira o nome, salve e reinicie.
 3. Abra `https://SEU-SUBDOMINIO.squareweb.app/`. O jogo carrega e, ao abrir **Conta**, conecta sozinho ao servidor (`wss://`).
 4. Crie uma conta, crie um personagem e entre no mundo. Abra o mesmo link em outro aparelho e confira se os dois jogadores se veem.

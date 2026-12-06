@@ -5,6 +5,7 @@ import * as THREE from './lib/three.module.min.js';
 import { buildHumanoid, buildWeapon, buildHelmet, buildArmorParts, optimizeRig } from './models.js';
 import { clamp, damp, dampAngle, lerp } from './utils.js';
 import { ITEMS } from './data.js';
+import { buildRace, animateRace } from './races3d.js';
 import { SEA } from './world.js';
 import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS_HAIR, gripOf } from './models2.js';
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
@@ -36,9 +37,13 @@ export class Player {
     game.scene.add(this.root);
   }
   setAppearance(app) {
-    this.appearance = app;
+    // 4.2: a raça vem junto da aparência (ou fica a última conhecida, ex.: prévia da aba Visual)
+    const race = app.race || this.raceId || 'humano'; this.raceId = race;
+    app = { ...app, race }; this.appearance = app;
     if (this.model) this.root.remove(this.model);
-    this.model = buildHumanoid(humanoidOpts(app));
+    const o = humanoidOpts(app);
+    this.model = buildHumanoid(o);
+    this.raceAnim = buildRace(this.model, this.model.userData.parts, app, o.skin, o.hair);
     optimizeRig(this.model);
     this.P = this.model.userData.parts;
     this.root.add(this.model);
@@ -64,7 +69,7 @@ export class Player {
     } else this.weaponMesh = null;
     const h = eq.helmet ? ITEMS[eq.helmet.id] : null;
     if (h) P.helmet.add(h.sig ? buildSigHelmet(h) : h.model ? buildHelmet2(h) : buildHelmet(eq.helmet.id, h.color));
-    P.hairGroup.visible = !h || eq.helmet.id === 'coroa_ossos' || !!HELMET_SHOWS_HAIR[eq.helmet.id] || (h.sig && sigHelmetShowsHair(h));
+    P.hairGroup.visible = !P.noHair && (!h || eq.helmet.id === 'coroa_ossos' || !!HELMET_SHOWS_HAIR[eq.helmet.id] || (h.sig && sigHelmetShowsHair(h)));
     const a = eq.armor ? ITEMS[eq.armor.id] : null;
     buildArmorParts(P, a && !a.model ? eq.armor.id : null, a ? a.color : 0);
     if (P.skirtArmor) P.skirtArmor.clear();
@@ -240,6 +245,7 @@ export class Player {
   // ---------------- ANIMAÇÃO PROCEDURAL ----------------
   animate(dt) {
     const P = this.P; if (!P) return;
+    animateRace(this.raceAnim, dt, this.speed2d || 0);
     const t = {
       hipsY: 0.92, hipsRX: 0, torsoX: 0.03, torsoY: 0, torsoZ: 0, headX: 0,
       armRX: 0.05, armRY: 0, armRZ: -0.12, foreRX: -0.2, armLX: 0.05, armLY: 0, armLZ: 0.12, foreLX: -0.2,

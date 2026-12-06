@@ -5,6 +5,7 @@
 import { KITS, kitIdOf } from './content/kits.js';
 import { SECRET_SKILLS, MASTERY, masteryTier, INK_MOVE } from './content/elemental.js';
 import { ITEMS, RARITY, ATTRS, WEIGHTS, SKILLS, SETS, SPECS, SPEC_LEVELS, ENCHANTS, QUALITY, ENEMY_TYPES, MAX_LEVEL, xpToNext } from './data.js';
+import { raceOf, validRace } from './content/races.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const ELEMENTS = { fisico: 'Físico', fogo: 'Fogo', gelo: 'Gelo', natureza: 'Natureza', arcano: 'Arcano', terra: 'Terra' };
@@ -158,18 +159,20 @@ export function computeStats(inv, prog, buffs = []) {
   const G = gearInfo(inv, prog.level || 1), SB = specBonus(prog), GP = G.sig.perk, B = { dmg: 0, hpRegen: 0, energyRegen: 0, maxHp: 0, speed: 0, atkSpeed: 0, dr: 0, crit: 0 };
   for (const b of buffs) for (const k in B) B[k] += b?.[k] || 0;
   const base = { for: 5, agi: 5, vit: 5, int: 5, pre: 5, esp: 5, ...(prog.base || {}) };
-  const A = {}; for (const a of ATTRS) A[a.id] = Math.max(1, (base[a.id] || 0) + (G.attrs[a.id] || 0));
+  const RC = raceOf(prog.race), RA = RC.attrs, R = RC.mods; // 4.2: raça (atributos e modificadores)
+  const A = {}; for (const a of ATTRS) A[a.id] = Math.max(1, (base[a.id] || 0) + (G.attrs[a.id] || 0) + (RA[a.id] || 0));
   const r = (id) => prog.skills?.[id] || 0;
   const wt = weaponType(inv), lvl = prog.level || 1;
   const armor = inv.equipment?.armor, wname = (armor && ITEMS[armor.id]?.weight) || 'leve', W = WEIGHTS[wname];
-  const sb = { ...G.setBonus }, s = { attrs: A, wtype: wt, weight: wname, traits: G.traits, sets: G.sets, spec: SB, glow: G.extra.glow, gp: GP, sigTags: G.sig.tags };
+  const sb = { ...G.setBonus }, s = { race: validRace(prog.race), attrs: A, wtype: wt, weight: wname, traits: G.traits, sets: G.sets, spec: SB, glow: G.extra.glow, gp: GP, sigTags: G.sig.tags };
   // peças de assinatura: os efeitos fixos entram junto com os bônus de conjunto
   for (const k of ['maxHp', 'energyRegen', 'speed', 'crit', 'dr', 'heal', 'physDmg', 'magicDmg', 'profXp']) if (GP[k]) sb[k] = (sb[k] || 0) + GP[k];
-  s.maxHp = Math.round((80 + A.vit * 12 + lvl * 8) * (1 + 0.05 * r('pele_pedra')) * (1 + B.maxHp + (sb.maxHp || 0) + (SB.maxHp || 0)));
+  s.maxHp = Math.round((80 + A.vit * 12 + lvl * 8) * (1 + 0.05 * r('pele_pedra')) * (1 + B.maxHp + (sb.maxHp || 0) + (SB.maxHp || 0) + (R.maxHp || 0)));
   s.maxEnergy = Math.round((60 + A.esp * 6 + lvl * 2) * (1 + (GP.maxEnergy || 0)));
   s.hpRegen = 0.5 + A.vit * 0.12 + B.hpRegen + r('vigor_inabalavel') + (SB.hpRegen || 0) + (GP.regen || 0) * s.maxHp;
-  s.energyRegen = (7 + A.esp * 0.6) * (1 + 0.2 * r('mente_arcana')) * (1 + B.energyRegen + (sb.energyRegen || 0) + (SB.energyRegen || 0) + G.extra.energyRegen);
-  const pm = 1 + (sb.physDmg || 0) + (SB.physDmg || 0), mm = 1 + (sb.magicDmg || 0) + (SB.magicDmg || 0);
+  s.hpRegen *= 1 + (R.hpRegen || 0);
+  s.energyRegen = (7 + A.esp * 0.6) * (1 + 0.2 * r('mente_arcana')) * (1 + B.energyRegen + (sb.energyRegen || 0) + (SB.energyRegen || 0) + G.extra.energyRegen + (R.energyRegen || 0));
+  const pm = 1 + (sb.physDmg || 0) + (SB.physDmg || 0) + (R.physDmg || 0), mm = 1 + (sb.magicDmg || 0) + (SB.magicDmg || 0) + (R.magicDmg || 0);
   s.physMult = { sword: (1 + A.for * 0.025 + A.agi * 0.025) * pm, axe: (1 + A.for * 0.05) * pm, none: (1 + A.for * 0.03) * pm, staff: 1 };
   s.magicMult = (1 + A.int * 0.055 + r('mente_arcana') * 0.06) * mm;
   s.magicSkillMult = (1 + r('mente_arcana') * 0.06 + (wt === 'staff' ? 0.15 : 0)) * mm;
@@ -179,22 +182,22 @@ export function computeStats(inv, prog, buffs = []) {
   s.element = wt2?.element || null;
   s.kit = kitIdOf(wt2);
   s.dmgBonus = B.dmg;
-  s.crit = clamp(0.05 + A.pre * 0.008 + A.agi * 0.002 + r('olho_aguia') * 0.04 + G.extra.crit + (sb.crit || 0) + (SB.crit || 0) + B.crit, 0, 0.75);
-  s.critMult = 1.5 + A.pre * 0.02 + (GP.critMult || 0);
+  s.crit = clamp(0.05 + A.pre * 0.008 + A.agi * 0.002 + r('olho_aguia') * 0.04 + G.extra.crit + (sb.crit || 0) + (SB.crit || 0) + B.crit + (R.crit || 0), 0, 0.75);
+  s.critMult = 1.5 + A.pre * 0.02 + (GP.critMult || 0) + (R.critMult || 0);
   s.defense = Math.round(itemDefSum(G) * W.defMult + A.vit * 0.6 + r('pele_pedra') * 4);
   s.dr = Math.min(0.75, s.defense / (s.defense + 60));
-  s.dmgTaken = clamp(1 - B.dr - (sb.dr || 0) - (SB.dr || 0), 0.4, 1.2);
-  s.moveSpeed = 4.4 * (1 + A.agi * 0.004 + r('passo_agil') * 0.05) * Math.max(0.75, 1 + W.speed + B.speed + (sb.speed || 0));
-  s.dodgeCost = Math.round(20 * (1 - 0.15 * r('passo_agil')) * Math.max(0.6, 1 - A.agi * 0.006) * (1 + W.dodge) * (1 + (GP.dodgeCost || 0)));
-  s.healMult = (1 + A.esp * 0.03) * (1 + 0.1 * r('vigor_inabalavel')) * (1 + (sb.heal || 0) + (SB.heal || 0));
+  s.dmgTaken = clamp(1 - B.dr - (sb.dr || 0) - (SB.dr || 0) + (R.dmgTaken || 0), 0.4, 1.2);
+  s.moveSpeed = 4.4 * (1 + A.agi * 0.004 + r('passo_agil') * 0.05) * Math.max(0.75, 1 + W.speed + B.speed + (sb.speed || 0)) * (1 + (R.speed || 0));
+  s.dodgeCost = Math.round(20 * (1 - 0.15 * r('passo_agil')) * Math.max(0.6, 1 - A.agi * 0.006) * (1 + W.dodge) * (1 + (GP.dodgeCost || 0)) * (1 + (R.dodgeCost || 0)));
+  s.healMult = (1 + A.esp * 0.03) * (1 + 0.1 * r('vigor_inabalavel')) * (1 + (sb.heal || 0) + (SB.heal || 0)) * (1 + (R.heal || 0));
   s.costMult = Math.max(0.5, 1 - (SB.costRed || 0) - (G.traits.has('sobrecarga') ? 0.15 : 0) - (GP.costRed || 0));
   s.perfectWindow = 0.28 + (SB.perfect || 0) + (GP.perfect || 0);
   s.statusCh = (SB.statusCh || 0) + (GP.statusCh || 0);
   s.finisher = (SB.finisher || 0) + (GP.finisher || 0);
   s.critEnergy = SB.critEnergy || 0;
   s.supportMult = 1 + (SB.support || 0);
-  s.gatherBonus = G.extra.gather + (G.traits.has('trilha') ? 0.15 : 0) + (GP.gather || 0);
-  s.profXp = (sb.profXp || 0) + (G.traits.has('trilha') ? 0.15 : 0);
+  s.gatherBonus = G.extra.gather + (G.traits.has('trilha') ? 0.15 : 0) + (GP.gather || 0) + (R.gather || 0);
+  s.profXp = (sb.profXp || 0) + (G.traits.has('trilha') ? 0.15 : 0) + (R.profXp || 0);
   s.quality = (sb.quality || 0) + (G.traits.has('mestria') ? 0.1 : 0);
   s.res = { ...G.extra.res }; for (const [k, v] of Object.entries(GP.res || {})) s.res[k] = (s.res[k] || 0) + v;
   s.weaponDmg = weaponDamage(inv, lvl);

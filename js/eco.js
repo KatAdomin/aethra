@@ -8,6 +8,7 @@ import { ITEMS, RARITY, RARITY_ORDER, ATTRS, EQUIP_TYPES, SHOPS, NODES, FISH, FI
   DAILY_POOL, WEEKLY_POOL, DAILY_COUNT, WEEKLY_COUNT, ENCHANTS, ENCHANT_TIER_LEVEL, ENCHANT_COST, ENCHANT_XP, QUALITY, SPECIAL_EVENTS,
   enemyXp, xpToNext, isNight, regionIsland, MAX_LEVEL } from './data.js';
 import { addXpPure, canSpec, specSpent, computeStats } from './rules.js';
+import { RACES } from './content/races.js';
 import { MASTERY, masteryTier, ELEM_IDS, ELEM_RARITY_ROLL, SECRET_SKILLS, secretsOf } from './content/elemental.js';
 
 // 4.1: quem decide se uma arma elemental tem a CONDIÇÃO OCULTA. O servidor instala um oráculo com o seu
@@ -562,6 +563,12 @@ const OPS = {
       out[k] = v;
     }
     S.x3.look = out; fx.push({ t: 'look' });
+  } },
+  // 4.2: personagens criados antes das raças escolhem a raça uma única vez (os novos já nascem com ela)
+  race: { fn(S, a, ctx, fx) {
+    if (S.prog.race) return bad('A raça já foi escolhida.');
+    if (!RACES[a.race]) return bad('Raça inválida.');
+    S.prog.race = a.race; fx.push({ t: 'look' }, { t: 'msg', text: `Agora você é ${RACES[a.race].name}!`, cls: 'gold' });
   } },
   transmog: { fn(S, a, ctx, fx) {
     if (!EQUIP_TYPES.includes(a.slot)) return bad('?');

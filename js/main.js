@@ -27,6 +27,7 @@ import { NetworkClient } from './multiplayer.js';
 import { remapOldAppearance } from './eco.js';
 import { EcoClient } from './ecoClient.js';
 import { ensureX3, newCharacter } from './eco.js';
+import { validRace } from './content/races.js';
 
 const START = ISLANDS.alvorecer.start;
 
@@ -150,6 +151,7 @@ class Game {
     const inv = this.inventory, fresh = !s.prog;
     // personagem novo: dados iniciais pela mesma função usada no servidor
     const D = fresh ? newCharacter(s.startWeapon) : ensureX3({ inv: s.inv, prog: s.prog, quests: s.quests || {}, prof: s.prof || {}, state: { visited: ['alvorecer'], mapRewards: [], ...(s.state || {}) }, x3: s.x3 });
+    if (fresh) D.prog.race = validRace(s.appearance?.race); // 4.2: raça escolhida na criação
     inv.load(D.inv); this.progression.load(D.prog); this.quests.load(D.quests);
     this.prof.load(D.prof);
     this.state = { opened: [], discovered: [], flags: {}, visited: ['alvorecer'], mapRewards: [], ...D.state };
@@ -159,7 +161,7 @@ class Game {
     const region = ISLANDS[s.region] ? s.region : 'alvorecer';
     if (region !== this.world.id) await this.loadRegion(region, null, true);
     const p = this.player;
-    p.setAppearance(s.appearance || { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0 });
+    p.setAppearance({ ...(s.appearance || { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0 }), race: this.progression.race || 'humano' });
     p.refreshEquipment(inv.equipment);
     this.applyLook();
     this.progression.recompute();
@@ -192,7 +194,7 @@ class Game {
   applyLook() {
     const p = this.player, x = this.x3 || {};
     const slot = this.save.data.slots[this.save.slot];
-    const app = x.look || remapOldAppearance(slot?.appearance || {});
+    const app = { ...(x.look || remapOldAppearance(slot?.appearance || {})), race: this.progression.race || 'humano' };
     p.setAppearance?.(app);
     p.setTransmog?.(x.tmog || {}, this.inventory.equipment);
     p.setExtras?.({ ...app, spec: this.progression.mainSpec?.(), glow: this.progression.stats.glow });

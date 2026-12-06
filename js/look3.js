@@ -3,6 +3,7 @@
 // Tudo aqui é apenas visual (nenhum cosmético dá vantagem em combate).
 import * as THREE from './lib/three.module.min.js';
 import { mat, glowMat, addMesh } from './models.js';
+import { raceSkin } from './content/races.js';
 import { COSMETICS, CAPE_COLORS, COSMETIC_FX, MOUNTS, SPECS } from './data.js';
 
 const hx = (s) => parseInt(String(s).slice(1), 16);
@@ -17,7 +18,7 @@ const BASE_STYLE = [0, 1, 3, 1, 0, 0, 0, 1, 2, 1];
 export { remapOldAppearance } from './eco.js';
 export function humanoidOpts(app) {
   const outfit = OUTFIT_COLORS[app.outfit ?? 0] ?? OUTFIT_COLORS[0];
-  return { skin: SKIN_COLORS[app.skin ?? 1] ?? SKIN_COLORS[1], hair: HAIR_COLORS[app.hairColor ?? 1] ?? HAIR_COLORS[1], hairStyle: BASE_STYLE[app.hairStyle ?? 0] ?? 0,
+  return { skin: raceSkin(app.race, app.skin ?? 1), hair: HAIR_COLORS[app.hairColor ?? 1] ?? HAIR_COLORS[1], hairStyle: BASE_STYLE[app.hairStyle ?? 0] ?? 0,
     outfit, cape: new THREE.Color(outfit).multiplyScalar(0.65).getHex(), pants: 0x4a3b2c };
 }
 
@@ -28,7 +29,7 @@ export function applyCosmetics(P, app = {}, extra = {}) {
   const G = new THREE.Group(); P.head.add(G); P.cos3 = G;
   const hairC = HAIR_COLORS[app.hairColor ?? 1] ?? 0x5a3825, hm = mat(hairC);
   // penteados extras
-  switch (app.hairStyle) {
+  if (!P.noHair) switch (app.hairStyle) {
     case 3: for (let i = 0; i < 5; i++) addMesh(G, new THREE.SphereGeometry(0.07, 5, 4), hm, -0.14 + i * 0.07, 0.16, -0.12); break; // ondulado
     case 4: if (P.hairGroup) P.hairGroup.visible = false; addMesh(G, new THREE.SphereGeometry(0.205, 7, 5, 0, Math.PI * 2, 0, 1.3), hm, 0, 0.02, -0.01); break; // raspado
     case 5: for (let i = 0; i < 5; i++) addMesh(G, new THREE.ConeGeometry(0.045, 0.16, 4), hm, 0, 0.24 - i * 0.015, 0.1 - i * 0.07, -0.5 + i * 0.3); break; // moicano

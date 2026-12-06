@@ -86,6 +86,25 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Novidades da 4.2 — Raças
+
+Na criação do personagem escolha entre **8 raças**, cada uma com bônus, penalidades e um visual bem diferente:
+
+| Raça | Bônus | Penalidades | Visual |
+|---|---|---|---|
+| Humano | +1 em todos os atributos, +15% XP de profissões | −15% de dano crítico | corpo padrão |
+| Elfo da Bruma | +3 AGI, +2 INT, +2 PRE, +8% velocidade | −2 VIT, −5% vida | alto e esguio, orelhas longas, diadema |
+| Anão das Rochas | +4 VIT, +2 FOR, −8% dano recebido, +20% coleta | −3 AGI, −10% velocidade | baixo e largo, barbona trançada, narigão |
+| Orc | +5 FOR, +2 VIT, +10% dano físico | −4 INT, −2 ESP, −15% dano mágico | grande, pele verde, presas, ombreiras de osso |
+| Dracônico | +3 FOR, +3 INT, +10% vida | −2 AGI, −20% regen. de energia, esquiva mais cara | escamas, chifres, focinho, crista, cauda |
+| Felídeo | +4 AGI, +2 PRE, +5% crítico, esquiva mais barata | −2 VIT, −6% vida | orelhas e cauda de gato, bigodes, olhos felinos |
+| Feérico | +4 ESP, +3 INT, +20% cura, +15% regen. de energia | −4 FOR, −15% vida | pequeno, asas luminosas que batem, antenas |
+| Errante | +3 ESP, +1 VIT, +60% regen. de vida | −1 FOR, −25% cura, −4% velocidade | olhos de alma, mandíbula de osso, chamas espectrais |
+
+- Os efeitos são calculados pelo **servidor** (rules.js → computeStats); o navegador não consegue trocar a raça.
+- Personagens criados antes da 4.2 escolhem a raça **uma única vez** na aba **Visual**.
+- Cada raça tem a sua paleta de 8 tons de pele/escamas/pelagem. Outros jogadores veem a sua raça.
+
 ## Novidades da 4.1 — Armas Elementais e Pincel dos Sonhos
 - **5 armas elementais:** Adagas de Gelo, Escudo Trovoada, Luvas de Fogo, Tridente dos Mares e Maça da Terra.
   - Raridade aleatória; vendidas nas lojas e com chance de cair de criaturas.
