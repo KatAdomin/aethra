@@ -2,7 +2,7 @@
 // Passo 1: pintar (cores, tamanhos, borracha, balde, desfazer), escolher efeito, atributo principal e dano.
 // Passo 2: descrever o ataque em texto. Online, o servidor modera o desenho e o texto e monta a habilidade;
 // offline, o próprio jogo interpreta a descrição (sem IA) e o desenho fica só na sua tela.
-import { ATTRS } from './data.js';
+import { ATTRS, ITEMS } from './data.js';
 import { BRUSH } from './content/elemental.js';
 import { escapeHtml as esc } from './utils.js';
 
@@ -144,7 +144,7 @@ export class Painter {
     this.$('.pprev').src = this.dataUrl;
     if (!this.online()) { this.step(2); return; }
     this.busy = true; this.msg('Analisando o desenho…');
-    this.net.send({ t: 'brush', op: 'img', img: this.dataUrl, status: this.draft.status, attr: this.draft.attr, dmg: this.draft.dmg });
+    this.sendBrush({ t: 'brush', op: 'img', img: this.dataUrl, status: this.draft.status, attr: this.draft.attr, dmg: this.draft.dmg });
     this.sentImg = true;
   }
   confirmText() {
@@ -160,8 +160,15 @@ export class Painter {
       this.close(false); return;
     }
     this.busy = true; this.msg('Criando a habilidade…');
-    this.net.send({ t: 'brush', op: 'text', text });
+    this.sendBrush({ t: 'brush', op: 'text', text });
   }
+  // Envia ao servidor depois do salvamento pendente (o servidor confere a arma equipada pelo salvamento)
+  sendBrush(m) {
+    this.lastSent = m; this.retried = false;
+    if (this.net.savePending) this.net.flushSave();
+    this.net.send(m);
+  }
+  pincelEquipped() { const w = this.game.inventory.equipment.weapon; return !!(w && ITEMS[w.id]?.brush); }
   // respostas do servidor (t: 'brush')
   onServer(m) {
     const g = this.game, C = g.combat;
@@ -186,7 +193,13 @@ export class Painter {
         break;
       case 'locked': C.brushLockUntil = performance.now() + (m.left || 0) * 1000; this.busy = false; this.msg(`Pincel bloqueado por ${m.left} s.`, true); if (!this.open) g.ui.toast(`Pincel bloqueado por ${m.left} s.`, 'red'); break;
       case 'busy': this.msg('Ainda analisando o pedido anterior…'); break;
-      case 'error': this.busy = false; if (this.open) this.msg(m.msg || 'Erro.', true); else g.ui.toast(m.msg || 'Erro no Pincel.', 'red'); break;
+      case 'error':
+        // o servidor ainda não tinha recebido a troca de arma: salva agora e tenta de novo uma vez
+        if (/Equipe o Pincel/.test(m.msg || '') && this.pincelEquipped() && this.lastSent && !this.retried && this.open) {
+          this.retried = true; this.net.flushSave(); const again = this.lastSent;
+          setTimeout(() => { if (this.open) this.net.send(again); }, 2000); break;
+        }
+        this.busy = false; if (this.open) this.msg(m.msg || 'Erro.', true); else g.ui.toast(m.msg || 'Erro no Pincel.', 'red'); break;
       case 'cleared': C.clearBrushSkill(); break;
     }
   }

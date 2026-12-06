@@ -207,7 +207,7 @@ export class NetworkClient {
       case 'charData': this.startOnlineChar(m); break;
       case 'saveAck':
         if (m.ok) this.rev = m.rev;
-        else if (m.msg === 'stale') { this.savePending = true; this.saveT = 2; }
+        else if (m.msg === 'stale' || m.msg === 'busy') { this.savePending = true; this.saveT = m.msg === 'busy' ? 1.5 : 0.5; }
         else ui.toast('O servidor recusou o salvamento: ' + m.msg, 'red');
         break;
       case 'invops': this.applyOps(m); break;
@@ -312,7 +312,10 @@ export class NetworkClient {
   // Chamado pelo SaveSystem; o envio é espaçado para respeitar o limite do servidor.
   requestSave(now = false) { if (!this.playing) return; this.savePending = true; if (now) this.saveT = 0; }
   flushSave() {
-    const s = this.game.save.data.slots[ONLINE_SLOT]; if (!s || !this.playing) return;
+    if (!this.playing) return;
+    // monta o salvamento com o estado ATUAL (uma cópia antiga apagava itens recebidos depois dela)
+    if (this.game.running) this.game.save.save(true);
+    const s = this.game.save.data.slots[ONLINE_SLOT]; if (!s) return;
     this.savePending = false; this.saveT = 3;
     this.send({ t: 'save', data: this.saveBlob(), rev: this.rev });
   }

@@ -216,17 +216,21 @@ const snapshotClient = (d) => ({ region: d.region, pos: d.pos, hp: d.hp, energy:
 
 // ---------------------------------------------------------------- save periódico do navegador
 function onSave(c, m) {
-  if (!c.saveBucket.take()) return;
+  if (!c.saveBucket.take()) return send(c, { t: 'saveAck', ok: false, msg: 'busy' }); // o cliente tenta de novo (antes se perdia em silêncio)
   const ch = db.chars[c.char.id];
   if (m.rev !== ch.rev) return send(c, { t: 'saveAck', ok: false, rev: ch.rev, msg: 'stale' });
   if (!m.data || typeof m.data !== 'object') return;
-  const wBefore = ch.data.inv?.equipment?.weapon?.uid || null;
+  const wBefore = ch.data.inv?.equipment?.weapon?.uid || null, eqBefore = eqSigOf(ch.data.inv);
   try { ch.data = mergeClientState(ch.data, m.data, questSP(ch.data)); }
   catch (e) { return send(c, { t: 'saveAck', ok: false, rev: ch.rev, msg: 'save inválido' }); }
   if (c.v) { ch.data.hp = Math.round(c.v.dead ? 0 : c.v.hp); ch.data.energy = Math.round(c.v.en); }
   ch.rev++; ch.savedAt = now(); c.save = ch.data; c.statsDirty = true; markDirty();
   if (wBefore !== (ch.data.inv?.equipment?.weapon?.uid || null)) brushClear(c);
   send(c, { t: 'saveAck', ok: true, rev: ch.rev });
+  if (eqBefore !== eqSigOf(ch.data.inv)) broadcastLook(c); // os outros veem a armadura nova
+}
+function eqSigOf(inv) {
+  return Object.values(inv?.equipment || {}).map((x) => (x ? x.uid + ':' + (x.up || 0) + ':' + (x.ench?.id || '') : '-')).join('|');
 }
 // Combate: estatísticas do personagem calculadas pelo servidor (cache invalidado a cada mudança)
 function statsOf(c) {
