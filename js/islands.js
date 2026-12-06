@@ -960,7 +960,7 @@ export class AlmasWorld extends World {
       const l = new THREE.PointLight(0x7fe8d8, 18, r * 2.2, 1.5); l.position.set(lx, 2, lz); this.scene.add(l);
     }
     // Névoa que sobe ao anoitecer (camadas translúcidas perto do chão)
-    const mistMat = new THREE.MeshBasicMaterial({ color: 0xd8e4ff, transparent: true, opacity: 0, depthWrite: false, fog: true });
+    const mistMat = new THREE.MeshBasicMaterial({ color: 0xb8c8f0, transparent: true, opacity: 0, depthWrite: false, fog: true });
     this.mist = [];
     for (let i = 0; i < 26; i++) {
       const a = i * 2.4, r = 30 + (i * 37) % 140, x = Math.sin(a) * r, z = 20 + Math.cos(a) * r;
@@ -970,7 +970,7 @@ export class AlmasWorld extends World {
   }
   extraUpdate(dt) {
     const night = this.game.env?.night || 0;
-    if (this.mistMat) { this.mistMat.opacity = night * (this.game.settings.reducedFx ? 0.12 : 0.22); for (const [i, m] of this.mist.entries()) m.rotation.z += dt * 0.01 * (i % 2 ? 1 : -1); }
+    if (this.mistMat) { this.mistMat.opacity = night * (this.game.settings.reducedFx ? 0.07 : 0.12); for (const [i, m] of this.mist.entries()) m.rotation.z += dt * 0.01 * (i % 2 ? 1 : -1); }
     if (this.heart) { this.heart.rotation.y += dt * 0.6; this.heart.position.y = this.heartY + Math.sin(this.time * 1.2) * 0.4; }
     for (const f of this.floaters || []) { f.m.position.y = f.y + Math.sin(this.time * f.s + f.p) * f.a; f.m.rotation.y += dt * f.s * 0.2; }
   }

@@ -86,6 +86,14 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Novidades da 4.3 — Remodelagem visual
+- **Montarias novas**: as 8 montarias foram refeitas — corpo arredondado, pescoço, cabeça com focinho, olhos e orelhas, pernas com joelho e casco, crina, cauda (felpuda no lobo e na raposa), galhada no cervo, presas no javali, espinhos no lagarto e uma **sela de verdade** (manta colorida com barra dourada, assento, estribos).
+- **Galope animado**: pernas em pares com o joelho dobrando, corpo subindo e descendo, pescoço e cauda balançando; parada, a montaria respira devagar.
+- **Luz do dia e da noite**: noites com luar azulado (dá para enxergar), entardecer mais alaranjado e a névoa noturna da Ilha das Almas mais leve (não deixa mais a tela cinza).
+- **Rostos**: personagens e NPCs ganharam branco dos olhos com brilho, sobrancelhas da cor do cabelo e boca.
+- **Interface**: janelas, abas, botões, espaços da barra e do inventário com relevo e brilho; título dourado no menu; ícone na aba do navegador.
+- Menu inicial mostra a versão certa (4.3).
+
 ## Novidades da 4.2 — Raças
 
 Na criação do personagem escolha entre **8 raças**, cada uma com bônus, penalidades e um visual bem diferente:

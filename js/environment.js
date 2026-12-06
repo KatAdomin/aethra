@@ -68,15 +68,17 @@ export class Environment {
     this.rainAmt = lerp(this.rainAmt, tRain, k); this.fogAmt = lerp(this.fogAmt, tFog, k);
     const gloom = this.rainAmt * 0.35 + this.fogAmt * 0.15;
     // intensidades de luz (lidas por World.update)
-    this.hemi = T.hemi * lerp(1, 0.5, this.night) * (1 - gloom * 0.5) + this.flash * 1.5;
-    this.sun = T.sun * lerp(1, 0.12, this.night) * (1 - gloom) * (1 - dusk * 0.25) + this.flash * 2;
-    if (w.sun) w.sun.color.setHex(T.sunColor).lerp(this.c1.setHex(0xff9a5a), dusk * 0.7).lerp(this.c1.setHex(0x9ab4ff), this.night);
+    this.hemi = T.hemi * lerp(1, 0.66, this.night) * (1 - gloom * 0.5) + this.flash * 1.5;
+    this.sun = T.sun * lerp(1, 0.2, this.night) * (1 - gloom) * (1 - dusk * 0.25) + this.flash * 2;
+    if (w.sun) w.sun.color.setHex(T.sunColor).lerp(this.c1.setHex(0xff9a5a), dusk * 0.85).lerp(this.c1.setHex(0x9ab4ff), this.night);
+    // céu/ambiente: tom quente no entardecer, azul de luar à noite (4.3)
+    if (w.hemi && !indoor) w.hemi.color.setHex(T.hemiSky).lerp(this.c1.setHex(0xffc8a0), dusk * 0.4).lerp(this.c1.setHex(0x93a9ff), this.night * 0.8);
     // céu e névoa
     const sky = w.sky?.material?.uniforms;
     const nightTop = this.c1.setHex(0x0b1230), nightHor = this.c2.setHex(0x1c2748);
     const fogCol = this.c3.setHex(T.fog);
     if (!indoor) {
-      fogCol.lerp(this.c1.setHex(0xff9a6a), dusk * 0.35).lerp(this.c1.setHex(0x141c34), this.night * 0.85).lerp(this.c1.setHex(0x8a949c), gloom * 0.6 * (1 - this.night));
+      fogCol.lerp(this.c1.setHex(0xff9a6a), dusk * 0.45).lerp(this.c1.setHex(0x1b2746), this.night * 0.85).lerp(this.c1.setHex(0x8a949c), gloom * 0.6 * (1 - this.night));
     }
     if (sky) {
       sky.uTop.value.setHex(T.skyTop).lerp(nightTop.setHex(0x0b1230), this.night).lerp(this.c2.setHex(0x6a7480), gloom * (1 - this.night));
@@ -88,7 +90,7 @@ export class Environment {
     g.scene.background.copy(fogCol);
     g.scene.fog.color.copy(fogCol);
     // Ilha das Almas: a névoa sobe ao anoitecer (nightFog). Distância de visão do jogador (renderDist).
-    const nightFog = !indoor && ISLANDS[w.id]?.nightFog ? lerp(1, 0.45, this.night) : 1;
+    const nightFog = !indoor && ISLANDS[w.id]?.nightFog ? lerp(1, 0.6, this.night) : 1;
     const mul = (T.fogMul ?? 1) * lerp(1, 0.32, this.fogAmt) * lerp(1, 0.75, this.rainAmt) * nightFog * (g.settings?.renderDist ?? 1);
     g.scene.fog.near = this.fogNear * mul * (indoor ? 0.4 : 1);
     g.scene.fog.far = this.fogFar * mul;

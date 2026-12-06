@@ -96,7 +96,7 @@ export class Player {
   }
   setMount(id) {
     if (this.mountId === id) return;
-    if (this.mountMesh) { this.root.remove(this.mountMesh); this.mountMesh = null; }
+    if (this.mountMesh) { this.root.remove(this.mountMesh); this.mountMesh.traverse((o) => o.geometry?.dispose?.()); this.mountMesh = null; }
     this.mountId = id && MOUNTS[id] ? id : null;
     if (this.mountId) { this.mountMesh = buildMount(this.mountId); this.root.add(this.mountMesh); this.game.effects?.burst?.(this.pos.clone().setY(this.pos.y + 1), MOUNTS[this.mountId].glow || 0xffffff, 16, 3); }
     if (this.model) this.model.position.y = this.mountMesh ? this.mountMesh.userData.seat - 0.6 : 0;

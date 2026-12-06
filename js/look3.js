@@ -4,6 +4,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { mat, glowMat, addMesh } from './models.js';
 import { raceSkin } from './content/races.js';
+import { buildMount2, animateMount2 } from './mounts3d.js';
 import { COSMETICS, CAPE_COLORS, COSMETIC_FX, MOUNTS, SPECS } from './data.js';
 
 const hx = (s) => parseInt(String(s).slice(1), 16);
@@ -75,7 +76,8 @@ export function applyCosmetics(P, app = {}, extra = {}) {
 }
 
 // ---------------------------------------------------------------- montarias
-export function buildMount(id) {
+export function buildMount(id) { return buildMount2(id); }
+export function buildMountOld(id) {
   const M = MOUNTS[id]; if (!M) return null;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const c = M.color, m = M.ghost ? new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: 0.75, emissive: c, emissiveIntensity: 0.35, flatShading: true }) : mat(c);
@@ -106,7 +108,8 @@ export function buildMount(id) {
   root.userData = { legs, body, seat, glow: M.glow };
   return root;
 }
-export function animateMount(mt, speed, time, dt) {
+export function animateMount(mt, speed, time, dt) { return animateMount2(mt, speed, time, dt); }
+export function animateMountOld(mt, speed, time, dt) {
   if (!mt) return;
   const { legs, body } = mt.userData, k = Math.min(1, speed / 6);
   legs.forEach((g, i) => { g.rotation.x = Math.sin(time * (6 + speed) + (i % 2 ? 0 : Math.PI) + (i > 1 ? Math.PI / 2 : 0)) * 0.7 * k; });

@@ -144,6 +144,15 @@ export function buildHumanoid(o = {}) {
   addMesh(head, new THREE.BoxGeometry(bones ? 0.06 : 0.04, bones ? 0.05 : 0.06, 0.03), eyeM, -0.075, 0.21, 0.175, 0, 0, 0, false);
   addMesh(head, new THREE.BoxGeometry(bones ? 0.06 : 0.04, bones ? 0.05 : 0.06, 0.03), eyeM, 0.075, 0.21, 0.175, 0, 0, 0, false);
   if (bones) addMesh(head, new THREE.BoxGeometry(0.16, 0.06, 0.12), mat(boneC), 0, 0.06, 0.08);
+  if (!bones) { // rosto 4.3: branco dos olhos, sobrancelhas e boca
+    const white = mat(0xf4f1ea), brow = mat(new THREE.Color(hair).multiplyScalar(0.8).getHex()), lip = mat(new THREE.Color(skin).multiplyScalar(0.62).getHex());
+    for (const s of [-1, 1]) {
+      addMesh(head, new THREE.BoxGeometry(0.065, 0.065, 0.02), white, s * 0.075, 0.21, 0.168, 0, 0, 0, false);
+      addMesh(head, new THREE.BoxGeometry(0.014, 0.014, 0.01), white, s * 0.075 + 0.008, 0.225, 0.192, 0, 0, 0, false); // brilho
+      addMesh(head, new THREE.BoxGeometry(0.075, 0.02, 0.03), brow, s * 0.078, 0.258, 0.176, 0, 0, s * -0.12, false);
+    }
+    addMesh(head, new THREE.BoxGeometry(0.075, 0.02, 0.02), lip, 0, 0.105, 0.181, 0, 0, 0, false);
+  }
   if (!bones) addMesh(head, new THREE.ConeGeometry(0.03, 0.07, 4), mat(skin), 0, 0.15, 0.2, Math.PI / 2, 0, 0, false);
 
   P.hairGroup = new THREE.Group(); head.add(P.hairGroup);
