@@ -13,11 +13,15 @@ import { ITEMS } from './data.js';
 import { KITS, kitIdOf } from './content/kits.js';
 import { glowMat, mat } from './models.js';
 import { imgSprite } from './brushfx.js';
+import { projMesh8 } from './models8.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const addMat = (color, opacity = 0.85) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
 let UID = 0;
+// 4.5: objetos que caem do céu (meteor fx) e objetos que giram nos campos (field fx)
+const FALL8 = { bomb: 'bomb', anvil: 'anvil', anchor: 'anchor', lightspear: 'lightspear', arrows: 'arrow' };
+const FIELD_ORBIT = { notes: ['note', 5, 1.1], blades: ['chakram', 3, 1.0], swarm: ['scarab', 8, 1.0] };
 
 export const WeaponMoves = {
   // ------------------------------------------------------------ kit atual
@@ -205,9 +209,19 @@ export const WeaponMoves = {
       const pos = origin.clone();
       if (ev.rise) pos.add(v3(Math.cos(a.facing) * (ev.off || 0) * 1.6, 0.9, -Math.sin(a.facing) * (ev.off || 0) * 1.6));
       const speed = ev.speed || 26;
+      // 4.5: arremesso em arco (bombas, pedras) e criaturas que correm pelo chão (escaravelhos)
+      let gravity = 0;
+      if (ev.lob) {
+        dir.y = 0; dir.normalize();
+        const tg = ctx.target?.alive ? Math.hypot(ctx.target.pos.x - a.pos.x, ctx.target.pos.z - a.pos.z) : 10;
+        const d = Math.max(4, Math.min(speed * (ev.life || 1.4) * 0.9, tg));
+        gravity = (2 * ev.lob * speed) / d;
+      }
+      if (ev.low) { pos.y = a.pos.y + 0.55; dir.y = 0; dir.normalize(); }
+      const vel = dir.multiplyScalar(speed); if (ev.lob) vel.y = ev.lob;
       this.spawnProjectile({
-        pos, vel: dir.multiplyScalar(speed), owner: ctx.visual ? 'visual' : 'player', src, ev, ctx, color: col, size: ev.size || 1,
-        homing: ev.homing || (n === 1 && !ev.radial) || (n === 3 && k === 1 && !ev.shape) ? target : null, turn: ev.curve ? 3 : 5,
+        pos, vel, gravity, owner: ctx.visual ? 'visual' : 'player', src, ev, ctx, color: col, size: ev.size || 1,
+        homing: !ev.lob && (ev.homing || (n === 1 && !ev.radial) || (n === 3 && k === 1 && !ev.shape)) ? target : null, turn: ev.curve ? 3 : 5,
         weaponHit: true, shape: ev.shape, pierce: !!ev.pierce, life: ev.life ?? (ev.radial ? 0.8 : 1.3), knock: ev.knock,
         aoe: ev.aoe || (legacyStaff ? 1.6 : 0), bounce: ev.bounce || 0, endAoe: ev.endAoe, dmg: 0, delayStart: ev.rise ? 0.25 : 0,
       });
@@ -350,6 +364,12 @@ export const WeaponMoves = {
     let mesh, from;
     if (ev.fx === 'img') {
       mesh = imgSprite(ctx?.tex, 1.4); from = p.clone().add(v3(rand(-3, 3), 16, rand(-3, 3)));
+    } else if (FALL8[ev.fx]) { // 4.5: bombas, bigorna, âncora, lança de luz, chuva de flechas
+      mesh = projMesh8(FALL8[ev.fx], col, ev.fx === 'anchor' ? 2.6 : 1.4);
+      from = p.clone().add(ev.fx === 'arrows' ? v3(rand(-1.5, 1.5), 14, rand(-1.5, 1.5)) : v3(0, 14, 0));
+      if (ev.fx === 'arrows') { mesh.position.copy(from); mesh.lookAt(p); }
+      if (ev.fx === 'bomb') from = p.clone().add(v3(rand(-2, 2), 10, rand(-2, 2)));
+      mesh.userData.noTumble = ev.fx !== 'bomb';
     } else if (ev.fx === 'iron') {
       mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat(0x6a6a72, { emissive: col, emissiveIntensity: 0.3 }));
       const hand = v3(); (ctx.actor.weaponMesh || ctx.actor.model).getWorldPosition(hand); from = hand;
@@ -362,7 +382,8 @@ export const WeaponMoves = {
     fx._add(mesh, delay, (it, f) => {
       const g = 1 - f; mesh.position.lerpVectors(from, p, g);
       if (ev.fx === 'iron') mesh.position.y += Math.sin(g * Math.PI) * 3;
-      if (!mesh.isSprite) { mesh.rotation.x += 0.2; mesh.rotation.z += 0.15; }
+      if (!mesh.isSprite && !mesh.userData.noTumble) { mesh.rotation.x += 0.2; mesh.rotation.z += 0.15; }
+      if (ev.fx === 'arrows') mesh.lookAt(p);
       if (Math.random() < 0.8) fx.trail(mesh.position, ev.fx === 'fire' ? 0xff7a2a : col, ev.fx === 'fire' ? 0.7 : 0.4);
     });
   },
@@ -371,6 +392,9 @@ export const WeaponMoves = {
     if (kind === 'bolt') { this.bolt(p.clone().setY(p.y + 14), p.clone().setY(p.y + 0.2), col); this.bolt(p.clone().add(v3(0.3, 14, 0)), p.clone().setY(p.y + 0.2), 0xffffff); fx.ring(p, col, r, 0.3); fx.burst(p.clone().setY(p.y + 0.5), 0xffffff, 16, 6, 0.3); this.game.audio.play('explosion'); return; }
     if (kind === 'geyser') { this.column(p, col, r * 0.6, 7, 0.9); fx.burst(p.clone().setY(p.y + 1), 0xffb347, 40, 9, 0.5, 6); fx.ring(p, col, r, 0.5); this.game.audio.play('explosion'); return; }
     if (kind === 'star') { fx.burst(p.clone().setY(p.y + 0.4), 0xffffff, 14, 5, 0.35); fx.ring(p, col, r, 0.35); this.game.audio.play('magic'); return; }
+    if (kind === 'anvil' || kind === 'anchor') { fx.ring(p, col, r, 0.5); for (let i = 0; i < 10; i++) fx.dust(p.clone().add(v3(rand(-r, r) * 0.6, 0, rand(-r, r) * 0.6))); if (kind === 'anchor') for (let i = 0; i < 5; i++) fx.splash(p.clone().add(v3(rand(-1, 1), 0, rand(-1, 1)))); else fx.burst(p.clone().setY(p.y + 0.6), 0xffb347, 30, 7, 0.4, -2); this.game.camera.shake(0.35); this.game.audio.play('explosion'); return; }
+    if (kind === 'lightspear') { fx.beam(p, col, 0.6, r * 0.5); fx.burst(p.clone().setY(p.y + 1), 0xffffff, 40, r * 2, 0.45); fx.ring(p, col, r, 0.5); this.game.audio.play('magic'); return; }
+    if (kind === 'arrows') { fx.dust(p); fx.burst(p.clone().setY(p.y + 0.3), col, 6, 3, 0.25); return; }
     if (kind === 'iron') { fx.ring(p, col, r, 0.4); for (let i = 0; i < 6; i++) fx.dust(p.clone().add(v3(rand(-1, 1), 0, rand(-1, 1)))); fx.burst(p.clone().setY(p.y + 0.5), col, 20, 6, 0.35); this.game.audio.play('explosion'); return; }
     fx.burst(p.clone().setY(p.y + 0.5), col, 36, 8, 0.5); fx.burst(p.clone().setY(p.y + 0.5), 0xffd36b, 16, 5, 0.4); fx.ring(p, col, r, 0.5); this.game.audio.play('explosion');
   },
@@ -408,9 +432,9 @@ export const WeaponMoves = {
     let mesh;
     if (ev.shape === 'img') mesh = imgSprite(ctx.tex, 1.6);
     else if (ev.shape === 'axe' && a.weaponMesh) { mesh = a.weaponMesh.clone(); mesh.scale.setScalar(1.1); }
-    else { mesh = new THREE.Mesh(new THREE.CircleGeometry(0.45, 7, 0, Math.PI), addMat(col, 0.9)); }
+    else mesh = projMesh8(ev.shape, col, ev.size || 1.3) || new THREE.Mesh(new THREE.CircleGeometry(0.45, 7, 0, Math.PI), addMat(col, 0.9));
     const holder = new THREE.Group(); holder.add(mesh);
-    if (ev.shape === 'axe') mesh.rotation.z = Math.PI / 2; else if (ev.shape !== 'img') mesh.rotation.x = -Math.PI / 2;
+    if (ev.shape === 'axe') mesh.rotation.z = Math.PI / 2; else if (ev.shape !== 'img' && !mesh.isGroup) mesh.rotation.x = -Math.PI / 2;
     const dir = v3(Math.sin(a.facing), 0, Math.cos(a.facing));
     if (ctx.target?.alive) { const tp = ctx.target.pos.clone().sub(a.pos); tp.y = 0; if (tp.lengthSq() > 0.2) dir.copy(tp.normalize()); }
     dir.applyAxisAngle(UP, ev.ang || 0);
@@ -455,7 +479,7 @@ export const WeaponMoves = {
     if (ev.fire) {
       for (const o of this.orbs.filter((x) => x.actor === a)) { this.game.scene.remove(o.mesh); o.life = 0; }
       this.orbs = this.orbs.filter((x) => x.life > 0);
-      this.evProj({ ...ev, t: 'proj', n: ev.n || 3, spread: 0.25, speed: 30, shape: 'shard', homing: 1 }, src, ctx);
+      this.evProj({ ...ev, t: 'proj', n: ev.n || 3, spread: ev.spread || 0.25, speed: ev.speed || 30, shape: ev.shape || 'shard', homing: 1 }, src, ctx);
     }
   },
   updateOrbs(dt) {
@@ -503,6 +527,10 @@ export const WeaponMoves = {
     if (ev.fx === 'scythe' && a.weaponMesh) { const sc = a.weaponMesh.clone(); sc.rotation.z = Math.PI / 2; const h = new THREE.Group(); h.add(sc); h.position.y = 1.1; grp.add(h); parts.scythe = h; }
     if (ev.fx === 'pages') { parts.pages = []; for (let i = 0; i < 6; i++) { const pg = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.55), new THREE.MeshBasicMaterial({ color: 0xfff6e0, side: THREE.DoubleSide })); grp.add(pg); parts.pages.push(pg); } }
     if (ev.fx === 'roots' || ev.fx === 'thorn') { for (let i = 0; i < (ev.fx === 'thorn' ? 14 : 9); i++) { const an = (i / (ev.fx === 'thorn' ? 14 : 9)) * 6.28, rr = ev.fx === 'thorn' ? r * 0.92 : rand(0.3, r * 0.8); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.3, 5), mat(ev.fx === 'thorn' ? 0x3f7f2a : 0x6b4a2a)); sp.position.set(Math.sin(an) * rr, -0.7, Math.cos(an) * rr); sp.rotation.z = rand(-0.3, 0.3); grp.add(sp); (parts.spikes ||= []).push(sp); } }
+    // 4.5: notas musicais, lâminas giratórias, enxame, cogumelos de fada, redemoinho d'água
+    if (FIELD_ORBIT[ev.fx]) { const [shape, n, sz] = FIELD_ORBIT[ev.fx]; parts.orbit = []; for (let i = 0; i < n; i++) { const o = projMesh8(shape, col, sz); grp.add(o); parts.orbit.push(o); } }
+    if (ev.fx === 'fairy') for (let i = 0; i < 10; i++) { const an = (i / 10) * 6.28, mu = new THREE.Group(); mu.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 5), mat(0xf0e8d8))); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 4, 0, 6.28, 0, Math.PI / 2), mat(i % 2 ? 0xff7ad9 : 0xd04a6a, { emissive: col, emissiveIntensity: 0.35 })); cap.position.y = 0.15; mu.add(cap); mu.position.set(Math.sin(an) * r * 0.92, -0.7, Math.cos(an) * r * 0.92); grp.add(mu); (parts.spikes ||= []).push(mu); }
+    if (ev.fx === 'whirlpool') { parts.whirl = []; for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(r * (0.3 + i * 0.25), r * (0.38 + i * 0.25), 24, 1, 0, 4.4), addMat(i % 2 ? 0xffffff : col, 0.55)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2 + i * 0.05; grp.add(ring); parts.whirl.push(ring); } }
     if (ev.img === 'orbit') { parts.imgs = []; for (let i = 0; i < 3; i++) { const sp = imgSprite(tex, 1.1); grp.add(sp); parts.imgs.push(sp); } }
     else if (ev.img === 'walker') { const sp = imgSprite(tex, Math.max(1.6, r * 1.1)); sp.position.y = r * 0.6; grp.add(sp); parts.walker = sp; }
     else if (ev.img || ev.fx === 'img') { const sp = imgSprite(tex, Math.min(3, r * 0.9)); sp.position.y = 1.6; grp.add(sp); parts.float = sp; }
@@ -528,6 +556,11 @@ export const WeaponMoves = {
       if (ev.fx === 'wind' || ev.fx === 'tornado') for (let k = 0; k < 6 * q; k++) { const an = rand(0, 6.28) + f.t * 6, rr = r * rand(0.5, 1); glow.spawn(f.pos.x + Math.sin(an) * rr, f.pos.y + rand(0.3, 3), f.pos.z + Math.cos(an) * rr, Math.cos(an) * 5, rand(0.5, 2), -Math.sin(an) * 5, C.set(col), rand(0.25, 0.45), 0.35, 0); }
       if (ev.fx === 'void') for (let k = 0; k < 6 * q; k++) { const an = rand(0, 6.28), rr = r * 1.3; const x = f.pos.x + Math.sin(an) * rr, z = f.pos.z + Math.cos(an) * rr; glow.spawn(x, f.pos.y + rand(0.3, 2.5), z, (f.pos.x - x) * 2, rand(-0.2, 0.5), (f.pos.z - z) * 2, C.set(col), rand(0.25, 0.5), 0.45, 0); }
       if (ev.fx === 'sun' || ev.fx === 'light') if (Math.random() < dt * 20) { const an = rand(0, 6.28), rr = Math.sqrt(Math.random()) * r; glow.spawn(f.pos.x + Math.sin(an) * rr, f.pos.y + 0.2, f.pos.z + Math.cos(an) * rr, 0, rand(2, 4), 0, C.set(col), rand(0.3, 0.6), 0.6, 0); }
+      if (ev.fx === 'smoke') for (let k = 0; k < 4 * q; k++) { const an = rand(0, 6.28), rr = Math.sqrt(Math.random()) * r; fx.soft.spawn(f.pos.x + Math.sin(an) * rr, f.pos.y + 0.3, f.pos.z + Math.cos(an) * rr, rand(-0.4, 0.4), rand(0.6, 1.6), rand(-0.4, 0.4), C.set(Math.random() < 0.3 ? col : 0x8a8a90), rand(0.5, 1.0), 1.0, 0); }
+      if (ev.fx === 'sand' || ev.fx === 'whirlpool') for (let k = 0; k < 5 * q; k++) { const an = rand(0, 6.28) + f.t * 4, rr = r * rand(0.4, 1); glow.spawn(f.pos.x + Math.sin(an) * rr, f.pos.y + rand(0.2, ev.fx === 'sand' ? 2 : 0.6), f.pos.z + Math.cos(an) * rr, Math.cos(an) * 3 - Math.sin(an) * 1.5, rand(0, 0.8), -Math.sin(an) * 3 - Math.cos(an) * 1.5, C.set(ev.fx === 'sand' ? (Math.random() < 0.5 ? 0xffe08a : col) : (Math.random() < 0.5 ? 0xffffff : col)), rand(0.15, 0.3), 0.5, 0); }
+      if (ev.fx === 'fairy' && Math.random() < dt * 30) { const an = rand(0, 6.28), rr = Math.sqrt(Math.random()) * r; glow.spawn(f.pos.x + Math.sin(an) * rr, f.pos.y + rand(0.2, 1.8), f.pos.z + Math.cos(an) * rr, 0, rand(0.5, 1.5), 0, C.set(Math.random() < 0.5 ? 0xffe68a : col), rand(0.15, 0.3), 0.8, 0); }
+      if (P.orbit) P.orbit.forEach((o, k) => { const n = P.orbit.length, sp = ev.fx === 'blades' ? 7 : ev.fx === 'swarm' ? 2.5 : 2.2, an = f.t * sp + (k / n) * 6.28; const rr = ev.fx === 'swarm' ? r * (0.3 + 0.6 * Math.abs(Math.sin(f.t * 1.7 + k))) : r * 0.8; o.position.set(Math.sin(an) * rr, (ev.fx === 'blades' ? 1.0 : ev.fx === 'swarm' ? 0.35 : 1.4) + Math.sin(f.t * 4 + k) * 0.25, Math.cos(an) * rr); o.rotation.y = an + Math.PI / 2; o.scale.setScalar(Math.max(0.01, fade)); });
+      if (P.whirl) P.whirl.forEach((w, k) => { w.rotation.z += dt * (5 - k); w.material.opacity = 0.55 * fade; });
       if (P.sun) { P.sun.position.y = 4.5 + Math.sin(f.t * 3) * 0.2; P.sun.rotation.y += dt * 2; P.sun.scale.setScalar(Math.max(0.01, fade)); }
       if (P.core) { P.core.scale.setScalar(Math.max(0.01, fade) * (1 + Math.sin(f.t * 8) * 0.06)); P.halo.lookAt(this.game.cam.position); P.halo.rotation.z += dt * 3; }
       if (P.tor) { P.tor.rotation.y += dt * 9; P.tor.material.opacity = 0.35 * fade; }
@@ -552,6 +585,9 @@ export const WeaponMoves = {
         else if (ev.fx === 'thorn' || ev.fx === 'roots') { fx.ring(f.pos, col, r, 0.3); for (let k = 0; k < 5; k++) this.spike(f.pos.clone().add(v3(rand(-r, r) * 0.6, 0, rand(-r, r) * 0.6)), ev.fx === 'thorn' ? 0x3f7f2a : 0x6b4a2a, 1, 0.45); }
         else if (ev.fx === 'snow') { fx.ring(f.pos, 0xffffff, r, 0.35); if (f.tick === ev.ticks && ev.last) this.areaFx('ice', f.pos, r, 0xcff4ff); }
         else if (ev.fx === 'void' && f.tick === ev.ticks) this.areaFx('arcane', f.pos, r, col);
+        else if (ev.fx === 'bolt') { const near = f.ctx.visual ? [] : this.enemiesNear(f.pos, r, 4); const sp = near.length ? near[(Math.random() * near.length) | 0].pos.clone() : f.pos.clone().add(v3(rand(-r, r) * 0.6, 0, rand(-r, r) * 0.6)); sp.y = this.groundY(sp.x, sp.z); this.impactFx('bolt', sp, 1.2, col); fx.ring(f.pos, col, r, 0.25); }
+        else if (ev.fx === 'notes' || ev.fx === 'fairy') { fx.ring(f.pos, col, r, 0.3, 0.5); fx.burst(f.pos.clone().setY(f.pos.y + 1), col, 10, r, 0.35, 0); }
+        else if (ev.fx === 'sand' && ev.last && f.tick === ev.ticks) this.areaFx('arcane', f.pos, r, 0xffe08a);
         else if (ev.shape !== 'wall') fx.ring(f.pos, col, r, 0.25);
         if (!f.ctx.visual) {
           const hitList = ev.shape === 'wall' ? this.game.enemies.list.filter((e) => { if (!e.alive || e.dormant) return false; const dx = e.pos.x - f.pos.x, dz = e.pos.z - f.pos.z; const u = dx * Math.cos(f.facing) - dz * Math.sin(f.facing), w = dx * Math.sin(f.facing) + dz * Math.cos(f.facing); return Math.abs(u) < (ev.len || 8) / 2 + e.radius && Math.abs(w) < r + e.radius; }) : this.enemiesNear(f.pos, r, 4);

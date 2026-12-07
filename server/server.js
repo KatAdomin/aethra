@@ -439,7 +439,10 @@ function onHit(c, m) {
     if (n > D.hits + (src.aoe ? 1 : 0)) return;
     cast.hits.set(e.id, n); rank = cast.rank;
   } else return;
-  const res = computeHit(st, src, e.type, { ms, rank, furia: c.furiaUntil > t ? c.furiaMult : 0, vuln: e.vulnUntil > t, hpFrac: e.hp / e.maxHp, sombra: c.sombraUntil > t, perfectCombo, selfHpFrac: c.hp / Math.max(1, c.mhp), evHit, elite: !!e.elite, gb: c.gbuff && c.gbuff.until > t ? c.gbuff : null });
+  // 4.5: acertos seguidos no mesmo alvo (especialidades das armas) e distância até ele
+  if (c.streak && c.streak.id === e.id && t - c.streak.t < 2500) { c.streak.n++; c.streak.t = t; } else c.streak = { id: e.id, n: 0, t };
+  const dist = c.p ? Math.hypot(c.p[0] - e.x, c.p[2] - e.z) : null;
+  const res = computeHit(st, src, e.type, { dist, streak: c.streak.n, ms, rank, furia: c.furiaUntil > t ? c.furiaMult : 0, vuln: e.vulnUntil > t, hpFrac: e.hp / e.maxHp, sombra: c.sombraUntil > t, perfectCombo, selfHpFrac: c.hp / Math.max(1, c.mhp), evHit, elite: !!e.elite, gb: c.gbuff && c.gbuff.until > t ? c.gbuff : null });
   if (!res) return;
   applyDamage(R, e, c, res.dmg, { crit: res.crit, el: res.el });
   if (res.crit) gearFire(c, st, 'onCrit', t);
@@ -459,6 +462,7 @@ function onHit(c, m) {
   if (stc) { toRegion(R.key, { t: 'estatus', id: e.id, st: sv }); runEco(c, 'stat', { key: 'statuses', n: stc }, { internal: true, silent: true }); }
   if (res.crit) { runEco(c, 'stat', { key: 'crits' }, { internal: true, silent: true }); if (st.critEnergy) { gainEnergy(c, st.critEnergy); send(c, { t: 'energy', n: st.critEnergy }); } }
   if (res.heal) { addHeal(c, res.heal); send(c, { t: 'heal', n: res.heal }); }
+  if (res.energy > 0) { gainEnergy(c, res.energy); send(c, { t: 'energy', n: res.energy }); }
   // interrupção de ataque canalizado (golpe pesado ou que atordoa, durante a preparação)
   if (res.interrupt && e.casting && t < e.casting.until) {
     e.casting = null; toRegion(R.key, { t: 'eint', id: e.id, by: c.char.name });
@@ -1539,7 +1543,7 @@ wss.on('connection', (ws, req) => {
     msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
     ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5), emoteBucket: new Bucket(0.5, 3), lfgBucket: new Bucket(0.5, 4) };
   clients.add(c);
-  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.4 — três ilhas novas e o Nexus dos Heróis!' });
+  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.5 — Arsenal Lendário: 51 armas novas, cada uma com seu estilo!' });
   ws.on('message', async (raw) => {
     if (!c.msgBucket.take()) { if (++c.flags > 200) ws.close(); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1675,4 +1679,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.4 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.5 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

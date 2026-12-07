@@ -339,6 +339,8 @@ export class Player {
     }
     if (P.cape) P.cape.rotation.x = p.capeX;
     this.model.rotation.y = this.action && SPIN_ANIMS[this.action.anim] ? this.spin : 0;
+    // 4.5: mortal para trás (gira o corpo no eixo X durante o salto)
+    { const fw = act?.windup ?? 0.25, fs = act?.strike ?? 0.7; const th = act && act.anim === 'flip' && prog > fw && prog < fs ? ((prog - fw) / (fs - fw)) * PI * 2 : 0; this.model.rotation.x = -th; this.model.position.z = Math.sin(th) * 0.9; if (th) this.model.position.y += 0.9 - Math.cos(th) * 0.9; }
     if (this.weaponMesh && this.weaponMesh.userData.orb) this.weaponMesh.userData.orb.rotation.y += dt * 3;
     if (this.cosFx && !this.game.settings.reducedFx && this.root.visible && Math.random() < dt * 3) this.game.effects.burst(this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6 + Math.random(), (Math.random() - 0.5) * 0.8)), this.cosFx, 2, 0.6, 0.6, -0.6);
     if (P.aura3) P.aura3.material.opacity = 0.3 + Math.sin(time * 2) * 0.12;
@@ -498,6 +500,65 @@ export class Player {
         t.armRX = -2.7; t.armLX = -2.7; t.armRZ = -0.35; t.armLZ = 0.35; t.headX = -0.35; t.blade = 0; t.foreRX = 0; break;
       case 'dash':
         t.armRX = -1.5; t.armRZ = -0.3; t.sockX = 3.0; t.torsoX = 0.45; t.legRX = -0.9; t.legLX = 0.8; t.shinLX = 0.6; break;
+      // ---------------- 4.5: Arsenal Lendário
+      case 'draw': // arco: braço esquerdo estica o arco, o direito puxa a corda até o rosto e solta
+        t.armLX = L(-1.0, -1.5, -1.55, -1.3); t.armLY = L(0.2, 0.35, 0.35, 0.3); t.armLZ = 0.1; t.foreLX = L(-0.3, -0.05, -0.05, -0.2); t.bladeL = 0;
+        t.armRX = L(-1.0, -1.5, -1.45, -1.1); t.armRY = L(0, 0.3, -0.6, -0.3); t.armRZ = L(-0.2, -0.1, -0.9, -0.6); t.foreRX = L(-0.6, -2.1, -0.4, -0.6); t.blade = 0.2;
+        t.torsoY = L(0.4, 0.75, 0.7, 0.4); t.headX = -0.05; t.legRX = -0.5; t.legLX = 0.45; t.hipsY = 0.84; break;
+      case 'volley': // tiro para o céu
+        t.armLX = L(-1.6, -2.6, -2.7, -2.4); t.armLZ = 0.1; t.foreLX = -0.05; t.bladeL = -0.6;
+        t.armRX = L(-1.6, -2.4, -2.1, -2.0); t.armRZ = L(-0.2, -0.2, -0.8, -0.6); t.foreRX = L(-0.8, -2.0, -0.3, -0.5); t.blade = -0.4;
+        t.torsoX = L(0, -0.35, -0.4, -0.2); t.headX = -0.5; t.torsoY = 0.4; break;
+      case 'aim': // besta no ombro
+        t.armRX = -1.45; t.armRZ = -0.05; t.foreRX = L(-0.4, -0.5, -0.1, -0.3); t.blade = 1.57; t.armLX = -1.35; t.armLZ = -0.35; t.foreLX = -0.5;
+        t.torsoY = 0.25; t.torsoX = L(0, 0, -0.12, 0); t.headX = 0.1; t.legRX = -0.45; t.legLX = 0.4; t.hipsY = 0.85; break;
+      case 'whipR': case 'whipL': { // chicote: braço sobe atrás e estala à frente
+        const d = a.anim === 'whipL' ? -1 : 1;
+        t.armRX = L(-0.6, -2.8, -1.2, -0.7); t.armRY = d * L(0, -0.4, 0.5, 0.3); t.armRZ = -0.2; t.foreRX = L(-0.4, -1.2, 0.0, -0.3); t.sockX = L(2.0, 3.6, 1.6, 1.8);
+        t.torsoY = d * L(0, -0.45, 0.4, 0.15); t.torsoX = L(0, -0.25, 0.25, 0.1); t.armLX = -0.4; t.armLZ = 0.5; t.legRX = -0.45; t.legLX = 0.4; break;
+      }
+      case 'jabR': case 'jabL': { // socos retos (manoplas)
+        const R = a.anim === 'jabR';
+        const out = L(-0.4, -0.5, -1.55, -1.1), back = -0.6;
+        if (R) { t.armRX = out; t.foreRX = L(-1.8, -1.9, -0.05, -0.8); t.armLX = back; t.foreLX = -1.9; t.torsoY = L(0, -0.3, 0.4, 0.2); }
+        else { t.armLX = out; t.foreLX = L(-1.8, -1.9, -0.05, -0.8); t.armRX = back; t.foreRX = -1.9; t.torsoY = L(0, 0.3, -0.4, -0.2); }
+        t.armRZ = -0.15; t.armLZ = 0.15; t.sockX = 1.6; t.sockLX = 1.6; t.legRX = -0.4; t.legLX = 0.45; t.hipsY = 0.82; break;
+      }
+      case 'hook': // gancho: o braço vem pela lateral
+        t.armRX = -1.25; t.armRY = L(0.5, 0.9, -0.6, -0.3); t.armRZ = L(-1.1, -1.3, -1.2, -1.0); t.foreRX = -1.4; t.sockX = 1.6;
+        t.armLX = -0.7; t.foreLX = -1.9; t.torsoY = L(0.2, 0.6, -0.7, -0.4); t.hipsY = 0.8; t.legRX = -0.5; t.legLX = 0.5; break;
+      case 'kick': // chute frontal
+        t.legRX = L(0.2, 0.5, -1.65, -1.2); t.shinRX = L(0.4, 1.6, 0.05, 0.4); t.legLX = 0.25; t.shinLX = 0.15; t.hipsY = L(0.88, 0.86, 0.94, 0.9);
+        t.torsoX = L(0, 0.1, -0.35, -0.15); t.armRX = -0.5; t.armRZ = -0.5; t.armLX = -0.5; t.armLZ = 0.6; t.foreRX = -1.0; t.foreLX = -1.0; break;
+      case 'flip': // mortal para trás (Sombrinha de Duelo)
+        t.armRX = L(-0.5, -2.8, -2.6, -1.0); t.armLX = L(-0.5, -2.6, -2.4, -0.8); t.armRZ = -0.4; t.armLZ = 0.4; t.blade = 0.8;
+        t.legRX = -1.4; t.shinRX = 2.0; t.legLX = -1.3; t.shinLX = 2.0; t.hipsY = 0.85; break;
+      case 'strum': // instrumentos (harpa, flauta): segura com a esquerda e dedilha com a direita
+        t.armRX = -0.9; t.armRZ = -0.25; t.foreRX = -0.9; t.blade = 0.4; t.armLX = -1.1; t.armLZ = -0.35; t.foreLX = -1.0;
+        t.armRY = Math.sin(a.t * 30) * 0.25; t.torsoY = L(0, 0.15, -0.1, 0); t.headX = 0.15 + Math.sin(a.t * 12) * 0.05; break;
+      case 'ring': // sino: ergue e balança
+        t.armRX = L(-0.8, -2.6, -1.4, -1.6); t.armRZ = L(-0.2, -0.5, 0.2, 0); t.foreRX = -0.2; t.blade = L(0, -0.6, 0.6, 0.2);
+        t.armLX = -0.5; t.armLZ = 0.6; t.torsoY = L(0, -0.25, 0.25, 0); t.headX = -0.15; break;
+      case 'toss': // arremesso por baixo/lado (cartas, bombas, funda)
+        t.armRX = L(0.2, 0.7, -1.5, -1.1); t.armRY = L(0, 0.3, -0.2, 0); t.armRZ = -0.3; t.foreRX = L(-0.3, -0.8, -0.05, -0.3); t.sockX = 1.6;
+        t.torsoY = L(0, -0.5, 0.45, 0.2); t.torsoX = L(0, -0.1, 0.25, 0.1); t.armLX = -0.6; t.armLZ = 0.5; t.legRX = 0.4; t.legLX = -0.4; break;
+      case 'bash': // pancada com escudo / tonfas cruzadas à frente
+        t.armLX = L(-0.8, -1.2, -1.5, -1.3); t.armLZ = L(0.4, 0.3, -0.25, -0.1); t.foreLX = L(-1.4, -1.6, -0.6, -0.9); t.sockLX = 2.3;
+        t.armRX = L(-0.4, -0.3, -1.0, -0.8); t.armRZ = -0.3; t.foreRX = -1.0; t.sockX = 1.9;
+        t.torsoX = L(0, -0.15, 0.4, 0.2); t.torsoY = L(0, 0.4, -0.25, 0); t.hipsY = L(0.86, 0.84, 0.78, 0.82); t.legRX = -0.7; t.legLX = 0.6; break;
+      case 'vault': // salto apoiado no bastão
+        t.armRX = L(-1.2, -2.0, -2.9, -1.4); t.armLX = L(-1.2, -1.9, -2.8, -1.4); t.armRZ = -0.2; t.armLZ = 0.2; t.foreRX = -0.2; t.foreLX = -0.2; t.sockX = L(2.6, 4.0, 4.4, 2.8);
+        t.legRX = L(-0.5, -1.4, -1.6, -0.6); t.shinRX = L(0.6, 0.3, 0.1, 0.5); t.legLX = L(0.4, -1.2, -1.5, 0.2); t.shinLX = L(0.4, 0.4, 0.2, 0.3);
+        t.torsoX = L(0.2, 0.4, -0.2, 0.2); t.hipsY = L(0.82, 0.86, 0.95, 0.8); break;
+      case 'pray': // mãos juntas, depois abre
+        t.armRX = L(-0.6, -1.1, -2.6, -2.2); t.armLX = L(-0.6, -1.1, -2.6, -2.2); t.armRZ = L(-0.1, 0.35, -0.5, -0.4); t.armLZ = L(0.1, -0.35, 0.5, 0.4); t.foreRX = L(-0.6, -1.4, -0.1, -0.2); t.foreLX = L(-0.6, -1.4, -0.1, -0.2);
+        t.blade = 0; t.headX = L(0, 0.35, -0.4, -0.3); t.torsoX = L(0, 0.2, -0.2, -0.1); break;
+      case 'stomp': // tambores: bate com as duas mãos e pisa
+        t.armRX = L(-0.6, -2.0, -0.7, -0.9); t.armLX = L(-0.6, -2.0, -0.7, -0.9); t.armRZ = -0.4; t.armLZ = 0.4; t.foreRX = L(-0.6, -1.2, -0.4, -0.5); t.foreLX = L(-0.6, -1.2, -0.4, -0.5); t.blade = 1.2;
+        t.legRX = L(0, -1.2, 0.1, 0); t.shinRX = L(0.2, 1.4, 0.1, 0.2); t.hipsY = L(0.88, 0.94, 0.78, 0.84); t.torsoX = L(0, -0.2, 0.3, 0.1); break;
+      case 'pounce': // bote: agacha e salta com as garras à frente
+        t.armRX = L(-0.2, 0.3, -2.0, -1.6); t.armLX = L(-0.2, 0.3, -2.0, -1.6); t.armRZ = -0.3; t.armLZ = 0.3; t.foreRX = -0.3; t.foreLX = -0.3; t.blade = 1.4; t.bladeL = 1.4;
+        t.torsoX = L(0.2, 0.7, 0.5, 0.3); t.hipsY = L(0.84, 0.6, 0.85, 0.82); t.legRX = L(-0.5, -1.2, 0.4, 0.2); t.shinRX = L(0.6, 1.8, 0.2, 0.3); t.legLX = L(0.3, -0.8, 0.6, 0.3); t.shinLX = L(0.4, 1.6, 0.4, 0.3); break;
     }
     // armas duplas: a mão esquerda também segura a sua lâmina num ângulo natural se a pose não definiu
     if (this.grip === 'dual' && t.bladeL === undefined && t.sockLX === Math.PI / 2) t.bladeL = 1.2;

@@ -242,10 +242,36 @@ export const resOf = (type, el) => { const d = ENEMY_TYPES[type]; return (d?.res
 // src (o que o navegador informa): { k:'combo', i, e } | { k:'heavy', e } (e = evento do golpe) | { k:'skill', id, n } | aoe: true (explosão, 85%)
 // ctx: { rank, furia, vuln, hpFrac, sombra, perfectCombo, rng }
 // Devolve { dmg, crit, el, status:{}, heavy, interrupt, bleed, heal } ou null se o golpe for inválido.
+// 4.5: especialidades das armas (kit.perk). Tudo vem do contexto do acerto que o servidor conhece:
+// distância até o alvo, vida do alvo e do jogador, acertos seguidos no mesmo alvo, tamanho e estado do alvo.
+export function kitPerks(K, src, ctx, enemyType) {
+  const o = { add: 0, crit: 0, leech: 0, energy: 0, st: [] };
+  for (const p of K.perk || []) {
+    switch (p.k) {
+      case 'far': if (ctx.dist != null && ctx.dist >= p.min) o.add += p.add; break;
+      case 'near': if (ctx.dist != null && ctx.dist <= p.max) o.add += p.add; break;
+      case 'exec': if (ctx.hpFrac != null && ctx.hpFrac < p.below) o.add += p.add; break;
+      case 'opener': if (ctx.hpFrac != null && ctx.hpFrac >= p.above) o.add += p.add; break;
+      case 'berserk': if (ctx.selfHpFrac != null && ctx.selfHpFrac < p.below) o.add += p.add; break;
+      case 'calm': if (ctx.selfHpFrac != null && ctx.selfHpFrac >= p.above) o.add += p.add; break;
+      case 'streak': o.add += Math.min(p.max, (ctx.streak || 0) * p.per); break;
+      case 'big': if (isBig(enemyType) || ctx.elite) o.add += p.add; break;
+      case 'small': if (!isBig(enemyType) && !ctx.elite) o.add += p.add; break;
+      case 'vuln': if (ctx.vuln) o.add += p.add; break;
+      case 'finisher': if (src.k === 'combo' && (src.i | 0) === K.combo.length - 1) o.add += p.add; break;
+      case 'heavy': if (src.k === 'heavy') o.add += p.add; break;
+      case 'crit': o.crit += p.add; break;
+      case 'leech': o.leech += p.pct; break;
+      case 'energy': o.energy += p.n; break;
+      case 'onHit': o.st.push([p.st, p.ch, p.d]); break;
+    }
+  }
+  return o;
+}
 export function computeHit(s, src, enemyType, ctx = {}) {
   if (ctx.furia) s = { ...s, furia: ctx.furia };
   const rng = ctx.rng || Math.random, K = kitFor(s);
-  let base, el = null, status = {}, heavy = false, critBonus = 0, interrupt = false, bleed = 0, weaponHit = false;
+  let base, el = null, status = {}, heavy = false, critBonus = 0, interrupt = false, bleed = 0, weaponHit = false, perk = null;
   if (src.k === 'combo' || src.k === 'heavy') {
     const mv = src.k === 'combo' ? K.combo[src.i | 0] : K.heavy; if (!mv) return null;
     const ev = mv.fx[src.e | 0]; if (!ev || !ev.eh) return null;
@@ -256,6 +282,8 @@ export function computeHit(s, src, enemyType, ctx = {}) {
     heavy = src.k === 'heavy'; weaponHit = true; el = s.element;
     if (src.k === 'combo' && (src.i | 0) === K.combo.length - 1 && K.combo.length > 1 && ctx.perfectCombo) base *= 1 + (s.finisher || 0) + 0.1;
     if (heavy || status.stun) interrupt = true;
+    perk = kitPerks(K, src, ctx, enemyType);
+    critBonus += perk.crit;
   } else if (src.k === 'mskill') {
     // 4.1: habilidades secretas, Pincel dos Sonhos (golpes com eventos, como os kits). ctx.ms = golpe já validado
     const mv = ctx.ms; if (!mv) return null;
@@ -301,6 +329,11 @@ export function computeHit(s, src, enemyType, ctx = {}) {
     if (weaponHit) for (const [k, ch, d] of GP.onHit || []) if (rng() < ch) status[k] = Math.max(status[k] || 0, d);
     if (crit) for (const [k, d] of GP.critStatus || []) status[k] = Math.max(status[k] || 0, d);
   }
+  // 4.5: especialidade da arma (bônus condicional, limitado a +60%) e estados extras
+  if (perk) {
+    if (perk.add) dmg *= 1 + Math.min(0.6, perk.add);
+    for (const [k, ch, d] of perk.st) if (rng() < ch) status[k] = Math.max(status[k] || 0, d);
+  }
   if (weaponHit && el) {
     const ch = 0.35 + (s.statusCh || 0);
     if (el === 'gelo' && rng() < ch + 0.4) status.slow = Math.max(status.slow || 0, 2);
@@ -310,8 +343,9 @@ export function computeHit(s, src, enemyType, ctx = {}) {
   if (T?.has('prisma') && rng() < 0.2) { const k = ['burn', 'slow', 'poison'][Math.floor(rng() * 3)]; status[k] = Math.max(status[k] || 0, k === 'poison' ? 5 : 3); }
   dmg = Math.max(1, Math.round(dmg));
   const heal = (weaponHit && el === 'natureza' ? Math.round(dmg * 0.04) : 0) + (crit && T?.has('alvorada') ? Math.round(s.maxHp * 0.03) : 0)
-    + (GP.leech > 0 ? Math.max(1, Math.round(dmg * GP.leech)) : 0) + (crit ? Math.round(s.maxHp * (GP.critHeal || 0)) : 0);
-  return { dmg, crit, el: el || 'fisico', status, heavy, interrupt, bleed: Math.round(bleed), heal };
+    + (GP.leech > 0 ? Math.max(1, Math.round(dmg * GP.leech)) : 0) + (crit ? Math.round(s.maxHp * (GP.critHeal || 0)) : 0)
+    + (perk?.leech > 0 ? Math.max(1, Math.round(dmg * perk.leech)) : 0);
+  return { dmg, crit, el: el || 'fisico', status, heavy, interrupt, bleed: Math.round(bleed), heal, energy: perk?.energy || 0 };
 }
 // Dano por segundo dos estados (aplicado pelo servidor; offline pelo cliente)
 export const dotDps = (kind, hitDmg) => (kind === 'burn' ? hitDmg * 0.12 : kind === 'poison' ? hitDmg * 0.08 : 0);

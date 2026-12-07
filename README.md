@@ -86,6 +86,27 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Novidades da 4.5 — Arsenal Lendário (51 armas novas)
+Cada arma nova tem **estilo de luta próprio** (combo + golpe pesado), **animações novas**, um **modelo 3D novo** e uma
+**Especialidade** (bônus que depende da situação). Passe o dedo/mouse sobre a arma no inventário para ver o Estilo e a Especialidade.
+
+- **Tipos novos de arma:** arcos (com flecha na mão e arco na outra), besta, funda, chicotes, manoplas, garras, sais, tonfas,
+  kusarigama, chakrams, bumerangue, arpão, alabardas, glaives de duas lâminas, picareta de guerra, martelo da forja, âncora na corrente,
+  espada e escudo, sabre, khopesh, sombrinha de duelo, cartas, sino, harpa, flauta, tambores, concha, lanterna, espelho, ampulheta,
+  varinha, incensário, cetro, ankh e mais.
+- **Animações novas:** puxar o arco, tiro para o céu, mirar a besta, chicotada, socos, gancho, chute, mortal para trás, dedilhar,
+  badalar, arremessar por baixo, pancada de escudo, salto com o bastão, rezar, bater os tambores e o bote.
+- **Golpes novos:** bombas em arco, chuva de flechas, bigorna e âncora caindo do céu, lança de luz, cartas que ricocheteiam,
+  notas musicais que perseguem, bolhas que estouram, enxame de escaravelhos, círculo de fadas, redemoinho d'água, nuvem de brasas,
+  areia que desacelera o tempo, chakrams que voltam para a mão e muito mais.
+- **Especialidades (exemplos):** *Olho de Águia* (+dano a 9 m ou mais), *Mata-Gigantes* (+dano em chefes e elites), *Ceifar*
+  (+dano em quem está com pouca vida), *Ritmo* (+dano a cada acerto seguido no mesmo alvo), *Primeiro Tiro* (+dano em alvo com vida cheia),
+  *Sangue Quente* (+dano com pouca vida), *Melodia* (cura uma parte do dano), *Martelar* (recupera energia), venenos, queimaduras e lentidão.
+  Tudo é calculado pelo servidor quando você joga online (distância, vida do alvo e acertos seguidos são conferidos lá).
+- **Onde conseguir:** lojas de cada ilha (comum, incomum e raro), chefes (épico e lendário) e a troca de Emblemas do Herói no Nexus
+  (Foice do Eclipse e Glaive dos Ecos). As armas vão do nível 2 ao 80.
+- Nada antigo foi removido: as armas existentes continuam com os mesmos estilos.
+
 ## Novidades da 4.4 — Três ilhas novas e o Nexus dos Heróis
 O nível máximo sobe de **50 para 80**. A viagem de barco (Viajar) leva às novas regiões depois de visitar Eldoria.
 
@@ -293,6 +314,11 @@ Segurança: os kits ficam em `js/content/kits.js`, usado pelo jogo e pelo servid
   foi aberto. Queda no abismo devolve com dano; os pilares abrem a porta do chefe.
 - **Migração 2.0 → 3.0**: backup criado, ouro, nível e itens preservados, aparência convertida, segredo registrado e
   configurações mantidas.
+- **Arsenal Lendário (4.5)**: as 51 armas novas foram equipadas uma a uma no modo de testes; todas mostraram o modelo,
+  fizeram o combo completo e o golpe pesado e causaram dano, sem erros no console. Online (servidor real local), 8 armas
+  de tipos diferentes (arco, bombas, chakrams, sino, tambores, âncora, glaive e escaravelhos) tiveram os acertos aceitos
+  e o dano calculado pelo servidor. As Especialidades foram conferidas com números (longe/perto, vida do alvo, acertos
+  seguidos, chefes, cura e energia). Projéteis rápidos não atravessam mais o alvo nem erram à queima-roupa.
 - **Celular**: interface testada em **emulação** de iPhone 13 (paisagem) no Chromium. **Não houve teste em iPhone
   físico** nem no Safari real.
 

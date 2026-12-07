@@ -24,6 +24,7 @@ import * as MARES from './content/mares.js';
 import * as SAHRIM from './content/sahrim.js';
 import * as AERIS from './content/aeris.js';
 import * as NEXUS from './content/nexus.js';
+import { ARSENAL_ITEMS, ARSENAL_SHOP, ARSENAL_DROPS, ARSENAL_EXCHANGE } from './content/arsenal5.js';
 import { STORY_CHAPTERS as STORY_CH_ALL, STORY_SCENES as STORY_SC_ALL } from './content/eldoria.js';
 import { WORLD_BOSSES as WB_ALL } from './content/systems3.js';
 export { MARES_ROADS } from './content/mares.js';
@@ -280,6 +281,12 @@ STORY_CH_ALL.sort((a, b) => a.n - b.n);
 Object.assign(FISH_XP, { peixe_coral: 160, peixe_areia: 200, peixe_nuvem: 260 });
 Object.assign(WB_ALL, NEXUS.NEXUS_WORLD_BOSSES);
 SHOPS.alvorecer.push('pincel_sonhos', 'montaria_cavalo'); // o Cavalo das Planícies também é vendido pela Tessa (como a coleção promete)
+
+// ---------------- 4.5: Arsenal Lendário — 50 armas novas (lojas, chefes e troca de Emblemas) ----------------
+for (const [id, t] of Object.entries(ARSENAL_ITEMS)) if (!ITEMS[id]) ITEMS[id] = t;
+for (const [isl, ids] of Object.entries(ARSENAL_SHOP)) (SHOPS[isl] ||= []).push(...ids);
+for (const [boss, list] of Object.entries(ARSENAL_DROPS)) if (ENEMY_TYPES[boss]) (ENEMY_TYPES[boss].drops ||= []).push(...list);
+Object.assign(NEXUS.EXCHANGE, ARSENAL_EXCHANGE);
 // categoria de missão (painel de missões 3.0); as antigas recebem uma categoria compatível
 for (const [id, q] of Object.entries(QUESTS)) q.category ||= q.requires?.length ? 'main' : 'side';
 // Região (ilha ou masmorra) → ilha "dona" (para mapa, locais, clima).

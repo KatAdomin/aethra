@@ -10,11 +10,13 @@ import { escapeHtml as esc } from './utils.js';
 import { NET_STATUS, ONLINE_SLOT } from './multiplayer.js';
 import { OFFICIAL_SITE, detectHomeServer } from './config.js';
 import { kitOf } from './content/kits.js';
+import { ARSENAL_LABEL } from './content/arsenal5.js';
 import { RACES, RACE_IDS, raceOf } from './content/races.js';
 import { Painter } from './painter.js';
 import { MASTERY, masteryTier, SECRET_SKILLS, secretsOf, BRUSH_SKILLS, SECRET_KEYS } from './content/elemental.js';
 // nome do tipo de arma pelo modelo (armas novas têm formas próprias)
 const WEAPON_LABEL = { icedaggers: 'Adagas', firegloves: 'Luvas de combate', stormshield: 'Escudo', trident: 'Tridente', earthmace: 'Maça', brush: 'Pincel', twindaggers: 'Adagas', twinfangs: 'Lâminas duplas', spear: 'Lança', katana: 'Katana', fans: 'Leques', hammer: 'Martelo', scythe: 'Foice', flail: 'Mangual', voidorb: 'Orbe', greatsword: 'Espada de duas mãos', greataxe: 'Machado grande', rapier: 'Florete' };
+Object.assign(WEAPON_LABEL, ARSENAL_LABEL); // 4.5
 export const weaponLabel = (t) => WEAPON_LABEL[t.model] || ({ sword: 'Espada', axe: 'Machado', staff: 'Cajado' }[t.wtype] || 'Arma');
 
 const $ = (s) => document.querySelector(s);
@@ -77,6 +79,46 @@ const ICON = {
   mount: '<path d="M4 12c0-3 3-5 8-5s8 2 8 5v2H4z"/><path d="M7 7c0-2 2-4 5-4s5 2 5 4"/><path d="M6 14v5M18 14v5"/><circle cx="6" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M9 11h6"/>',
   coin: '<circle cx="12" cy="12" r="8"/><path d="M12 7v10M9 10h5M9 14h5"/>',
 };
+
+// 4.5: ícones das armas do Arsenal Lendário
+Object.assign(ICON, {
+  bow: '<path d="M7 3c8 3 8 15 0 18"/><path d="M7 3v18M3 12h14M14 9l3 3-3 3"/>',
+  crossbow: '<path d="M12 21V6M4 8c4-3 12-3 16 0"/><path d="M4 8l8 4 8-4M10 6l2-3 2 3"/>',
+  whip: '<path d="M4 21l4-5"/><path d="M8 16c4-4 0-9 5-11s7 3 4 6-6 1-4-2"/>',
+  gauntlets: '<rect x="5" y="9" width="10" height="9" rx="2"/><path d="M7 9V6M10 9V5M13 9V6M15 12h3v4h-3M6 18v3h8v-3"/>',
+  claws: '<path d="M6 21v-5h8v5"/><path d="M7 16L5 4M10 16l0-13M13 16l3-12"/>',
+  chakram: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  halberd: '<path d="M5 22L17 6"/><path d="M17 6l3-4M14 6c-2-3 1-6 5-5-1 3-2 5-5 5zM16 9l3 2"/>',
+  glaive: '<path d="M5 19L19 5"/><path d="M19 5c1-2 2-3 3-3-1 3-1 5-4 6zM5 19c-1 2-2 3-3 3 1-3 1-5 4-6z"/>',
+  sai: '<path d="M6 21l3-3M9 18L19 3"/><path d="M8 13l3 2 0-4M14 11l3 1"/>',
+  kusarigama: '<path d="M4 21l6-8"/><path d="M10 13c0-5 5-8 10-8-3 2-5 4-6 7"/><path d="M10 13c2 2 3 4 3 6"/><circle cx="14" cy="20" r="1.5"/>',
+  cards: '<rect x="4" y="6" width="9" height="13" rx="1" transform="rotate(-12 8 12)"/><rect x="10" y="5" width="9" height="13" rx="1" transform="rotate(12 15 11)"/>',
+  bell: '<path d="M12 3v2M6 17c0-6 1-11 6-11s6 5 6 11z"/><path d="M4 17h16M11 20h2"/>',
+  umbrella: '<path d="M3 11a9 7 0 0 1 18 0z"/><path d="M12 11v8a2 2 0 0 1-4 0"/>',
+  warpick: '<path d="M7 21L15 9"/><path d="M8 6c5 0 9 2 12 6M15 9l-3-3"/>',
+  tonfa: '<path d="M6 3v18M6 9h4M10 7v4"/><path d="M15 3v18M15 9h4M19 7v4"/>',
+  bombs: '<circle cx="11" cy="14" r="6"/><path d="M14 9l3-3M17 6c1-1 2-1 3 0M19 3l1 1"/>',
+  censer: '<path d="M12 2v8"/><path d="M6 14a6 5 0 0 0 12 0z"/><path d="M6 14h12M9 10h6M10 20h4M8 6c1 1 1 2 0 3"/>',
+  harp: '<path d="M6 21V4c6 0 12 4 12 12v5z"/><path d="M9 7v14M12 8v13M15 11v10"/>',
+  mirror: '<ellipse cx="12" cy="9" rx="6" ry="7"/><path d="M12 16v6M9 22h6M9 6l3-2"/>',
+  hourglass: '<path d="M6 3h12M6 21h12M7 3c0 6 10 6 10 9s-10 3-10 9M17 3c0 6-10 6-10 9s10 3 10 9"/>',
+  swordshield: '<path d="M4 4h9v7c0 5-4 8-4.5 9-1-1-4.5-4-4.5-9z"/><path d="M14 20l7-14M17 15l3 2"/>',
+  boomerang: '<path d="M4 18L12 5l8 13-3 1-5-8-5 8z"/>',
+  harpoon: '<path d="M3 21L18 6"/><path d="M18 6l3-3M15 6h3v3M13 8l3 3M5 17l2 2"/>',
+  wand: '<path d="M4 20L14 10"/><path d="M17 3l1 3h3l-2 2 1 3-3-2-3 2 1-3-2-2h3z"/>',
+  conch: '<path d="M5 19c0-8 4-14 14-15-2 4-1 8-4 12s-7 5-10 3z"/><path d="M9 15c2-3 4-6 7-8"/>',
+  anchor: '<circle cx="12" cy="4" r="2"/><path d="M12 6v15M7 10h10M4 14c1 5 5 7 8 7s7-2 8-7"/>',
+  drums: '<ellipse cx="12" cy="10" rx="8" ry="3"/><path d="M4 10v7c0 2 4 3 8 3s8-1 8-3v-7"/><path d="M3 3l6 5M21 3l-6 5"/>',
+  deeptrident: '<path d="M12 22V8M7 3v5h10V3M12 3v5"/><path d="M9 14c2 1 4 1 6 0"/>',
+  khopesh: '<path d="M6 21l3-4M9 17V9c0-4 4-6 8-5 3 1 3 5 0 6"/>',
+  scepter: '<path d="M12 22V10"/><ellipse cx="12" cy="7" rx="4" ry="3"/><path d="M8 7L3 5M16 7l5-2"/>',
+  ankh: '<path d="M12 22V11M7 12h10"/><ellipse cx="12" cy="6" rx="3.5" ry="4.5"/>',
+  flute: '<path d="M4 20L20 4"/><circle cx="9" cy="15" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="15" cy="9" r=".8"/>',
+  lantern: '<path d="M12 2v3M9 5h6M8 8h8l-1 11H9z"/><path d="M8 8l-1-2h10l-1 2M10 12c1 1 3 1 4 0"/>',
+  sling: '<path d="M5 21c0-6 2-10 7-13M12 8c3-1 6 0 7 3"/><circle cx="19" cy="13" r="2.5"/>',
+  quarterstaff: '<path d="M4 21L20 3M6 17l2 2M16 5l2 2"/>',
+});
+for (const [k, v] of Object.entries({'skygauntlets': 'gauntlets', 'jackalclaws': 'claws', 'starchakram': 'chakram', 'longbow': 'bow', 'sunbow': 'bow', 'windbow': 'bow', 'skyhalberd': 'halberd', 'echoglaive': 'glaive', 'forgehammer': 'hammer', 'cutlass': 'katana', 'coraldaggers': 'twindaggers', 'narwhal': 'spear', 'miragestaff': 'staff', 'cometblade': 'sword', 'eclipsescythe': 'scythe'})) ICON[k] = ICON[v];
 const MAT_ICON = { madeira: 'log', minerio: 'ore', erva_lunar: 'herb', gel_slime: 'blob', presa_lobo: 'fang', osso: 'bone', cristal: 'gem', nucleo_pedra: 'gem' };
 export function itemIcon(id, colorOverride) {
   const t = ITEMS[id]; let k;
@@ -419,7 +461,7 @@ export class UI {
       for (const L of perkLines(t.perk)) lines.push(`<span class="${L.good ? 'perk-good' : 'perk-bad'}">${L.good ? '▲' : '▼'} ${esc(L.text)}</span>`);
     }
     if (inst.up) lines.push(`Evolução: <b class="gold">+${inst.up}</b>`);
-    if (t.type === 'weapon') { const K = kitOf(t); lines.push(`<span style="color:#ffd36b">Estilo: <b>${esc(K.name)}</b></span> <small class="muted">${esc(K.desc)}</small>`); }
+    if (t.type === 'weapon') { const K = kitOf(t); lines.push(`<span style="color:#ffd36b">Estilo: <b>${esc(K.name)}</b></span> <small class="muted">${esc(K.desc)}</small>`); if (K.spec) lines.push(`<span style="color:#9fe8ff">Especialidade: <b>${esc(K.spec)}</b></span>`); }
     if (t.elem) {
       // a condição oculta só aparece depois de despertar (o servidor decide e guarda isso)
       if (inst.aw) {

@@ -23,6 +23,7 @@
 //   flurry — vários cortes rápidos seguidos (n)
 
 import { ELEM_KITS, SECRET_SKILLS, INK_MOVE } from './elemental.js';
+import { ARSENAL_KITS } from './arsenal5.js';
 
 const M = (at, range, arc, o = {}) => ({ t: 'melee', at, range, arc, ...o });
 
@@ -429,7 +430,7 @@ function norm(mv) {
   mv.win = Math.max(2.5, mv.dur * 1.25 + Math.max(0, ...mv.fx.map(evSpan)) + 0.6);
   return mv;
 }
-Object.assign(KITS, ELEM_KITS);
+Object.assign(KITS, ELEM_KITS, ARSENAL_KITS); // 4.5: as 50 armas do Arsenal Lendário
 for (const K of Object.values(KITS)) { K.combo.forEach(norm); norm(K.heavy); }
 // 4.1: golpes das habilidades secretas e da Tinta Branca (mesma conferência por evento)
 for (const S of Object.values(SECRET_SKILLS)) norm(S.mv);

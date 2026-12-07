@@ -5,6 +5,7 @@ import { angleDiff, rand, clamp } from './utils.js';
 import { SKILLS, ITEMS, ENEMY_TYPES } from './data.js';
 import { computeHit, dotDps, STATUS_INFO, takenMult, gearTrigger } from './rules.js';
 import { glowMat, mat } from './models.js';
+import { projMesh8 } from './models8.js';
 import { WeaponMoves } from './weaponfx.js';
 import { SpecialMoves, imgSprite } from './brushfx.js';
 import { BRUSH_SKILLS } from './content/elemental.js';
@@ -167,13 +168,16 @@ export class CombatSystem {
       return;
     }
     const rank = src.k === 'skill' ? this.game.progression.skills[src.id] || 0 : 0;
-    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp, evHit: opts.evHit, elite: !!e.elite, gb: this.gearBuff(), ms: src.k === 'mskill' ? this.msMoves?.[src.id] : undefined });
+    const now = this.game.time;
+    if (this.streak && this.streak.e === e && now - this.streak.t < 2.5) { this.streak.n++; this.streak.t = now; } else this.streak = { e, n: 0, t: now };
+    const r = computeHit({ ...st, furia: p.buffs.furia ? (p.furiaMult || 1.3) : 0 }, src, e.type, { dist: Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z), streak: this.streak.n, rank, vuln: e.vulnT > 0, hpFrac: e.hp / e.maxHp, sombra: p.sombraT > 0, perfectCombo: this.perfectCombo, selfHpFrac: p.hp / st.maxHp, evHit: opts.evHit, elite: !!e.elite, gb: this.gearBuff(), ms: src.k === 'mskill' ? this.msMoves?.[src.id] : undefined });
     if (!r) return;
     const final = this.game.sandbox?.active && this.game.sandbox.flags.onehit ? Math.max(r.dmg, Math.ceil(e.hp)) : r.dmg, crit = r.crit;
     this.applyStatuses(e, r.status, final, r.bleed);
     e.takeHit(final, { ...opts, crit, slow: r.status.slow || r.status.freeze, stun: r.status.stun || r.status.freeze, heavy: opts.heavy || r.heavy });
     if (r.interrupt) e.interrupt?.();
     if (r.heal) { p.hp = Math.min(st.maxHp, p.hp + r.heal); }
+    if (r.energy > 0) p.energy = Math.min(st.maxEnergy, p.energy + r.energy);
     if (crit && st.critEnergy) p.energy = Math.min(st.maxEnergy, p.energy + st.critEnergy);
     if (crit) this.game.eco.local('stat', { key: 'crits' }, { quiet: true });
     if (crit) this.applyGearTrigger(gearTrigger(st, 'onCrit'));
@@ -265,12 +269,13 @@ export class CombatSystem {
     let mesh, orient = false;
     if (o.kind === 'arrow') { mesh = new THREE.Mesh(this.arrowGeo, mat(0xd9c7a0)); orient = true; }
     else if (o.kind === 'rock') { mesh = new THREE.Mesh(this.rockGeo, mat(0x6e6a66)); mesh.castShadow = true; }
-    else if (o.shape) mesh = this.projMesh(o.shape, col, size, o), orient = !['void', 'seed', 'missile', 'img'].includes(o.shape);
+    else if (o.shape) mesh = this.projMesh(o.shape, col, size, o), orient = !['void', 'seed', 'missile', 'img', 'wisp', 'bubble', 'bomb', 'rock', 'note', 'star', 'chakram', 'sand', 'ghost', 'mirror'].includes(o.shape);
     else { mesh = new THREE.Mesh(this.orbGeo, glowMat(col, 1.4)); mesh.scale.setScalar(size); }
     mesh.position.copy(o.pos);
     if (orient) mesh.lookAt(o.pos.clone().add(o.vel));
     this.game.scene.add(mesh);
     const pr = { life: o.life ?? 1.3, radius: 0.45 * size * (o.shape === 'wave' ? 2.2 : 1), gravity: 0, hitSet: new Set(), ...o, orient, mesh };
+    if (o.ev && o.ctx?.actor && !o.delayStart && o.owner === 'player') pr._start = o.ctx.actor.pos.clone().setY(o.pos.y); // 4.5: à queima-roupa
     this.projectiles.push(pr);
     return pr;
   }
@@ -288,6 +293,7 @@ export class CombatSystem {
     if (shape === 'void') { const h = new THREE.Group(); h.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * size, 1), new THREE.MeshBasicMaterial({ color: 0x0a0414 }))); const r = new THREE.Mesh(new THREE.TorusGeometry(0.42 * size, 0.05, 4, 16), glowMat(col, 1.8)); h.add(r); h.userData.ring = r; return h; }
     if (shape === 'img') { const h = new THREE.Group(); h.add(imgSprite(o.ctx?.tex, 1.3 * size)); return h; }
     if (shape === 'seed') { m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2 * size, 0), glowMat(col, 1.3)); m.scale.set(0.8, 1.2, 0.8); return m; }
+    const a8 = projMesh8(shape, col, size); if (a8) return a8; // 4.5: flechas, cartas, notas, bolhas, bombas...
     m = new THREE.Mesh(this.orbGeo, glowMat(col, 1.6)); m.scale.setScalar(size * 0.7); return m;
   }
   updateProjectiles(dt) {
@@ -302,12 +308,13 @@ export class CombatSystem {
         pr.vel.lerp(want, Math.min(1, dt * (pr.turn || 5)));
       }
       pr.vel.y -= pr.gravity * dt;
-      pr._lp = pr.mesh.position.clone();
+      pr._lp = pr._start || pr.mesh.position.clone(); pr._start = null;
       pr.mesh.position.addScaledVector(pr.vel, dt);
       const pos = pr.mesh.position;
       if (pr.orient) { pr.mesh.lookAt(pos.clone().add(pr.vel)); if (pr.shape === 'blade' || pr.shape === 'knife') pr.mesh.rotateZ(this.game.time * 20); }
-      else if (!pr.noSpin) pr.mesh.rotation.x += dt * 6;
+      else if (!pr.noSpin && !pr.mesh.userData.bob && !pr.mesh.userData.spinY && !pr.mesh.userData.spinZ) pr.mesh.rotation.x += dt * 6;
       if (pr.mesh.userData.ring) pr.mesh.userData.ring.rotation.y += dt * 8;
+      { const ud = pr.mesh.userData; const k = pr.orient ? this.game.time : dt; if (ud.spinY) pr.mesh.rotateY(k * ud.spinY); if (ud.spinZ) pr.mesh.rotateZ(k * ud.spinZ); if (ud.bob) pr.mesh.position.y += Math.sin(this.game.time * 9 + (pr.size || 1)) * dt * 0.8; if (ud.fuse && Math.random() < 0.5) this.game.effects.burst(pos, 0xffb347, 1, 1.5, 0.2, 1); } // 4.5
       if ((pr.owner === 'player' || pr.ev) && Math.random() < (pr.shape === 'comet' ? 1 : 0.7)) this.game.effects.trail(pos, pr.color ?? 0x7ad7ff, (pr.shape === 'comet' ? 0.6 : 0.28) * (pr.size || 1));
       let dead = pr.life <= 0;
       if (pr.owner === 'player' && pr.ev?.ink && this.inkCheckPlayers(pr)) dead = true;
@@ -319,7 +326,10 @@ export class CombatSystem {
         for (const e of this.game.enemies.list) {
           if (!e.alive || pr.hitSet.has(e)) continue;
           const ey = e.pos.y + e.height * 0.5;
-          if (Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < e.radius + pr.radius && Math.abs(ey - pos.y) < e.height * 0.6 + pr.radius) {
+          // 4.5: teste pelo caminho percorrido no quadro (projéteis rápidos não atravessam o alvo; à queima-roupa também acerta)
+          let hx = pos.x, hz = pos.z, hy = pos.y;
+          if (pr.ev && pr._lp) { const sx = pos.x - pr._lp.x, sz = pos.z - pr._lp.z, L2 = sx * sx + sz * sz; if (L2 > 1e-6) { const k = Math.max(0, Math.min(1, ((e.pos.x - pr._lp.x) * sx + (e.pos.z - pr._lp.z) * sz) / L2)); hx = pr._lp.x + sx * k; hz = pr._lp.z + sz * k; hy = pr._lp.y + (pos.y - pr._lp.y) * k; } }
+          if (Math.hypot(e.pos.x - hx, e.pos.z - hz) < e.radius + pr.radius && Math.abs(ey - hy) < e.height * 0.6 + pr.radius) {
             pr.hitSet.add(e);
             if (!pr.aoe) {
               if (pr.ev) this.wHit(pr.ctx, e, pr.src, pr.ev, { knock: pr.knock || 1, from: pos, color: pr.color });
