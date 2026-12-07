@@ -87,6 +87,10 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
 ## Novidades da 4.6 — Navegação (ilhas maiores, barcos e o Mar Aberto)
+
+> **4.6.1**: se o jogo não conseguir abrir num navegador, a tela de carregamento agora mostra o erro e o arquivo
+> (e um botão "Tentar de novo") em vez de ficar parada. Os arquivos novos da 4.6 foram reescritos para funcionar
+> também em iPhones mais antigos.
 - **Ilhas maiores:** todas as ilhas cresceram para fora (cerca de 15%). O litoral avançou sobre o mar raso; vilas, portos,
   missões, baús e criaturas continuam no mesmo lugar. Rios, lagos, pântanos e baías foram preservados. Nos Picos de Aeris
   cada platô flutuante ficou maior. As masmorras não mudaram.

@@ -13,7 +13,6 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const skyMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false });
 
 export class SeaWorld extends World {
-  static grows = false;
   constructor(game) {
     super(game, SEA_REGION);
     this.isSea = true; this.birds = []; this.labels = []; this.ships = [];
@@ -245,3 +244,4 @@ export class SeaWorld extends World {
   }
 }
 const TC = new THREE.Color();
+SeaWorld.grows = false; // o mar não cresce (escrito assim para funcionar também em iPhones mais antigos)

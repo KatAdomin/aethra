@@ -619,7 +619,6 @@ export class VulcaoWorld extends World {
 //                                     MASMORRAS
 // =====================================================================================
 export class DungeonWorld extends World {
-  static grows = false;
   constructor(game, dgId) {
     super(game, DUNGEONS[dgId].island);
     this.id = dgId; this.dungeon = DUNGEONS[dgId]; this.isDungeon = true;
@@ -906,6 +905,7 @@ export class DungeonWorld extends World {
     }
   }
 }
+DungeonWorld.grows = false; // masmorras não crescem
 const damp1 = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt));
 
 // =====================================================================================
