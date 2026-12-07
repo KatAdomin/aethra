@@ -3,7 +3,9 @@
 import { buildSigHelmet, sigHelmetShowsHair, sigChestBase, buildSigChest, buildSigGloves, buildSigLegs, buildSigBoots } from './models5.js';
 import * as THREE from './lib/three.module.min.js';
 import { buildHumanoid, buildWeapon, buildHelmet, buildArmorParts, optimizeRig } from './models.js';
-import { clamp, damp, dampAngle, lerp } from './utils.js';
+import { clamp, damp, dampAngle, lerp, angleDiff } from './utils.js';
+import { buildBoat, animateBoat, disposeBoat } from './boat3d.js';
+import { hullOf, WHIRLPOOL } from './content/boats.js';
 import { ITEMS } from './data.js';
 import { buildRace, animateRace } from './races3d.js';
 import { SEA } from './world.js';
@@ -102,6 +104,73 @@ export class Player {
     if (this.model) this.model.position.y = this.mountMesh ? this.mountMesh.userData.seat - 0.6 : 0;
     if (!this.remote) this.game.ui?.updateMountBtn?.(); // botão Montar / Desmontar
   }
+  // ---- 4.6: Barco. No Mar Aberto o personagem fica ao leme do seu barco (o mesmo para os outros jogadores).
+  setBoat(cfg) {
+    if ((this.boatCfg || null) === (cfg || null)) return;
+    if (this.boatMesh) { this.root.remove(this.boatMesh); disposeBoat(this.boatMesh); this.boatMesh = null; }
+    this.boatCfg = cfg || null; this.boatSpeed = 0; this.cinematic = null;
+    if (cfg) {
+      if (this.mountId) this.setMount(null);
+      const b = buildBoat(cfg), u = b.userData; b.position.z = -u.helmZ + 0.2; this.root.add(b); this.boatMesh = b; this.boatHull = hullOf(cfg);
+      if (this.model) this.model.position.y = u.helmY;
+    } else if (this.model) this.model.position.y = this.mountMesh ? this.mountMesh.userData.seat - 0.6 : 0;
+  }
+  updateBoat(dt, input, cam) {
+    const g = this.game, w = g.world, H = this.boatHull, now = g.time;
+    this.boatT = (this.boatT || 0) + dt;
+    input.consume('dodge'); input.consume('jump'); input.consume('mount');
+    this.action = null; this.dodge = null; this.blocking = false; this.swimming = false; this.onGround = true;
+    if (this.cinematic) return this.updateCinematic(dt);
+    const f = cam.forward();
+    let mx = f.x * input.move.y + -f.z * input.move.x, mz = f.z * input.move.y + f.x * input.move.x;
+    const mag = Math.min(1, Math.hypot(mx, mz));
+    let thrust = 0, turn = 0;
+    if (mag > 0.08 && !this.dead) {
+      const d = angleDiff(this.facing, Math.atan2(mx, mz)), step = H.turn * dt;
+      turn = clamp(d, -step, step); this.facing += turn;
+      thrust = mag * clamp(Math.cos(d), 0.2, 1);
+    }
+    const target = H.speed * (input.run ? 1.12 : 1) * thrust;
+    this.boatSpeed = damp(this.boatSpeed || 0, target, target > this.boatSpeed ? 0.9 : 0.55, dt);
+    let vx = Math.sin(this.facing) * this.boatSpeed, vz = Math.cos(this.facing) * this.boatSpeed;
+    const cur = w.currentAt?.(this.pos.x, this.pos.z);
+    if (cur) { vx += cur.x; vz += cur.z; if (cur.core) g.onWhirlpool?.(); }
+    const px = this.pos.x, pz = this.pos.z;
+    this.pos.x += vx * dt; this.pos.z += vz * dt;
+    w.col.resolve(this.pos, 2.4, 0);
+    if (w.getHeight(this.pos.x, this.pos.z) > -0.9) { // encalhou: volta e perde o embalo
+      this.pos.x = px; this.pos.z = pz; this.boatSpeed *= 0.25;
+      if (now - (this._beachMsg || -9) > 4) { this._beachMsg = now; g.ui.toast('Raso demais para o barco! Vire e procure o cais (anel dourado).'); }
+    }
+    const bd = w.bounds, R = Math.hypot(this.pos.x - bd.cx, this.pos.z - bd.cz);
+    if (R > bd.r) { const k = bd.r / R; this.pos.x = bd.cx + (this.pos.x - bd.cx) * k; this.pos.z = bd.cz + (this.pos.z - bd.cz) * k; this.boatSpeed *= 0.5; if (now - (this._edgeMsg || 0) > 4) { this._edgeMsg = now; g.ui.toast('Além daqui o mar é só névoa e tempestade.'); } }
+    this.pos.y = SEA - 0.1 + Math.sin(this.boatT * 1.3) * 0.12;
+    this.vel.set(vx, 0, vz); this.speed2d = Math.hypot(vx, vz);
+    const bm = this.boatMesh;
+    bm.rotation.x = Math.sin(this.boatT * 1.1) * 0.025 - Math.min(0.06, this.boatSpeed * 0.0025);
+    bm.rotation.z = damp(bm.rotation.z, Math.sin(this.boatT * 0.9) * 0.03 - (turn / Math.max(dt, 1e-3)) * 0.05, 4, dt);
+    if (this.boatSpeed > 5 && Math.random() < dt * 6) { const L = bm.userData.len; g.effects.splash(new THREE.Vector3(this.pos.x - Math.sin(this.facing) * L * 0.35, SEA, this.pos.z - Math.cos(this.facing) * L * 0.35)); }
+    this.root.rotation.y = this.facing;
+    this.animate(dt);
+  }
+  // Redemoinho: o barco gira, afunda e é arremessado para o alto (main.js conduz a sequência)
+  updateCinematic(dt) {
+    const c = this.cinematic, W = WHIRLPOOL, bm = this.boatMesh, g = this.game; c.t += dt;
+    if (c.phase === 'spin') {
+      c.r = Math.max(1.2, c.r - dt * (c.r * 0.55 + 1.5)); c.a += dt * (1.4 + 9 / (c.r + 1.5));
+      this.pos.x = W.x + Math.cos(c.a) * c.r; this.pos.z = W.z + Math.sin(c.a) * c.r;
+      this.facing = -c.a; this.pos.y = SEA - 0.1 - smoothstepT(1.0, 3.2, c.t) * 7;
+      bm.rotation.z = -0.3 - c.t * 0.05; bm.rotation.x = 0.1;
+      if (Math.random() < dt * 14) g.effects.splash(this.pos.clone().setY(SEA));
+      if (c.t > 3.4) { c.phase = 'eject'; c.t = 0; g.onWhirlEject?.(); }
+    } else if (c.phase === 'eject') {
+      this.pos.y += dt * (40 + c.t * 120); this.facing += dt * 9; bm.rotation.z = Math.sin(c.t * 9) * 0.3; bm.rotation.x = -0.5;
+      if (c.t > 1.5) c.done = true;
+    }
+    this.speed2d = 0; this.vel.set(0, 0, 0);
+    this.root.rotation.y = this.facing;
+    this.animate(dt);
+  }
   toggleMount() {
     const g = this.game, x = g.x3;
     if (this.mountId) { this.setMount(null); g.audio.play('click'); return; }
@@ -138,6 +207,7 @@ export class Player {
     this.hurtT = Math.max(0, this.hurtT - dt);
     for (const k of Object.keys(this.buffs)) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) { delete this.buffs[k]; if (this.buffInfo[k]) { delete this.buffInfo[k]; this.game.progression.recompute(); } if (k === 'escudo') this.shield = 0; } }
 
+    if (this.boatMesh && !this.remote) return this.updateBoat(dt, input, cam);
     // Direção desejada relativa à câmera
     const f = cam.forward();
     let mx = f.x * input.move.y + -f.z * input.move.x;
@@ -231,7 +301,8 @@ export class Player {
       this.swimming = true; this.pos.y = damp(this.pos.y, SEA - 1.0, 8, dt); this.vel.y = Math.max(this.vel.y, 0); this.onGround = false;
       if (this.action) this.action = null;
     } else if (this.pos.y <= ground) {
-      if (!this.onGround && this.vel.y < -14) this.game.camera.shake(0.12);
+      if (!this.onGround && this.vel.y < -34) { this.game.camera.shake(0.7); this.game.effects.burst(this.pos.clone().setY(this.pos.y + 0.3), 0xdff4ff, 36, 7); this.game.audio.play('slam'); } // 4.6: queda do Redemoinho
+      else if (!this.onGround && this.vel.y < -14) this.game.camera.shake(0.12);
       this.pos.y = ground; this.vel.y = 0; this.onGround = true;
     } else if (this.onGround && this.pos.y - ground < 0.45 && this.vel.y <= 0) {
       this.pos.y = ground; this.vel.y = 0; // descer degraus/encostas sem "voar"
@@ -267,6 +338,12 @@ export class Player {
       t.hipsRX = p * PI * 2; t.hipsY = 0.92 - Math.sin(p * PI) * 0.5;
       t.legRX = t.legLX = -1.5; t.shinRX = t.shinLX = 2.1; t.armRX = t.armLX = -1.2; t.foreRX = t.foreLX = -1.4;
       lambda = 60;
+    } else if (this.boatMesh) {
+      // ao leme: firme, mãos à frente; o barco enfuna as velas com a velocidade
+      t.armRX = -1.05; t.armLX = -1.05; t.foreRX = -0.55; t.foreLX = -0.55; t.armRZ = -0.25; t.armLZ = 0.25; t.legRX = 0.12; t.legLX = -0.12;
+      t.capeX = 0.2 + Math.min(1, sp * 0.05); t.torsoX = 0.08 + Math.sin(time * 1.3) * 0.03;
+      if (this.cinematic?.phase === 'eject') { t.armRX = -2.8; t.armLX = -2.8; t.armRZ = -0.6; t.armLZ = 0.6; t.legRX = -0.4; t.legLX = 0.4; t.capeX = 1.4; }
+      animateBoat(this.boatMesh, sp, dt);
     } else if (this.mountId) {
       t.hipsY = 0.62; t.legRX = -1.2; t.legLX = -1.2; t.shinRX = 1.1; t.shinLX = 1.1; t.legRZ = 0; t.armRX = -0.5; t.armLX = -0.5; t.foreRX = -0.8; t.foreLX = -0.8; t.capeX = 0.3 + Math.min(1, sp * 0.08);
       animateMount(this.mountMesh, sp, time, dt);
@@ -335,7 +412,7 @@ export class Player {
     if (!this.mountId && this.model) {
       let lift = 0;
       if (act && act.lift) { const w = act.windup ?? 0.25, s2 = act.strike ?? 0.7; if (prog > w && prog < s2) lift = Math.sin(((prog - w) / (s2 - w)) * Math.PI) * act.lift; }
-      this.model.position.y = lift;
+      this.model.position.y = lift + (this.boatMesh ? this.boatMesh.userData.helmY : 0);
     }
     if (P.cape) P.cape.rotation.x = p.capeX;
     this.model.rotation.y = this.action && SPIN_ANIMS[this.action.anim] ? this.spin : 0;
@@ -564,3 +641,5 @@ export class Player {
     if (this.grip === 'dual' && t.bladeL === undefined && t.sockLX === Math.PI / 2) t.bladeL = 1.2;
   }
 }
+
+const smoothstepT = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

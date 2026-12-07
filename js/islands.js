@@ -1,6 +1,7 @@
 // islands.js — Ilha das Brumas (10–20), Ilha do Vulcão Rubro (20–30) e as masmorras
 // cooperativas. Cada região estende World e só redefine o que é seu (relevo, cores, construções,
 // vegetação, recursos, segredos). Carregadas sob demanda ao viajar (main.js → loadRegion).
+import { SeaWorld } from './sea.js';
 import * as THREE from './lib/three.module.min.js';
 import { World, SEA, SIZE, N, CELL } from './world.js';
 import { smoothstep, lerp, clamp, distToPolyline, makeRng } from './utils.js';
@@ -618,6 +619,7 @@ export class VulcaoWorld extends World {
 //                                     MASMORRAS
 // =====================================================================================
 export class DungeonWorld extends World {
+  static grows = false;
   constructor(game, dgId) {
     super(game, DUNGEONS[dgId].island);
     this.id = dgId; this.dungeon = DUNGEONS[dgId]; this.isDungeon = true;
@@ -1183,5 +1185,6 @@ export function createRegionWorld(game, region) {
   if (region === 'sahrim') return new SahrimWorld(game);
   if (region === 'aeris') return new AerisWorld(game);
   if (region === 'nexus') return new NexusWorld(game);
+  if (region === 'mar') return new SeaWorld(game);
   return new World(game, 'alvorecer');
 }

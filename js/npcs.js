@@ -144,7 +144,8 @@ export class NPCManager {
       const el = document.createElement('div'); el.className = 'npc-label'; el.textContent = n.name; this.layer.appendChild(el); n.label = el;
     }
   }
-  travelOption(g) { return { label: 'Viajar para outra ilha', cls: 'quest', fn: () => { g.ui.openTravel(); return null; } }; }
+  // 4.6: o barqueiro de cada porto vende e reforma barcos; daqui também se zarpa ou se usa a viagem rápida
+  travelOption(g) { return { label: 'Porto: barcos e viagens', cls: 'quest', fn: () => { g.ui.openPort(); return null; } }; }
   loadAlvorecer() {
     const game = this.game;
     const w = game.world;

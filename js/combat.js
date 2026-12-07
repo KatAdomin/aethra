@@ -39,7 +39,7 @@ export class CombatSystem {
     for (const k in this.cooldowns) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     this.updateDelayed(dt);
     this.updateTrails(dt);
-    if (p.dead) { this.updateProjectiles(dt); this.updateWeaponFx(dt); return; }
+    if (p.dead || p.boatMesh) { this.updateProjectiles(dt); this.updateWeaponFx(dt); return; } // 4.6: sem combate ao leme do barco
     const canAct = !p.dodge && !p.swimming && p.gatherT <= 0;
     // Ataque leve + combos
     if (input.consume('attack') && canAct) {

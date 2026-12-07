@@ -13,7 +13,7 @@
 //            mail · rank · cal · wboss · special · notify · ping/pong · reconexão automática com reenvio
 import * as THREE from './lib/three.module.min.js';
 import { Player } from './player.js';
-import { ITEMS, ENEMY_TYPES, DUNGEONS } from './data.js';
+import { ITEMS, ENEMY_TYPES, DUNGEONS, ISLANDS } from './data.js';
 import { EQUIP_KEYS } from './rules.js';
 import { normMove } from './content/kits.js';
 import { textureFromDataUrl } from './brushfx.js';
@@ -49,6 +49,7 @@ class RemoteAvatar extends Player {
     this.a = s.a; this.hp = s.hp; this.mhp = s.mhp; this.lvl = s.lvl; this.dead = !!s.dead; this.swimming = !!s.sw;
     this.party = s.party; this.guild = s.guild; this.title = s.ti || null;
     if ((s.mt || null) !== (this.mountId || null)) this.setMount(s.mt || null);
+    if ((s.bt || null) !== (this.boatCfg || null)) this.setBoat(s.bt || null);
     if ((s.sp || null) !== (this.extra3?.spec || null)) this.setExtras({ spec: s.sp || null });
   }
   playAct(m) {
@@ -240,6 +241,10 @@ export class NetworkClient {
       case 'leave': { const r = this.remotes.get(m.id); if (r) { r.dispose(); this.remotes.delete(m.id); } break; }
       case 'look': { const r = this.remotes.get(m.id); if (r) r.setLook(m.look, m.eq); else (this.pendingLooks ||= {})[m.id] = m; break; }
       case 'act': { const r = this.remotes.get(m.id); if (r) r.playAct(m); break; }
+      case 'seaDenied': { // 4.6: o servidor recusou a viagem pelo mar — volta para a ilha de onde saiu
+        const back = g.lastIsland && ISLANDS[g.lastIsland] && !ISLANDS[g.lastIsland].sea ? g.lastIsland : 'alvorecer', I = ISLANDS[back];
+        if (g.world.id === m.region) setTimeout(() => g.loadRegion(back, I.start || I.respawn, false, 'boat'), 400);
+        break; }
       case 'correct': if (Array.isArray(m.p)) { g.player.pos.set(m.p[0], m.p[1], m.p[2]); g.player.vel.set(0, 0, 0); } break;
       case 'chat': ui.chatMessage(m.from, m.msg, m.ch, m.to); break;
       case 'system': ui.chatSystem(m.msg); break;
@@ -451,9 +456,9 @@ export class NetworkClient {
     if (this.playing && g.running) {
       const p = g.player;
       this.sendTimer -= dt;
-      if (this.sendTimer <= 0) {
+      if (this.sendTimer <= 0 && p.cinematic?.phase !== 'eject' && !g.busy) { // 4.6: o voo do Redemoinho é só visual
         this.sendTimer = 0.1; // 10 Hz
-        this.send({ t: 'state', p: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2), +p.pos.z.toFixed(2)], f: +p.facing.toFixed(2), a: p.blocking ? 'block' : (p.speed2d > 0.5 ? 'move' : 'idle'), hp: Math.round(p.hp), mhp: g.progression.stats.maxHp, sw: p.swimming, dead: p.dead, mt: p.mountId || null, blk: p.blocking ? 1 : 0 });
+        this.send({ t: 'state', p: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2), +p.pos.z.toFixed(2)], f: +p.facing.toFixed(2), a: p.blocking ? 'block' : (p.speed2d > 0.5 ? 'move' : 'idle'), hp: Math.round(p.hp), mhp: g.progression.stats.maxHp, sw: p.swimming, dead: p.dead, mt: p.mountId || null, blk: p.blocking ? 1 : 0, bt: p.boatCfg || undefined });
       }
       if (p.action && p.action !== this.lastAct) { this.lastAct = p.action; this.send({ t: 'act', k: 'a', anim: p.action.anim, dur: +p.action.dur.toFixed(2), w: p.action.windup ?? 0.3, s: p.action.strike ?? 0.55, skill: p.action.skill || '', ...(p.action.kv ? { kv: p.action.kv } : {}), ...(p.action.lift ? { lift: p.action.lift } : {}), ...(p.action.turns ? { tu: p.action.turns } : {}) }); }
       if (!p.action) this.lastAct = null;

@@ -658,6 +658,7 @@ export class AerisWorld extends Isle44 {
     this.birdMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.blocks = [[0, -96, 14], [168, 144, 8], [-170, -48, 8], [-90, -176, 8], [60, -206, 6], [160, -116, 6]];
   }
+  growHeight(x, z, h) { return h; }
   makeTheme() {
     return { skyTop: 0x3a7ae8, horizon: 0xf0f6ff, bottom: 0xffffff, fog: 0xe6eefc, hemiSky: 0xf4f8ff, hemiGround: 0x9aa8c8, hemi: 1.25, sun: 2.3, sunColor: 0xfff4e0,
       shallow: 0xffffff, deep: 0xd8e4f8, cloud: 0xffffff, fogMul: 1.6 };
@@ -678,7 +679,9 @@ export class AerisWorld extends Isle44 {
   baseHeight(x, z) {
     const n = this.noise;
     let h = A_CLOUD;
-    for (const [px, pz, r, ph] of A_PLAT) {
+    const gk = this.grow > 1 ? this.grow : 1; // 4.6: cada platô flutuante ficou maior (no mesmo lugar)
+    for (const [px, pz, r0, ph] of A_PLAT) {
+      const r = r0 * gk;
       const d = Math.hypot(x - px, z - pz); if (d > r * 1.2) continue;
       const dd = d + n.fbm(x * 0.03 + px, z * 0.03 + pz, 2) * r * 0.16;
       const k = 1 - smoothstep(r * 0.8, r, dd); if (k <= 0) continue;

@@ -417,7 +417,7 @@ export class UI {
     this.closeDialog();
     this.panelOpen = true; this.tab = tab; this.sel = null; this.moveMode = false;
     $('#panel').classList.remove('hidden');
-    const special = { shop: 'Loja', forge: 'Forja', craft: 'Produção', travel: 'Viagem', trade: 'Troca' }[tab];
+    const special = { shop: 'Loja', forge: 'Forja', craft: 'Produção', travel: 'Viagem', trade: 'Troca', port: 'Porto' }[tab];
     const tabs = special ? [[tab, tab === 'craft' ? STATIONS[this.station]?.name || special : special]] : g.running ? (g.sandbox?.active ? [['sandbox', 'Sandbox'], ...TABS] : TABS) : [['settings', 'Configurações']];
     $('#tabs').innerHTML = tabs.map(([id, n]) => `<button class="tab ${id === tab ? 'on' : ''}" data-tab="${id}">${n}</button>`).join('');
     for (const b of document.querySelectorAll('#tabs .tab')) b.onclick = () => { this.tab = b.dataset.tab; this.sel = null; this.moveMode = false; for (const x of document.querySelectorAll('#tabs .tab')) x.classList.toggle('on', x === b); this.renderPanel(); g.audio.play('click'); };
@@ -583,7 +583,7 @@ export class UI {
     const g = this.game, w = g.world, isl = regionIsland(w.id);
     const dg = w.isDungeon ? DUNGEONS[w.id] : null;
     const prog = g.quests.islandProgress(isl);
-    const islands = Object.entries(ISLANDS).map(([id, I]) => { const pr = g.quests.islandProgress(id); const v = (g.state.visited || []).includes(id); return `<div class="isl ${id === isl ? 'on' : ''}"><b>${esc(I.name)}</b><small>Nível ${I.level} · ${v ? `${pr.found}/${pr.total} locais${(g.state.mapRewards || []).includes(id) ? ' · ✓ explorada' : ''}` : 'não visitada'}</small></div>`; }).join('');
+    const islands = Object.entries(ISLANDS).filter(([, I]) => !I.sea).map(([id, I]) => { const pr = g.quests.islandProgress(id); const v = (g.state.visited || []).includes(id); return `<div class="isl ${id === isl ? 'on' : ''}"><b>${esc(I.name)}</b><small>Nível ${I.level} · ${v ? `${pr.found}/${pr.total} locais${(g.state.mapRewards || []).includes(id) ? ' · ✓ explorada' : ''}` : 'não visitada'}</small></div>`; }).join('');
     const env = g.env;
     body.innerHTML = `<div class="cols mapcols"><div class="mapwrap"><canvas width="512" height="512" id="bigmap"></canvas><div id="pins"></div></div>
       <div class="box"><h3>${esc(dg ? dg.name : ISLANDS[isl].name)}</h3><p class="muted">${esc(dg ? `Masmorra · nível ${dg.level}` : ISLANDS[isl].desc)}</p>
@@ -844,7 +844,7 @@ export class UI {
   }
   pTravel(body) {
     const g = this.game, cur = regionIsland(g.world.id);
-    const cards = Object.entries(ISLANDS).map(([id, I]) => {
+    const cards = Object.entries(ISLANDS).filter(([, I]) => !I.sea).map(([id, I]) => {
       const c = g.canTravel(id), here = id === cur;
       return `<div class="tcard ${here ? 'here' : c.ok ? '' : 'locked'}"><h3>${esc(I.name)}</h3><p class="gold">Nível ${I.level}</p><p class="muted">${esc(I.desc)}</p>${here ? '<p><b>Você está aqui</b></p>' : `<button class="btn ${c.ok ? 'primary' : ''}" data-go="${id}" ${c.ok ? '' : 'disabled'}>${c.ok ? 'Zarpar' : esc(c.why)}</button>`}</div>`;
     }).join('');
@@ -875,7 +875,8 @@ export class UI {
     if (!on) return;
     el.className = 'screen ' + (kind === 'dungeon' ? 'tr-dungeon' : 'tr-boat');
     el.querySelector('h2').textContent = name;
-    el.querySelector('small').textContent = kind === 'dungeon' ? 'Descendo às profundezas…' : `Navegando${level ? ` · Nível ${level}` : ''}`;
+    el.querySelector('small').textContent = kind === 'dungeon' ? 'Descendo às profundezas…' : kind === 'sky' ? 'O Redemoinho arremessa você acima das nuvens…' : kind === 'sail' ? 'Içando as velas…' : kind === 'descend' ? 'Descendo das nuvens até o mar…' : `Navegando${level ? ` · Nível ${level}` : ''}`;
+    if (kind === 'sky') el.className = 'screen tr-sky';
     el.querySelector('i').style.width = '0%';
   }
   transitionProgress(label, pct) { const el = $('#transition'); el.querySelector('p').textContent = label + '…'; el.querySelector('i').style.width = pct + '%'; }

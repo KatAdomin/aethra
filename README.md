@@ -86,6 +86,31 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Novidades da 4.6 — Navegação (ilhas maiores, barcos e o Mar Aberto)
+- **Ilhas maiores:** todas as ilhas cresceram para fora (cerca de 15%). O litoral avançou sobre o mar raso; vilas, portos,
+  missões, baús e criaturas continuam no mesmo lugar. Rios, lagos, pântanos e baías foram preservados. Nos Picos de Aeris
+  cada platô flutuante ficou maior. As masmorras não mudaram.
+- **Barcos no porto:** o barqueiro/pescador de cada ilha agora tem a opção **"Porto: barcos e viagens"**:
+  - **Comprar barcos prontos** (7): Bote do Pescador, Saveiro das Marés, Caravela Dourada, Drakkar Rubro, Corsário Negro,
+    Galeão Real e Barca de Coral — cada um com preço, nível e casco (velocidade e manobra) próprios.
+  - **Barco Personalizado + Estaleiro:** troque o **casco** (Bote, Saveiro, Caravela, Drakkar ou Galeão), a cor do casco,
+    a cor dos detalhes, a **vela**, o **emblema** da vela, a **carranca** da proa e a **bandeira**, com prévia na hora.
+    O casco custa o preço dele; cada outra troca custa 150 de ouro.
+  - **Meu barco:** escolha qual dos seus barcos usar. O seu barco fica amarrado ao lado do píer de cada ilha.
+- **Mar Aberto:** "Zarpar com meu barco" leva ao mar que liga todas as ilhas. Use o direcional (ou WASD) para pilotar;
+  correr (Shift) solta toda a vela. Cada ilha aparece no horizonte com nome, nível e distância; o cais tem um **anel dourado**:
+  chegue nele e toque em **Atracar**. Navios de pescadores, gaivotas, rochas e a fumaça do Vulcão completam o mar.
+  Outros jogadores no mar aparecem com o barco deles.
+- **O Redemoinho e a Ilha do Céu:** no meio do mar gira o Redemoinho, embaixo dos Picos de Aeris. Entre nele com o barco:
+  ele gira o barco, afunda e **arremessa você para o alto** — você cai lá de cima nos Picos de Aeris. Essa é a única forma
+  de chegar à Ilha do Céu pela primeira vez. Depois da primeira chegada, a viagem rápida até ela fica liberada.
+  Continuam valendo nível 70 e a visita ao Deserto de Sahrim (sem isso, o Redemoinho cospe o barco para longe).
+  Em Aeris, a Guardiã Ione oferece "Descer até o mar com meu barco".
+- **Viagem rápida continua:** no porto, "Viagem rápida" abre a mesma tela de viagem de antes (sem precisar de barco).
+- **Servidor (online):** compra e reforma só perto do porto, preço e nível conferidos no servidor; configuração do barco
+  validada; só se zarpa com barco e a partir do porto; só se atraca perto do cais; Aeris pela primeira vez só pelo
+  Redemoinho; velocidade no mar limitada; o barco que os outros veem é o que o personagem realmente tem.
+
 ## Novidades da 4.5 — Arsenal Lendário (51 armas novas)
 Cada arma nova tem **estilo de luta próprio** (combo + golpe pesado), **animações novas**, um **modelo 3D novo** e uma
 **Especialidade** (bônus que depende da situação). Passe o dedo/mouse sobre a arma no inventário para ver o Estilo e a Especialidade.
@@ -319,6 +344,13 @@ Segurança: os kits ficam em `js/content/kits.js`, usado pelo jogo e pelo servid
   de tipos diferentes (arco, bombas, chakrams, sino, tambores, âncora, glaive e escaravelhos) tiveram os acertos aceitos
   e o dano calculado pelo servidor. As Especialidades foram conferidas com números (longe/perto, vida do alvo, acertos
   seguidos, chefes, cura e energia). Projéteis rápidos não atravessam mais o alvo nem erram à queima-roupa.
+- **Navegação (4.6)**: todas as ilhas carregaram maiores, com início, renascimento, cais e barqueiro em terra firme.
+  Offline: comprar barco, reformar no estaleiro, zarpar, navegar, atracar, Redemoinho (girar, afundar, ser lançado e cair
+  em Aeris) e a recusa abaixo do nível 70. Online (servidor real local): o servidor recusou zarpar sem barco, ir direto a
+  Aeris, atracar longe do cais, comprar longe do porto e configurações de barco inválidas; aceitou a compra, a navegação,
+  a atracação nas Brumas e o Redemoinho até Aeris; outro jogador viu o barco personalizado; a viagem rápida continuou
+  funcionando. No celular, comprar, navegar com o joystick e atracar foram testados em **emulação** de Pixel 7 (paisagem)
+  no Chromium, não em aparelho físico.
 - **Celular**: interface testada em **emulação** de iPhone 13 (paisagem) no Chromium. **Não houve teste em iPhone
   físico** nem no Safari real.
 

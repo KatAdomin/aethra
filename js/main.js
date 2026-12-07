@@ -21,6 +21,7 @@ import { QuestSystem } from './quests.js';
 import { UI } from './interface.js';
 import './ui3.js';
 import './ui44.js';
+import './ui46.js';
 import { Input } from './controls.js';
 import { SaveSystem } from './save.js';
 import { AudioSystem } from './audio.js';
@@ -29,6 +30,7 @@ import { remapOldAppearance } from './eco.js';
 import { EcoClient } from './ecoClient.js';
 import { ensureX3, newCharacter } from './eco.js';
 import { validRace } from './content/races.js';
+import { SEA_REGION, SKY_ISLAND, WHIRLPOOL, WHIRL_EXIT, seaDock, boatCfgOf, boatName } from './content/boats.js';
 
 const START = ISLANDS.alvorecer.start;
 
@@ -159,7 +161,8 @@ class Game {
     if (fresh) D.x3.look = { face: 0, hat: 0, cape: 0, mask: 0, accessory: 0, fx: 0, ...(s.appearance || {}) }; // índices 3.0 da tela de criação
     this.x3 = D.x3;
     this.eco.pending.clear(); this.eco.busy.clear();
-    const region = ISLANDS[s.region] ? s.region : 'alvorecer';
+    let region = ISLANDS[s.region] ? s.region : 'alvorecer';
+    if (region === SEA_REGION && !boatCfgOf(D.x3)) { region = 'alvorecer'; s.pos = null; } // 4.6: no mar sem barco? volta ao porto inicial
     if (region !== this.world.id) await this.loadRegion(region, null, true);
     const p = this.player;
     p.setAppearance({ ...(s.appearance || { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0 }), race: this.progression.race || 'humano' });
@@ -174,6 +177,7 @@ class Game {
     p.hp = fresh ? this.progression.stats.maxHp : Math.max(1, s.hp ?? this.progression.stats.maxHp);
     p.energy = fresh ? this.progression.stats.maxEnergy : (s.energy ?? this.progression.stats.maxEnergy);
     p.root.visible = true;
+    this.syncBoat(); this.world.showMyBoat?.();
     this.syncWorldState();
     this.enemies.resetAll();
     this.camera.mode = 'play'; this.camera.menuFocus = null; this.camera.snap(p);
@@ -211,12 +215,66 @@ class Game {
 
   // ---------------- REGIÕES, VIAGEM E MASMORRAS ----------------
   canTravel(island) {
-    const I = ISLANDS[island]; if (!I) return { ok: false, why: 'Destino desconhecido.' };
+    const I = ISLANDS[island]; if (!I || I.sea) return { ok: false, why: 'Destino desconhecido.' };
     if (island === regionIsland(this.world.id)) return { ok: false, why: 'Você já está aqui.' };
     if (this.progression.level < I.minLevel) return { ok: false, why: `Requer nível ${I.minLevel}.` };
     if (I.requiresVisit && !(this.state.visited || []).includes(I.requiresVisit)) return { ok: false, why: `Visite antes a ${ISLANDS[I.requiresVisit].name}.` };
+    if (island === SKY_ISLAND && !(this.state.visited || []).includes(SKY_ISLAND)) return { ok: false, why: 'Só pelo Redemoinho do Mar Aberto (com seu barco).' };
     return { ok: true };
   }
+  // ---------------- 4.6: NAVEGAÇÃO ----------------
+  syncBoat() { this.player.setBoat(this.world?.isSea ? boatCfgOf(this.x3) : null); }
+  // Zarpar com o próprio barco: do porto da ilha (ou descendo de Aeris) para o Mar Aberto
+  async setSail() {
+    const x = this.x3 || {}, cfg = boatCfgOf(x);
+    if (!cfg) { this.ui.toast('Você ainda não tem barco. Compre um com o barqueiro.', 'red'); return false; }
+    const here = regionIsland(this.world.id);
+    if (DUNGEONS[this.world.id] || this.world.isSea) return false;
+    const spawn = here === SKY_ISLAND ? WHIRL_EXIT : seaDock(here);
+    if (!spawn) { this.ui.toast('Não há saída para o mar daqui.', 'red'); return false; }
+    this.ui.closeDialog(); this.ui.closePanel();
+    this.lastIsland = here;
+    await this.loadRegion(SEA_REGION, spawn, false, here === SKY_ISLAND ? 'descend' : 'sail');
+    if (this.world.isSea) setTimeout(() => this.ui.toast(`${boatName(x)}: use o direcional para navegar. Siga os anéis dourados até o cais de outra ilha.`, 'gold'), 600);
+    return true;
+  }
+  // Atracar no cais de uma ilha (dentro do Mar Aberto)
+  async dockAt(island) {
+    const c = this.canTravel(island);
+    if (!c.ok && island !== regionIsland(this.lastIsland || '')) { this.ui.toast(c.why, 'red'); return; }
+    const I = ISLANDS[island];
+    await this.loadRegion(island, I.start || I.respawn, false, 'boat');
+  }
+  // O barco entrou no olho do Redemoinho
+  onWhirlpool() {
+    const p = this.player; if (p.cinematic || this.busy) return;
+    const A = ISLANDS[SKY_ISLAND], lvl = this.progression.level;
+    const rv = A.requiresVisit && !(this.state.visited || []).includes(A.requiresVisit);
+    if (lvl < A.minLevel || rv) {
+      // forte demais: o redemoinho cospe o barco para fora
+      const dx = p.pos.x - WHIRLPOOL.x, dz = p.pos.z - WHIRLPOOL.z, d = Math.hypot(dx, dz) || 1;
+      p.pos.x = WHIRLPOOL.x + (dx / d) * (WHIRLPOOL.pull + 6); p.pos.z = WHIRLPOOL.z + (dz / d) * (WHIRLPOOL.pull + 6); p.boatSpeed = 0;
+      this.camera.shake(0.4); this.effects.splash(p.pos.clone());
+      if (this.time - (this._whirlMsg || -9) > 3) { this._whirlMsg = this.time; this.ui.toast(lvl < A.minLevel ? `O Redemoinho cospe o seu barco para longe! Só aguenta o mergulho quem tem nível ${A.minLevel}.` : `O Redemoinho cospe o seu barco para longe! Visite antes ${ISLANDS[A.requiresVisit].name}.`, 'red'); }
+      return;
+    }
+    const dx = p.pos.x - WHIRLPOOL.x, dz = p.pos.z - WHIRLPOOL.z;
+    p.cinematic = { phase: 'spin', t: 0, a: Math.atan2(dz, dx), r: Math.max(4, Math.hypot(dx, dz)) };
+    this.ui.closePanel(); this.ui.closeDialog();
+    this.audio.play('bossroar'); this.camera.shake(0.5);
+    this.ui.toast('O Redemoinho agarrou o seu barco!', 'gold');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    (async () => {
+      for (let i = 0; i < 200 && p.cinematic && !p.cinematic.done; i++) await wait(50);
+      if (!p.cinematic) return;
+      const A = ISLANDS[SKY_ISLAND], R = A.respawn;
+      await this.loadRegion(SKY_ISLAND, { x: R.x, z: R.z, f: Math.PI, drop: 140 }, false, 'sky');
+      if (this.world.id !== SKY_ISLAND) { p.cinematic = null; return; }
+      this.ui.toast('Você foi arremessado acima das nuvens!', 'gold');
+      this._landWatch = true;
+    })();
+  }
+  onWhirlEject() { this.camera.shake(0.8); this.audio.play('jump'); this.effects.burst(this.player.pos.clone(), 0xdff4ff, 40, 8); }
   async travel(island) {
     const c = this.canTravel(island);
     if (!c.ok) { this.ui.toast(c.why, 'red'); return false; }
@@ -263,18 +321,20 @@ class Game {
     this.audio.setRegion?.(region, this.env?.night || 0);
     this.npcs.loadRegion(region);
     const isl = regionIsland(region);
-    if (!isDg && !(this.state.visited ||= []).includes(isl)) this.state.visited.push(isl);
+    if (!isDg && !ISLANDS[isl]?.sea && !(this.state.visited ||= []).includes(isl)) this.state.visited.push(isl);
     this.applySettings(true);
     const p = this.player;
     if (spawn) {
       p.pos.set(spawn.x, this.world.groundHeight(spawn.x, spawn.z, 50), spawn.z);
       p.facing = spawn.f ?? Math.PI; p.vel.set(0, 0, 0); p.action = null; p.dodge = null;
+      if (spawn.drop) { p.pos.y += spawn.drop; p.onGround = false; p.vel.y = -4; }
       this.camera.snap(p);
     }
+    this.syncBoat(); this.world.showMyBoat?.();
     this.syncWorldState();
     this.net.onRegionChange?.(region);
     // a transição tem duração mínima para a viagem de barco ser perceptível
-    const minT = silent ? 0 : kind === 'boat' ? 1600 : 700;
+    const minT = silent ? 0 : kind === 'boat' || kind === 'sail' ? 1600 : kind === 'sky' ? 1200 : 700;
     const left = minT - (performance.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left));
     } catch (e) {
       // nunca deixa o jogo preso na tela de carregamento: avisa e devolve o controle ao jogador
@@ -287,7 +347,7 @@ class Game {
     if (wasRunning) {
       this.running = true; this.ui.hideJoystick();
       this.save.save();
-      if (!isDg && !failed) this.ui.banner(kind === 'boat' ? 'Você chegou à' : 'De volta à', name);
+      if (!isDg && !failed) this.ui.banner(kind === 'sail' || kind === 'descend' ? 'Você zarpou para o' : kind === 'sky' ? 'Arremessado até os' : kind === 'boat' ? 'Você chegou à' : 'De volta à', name);
       this.ui.updateTracker();
     }
     if (!failed) this.events.emit('regionChanged', region);

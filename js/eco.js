@@ -9,6 +9,7 @@ import { ITEMS, RARITY, RARITY_ORDER, ATTRS, EQUIP_TYPES, SHOPS, NODES, FISH, FI
   enemyXp, xpToNext, isNight, regionIsland, MAX_LEVEL, EXCHANGE, COLISEUM, sanitizeTrial, trialReward, trialEmblems } from './data.js';
 import { addXpPure, canSpec, specSpent, computeStats } from './rules.js';
 import { RACES } from './content/races.js';
+import { BOATS, HULLS, CUSTOM_PRICE, CUSTOM_DEFAULT, validCfg, parseBoatCfg, customCost } from './content/boats.js';
 import { MASTERY, masteryTier, ELEM_IDS, ELEM_RARITY_ROLL, SECRET_SKILLS, secretsOf } from './content/elemental.js';
 
 // 4.1: quem decide se uma arma elemental tem a CONDIÇÃO OCULTA. O servidor instala um oráculo com o seu
@@ -47,7 +48,7 @@ function migrateQuests4(S) {
 export function ensureX3(S) {
   const fresh = !S.x3;
   const x = (S.x3 ||= {});
-  x.stats ||= {}; x.ach ||= {}; x.beast ||= {}; x.lore ||= []; x.relics ||= []; x.coll ||= {}; x.mounts ||= []; x.mount ??= null;
+  x.stats ||= {}; x.ach ||= {}; x.beast ||= {}; x.lore ||= []; x.relics ||= []; x.coll ||= {}; x.mounts ||= []; x.mount ??= null; x.boats ||= []; x.boat ??= null; x.boatCfg ??= null;
   x.cos ||= {}; x.wardrobe ||= []; x.tmog ||= {}; x.titles ||= []; x.title ??= null; x.buffs ||= {}; x.pages ||= []; x.bossSet ||= [];
   x.daily ||= null; x.weekly ||= null; x.fest ||= null;
   x.story ||= { choices: {} }; x.story.choices ||= {}; // 4.0: escolhas de diálogo da campanha (guardadas pela autoridade)
@@ -273,6 +274,8 @@ export function ecoApply(S, op, ctx) {
   return { ok: true, fx, res: r?.res };
 }
 // Posição obrigatória: sem posição conhecida (ex.: logo após entrar na região) a ação é recusada.
+// 4.6: perto do porto da ilha atual (onde ficam o barqueiro e o estaleiro)
+const atPort = (ctx) => { const I = ISLANDS[ctx.region]; return !!(I && I.port && !I.sea && near(ctx, I.port.x, I.port.z, 64)); };
 const near = (ctx, x, z, r) => !!ctx.pos && Math.hypot(ctx.pos[0] - x, ctx.pos[2] - z) <= r;
 const bad = (msg) => ({ ok: false, msg });
 function questKill(S, type) {
@@ -316,7 +319,7 @@ const OPS = {
     fx.push({ t: 'msg', text: `Recompensa do evento: ${a.name} (+${r.xp || 0} XP)`, cls: 'gold' }, { t: 'sound', s: 'questdone' });
   } },
   stat: { internal: true, fn(S, a) { if (typeof a.key === 'string') stat(S, a.key, a.n || 1); } },
-  visit: { internal: true, fn(S, a, ctx, fx) { if (ISLANDS[a.island] && !S.state.visited.includes(a.island)) { S.state.visited.push(a.island); fx.push({ t: 'visit', island: a.island }); } } },
+  visit: { internal: true, fn(S, a, ctx, fx) { if (ISLANDS[a.island] && !ISLANDS[a.island].sea && !S.state.visited.includes(a.island)) { S.state.visited.push(a.island); fx.push({ t: 'visit', island: a.island }); } } },
   grant: { internal: true, fn(S, a, ctx, fx) { grantReward(S, a.reward, fx, ctx); } },
   // ---- loja de NPC
   buy: { fn(S, a, ctx, fx) {
@@ -614,6 +617,31 @@ const OPS = {
     if (a.id == null) { delete S.x3.tmog[a.slot]; fx.push({ t: 'look' }); return; }
     if (!S.x3.wardrobe.includes(a.id) || ITEMS[a.id]?.type !== a.slot) return bad('Aparência não está no seu guarda-roupa.');
     S.x3.tmog[a.slot] = a.id; fx.push({ t: 'look' });
+  } },
+  // ---- 4.6: barcos (comprados e personalizados no porto, com o barqueiro)
+  boatBuy: { fn(S, a, ctx, fx) {
+    if (!atPort(ctx)) return bad('Fale com o barqueiro, no porto.');
+    const id = a.id, B = id === 'custom' ? { name: 'Barco Personalizado', price: CUSTOM_PRICE, lvl: 5 } : BOATS[id];
+    if (!B) return bad('Barco desconhecido.');
+    if (S.x3.boats.includes(id)) return bad('Você já tem esse barco.');
+    if (S.prog.level < B.lvl) return bad(`Requer nível ${B.lvl}.`);
+    if (S.inv.gold < B.price) return bad('Ouro insuficiente');
+    S.inv.gold -= B.price; S.x3.boats.push(id); S.x3.boat = id;
+    if (id === 'custom' && !S.x3.boatCfg) S.x3.boatCfg = CUSTOM_DEFAULT;
+    stat(S, 'boats');
+    fx.push({ t: 'msg', text: `${B.name} é seu! Fale com o barqueiro e escolha "Zarpar com meu barco".`, cls: 'gold' }, { t: 'sound', s: 'coin' }, { t: 'boat' });
+  } },
+  boatSet: { fn(S, a, ctx, fx) { if (!S.x3.boats.includes(a.id)) return bad('Você não tem esse barco.'); S.x3.boat = a.id; fx.push({ t: 'boat' }); } },
+  boatCustom: { fn(S, a, ctx, fx) {
+    if (!S.x3.boats.includes('custom')) return bad('Compre antes o barco personalizado.');
+    if (!atPort(ctx)) return bad('Fale com o barqueiro, no porto.');
+    if (!validCfg(a.cfg)) return bad('Configuração inválida.');
+    const cur = S.x3.boatCfg || CUSTOM_DEFAULT; if (cur === a.cfg) return bad('Nada mudou.');
+    const h = HULLS[parseBoatCfg(a.cfg).hull]; if (S.prog.level < h.lvl) return bad(`${h.name}: requer nível ${h.lvl}.`);
+    const cost = customCost(cur, a.cfg);
+    if (S.inv.gold < cost) return bad(`Custa ${cost} de ouro.`);
+    S.inv.gold -= cost; S.x3.boatCfg = a.cfg; S.x3.boat = 'custom';
+    fx.push({ t: 'msg', text: cost ? `Estaleiro: barco reformado por ${cost} de ouro.` : 'Barco reformado.', cls: 'gold' }, { t: 'sound', s: 'coin' }, { t: 'boat' });
   } },
   mountSet: { fn(S, a, ctx, fx) { if (a.id != null && !S.x3.mounts.includes(a.id)) return bad('Montaria desconhecida.'); S.x3.mount = a.id; } },
   // Segredos que dão pontos (o servidor guarda que já foi usado)

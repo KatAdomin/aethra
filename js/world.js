@@ -6,9 +6,12 @@ import { Batcher, mat, glowMat, mergeColored, makeMatrix, vcMat, pineGeo, roundT
 import { CollisionWorld } from './collision.js';
 import { LOCATIONS, ISLANDS, NODES, STATIONS } from './data.js';
 import { LORE } from './content/systems3.js';
+import { buildBoat, animateBoat, disposeBoat } from './boat3d.js';
+import { boatCfgOf } from './content/boats.js';
 
 export const SEA = 0;
 export const SIZE = 440, N = 120, CELL = SIZE / N;
+export const GROW = 1.16; // 4.6: quanto as ilhas cresceram
 
 const PATHS = [
   [[-8, 22], [-30, 20], [-55, 16], [-75, 12]],
@@ -36,7 +39,14 @@ export class World {
     this.rng = makeRng(this.island.seed * 7 + 3);
     this.col = new CollisionWorld();
     // 4.0: cada região pode ter o seu tamanho (Eldoria é um continente bem maior que as ilhas)
-    this.SIZE = this.island.size || SIZE; this.N = this.island.gridN || N; this.CELL = this.SIZE / this.N;
+    this.SIZE = this.island.size || SIZE; this.N = this.island.gridN || N;
+    // 4.6: as ilhas cresceram — a costa avança para fora (o interior, o porto e tudo o que já existia ficam no lugar)
+    this.grow = this.constructor.grows !== false && !this.island.sea ? (this.island.grow || GROW) : 1;
+    if (this.grow > 1) {
+      this.SIZE = Math.round(this.SIZE * (1 + (this.grow - 1) * 0.8) / 8) * 8; this.N = Math.round(this.N * (1 + (this.grow - 1) * 0.6));
+      const b = this.island.bounds; this.bounds = { ...b, r: Math.min(b.r * (1 + (this.grow - 1) * 0.85), this.SIZE / 2 - 8) };
+    }
+    this.CELL = this.SIZE / this.N;
     this.H = new Float32Array((this.N + 1) * (this.N + 1));
     this.interactables = [];
     this.animated = [];
@@ -87,8 +97,58 @@ export class World {
     if (dr < 10) h = lerp(h, Math.min(h, -2.2), 1 - smoothstep(3.5, 9, dr));
     return h;
   }
+  // 4.6: anel externo novo. Onde antes era mar raso perto da costa, a ilha continua — o relevo é o da
+  // própria costa, esticado para fora. O porto, as áreas marcadas em growKeep() e o interior não mudam.
+  growHeight(x, z, h) {
+    const k = this.grow; if (!(k > 1)) return h;
+    const b = this.island.bounds, dx = x - b.cx, dz = z - b.cz, r = Math.hypot(dx, dz);
+    const wr = smoothstep(b.r * 0.42, b.r * 0.58, r); if (wr <= 0) return h;
+    let w = wr * this.oceanAt(x, z); if (w <= 0.001) return h;
+    const p = this.island.port; if (p) w *= smoothstep(52, 100, Math.hypot(x - p.x, z - p.z));
+    for (const [kx, kz, kr] of this.growKeep()) { if (w <= 0) break; w *= smoothstep(kr, kr * 1.6 + 12, Math.hypot(x - kx, z - kz)); }
+    if (w <= 0.001) return h;
+    const hs = this.baseHeight(b.cx + dx / k, b.cz + dz / k);
+    return hs > h ? h + (hs - h) * w : h;
+  }
+  // Máscara do "mar aberto" (água ligada à borda do mapa). Rios estreitos, lagos e pântanos do interior não
+  // contam — assim só o mar em volta vira terra nova. Calculada uma vez, numa grade grossa.
+  oceanAt(x, z) {
+    if (!this._ocean) this.buildOceanMask();
+    const O = this._ocean, C = O.C, n = O.n, fx = clamp((x + this.SIZE / 2) / C, 0, n - 1.001), fz = clamp((z + this.SIZE / 2) / C, 0, n - 1.001);
+    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, a = O.w;
+    return (a[j * n + i] * (1 - tx) + a[j * n + i + 1] * tx) * (1 - tz) + (a[(j + 1) * n + i] * (1 - tx) + a[(j + 1) * n + i + 1] * tx) * tz;
+  }
+  buildOceanMask() {
+    const C = 4, n = Math.ceil(this.SIZE / C) + 1, half = this.SIZE / 2, base = this.growBase ?? SEA, N2 = n * n;
+    const wet = new Uint8Array(N2);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) wet[j * n + i] = this.baseHeight(-half + i * C, -half + j * C) < base - 0.8 ? 1 : 0;
+    const morph = (src, keep, R) => { const out = new Uint8Array(N2); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = keep; for (let b = -R; b <= R && v === keep; b++) for (let a = -R; a <= R; a++) { const ii = i + a, jj = j + b; const s = ii < 0 || jj < 0 || ii >= n || jj >= n ? 1 : src[jj * n + ii]; if (s !== keep) { v = 1 - keep; break; } } out[j * n + i] = v; } return out; };
+    const er = morph(wet, 1, 2); // erosão: canais de até ~16 m somem
+    const sea = new Uint8Array(N2), st = [];
+    for (let i = 0; i < n; i++) for (const q of [i, (n - 1) * n + i, i * n, i * n + n - 1]) if (er[q] && !sea[q]) { sea[q] = 1; st.push(q); }
+    while (st.length) { const q = st.pop(), i = q % n, j = (q / n) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue; const r = jj * n + ii; if (er[r] && !sea[r]) { sea[r] = 1; st.push(r); } } }
+    const dil = morph(sea, 0, 2);
+    // suaviza (caixa 7×7): a praia antiga vira encosta, sem deixar uma faixa de areia no meio da ilha
+    const R = 3, tmp = new Float32Array(N2), w = new Float32Array(N2);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let s = 0; for (let a = -R; a <= R; a++) { const ii = Math.min(n - 1, Math.max(0, i + a)); s += dil[j * n + ii]; } tmp[j * n + i] = s / (2 * R + 1); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let s = 0; for (let b = -R; b <= R; b++) { const jj = Math.min(n - 1, Math.max(0, j + b)); s += tmp[jj * n + i]; } w[j * n + i] = Math.min(1, (s / (2 * R + 1)) * 1.6); }
+    this._ocean = { C, n, w };
+  }
+  growKeep() { return []; }
+  // 4.6: o barco do jogador fica amarrado ao lado do píer
+  showMyBoat() {
+    const cfg = boatCfgOf(this.game.x3);
+    if (this.myBoat && this.myBoat.userData.cfg === cfg) return;
+    if (this.myBoat) { this.scene.remove(this.myBoat); disposeBoat(this.myBoat); this.myBoat = null; }
+    if (!cfg || !this.dockPos || this.isDungeon || this.isSea) return;
+    const b = buildBoat(cfg), [dx, dz] = this.dockPos, L = b.userData.len;
+    const x = dx - 2.2 - b.userData.hull.beam, z = dz + 2;
+    b.position.set(x, SEA - 0.1, z); b.rotation.y = 0; this.scene.add(b); this.myBoat = b;
+    this.col.addBox(x, z, b.userData.hull.beam * 0.5, L * 0.5, 0);
+    if (!this._myBoatAnim) { this._myBoatAnim = true; this.animated.push((dt) => { const m = this.myBoat; if (!m) return; m.position.y = SEA - 0.1 + Math.sin(this.time * 1.2) * 0.1; m.rotation.z = Math.sin(this.time * 0.9) * 0.03; animateBoat(m, 2, dt); }); }
+  }
   heightAt(x, z) {
-    let h = this.baseHeight(x, z);
+    let h = this.growHeight(x, z, this.baseHeight(x, z));
     for (const zn of this.zones) {
       const d = Math.hypot(x - zn.x, z - zn.z);
       if (d < zn.r) h = lerp(h, zn.h, 1 - smoothstep(zn.r * 0.55, zn.r, d));

@@ -77,7 +77,7 @@ export const MOUNTS = {
   camelo: { name: 'Camelo de Sahrim', model: 'camel', color: 0xd8b070, mane: 0x8a5a2a, speed: 1.9, source: 'Missão "A Caravana Perdida" (Omar) ou loja da Samira.' },
   grifo: { name: 'Grifo de Aeris', model: 'griffin', color: 0xc89a5a, mane: 0xffd36b, speed: 2.1, glow: 0xfff0a0, source: 'Missão "Asas Próprias" (Kaia) · raro de Aethon.' },
 };
-export const MOUNT_BLOCKED_REGIONS = ['dg_brumas', 'dg_vulcao', 'dg_biblioteca', 'dg_abismo', 'dg_naufragio', 'dg_piramide', 'dg_cidadela', 'dg_provacao'];
+export const MOUNT_BLOCKED_REGIONS = ['dg_brumas', 'dg_vulcao', 'dg_biblioteca', 'dg_abismo', 'dg_naufragio', 'dg_piramide', 'dg_cidadela', 'dg_provacao', 'mar'];
 
 // ---------------------------------------------------------------- COSMÉTICOS (sem vantagem em combate)
 // unlock: null (livre) | 'ach:<id>' | 'relics:<n>' | 'lore:<n>' | 'festival' | 'level:<n>'

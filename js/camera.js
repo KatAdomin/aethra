@@ -48,6 +48,7 @@ export class CameraController {
     }
     const inCave = this.world.inCave;
     let maxD = inCave ? Math.min(this.targetDist, 6) : this.targetDist;
+    if (player.boatMesh) maxD = this.targetDist * 1.7 + (player.boatMesh.userData.len || 5) * 0.5; // 4.6: no barco a câmera se afasta
     const tgt = new THREE.Vector3(player.pos.x, player.pos.y + 1.5, player.pos.z);
     let follow = 14;
     if (aim) {

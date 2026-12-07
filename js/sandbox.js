@@ -33,7 +33,7 @@ export function buildSandboxSlot(name = 'Sandbox', appearance = { skin: 1, hairC
   P.skillBar = Object.entries(SKILLS).filter(([, s]) => s.kind === 'active').slice(0, 4).map(([id]) => id);
   while (P.skillBar.length < 4) P.skillBar.push(null);
   S.inv.gold = 1_000_000;
-  S.state.visited = Object.keys(ISLANDS);
+  S.state.visited = Object.keys(ISLANDS).filter((k) => !ISLANDS[k].sea);
   S.state.discovered = Object.keys(LOCATIONS);
   for (const k of Object.keys(PROFESSIONS)) S.prof[k] = { lvl: PROF_MAX, xp: 0 };
   ensureX3(S);
@@ -162,7 +162,7 @@ P.p3_sandbox = function (body) {
   } else if (sb.tab === 'world') {
     const here = regionIsland(g.world.id), env = g.env, ov = env.override || {};
     const locs = Object.entries(LOCATIONS).filter(([, L]) => L.island === here && L.x != null);
-    html += `<div class="cols"><div class="box"><h3>Ilhas</h3>${Object.entries(ISLANDS).map(([id, I]) => `<button class="btn small ${id === here ? 'primary' : ''}" data-sbi="${id}">${esc(I.name)}</button>`).join(' ')}
+    html += `<div class="cols"><div class="box"><h3>Ilhas</h3>${Object.entries(ISLANDS).filter(([, I]) => !I.sea).map(([id, I]) => `<button class="btn small ${id === here ? 'primary' : ''}" data-sbi="${id}">${esc(I.name)}</button>`).join(' ')}
         <h3>Masmorras</h3>${Object.entries(DUNGEONS).map(([id, D]) => `<button class="btn small" data-sbd="${id}">${esc(D.name)} <small>(${esc(ISLANDS[D.island]?.name || '')})</small></button>`).join(' ')}</div>
       <div class="box"><h3>Lugares desta ilha</h3>${locs.map(([id, L]) => `<button class="btn small" data-sbtp="${L.x},${L.z}">${esc(L.name || id)}</button>`).join(' ') || '<p class="muted">Nenhum lugar marcado.</p>'}
         <h3>Hora do dia</h3>${TIMES.map(([v, n]) => `<button class="btn small ${(ov.phase ?? null) === v ? 'primary' : ''}" data-sbtime="${v ?? ''}">${n}</button>`).join(' ')}

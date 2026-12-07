@@ -124,6 +124,7 @@ export class EcoClient {
         case 'sound': g.audio.play(f.s); break;
         case 'use': this.useEffect(f.id); break;
         case 'mount': g.events.emit('mountsChanged'); break;
+        case 'boat': g.syncBoat?.(); g.world.showMyBoat?.(); g.events.emit('boatChanged'); if (ui.panelOpen && ui.tab === 'port') ui.renderPanel(); break;
         case 'gathered': g.events.emit('gathered', { node: f.node, item: f.item, qty: f.qty }); break;
         case 'crafted': g.events.emit('crafted', { recipe: f.recipe, item: f.item }); break;
         case 'chest': g.world.onChestOpened?.(f.id, f.rich); break;

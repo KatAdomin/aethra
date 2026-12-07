@@ -35,6 +35,7 @@ import { EQUIP_KEYS, gearTrigger, computeStats, computeHit, kitFor, SKILL_DMG, d
 import { validRace } from '../js/content/races.js';
 import { SECRET_SKILLS, BRUSH, MASTERY, classifyTrail, TRAIL_WALL } from '../js/content/elemental.js';
 import { normMove } from '../js/content/kits.js';
+import { SEA_REGION, SKY_ISLAND, WHIRLPOOL, WHIRL_EXIT, SEA_MAX_SPEED, seaDock, validCfg, boatCfgOf } from '../js/content/boats.js';
 import { AI_ON, aiStatus, checkPng, moderateDrawing, interpretAttack, buildBrushMove } from './brush.js';
 import { vitalsInit, vitalsTick, spendEnergy, gainEnergy, addHeal, skillHealBudget, itemUseBudget, reportVitals, noteHurt, noteDodge, strikeDamage, strikeCheck, clearOwed, noteShield, SKILL_IFRAMES } from './vitals.js';
 
@@ -186,9 +187,9 @@ function runEco(who, k, a, extra = {}) {
   if (c) send(c, { t: 'eco', k, opId: extra.opId || null, ok: res.ok, msg: res.msg, fx: res.fx, data: res.ok ? snapshot(ch.data) : undefined, rev: ch.rev });
   return res;
 }
-const safeArgs = (a) => { const o = {}; for (const [k, v] of Object.entries(a || {})) if (['id', 'uid', 'recipe', 'node', 'loc', 'ench', 'tier', 'kind', 'n', 'item', 'station'].includes(k)) o[k] = typeof v === 'string' ? v.slice(0, 30) : v; return o; };
+const safeArgs = (a) => { const o = {}; for (const [k, v] of Object.entries(a || {})) if (['id', 'uid', 'recipe', 'node', 'loc', 'ench', 'tier', 'kind', 'n', 'item', 'station', 'cfg'].includes(k)) o[k] = typeof v === 'string' ? v.slice(0, 30) : v; return o; };
 // Operações que o navegador pode pedir (as demais são internas do servidor)
-const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'race', 'discard', 'sort', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice', 'exchange', 'challenge']);
+const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'race', 'discard', 'sort', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice', 'exchange', 'challenge', 'boatBuy', 'boatSet', 'boatCustom']);
 function onEco(c, m) {
   const ch = db.chars[c.char.id];
   const k = String(m.k), opId = clean(m.opId, 40);
@@ -767,9 +768,33 @@ function worldBossDefeated(e, ranking) {
 }
 
 // ---------------------------------------------------------------- movimento
+// 4.6: regras do mar. Zarpar só do porto (com barco), atracar só no cais da ilha e a Ilha do Céu só pelo
+// Redemoinho (depois da primeira chegada, a viagem rápida até ela fica liberada).
+const flat = (p, q) => Math.hypot(p[0] - q.x, p[2] - q.z);
+function seaGate(c, region, p, d) {
+  const from = c.region;
+  if (region === SEA_REGION) {
+    if (!d.x3.boats?.length || !d.x3.boat || !d.x3.boats.includes(d.x3.boat)) return 'Você precisa de um barco. Fale com o barqueiro no porto.';
+    if (!from) return null; // retomando a sessão já no mar
+    if (from === SEA_REGION) return 'Você já está no mar.';
+    if (from === SKY_ISLAND) return flat(p, WHIRL_EXIT) < 14 ? null : 'Posição de saída inválida.';
+    const dock = seaDock(from); if (!dock) return 'Não há saída para o mar daqui.';
+    if (flat(p, dock) > 16) return 'Posição de saída inválida.';
+    const port = ISLANDS[from]?.port; if (c.p && port && flat(c.p, port) > 70) return 'Vá até o porto para zarpar.';
+    return null;
+  }
+  if (from === SEA_REGION) {
+    if (region === SKY_ISLAND) return c.p && flat(c.p, WHIRLPOOL) < WHIRLPOOL.r + 14 ? null : 'Só o Redemoinho leva à Ilha do Céu.';
+    const dock = seaDock(region); if (!dock || !c.p || flat(c.p, dock) > 45) return 'Atraque no cais da ilha.';
+    return null;
+  }
+  if (region === SKY_ISLAND && !d.state.visited.includes(SKY_ISLAND)) return 'A Ilha do Céu só se alcança pelo Redemoinho, no Mar Aberto.';
+  return null;
+}
 function tpAllowed(region, p) {
   const pts = [];
   const I = ISLANDS[region];
+  if (region === SEA_REGION) for (const id of Object.keys(ISLANDS)) { const k = seaDock(id); if (k) pts.push(k); }
   if (I) { if (I.start) pts.push(I.start); pts.push(I.respawn); for (const dg of Object.values(DUNGEONS)) if (dg.island === region) pts.push(dg.exitTo); }
   if (DUNGEONS[region]) pts.push({ x: 0, z: -2 });
   return pts.some((q) => Math.hypot(q.x - p[0], q.z - p[2]) < 12);
@@ -782,11 +807,12 @@ function onState(c, m) {
   const mt = typeof m.mt === 'string' && d.x3.mounts.includes(m.mt) && !MOUNT_BLOCKED_REGIONS.includes(c.region) && !m.sw ? m.mt : null;
   if (c.p) {
     const dd = dist(c.p, m.p);
-    const maxSpeed = mt || c.mt ? 16 * (MOUNTS[mt || c.mt]?.speed || 1.6) * 0.95 : 16;
+    const maxSpeed = c.region === SEA_REGION ? SEA_MAX_SPEED : mt || c.mt ? 16 * (MOUNTS[mt || c.mt]?.speed || 1.6) * 0.95 : 16;
     if (dd > maxSpeed * dt + 6) { c.flags++; send(c, { t: 'correct', p: c.p }); return; }
   }
   c.p = m.p; c.lastMove = t; c.mt = mt;
   if (c.trail) trailSample(c);
+  c.bt = c.region === SEA_REGION && typeof m.bt === 'string' && validCfg(m.bt) && m.bt === boatCfgOf(d.x3) ? m.bt : null; // 4.6: só o barco que o personagem tem
   c.f = num(m.f); c.a = clean(m.a, 12); c.sw = !!m.sw; c.blocking = !!m.blk; c.lvl = d.prog.level || 1;
   // 4.0: vida conferida pelo livro-caixa do servidor (vitals.js)
   const st = statsOf(c), fix = reportVitals(c, st, t, num(m.hp, NaN), !!m.dead);
@@ -1341,7 +1367,7 @@ function tickEvents() {
     if (!on && specialOn.has(id)) { specialOn.delete(id); for (const c of clients) if (c.char) send(c, { t: 'special', op: 'end', id }); }
   }
   for (const island of Object.keys(ISLANDS)) {
-    if (activeEvents.has(island)) continue;
+    if (ISLANDS[island].sea || activeEvents.has(island)) continue;
     if (!regionClients(island).length) { nextEventAt.delete(island); continue; }
     const special = specialActive('invasao') ? 'invasao' : specialActive('cacada') ? 'cacada' : null;
     if (!nextEventAt.has(island)) nextEventAt.set(island, t + (special ? 20e3 : 90e3));
@@ -1543,7 +1569,7 @@ wss.on('connection', (ws, req) => {
     msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
     ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5), emoteBucket: new Bucket(0.5, 3), lfgBucket: new Bucket(0.5, 4) };
   clients.add(c);
-  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.5 — Arsenal Lendário: 51 armas novas, cada uma com seu estilo!' });
+  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.6 — Navegação: compre seu barco no porto e explore o Mar Aberto!' });
   ws.on('message', async (raw) => {
     if (!c.msgBucket.take()) { if (++c.flags > 200) ws.close(); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1573,6 +1599,7 @@ wss.on('connection', (ws, req) => {
           const req = ISLANDS[region]?.minLevel ?? DUNGEONS[region]?.minLevel ?? 1;
           if (lvl < req) return sys(c, 'Nível insuficiente para essa região.');
           const rv = ISLANDS[region]?.requiresVisit; if (rv && !d.state.visited.includes(rv) && !d.state.visited.includes(region)) return sys(c, `Visite antes a ${ISLANDS[rv].name}.`);
+          { const why = seaGate(c, region, m.p, d); if (why) { send(c, { t: 'seaDenied', region, why }); return sys(c, why); } }
           if (c.region && !tpAllowed(region, m.p)) return sys(c, 'Posição de chegada inválida.');
           c.p = null;
           joinRegion(c, region, m.p, DUNGEONS[region]?.trial ? sanitizeTrial(m.trial || {}) : null);
@@ -1669,7 +1696,7 @@ setInterval(() => {
   const byKey = new Map();
   for (const c of clients) if (c.char && c.rkey && c.p) { if (!byKey.has(c.rkey)) byKey.set(c.rkey, []); byKey.get(c.rkey).push(c); }
   for (const [, list] of byKey) {
-    const players = list.map((c) => ({ id: c.id, name: c.char.name, p: c.p, f: c.f, a: c.a, hp: Math.round(c.hp), mhp: Math.round(c.mhp), lvl: c.lvl, sw: c.sw, dead: c.dead, party: c.party, guild: guildOf(c)?.name || null, mt: c.mt, ti: c.lookExtra?.title || null, sp: c.lookExtra?.spec || null }));
+    const players = list.map((c) => ({ id: c.id, name: c.char.name, p: c.p, f: c.f, a: c.a, hp: Math.round(c.hp), mhp: Math.round(c.mhp), lvl: c.lvl, sw: c.sw, dead: c.dead, party: c.party, guild: guildOf(c)?.name || null, mt: c.mt, bt: c.bt || undefined, ti: c.lookExtra?.title || null, sp: c.lookExtra?.spec || null }));
     for (const c of list) send(c, { t: 'snap', players, now: now() });
   }
   tickTrails();
@@ -1679,4 +1706,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.5 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.6 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
