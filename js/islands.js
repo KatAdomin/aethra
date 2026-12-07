@@ -5,8 +5,9 @@ import * as THREE from './lib/three.module.min.js';
 import { World, SEA, SIZE, N, CELL } from './world.js';
 import { smoothstep, lerp, clamp, distToPolyline, makeRng } from './utils.js';
 import { Batcher, mergeColored, makeMatrix, vcMat, glowMat, pineGeo, roundTreeGeo, bushGeo, rockGeo, grassGeo, flowerGeo, mushroomGeo, palmGeo } from './models.js';
-import { LOCATIONS, DUNGEONS, ISLANDS, CHESTS } from './data.js';
+import { LOCATIONS, DUNGEONS, ISLANDS, CHESTS, sanitizeTrial } from './data.js';
 import { EldoriaWorld } from './eldoria_world.js';
+import { MaresWorld, SahrimWorld, AerisWorld, NexusWorld } from './world44.js';
 
 const addB = (world, B, material, opts) => { const m = B.build(material, opts); if (m) world.scene.add(m); return m; };
 const glowBasic = () => new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -620,6 +621,8 @@ export class DungeonWorld extends World {
   constructor(game, dgId) {
     super(game, DUNGEONS[dgId].island);
     this.id = dgId; this.dungeon = DUNGEONS[dgId]; this.isDungeon = true;
+    // 4.4: Provação personalizada — as armadilhas só existem com o modificador 'armadilhas'
+    if (this.dungeon.trial) { this.trial = sanitizeTrial(game.trialCfg || {}); if (!(this.trial?.mods || []).includes('armadilhas')) this.dungeon = { ...this.dungeon, traps: [] }; }
     this.vulcao = this.dungeon.theme === 'vulcao';
     this.bounds = { cx: 0, cz: -70, r: 200 };
     this.paths = []; this.indoor = true;
@@ -629,6 +632,11 @@ export class DungeonWorld extends World {
   makeTheme() {
     const th = this.dungeon?.theme;
     if (th === 'biblioteca') return { skyTop: 0x0e0a1a, horizon: 0x1a1430, bottom: 0x0e0a1a, fog: 0x1a1430, hemiSky: 0xc8b0ff, hemiGround: 0x1a1430, hemi: 0.95, sun: 0.55, sunColor: 0xd8c0ff, shallow: 0, deep: 0, cloud: 0, fogMul: 0.4 };
+    // 4.4: temas das masmorras novas
+    if (th === 'naufragio') return { skyTop: 0x04121c, horizon: 0x0a2a3a, bottom: 0x04121c, fog: 0x0a2a3a, hemiSky: 0x7ae8e0, hemiGround: 0x0a2020, hemi: 1.0, sun: 0.65, sunColor: 0x9ff0ff, shallow: 0, deep: 0, cloud: 0, fogMul: 0.42 };
+    if (th === 'piramide') return { skyTop: 0x140c04, horizon: 0x2a1a0a, bottom: 0x140c04, fog: 0x2a1a0a, hemiSky: 0xffd08a, hemiGround: 0x2a1a0a, hemi: 1.0, sun: 0.65, sunColor: 0xffc870, shallow: 0, deep: 0, cloud: 0, fogMul: 0.4 };
+    if (th === 'cidadela') return { skyTop: 0x0a0a24, horizon: 0x1a1a44, bottom: 0x0a0a24, fog: 0x1a1a44, hemiSky: 0xd8d8ff, hemiGround: 0x1a1a3a, hemi: 1.1, sun: 0.7, sunColor: 0xe8e0ff, shallow: 0, deep: 0, cloud: 0, fogMul: 0.45 };
+    if (th === 'eco') return { skyTop: 0x0e0618, horizon: 0x24103a, bottom: 0x0e0618, fog: 0x24103a, hemiSky: 0xd8a8ff, hemiGround: 0x1a0a2a, hemi: 1.0, sun: 0.6, sunColor: 0xc89bff, shallow: 0, deep: 0, cloud: 0, fogMul: 0.42 };
     if (th === 'abismo') return { skyTop: 0x050f1a, horizon: 0x0a1a2a, bottom: 0x050f1a, fog: 0x0a1a2a, hemiSky: 0x9fe8ff, hemiGround: 0x0a1a2a, hemi: 1.0, sun: 0.6, sunColor: 0xbff4ff, shallow: 0, deep: 0, cloud: 0, fogMul: 0.45 };
     return this.dungeon && this.dungeon.theme === 'vulcao'
       ? { skyTop: 0x1a0a08, horizon: 0x2a1410, bottom: 0x1a0a08, fog: 0x2a1410, hemiSky: 0xff9a6a, hemiGround: 0x2a1410, hemi: 0.9, sun: 0.6, sunColor: 0xff8a5a, shallow: 0, deep: 0, cloud: 0, fogMul: 0.35 }
@@ -662,7 +670,8 @@ export class DungeonWorld extends World {
   buildVillage() {
     const B = new Batcher(), G = new Batcher();
     const v = this.vulcao, th = this.dungeon.theme;
-    const PAL = { biblioteca: [0x4a3a5a, 0x3e3050, 0x5a4a3a, 0xc89bff], abismo: [0x2a3a4a, 0x22303e, 0x3a5060, 0x9fe8ff] }[th];
+    const PAL = { biblioteca: [0x4a3a5a, 0x3e3050, 0x5a4a3a, 0xc89bff], abismo: [0x2a3a4a, 0x22303e, 0x3a5060, 0x9fe8ff],
+      naufragio: [0x4a3e30, 0x3e3428, 0x2a4a4a, 0x5ff0d8], piramide: [0x8a6a40, 0x7a5c36, 0xa8865a, 0xffc84a], cidadela: [0x5a5a7a, 0x4a4a6a, 0xd8d8e8, 0x9fb8ff], eco: [0x3a2a4a, 0x2e2040, 0x4a3a5a, 0xc89bff] }[th];
     const floorC = PAL ? PAL[0] : v ? 0x3a2e2e : 0x3a4a4a, floorC2 = PAL ? PAL[1] : v ? 0x2e2424 : 0x2e3c3c, wallC = PAL ? PAL[2] : v ? 0x4a3a36 : 0x4f5f5f, glowC = PAL ? PAL[3] : v ? 0xff6a2a : 0x5fe1d0;
     this.glowC = glowC;
     // Piso em ladrilhos 2x2 nas células caminháveis; paredes nas bordas
@@ -706,7 +715,7 @@ export class DungeonWorld extends World {
     }
     this.trapList = [];
     for (const t of this.dungeon.traps) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(t.w, t.d), new THREE.MeshBasicMaterial({ color: t.kind === 'fire' ? 0xff4a1a : t.kind === 'runas' ? 0xc89bff : t.kind === 'cristais' ? 0x9fe8ff : 0x8adcd0, transparent: true, opacity: 0.25, depthWrite: false }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(t.w, t.d), new THREE.MeshBasicMaterial({ color: t.kind === 'fire' ? 0xff4a1a : t.kind === 'runas' ? 0xc89bff : t.kind === 'cristais' ? 0x9fe8ff : t.kind === 'agua' ? 0x4ac8ff : t.kind === 'areia' ? 0xe0c070 : 0x8adcd0, transparent: true, opacity: 0.25, depthWrite: false }));
       m.rotation.x = -Math.PI / 2; m.position.set(t.x, 0.03, t.z); this.scene.add(m);
       const sp = new THREE.Group();
       for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.2, 4), new THREE.MeshLambertMaterial({ color: t.kind === 'fire' ? 0xff8a2a : 0xc8d0d8, emissive: t.kind === 'fire' ? 0xff4a1a : 0, flatShading: true })); c.position.set((i % 3 - 1) * t.w * 0.3, 0.6, (Math.floor(i / 3) - 0.5) * t.d * 0.4); sp.add(c); }
@@ -743,6 +752,28 @@ export class DungeonWorld extends World {
           this.col.addBox(x, z, 0.5, 1.6, 0);
         }
         for (let k = 0; k < 5; k++) G.box(0.12, 0.35, 0.12, 0xffe8a0, cx + (rng() - 0.5) * w * 0.7, 3.5 + rng() * 1.5, cz + (rng() - 0.5) * d * 0.7);
+      });
+    } else if (th === 'naufragio') {
+      // costelas de navio, algas que sobem e bolhas
+      D.rooms.forEach(([cx, cz, w, d], i) => {
+        for (const side of [-1, 1]) for (let k = 0; k < 3; k++) { const z = cz - d / 3 + k * d / 3; B.geo(new THREE.TorusGeometry(2.6, 0.25, 4, 8, Math.PI * 0.6), 0x4a3424, cx + side * (w / 2 - 1.2), 2.6, z, 0, Math.PI / 2, side > 0 ? 0.6 : 2.0); }
+        for (let k = 0; k < 6; k++) { const x = cx + (rng() - 0.5) * (w - 4), z = cz + (rng() - 0.5) * (d - 4); if (Math.abs(x - cx) < w / 2 - 3 && Math.abs(z - cz) < d / 2 - 3) continue; B.cyl(0.05, 0.12, 2 + rng() * 2.5, 4, 0x2a8a5a, x, 1.2, z); }
+        for (let k = 0; k < 6; k++) G.ico(0.12 + rng() * 0.12, 0xbff8ff, cx + (rng() - 0.5) * w * 0.8, 1 + rng() * 4, cz + (rng() - 0.5) * d * 0.8);
+        if (i > 0) { const x = cx + w / 2 - 2.6, z = cz + d / 2 - 2.6; B.box(1.6, 1.1, 1.1, 0x6a4a2a, x, 0.55, z); B.ico(0.3, 0xffd36b, x, 1.2, z); }
+      });
+    } else if (th === 'piramide') {
+      // faixas de hieróglifos dourados, estátuas de chacal e sarcófagos
+      D.rooms.forEach(([cx, cz, w, d], i) => {
+        for (const side of [-1, 1]) { G.box(0.1, 0.4, d - 4, 0xffc84a, cx + side * (w / 2 - 0.05), 4.6, cz); for (let k = 0; k < 4; k++) B.box(0.1, 0.6, 0.6, [0x3a6ab8, 0xc83a3a, 0x2a2a30][k % 3], cx + side * (w / 2 - 0.06), 3.4, cz - d / 3 + k * d / 4.5); }
+        if (i > 0) for (const side of [-1, 1]) { const x = cx + side * (w / 2 - 2.2), z = cz - d / 2 + 2.6; B.box(1.2, 1.2, 2.2, 0xa8865a, x, 0.6, z); B.box(0.9, 1.6, 1.4, 0x2a2a30, x, 2, z - 0.2); B.box(0.7, 0.8, 0.9, 0x2a2a30, x, 3.1, z + 0.5); B.box(0.4, 0.2, 0.6, 0xffd36b, x, 2.9, z + 0.9); this.col.addBox(x, z, 0.7, 1.2, 0); }
+        if (i === D.rooms.length - 1) { B.box(2.6, 1.2, 5, 0xffc84a, cx, 0.6, cz - d / 2 + 5); B.box(2.2, 0.4, 4.6, 0x3a6ab8, cx, 1.3, cz - d / 2 + 5); this.col.addBox(cx, cz - d / 2 + 5, 1.4, 2.6, 0); }
+      });
+    } else if (th === 'cidadela' || th === 'eco') {
+      // cristais/estrelas flutuantes e runas no chão
+      const c1 = th === 'eco' ? 0xc89bff : 0x9fb8ff, c2 = th === 'eco' ? 0x7af0ff : 0xffe8a0;
+      D.rooms.forEach(([cx, cz, w, d]) => {
+        for (let k = 0; k < 7; k++) G.geo(new THREE.OctahedronGeometry(0.25 + rng() * 0.3, 0), k % 2 ? c1 : c2, cx + (rng() - 0.5) * w * 0.8, 3 + rng() * 2.5, cz + (rng() - 0.5) * d * 0.8);
+        G.geo(new THREE.RingGeometry(Math.min(w, d) * 0.3, Math.min(w, d) * 0.3 + 0.2, 32), c1, cx, 0.03, cz, -Math.PI / 2, 0, 0);
       });
     } else if (th === 'abismo') {
       D.rooms.forEach(([cx, cz, w, d]) => { for (let k = 0; k < 8; k++) { const x = cx + (rng() - 0.5) * (w - 3), z = cz + (rng() - 0.5) * (d - 3); if (this.inChasm(x, z)) continue; if (Math.abs(x - cx) < w / 2 - 3 && Math.abs(z - cz) < d / 2 - 3) continue; G.cone(0.4 + rng() * 0.4, 1.5 + rng() * 2, 5, 0x9fe8ff, x, 0.8, z); } });
@@ -868,7 +899,7 @@ export class DungeonWorld extends World {
       t.spikes.position.y = damp1(t.spikes.position.y, active ? 0 : -1.3, 20, dt);
       t.hitT -= dt;
       if (active && game.running && !p.dead && t.hitT <= 0 && Math.abs(p.pos.x - t.x) < t.w / 2 && Math.abs(p.pos.z - t.z) < t.d / 2 && p.pos.y < 1) {
-        t.hitT = 0.8; game.combat.envDamage(Math.round(game.progression.stats.maxHp * 0.12 + 20), ({ fire: 'Chamas!', runas: 'Runas ardentes!', cristais: 'Cristais cortantes!' })[t.kind] || 'Espinhos!');
+        t.hitT = 0.8; game.combat.envDamage(Math.round(game.progression.stats.maxHp * 0.12 + 20), ({ fire: 'Chamas!', runas: 'Runas ardentes!', cristais: 'Cristais cortantes!', agua: 'Jatos d\'água!', areia: 'Areia movediça!' })[t.kind] || 'Espinhos!');
       }
     }
   }
@@ -1148,5 +1179,9 @@ export function createRegionWorld(game, region) {
   if (region === 'vulcao') return new VulcaoWorld(game);
   if (region === 'almas') return new AlmasWorld(game);
   if (region === 'eldoria') return new EldoriaWorld(game);
+  if (region === 'mares') return new MaresWorld(game);
+  if (region === 'sahrim') return new SahrimWorld(game);
+  if (region === 'aeris') return new AerisWorld(game);
+  if (region === 'nexus') return new NexusWorld(game);
   return new World(game, 'alvorecer');
 }

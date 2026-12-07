@@ -27,7 +27,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ITEMS, ENEMY_TYPES, SPAWNS, ISLANDS, DUNGEONS, WORLD_EVENTS, RARITY, SKILLS, QUESTS, MAX_LEVEL, enemyScale, regionIsland,
   WORLD_BOSSES, WB_MIN_SHARE, WB_MIN_HITS, SPECIAL_EVENTS, MAIL, MARKET_DAYS, GUILD_RANKS, GUILD_DEFAULT_PERMS, GUILD_LEVELS, GUILD_MISSION_POOL,
-  GUILD_MISSION_COUNT, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, guildBankSlots, guildMaxMembers, MOUNT_BLOCKED_REGIONS, MOUNTS, COSMETICS, ACHIEVEMENTS } from '../js/data.js';
+  GUILD_MISSION_COUNT, GUILD_EMBLEMS, GUILD_ACHIEVEMENTS, guildBankSlots, guildMaxMembers, MOUNT_BLOCKED_REGIONS, MOUNTS, COSMETICS, ACHIEVEMENTS,
+  sanitizeTrial, trialSpawns, trialKey, COLISEUM, EMOTES, LFG, LFG_ACTS } from '../js/data.js';
 import { setHiddenOracle } from '../js/eco.js';
 import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, invSig, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
 import { EQUIP_KEYS, gearTrigger, computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec, moveSkill } from '../js/rules.js';
@@ -168,7 +169,7 @@ function runEco(who, k, a, extra = {}) {
   const P = c?.party ? parties.get(c.party) : null;
   const ctx = { rng: Math.random, now: now(), pos: c?.p || null, island: c ? regionIsland(c.region || 'alvorecer') : null, region: c?.region || null,
     runOpened: R ? (R.runOpened.get(charId) || R.runOpened.set(charId, new Set()).get(charId)) : null, bossDefeated: !!R?.bossDefeated, dgFlags: R?.flags || {},
-    partySize: P ? [...P.members].filter((id) => online(id)?.rkey === c?.rkey).length : 1, internal: false, ...extra };
+    partySize: P ? [...P.members].filter((id) => online(id)?.rkey === c?.rkey).length : 1, internal: false, trial: R?.trial || null, ...extra };
   const res = ecoApply(ch.data, { k, a }, ctx);
   // estatísticas silenciosas (críticos, estados…) não mudam nada que o navegador salve: sem nova revisão
   const quiet = extra.silent && res.ok && !res.fx.some((f) => f.t === 'ach');
@@ -187,7 +188,7 @@ function runEco(who, k, a, extra = {}) {
 }
 const safeArgs = (a) => { const o = {}; for (const [k, v] of Object.entries(a || {})) if (['id', 'uid', 'recipe', 'node', 'loc', 'ench', 'tier', 'kind', 'n', 'item', 'station'].includes(k)) o[k] = typeof v === 'string' ? v.slice(0, 30) : v; return o; };
 // Operações que o navegador pode pedir (as demais são internas do servidor)
-const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'race', 'discard', 'sort', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice']);
+const CLIENT_OPS = new Set(['buy', 'sell', 'upgrade', 'gather', 'fish', 'craft', 'enchant', 'chest', 'discover', 'lore', 'pickup', 'quest', 'use', 'spec', 'respecNpc', 'daily', 'festival', 'appearance', 'race', 'discard', 'sort', 'transmog', 'mountSet', 'title', 'death', 'shrine', 'qaccept', 'talk', 'choice', 'exchange', 'challenge']);
 function onEco(c, m) {
   const ch = db.chars[c.char.id];
   const k = String(m.k), opId = clean(m.opId, 40);
@@ -206,7 +207,11 @@ function onEco(c, m) {
     try { ch.data = mergeClientState(ch.data, { ...snapshotClient(ch.data), ...pickCli(m.cli) }, questSP(ch.data)); } catch {}
   }
   const a = m.a && typeof m.a === 'object' ? m.a : {};
-  const res = runEco(c, k, a, { opId });
+  // 4.4: o Coliseu só aceita um desafiante por vez (conferido aqui, com as criaturas reais da região)
+  const Rc = c.rkey ? regions.get(c.rkey) : null;
+  const chalBusy = k === 'challenge' && !!Rc && [...Rc.enemies.values()].some((e) => e.alive && e.def?.challenge);
+  const res = runEco(c, k, a, { opId, chalBusy });
+  if (res.ok && k === 'challenge' && Rc) spawnChallenge(c, Rc, String(a.id));
   if (opId) { ch.ops.push({ id: opId, ok: res.ok, msg: res.msg }); if (ch.ops.length > 200) ch.ops.splice(0, ch.ops.length - 200); }
   if (res.ok && k === 'use') for (const f of res.fx || []) if (f.t === 'use') itemUseBudget(c, f.id);
   if (res.ok && k === 'appearance') { ch.appearance = { ...ch.data.x3.look }; broadcastLook(c); }
@@ -256,15 +261,18 @@ function regionKey(c, region) {
   return `${region}@${c.char.id}`;
 }
 const isWorldBoss = (type) => !!WORLD_BOSSES[type];
-function getRegion(key) {
+function getRegion(key, trial) {
   let R = regions.get(key);
+  const base = key.split('@')[0], isTrial = !!DUNGEONS[base]?.trial;
+  // 4.4: Provação dos Ecos — a configuração (validada) vale para a instância inteira; a instância vazia
+  // pode ser refeita com outra configuração
+  if (R && isTrial && trial && trialKey(trial) !== trialKey(R.trial) && !regionClients(key).length) { regions.delete(key); R = null; }
   if (R) return R;
-  const base = key.split('@')[0];
-  R = { key, base, enemies: new Map(), ctrl: null, dyn: 0, runOpened: new Map(), bossDefeated: false, flags: {}, emptySince: 0, recentAtk: [] };
-  (SPAWNS[base] || []).forEach((s, gi) => {
+  R = { key, base, enemies: new Map(), ctrl: null, dyn: 0, runOpened: new Map(), bossDefeated: false, flags: {}, emptySince: 0, recentAtk: [], trial: isTrial ? sanitizeTrial(trial || {}) : null };
+  (isTrial ? trialSpawns(R.trial) : SPAWNS[base] || []).forEach((s, gi) => {
     for (let i = 0; i < s.n; i++) {
       const lvl = s.lvl[0] + Math.floor(Math.random() * (s.lvl[1] - s.lvl[0] + 1));
-      const e = addEnemy(R, `${base}#${gi}.${i}`, s.type, lvl, s.x, s.z, {});
+      const e = addEnemy(R, `${base}#${gi}.${i}`, s.type, lvl, s.x, s.z, { elite: !!s.elite, room: s.room });
       if (isWorldBoss(s.type)) { e.alive = false; e.hp = 0; e.respawnAt = Infinity; e.wb = true; } // só surge na agenda
     }
   });
@@ -273,9 +281,42 @@ function getRegion(key) {
 }
 function addEnemy(R, id, type, lvl, x, z, o) {
   const sc = enemyScale(type, lvl), mult = o.elite ? 4 : 1;
-  const e = { id, type, lvl, maxHp: Math.round(sc.hp * mult), hp: Math.round(sc.hp * mult), alive: true, x, z, sx: x, sz: z, dmgBy: new Map(), hitsBy: new Map(), respawnAt: 0, elite: !!o.elite, dyn: !!o.dyn, event: o.event || null, def: ENEMY_TYPES[type], st: {}, vulnUntil: 0, casting: null, hunt: !!o.hunt };
+  const e = { id, type, lvl, maxHp: Math.round(sc.hp * mult), hp: Math.round(sc.hp * mult), alive: true, x, z, sx: x, sz: z, dmgBy: new Map(), hitsBy: new Map(), respawnAt: 0, elite: !!o.elite, dyn: !!o.dyn, event: o.event || null, room: o.room || 0, def: ENEMY_TYPES[type], st: {}, vulnUntil: 0, casting: null, hunt: !!o.hunt };
   R.enemies.set(id, e);
   return e;
+}
+// 4.4: Coliseu dos Ecos — o desafio pago com o Selo surge no centro da arena por 12 minutos
+function spawnChallenge(c, R, type) {
+  if (!ENEMY_TYPES[type]?.challenge) return;
+  const e = addEnemy(R, `chal#${++R.dyn}`, type, 80, COLISEUM.x, COLISEUM.z - 6, { dyn: true });
+  e.chalUntil = now() + 12 * 60 * 1000;
+  toRegion(R.key, { t: 'espawn', ...enemyState(e) });
+  toRegion(R.key, { t: 'system', msg: `${c.char.name} invocou ${ENEMY_TYPES[type].name} no Coliseu dos Ecos!` });
+}
+// 4.4: Mural de grupos do Nexus (só na memória do servidor; texto limpo, frequência e quantidade limitadas)
+const lfgBoard = new Map(); // charId -> { id, charId, name, lvl, act, text, at }
+function lfgList(me) {
+  const t = now();
+  for (const [k, v] of lfgBoard) if (t - v.at > LFG.ttl || !online(k)) lfgBoard.delete(k);
+  return [...lfgBoard.values()].sort((a, b) => b.at - a.at).map((v) => ({ id: v.id, name: v.name, lvl: v.lvl, act: v.act, text: v.text, mine: v.charId === me, age: Math.round((t - v.at) / 1000) }));
+}
+function onLfg(c, m) {
+  if (!c.lfgBucket.take()) return;
+  const op = String(m.op || ''), me = c.char.id;
+  const reply = () => send(c, { t: 'lfg', list: lfgList(me) });
+  if (op === 'list') return reply();
+  if (op === 'del') { lfgBoard.delete(me); return reply(); }
+  if (op === 'post') {
+    if (c.region !== 'nexus') return sys(c, 'O mural de grupos fica no Nexus dos Ecos.');
+    const act = String(m.act || ''); if (!LFG_ACTS[act]) return;
+    const prev = lfgBoard.get(me); if (prev && now() - prev.at < LFG.cooldown) return sys(c, 'Espere um pouco antes de publicar de novo.');
+    if (!prev) lfgList(me);
+    if (!prev && lfgBoard.size >= LFG.max) return sys(c, 'O mural está cheio. Tente daqui a pouco.');
+    const lvl = db.chars[me]?.data?.prog?.level || 1;
+    lfgBoard.set(me, { id: c.id, charId: me, name: c.char.name, lvl, act, text: clean(m.text, LFG.maxText), at: now() });
+    audit('lfg.post', c, { act });
+    return reply();
+  }
 }
 const regionClients = (key) => [...clients].filter((c) => c.char && c.rkey === key);
 const toRegion = (key, o, except) => { for (const c of regionClients(key)) if (c !== except) send(c, o); };
@@ -285,14 +326,14 @@ function pickController(R) {
   R.ctrl = cs[0] || null;
   for (const c of cs) send(c, { t: 'ctrl', on: c === R.ctrl });
 }
-const enemyState = (e) => ({ id: e.id, type: e.type, lvl: e.lvl, hp: e.hp, maxHp: e.maxHp, alive: e.alive, x: +e.x.toFixed(1), z: +e.z.toFixed(1), elite: e.elite, dyn: e.dyn, event: e.event, st: statusView(e) });
+const enemyState = (e) => ({ id: e.id, type: e.type, lvl: e.lvl, hp: e.hp, maxHp: e.maxHp, alive: e.alive, x: +e.x.toFixed(1), z: +e.z.toFixed(1), elite: e.elite, dyn: e.dyn, event: e.event, room: e.room || undefined, chal: e.chalUntil ? 1 : undefined, st: statusView(e) });
 const statusView = (e) => { const t = now(), o = {}; for (const [k, v] of Object.entries(e.st)) if (v.until > t) o[k] = +((v.until - t) / 1000).toFixed(1); return o; };
-function joinRegion(c, region, p) {
+function joinRegion(c, region, p, trial) {
   leaveRegion(c);
-  c.region = region; c.rkey = regionKey(c, region);
-  const R = getRegion(c.rkey); R.emptySince = 0;
+  const key = regionKey(c, region), R = getRegion(key, trial); // antes de entrar: a instância vazia pode ser refeita
+  c.region = region; c.rkey = key; R.emptySince = 0;
   c.p = p; c.lastMove = now();
-  send(c, { t: 'estate', region, key: c.rkey, list: [...R.enemies.values()].map(enemyState), flags: R.flags, bossDefeated: R.bossDefeated, opened: [...(R.runOpened.get(c.char.id) || [])] });
+  send(c, { t: 'estate', region, key: c.rkey, trial: R.trial || undefined, list: [...R.enemies.values()].map(enemyState), flags: R.flags, bossDefeated: R.bossDefeated, opened: [...(R.runOpened.get(c.char.id) || [])] });
   pickController(R);
   toRegion(c.rkey, { t: 'join', id: c.id, name: c.char.name }, c);
   for (const o of regionClients(c.rkey)) if (o !== c && o.look) send(c, { t: 'look', id: o.id, look: o.look, eq: o.eq, extra: o.lookExtra });
@@ -537,7 +578,9 @@ function tickRegions() {
   const t = now();
   for (const R of [...regions.values()]) {
     if (R.emptySince && t - R.emptySince > INSTANCE_KEEP) { regions.delete(R.key); continue; } // instância vazia expira
-    for (const e of R.enemies.values()) {
+    for (const e of [...R.enemies.values()]) {
+      // 4.4: desafio do Coliseu que passou do tempo: a criatura volta para os Ecos
+      if (e.chalUntil && e.alive && t > e.chalUntil) { R.enemies.delete(e.id); toRegion(R.key, { t: 'edie', id: e.id, silent: true }); toRegion(R.key, { t: 'system', msg: 'O tempo do desafio acabou. O eco se desfez no Coliseu.' }); continue; }
       if (!e.alive && t >= e.respawnAt) {
         const sc = enemyScale(e.type, e.lvl);
         e.alive = true; e.maxHp = Math.round(sc.hp * (e.elite ? 4 : 1)); e.hp = e.maxHp; e.x = e.sx; e.z = e.sz; e.st = {};
@@ -1494,9 +1537,9 @@ wss.on('connection', (ws, req) => {
   const c = { ws, id: 'p' + nextId++, ip: clientIp(req), user: null, char: null, save: null, rkey: null, region: null, p: null, f: 0, a: 'idle', hp: 100, mhp: 100, party: null, trade: null, invites: new Map(), flags: 0, eq: null, look: null,
     cds: {}, casts: new Map(), swings: new Map(), lastSwing: null, lastSwingS: 0, furiaUntil: 0, sombraUntil: 0, mt: null, seen: [],
     msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
-    ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5) };
+    ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5), emoteBucket: new Bucket(0.5, 3), lfgBucket: new Bucket(0.5, 4) };
   clients.add(c);
-  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.3 — montarias novas e um mundo mais bonito!' });
+  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.4 — três ilhas novas e o Nexus dos Heróis!' });
   ws.on('message', async (raw) => {
     if (!c.msgBucket.take()) { if (++c.flags > 200) ws.close(); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1513,6 +1556,11 @@ wss.on('connection', (ws, req) => {
       switch (m.t) {
         case 'save': return onSave(c, m);
         case 'eco': return onEco(c, m);
+        case 'emote': { // 4.4: gestos (lista fixa, frequência limitada)
+          const e = String(m.e || ''); if (!EMOTES[e] || !c.rkey || !c.emoteBucket.take()) return;
+          toRegion(c.rkey, { t: 'emote', id: c.id, e }); return;
+        }
+        case 'lfg': return onLfg(c, m);
         case 'region': {
           const region = String(m.region);
           if (!ISLANDS[region] && !DUNGEONS[region]) return;
@@ -1523,7 +1571,7 @@ wss.on('connection', (ws, req) => {
           const rv = ISLANDS[region]?.requiresVisit; if (rv && !d.state.visited.includes(rv) && !d.state.visited.includes(region)) return sys(c, `Visite antes a ${ISLANDS[rv].name}.`);
           if (c.region && !tpAllowed(region, m.p)) return sys(c, 'Posição de chegada inválida.');
           c.p = null;
-          joinRegion(c, region, m.p);
+          joinRegion(c, region, m.p, DUNGEONS[region]?.trial ? sanitizeTrial(m.trial || {}) : null);
           if (c.party) partyUpdate(parties.get(c.party));
           return;
         }
@@ -1627,4 +1675,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.3 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.4 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

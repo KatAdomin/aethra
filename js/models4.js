@@ -98,7 +98,7 @@ export function buildDragonVariant({ c = 0xd8641a, c2 = 0x7a2e10, belly = 0xffd0
     addMesh(w, new THREE.CylinderGeometry(0.1, 0.12, 3.6, 5), mat(c2), 1.8 * s, 0.4, 0, 0, 0, Math.PI / 2 + s * -0.2);
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 3.6 * s, 0.9, 0, 2.6 * s, 0, -2.4, 0, 0, 0, 2.6 * s, 0, -2.4, 0.4 * s, -0.2, -2.2], 3)); wg.computeVertexNormals();
-    addMesh(w, wg, mat(wing, { side: THREE.DoubleSide }), 0, 0, 0);
+    addMesh(w, wg, mat(wing, { side: THREE.DoubleSide }), 0, 0, 0).userData.keep = true;
     wings.push(w);
   }
   const tail = G(); tail.position.set(0, 0.1, -2.2); body.add(tail);

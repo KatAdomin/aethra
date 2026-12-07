@@ -122,8 +122,10 @@ class NPC {
 }
 
 // Nomes de todos os NPCs (para textos quando o NPC está em outra ilha)
+import { NAMES44, ISLAND44, REGIONS44, defs44 } from './npcs44.js';
 export const NPC_NAMES = { bram: 'Ancião Bram', lyra: 'Capitã Lyra', tessa: 'Mercadora Tessa', ivo: 'Pescador Ivo', maren: 'Barqueira Maren', oren: 'Explorador-Chefe Oren', sila: 'Herbalista Sila', dorn: 'Ferreiro Dorn', brask: 'Capitão Brask', tomas: 'Capataz Tomas', hilda: 'Mestra Hilda', ira: 'Alquimista Ira', aldren: 'Rei Aldren', elara: 'Capitã Elara', borin: 'Mestre Borin', selene: 'Selene, a Pesquisadora', tavin: 'Tavin, o Mercador', aria: 'Aria, Guardiã do Bosque', kael: 'Kael, o Explorador', veyra: 'Veyra' };
 export const NPC_ISLAND = { bram: 'alvorecer', lyra: 'alvorecer', tessa: 'alvorecer', ivo: 'alvorecer', maren: 'brumas', oren: 'brumas', sila: 'brumas', dorn: 'brumas', brask: 'vulcao', tomas: 'vulcao', hilda: 'vulcao', ira: 'vulcao', sael: 'almas', lyra_lumen: 'almas', eron: 'almas', thoren: 'almas', maelis: 'almas', nym: 'almas', aldren: 'eldoria', elara: 'eldoria', borin: 'eldoria', selene: 'eldoria', tavin: 'eldoria', aria: 'eldoria', kael: 'eldoria', veyra: 'eldoria' };
+Object.assign(NPC_NAMES, NAMES44); Object.assign(NPC_ISLAND, ISLAND44);
 
 export class NPCManager {
   constructor(game) { this.game = game; this.list = []; this.layer = document.getElementById('label-layer'); this.v = new THREE.Vector3(); }
@@ -135,6 +137,7 @@ export class NPCManager {
     else if (region === 'vulcao') this.loadVulcao();
     else if (region === 'almas') this.loadAlmas();
     else if (region === 'eldoria') this.loadEldoria();
+    else if (REGIONS44.includes(region)) this.load44(region);
     this.addFestival(region);
     for (const n of this.list) {
       if (n.role === 'villager') continue;
@@ -338,6 +341,12 @@ export class NPCManager {
       { id: 'e_minerador', name: 'Minerador Anão', role: 'villager', x: -74, z: -164, look: { skin: 0xc8906a, hair: 0x5a3a2a, outfit: 0x4a4a52, beard: 0x5a3a2a, hairStyle: 0 }, path: [[-74, -164], [-80, -176], [-66, -178]], speed: 1.0, nightPos: [-70, -172] },
     ];
     for (const d of villagers) { const n = new NPC(this, d); if (d.id === 'e_crianca' || d.id === 'e_minerador') n.root.scale.setScalar(d.id === 'e_crianca' ? 0.7 : 0.8); this.list.push(n); }
+  }
+  // 4.4: Marés Partidas, Sahrim, Aeris e Nexus (definições em npcs44.js)
+  load44(region) {
+    const { defs, villagers } = defs44(this, region);
+    for (const d of defs) this.list.push(new NPC(this, d));
+    for (const d of villagers) { const n = new NPC(this, d); if (/crianca/.test(d.id)) n.root.scale.setScalar(0.7); this.list.push(n); }
   }
   // Festival das Lanternas (evento de calendário, hora do servidor): Aya aparece no porto de cada ilha
   addFestival(region) {

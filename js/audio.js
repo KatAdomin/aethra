@@ -137,6 +137,10 @@ export class AudioSystem {
         else if (isl === 'alvorecer') { if (!this.night && r < 0.35) [0, 0.09].forEach((dl) => this.tone(2400 + Math.random() * 900, 0.07, 'sine', 0.025, 1.3, dl, d)); else if (this.night && r < 0.3) this.tone(4200, 0.05, 'square', 0.006, 1, 0, d); }
         else if (isl === 'brumas') { if (r < 0.2) this.tone(330 + Math.random() * 60, 1.6, 'sine', 0.02, 0.8, 0, d); }
         else if (isl === 'vulcao') { if (r < 0.45) { const s2 = c.createBufferSource(); s2.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500; const g = c.createGain(); g.gain.setValueAtTime(0.05, c.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.05); s2.connect(f); f.connect(g); g.connect(d); s2.start(c.currentTime, Math.random()); s2.stop(c.currentTime + 0.08); } }
+        else if (isl === 'mares') { if (r < 0.3) [0, 0.12].forEach((dl) => this.tone(1800 + Math.random() * 500, 0.1, 'sine', 0.02, 0.7, dl, d)); }
+        else if (isl === 'sahrim') { if (r < 0.15) this.tone(587 * [1, 1.06, 1.26][Math.floor(Math.random() * 3)], 1.4, 'sine', 0.012, 1, 0, d); }
+        else if (isl === 'aeris') { if (r < 0.25) this.tone(1046 * [1, 1.25, 1.5, 2][Math.floor(Math.random() * 4)], 1.8, 'sine', 0.014, 1, 0, d); }
+        else if (isl === 'nexus') { if (r < 0.12) this.tone(392 * [1, 1.5][Math.floor(Math.random() * 2)], 0.6, 'triangle', 0.015, 1, 0, d); }
         else if (isl === 'almas') { if (r < 0.22) { const b = 392 * [1, 1.2, 1.5, 1.8][Math.floor(Math.random() * 4)]; this.tone(b, 2.4, 'sine', 0.018, 1, 0, d); this.tone(b * 1.005, 2.4, 'sine', 0.014, 1, 0.02, d); } }
       }
       setTimeout(tick, 900);
@@ -145,11 +149,15 @@ export class AudioSystem {
   }
 }
 const UI_SOUNDS = new Set(['click', 'notify', 'mail', 'error', 'coin', 'equip']);
-const ISLAND_OF = (r) => ({ dg_brumas: 'brumas', dg_vulcao: 'vulcao', dg_biblioteca: 'almas', dg_abismo: 'almas' })[r] || r || 'alvorecer';
+const ISLAND_OF = (r) => ({ dg_brumas: 'brumas', dg_vulcao: 'vulcao', dg_biblioteca: 'almas', dg_abismo: 'almas', dg_naufragio: 'mares', dg_piramide: 'sahrim', dg_cidadela: 'aeris', dg_provacao: 'nexus' })[r] || r || 'alvorecer';
 const SCALES = {
   alvorecer: [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3],
   brumas: [220.0, 246.9, 261.6, 329.6, 349.2, 440.0, 493.9, 523.3],
   vulcao: [196.0, 207.7, 246.9, 261.6, 293.7, 392.0, 415.3, 493.9],
   almas: [293.7, 329.6, 370.0, 440.0, 493.9, 587.3, 659.3, 740.0],
+  mares: [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3],   // pentatônica maior (ilha tropical)
+  sahrim: [293.7, 311.1, 370.0, 392.0, 440.0, 466.2, 554.4, 587.3],  // hijaz
+  aeris: [349.2, 392.0, 440.0, 493.9, 523.3, 587.3, 659.3, 698.5],   // lídio
+  nexus: [196.0, 220.0, 246.9, 261.6, 293.7, 329.6, 349.2, 392.0],   // mixolídio heroico
 };
-const AMB = { alvorecer: { f: 700, g: 0.09 }, brumas: { f: 380, g: 0.14 }, vulcao: { f: 220, g: 0.16 }, almas: { f: 900, g: 0.07 } };
+const AMB = { alvorecer: { f: 700, g: 0.09 }, brumas: { f: 380, g: 0.14 }, vulcao: { f: 220, g: 0.16 }, almas: { f: 900, g: 0.07 }, mares: { f: 480, g: 0.15 }, sahrim: { f: 950, g: 0.08 }, aeris: { f: 1300, g: 0.1 }, nexus: { f: 600, g: 0.06 } };

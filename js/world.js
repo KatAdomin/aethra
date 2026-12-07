@@ -274,7 +274,7 @@ export class World {
       if (id === 'alvorecer') B.cyl(3, 3.5, 10, 8, 0xf4ecd8, -12, 18, 6);
     }
     this.farIslands = B.build(vcMat, { cast: false, receive: false });
-    scene.add(this.farIslands);
+    if (this.farIslands) scene.add(this.farIslands);
   }
 
   farIslandList() { return [[330, -120, 'brumas'], [-300, -200, 'vulcao'], [-340, 160, null], [250, 280, null]]; }

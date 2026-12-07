@@ -73,8 +73,11 @@ export const MOUNTS = {
   cervo: { name: 'Cervo Ancestral', model: 'stag', color: 0xe8d8a0, mane: 0x7dff9a, speed: 1.8, glow: 0xfff0a0, source: 'Missão "O Cervo Ancestral" (Nym).' },
   dunas: { name: 'Escaravelho das Dunas', model: 'beetle', color: 0xd9b07a, mane: 0x6a4a2a, speed: 1.7, source: 'Evento especial "Caçada das Criaturas Raras".' },
   corcel: { name: 'Corcel das Almas', model: 'horse', color: 0xbfe0ff, mane: 0xffffff, speed: 2.0, glow: 0xbfe0ff, ghost: true, source: 'Aurelion (missão) · raro de Seraphel.' },
+  tartaruga: { name: 'Tartaruga das Marés', model: 'turtle', color: 0x5aa88a, mane: 0x2a6a6a, speed: 1.75, glow: 0x7affe0, source: 'Missão "Casco de Coral" (Lia) · raro do Kraken Rei.' },
+  camelo: { name: 'Camelo de Sahrim', model: 'camel', color: 0xd8b070, mane: 0x8a5a2a, speed: 1.9, source: 'Missão "A Caravana Perdida" (Omar) ou loja da Samira.' },
+  grifo: { name: 'Grifo de Aeris', model: 'griffin', color: 0xc89a5a, mane: 0xffd36b, speed: 2.1, glow: 0xfff0a0, source: 'Missão "Asas Próprias" (Kaia) · raro de Aethon.' },
 };
-export const MOUNT_BLOCKED_REGIONS = ['dg_brumas', 'dg_vulcao', 'dg_biblioteca', 'dg_abismo'];
+export const MOUNT_BLOCKED_REGIONS = ['dg_brumas', 'dg_vulcao', 'dg_biblioteca', 'dg_abismo', 'dg_naufragio', 'dg_piramide', 'dg_cidadela', 'dg_provacao'];
 
 // ---------------------------------------------------------------- COSMÉTICOS (sem vantagem em combate)
 // unlock: null (livre) | 'ach:<id>' | 'relics:<n>' | 'lore:<n>' | 'festival' | 'level:<n>'
@@ -212,10 +215,32 @@ export const ACHIEVEMENTS = Object.fromEntries([
   A('nivel20', 'progressao', 'Experiente', 'Alcance o nível 20.', '🌟', 'level', 20, { gold: 1000 }),
   A('nivel30', 'progressao', 'Mestre', 'Alcance o nível 30.', '💫', 'level', 30, { gold: 3000 }),
   A('lenda', 'progressao', 'Lenda do Arquipélago', 'Alcance o nível 40 (o máximo da 3.0).', '👑', 'level', 40, { cosmetic: ['hairStyle', 9], title: 'Lenda do Arquipélago' }),
-  A('lenda_eldoria', 'progressao', 'Lenda de Eldoria', 'Alcance o nível máximo atual (50).', '🏰', 'level', 50, { title: 'Lenda de Eldoria' }),
+  A('lenda_eldoria', 'progressao', 'Lenda de Eldoria', 'Alcance o nível 50.', '🏰', 'level', 50, { title: 'Lenda de Eldoria' }),
   A('despertar', 'progressao', 'O Despertar dos Antigos', 'Conclua a campanha principal de Eldoria.', '📜', 'quest:q_s20', 1, { title: 'Guardião do Selo' }),
   A('missoes25', 'progressao', 'Prestativo', 'Conclua 25 missões.', '📌', 'quests', 25, { gold: 1200 }),
   A('especialista', 'progressao', 'Especialista', 'Gaste 10 pontos de especialização.', '🧠', 'specSpent', 10, { gold: 2000 }),
+  // 4.4: Ilha das Marés Partidas, Deserto de Sahrim, Picos de Aeris e Nexus dos Heróis
+  A('mares', 'exploracao', 'Ventos de Sal', 'Chegue à Ilha das Marés Partidas.', '🐚', 'visit.mares', 1, { gold: 3000 }),
+  A('sahrim', 'exploracao', 'Areias do Tempo', 'Chegue ao Deserto de Sahrim.', '🏜️', 'visit.sahrim', 1, { gold: 4000 }),
+  A('aeris', 'exploracao', 'Acima das Nuvens', 'Chegue aos Picos de Aeris.', '☁️', 'visit.aeris', 1, { gold: 5000 }),
+  A('nexus', 'exploracao', 'Entre Heróis', 'Chegue ao Nexus dos Heróis.', '🏛️', 'visit.nexus', 1, { items: [['emblema_heroi', 3]] }),
+  A('capitao_tormenta', 'chefes', 'Fim da Tormenta', 'Derrote o Capitão Tormenta.', '🏴‍☠️', 'kill.capitao_tormenta', 1, { gold: 6000 }),
+  A('kraken_rei', 'chefes', 'Mar Calmo', 'Derrote o Kraken Rei.', '🦑', 'kill.kraken_rei', 1, { gold: 8000 }),
+  A('leviata', 'chefes', 'Caçador do Abismo', 'Derrote o Leviatã Ancestral.', '🐋', 'kill.leviata_ancestral', 1, { gold: 15000, title: 'Senhor das Marés' }),
+  A('esfinge', 'chefes', 'A Resposta Certa', 'Derrote a Esfinge Eterna.', '🦁', 'kill.esfinge_eterna', 1, { gold: 9000 }),
+  A('farao', 'chefes', 'Fim da Dinastia', 'Derrote o Faraó Akhenrah.', '👁️', 'kill.farao_akhenrah', 1, { gold: 11000 }),
+  A('sol_negro', 'chefes', 'Eclipse Desfeito', 'Derrote o Sol Negro.', '🌑', 'kill.sol_negro', 1, { gold: 18000, title: 'Filho do Sol' }),
+  A('aethon', 'chefes', 'Rei dos Céus', 'Derrote Aethon, o Grifo-Rei.', '🦅', 'kill.aethon_grifo_rei', 1, { gold: 12000 }),
+  A('tempestarion', 'chefes', 'Olho da Tempestade', 'Derrote Tempestarion.', '⚡', 'kill.tempestarion', 1, { gold: 14000 }),
+  A('astraea', 'chefes', 'A Estrela que Caiu', 'Derrote Astraea, a Estrela Caída.', '🌠', 'kill.astraea', 1, { gold: 22000, title: 'Guardião das Estrelas' }),
+  A('devorador', 'chefes', 'O Mundo Continua', 'Derrote Vorthak, o Devorador de Mundos.', '🌋', 'kill.devorador_mundos', 1, { items: [['emblema_heroi', 10]] }),
+  A('rainha_vazio', 'chefes', 'Luz no Vazio', 'Derrote Morvenna, a Rainha do Vazio.', '🕳️', 'kill.rainha_vazio', 1, { items: [['emblema_heroi', 10]] }),
+  A('coliseu1', 'chefes', 'Gladiador', 'Desafie um campeão no Coliseu dos Ecos.', '⚔️', 'challenges', 1, { gold: 5000 }),
+  A('coliseu10', 'chefes', 'Campeão do Coliseu', 'Desafie 10 campeões no Coliseu dos Ecos.', '🏟️', 'challenges', 10, { title: 'Campeão do Coliseu' }),
+  A('provacao1', 'masmorras', 'Provado', 'Conclua uma Provação dos Ecos.', '🔮', 'trials', 1, { gold: 6000 }),
+  A('provacao5', 'masmorras', 'Provação Máxima', 'Conclua uma Provação dos Ecos com 5 estrelas.', '🌟', 'trialsT5', 1, { title: 'Eco Inquebrável' }),
+  A('emblemas', 'colecao', 'Intendente Satisfeito', 'Faça 5 trocas de Emblemas do Herói.', '🏅', 'exchanges', 5, { gold: 4000 }),
+  A('lenda_aethra', 'progressao', 'Lenda de Aethra', 'Alcance o nível máximo atual (80).', '🏆', 'level', 80, { title: 'Lenda de Aethra' }),
 ]);
 // Recompensas por página completa do Bestiário (todas as criaturas da ilha derrotadas ao menos 1 vez)
 export const BESTIARY_PAGES = {

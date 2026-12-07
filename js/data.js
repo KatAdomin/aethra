@@ -19,6 +19,17 @@ import { ELEM_ITEMS, ELEM_IDS } from './content/elemental.js';
 import { ELDORIA_INFO, ELDORIA_LOCATIONS, ELDORIA_SPAWNS, ELDORIA_ENEMIES, ELDORIA_ITEMS, ELDORIA_SHOPS, ELDORIA_QUESTS, ELDORIA_EVENTS, ELDORIA_NODES, ELDORIA_RECIPES, ELDORIA_CHESTS, ELDORIA_LORE } from './content/eldoria.js';
 import { LORE as LORE_ALL } from './content/systems3.js';
 import { CHESTS as CHESTS_ALL, CHEST_POS as CHEST_POS_ALL } from './content/chests.js';
+// Atualização 4.4: Marés Partidas, Deserto de Sahrim, Picos de Aeris e Nexus dos Heróis
+import * as MARES from './content/mares.js';
+import * as SAHRIM from './content/sahrim.js';
+import * as AERIS from './content/aeris.js';
+import * as NEXUS from './content/nexus.js';
+import { STORY_CHAPTERS as STORY_CH_ALL, STORY_SCENES as STORY_SC_ALL } from './content/eldoria.js';
+import { WORLD_BOSSES as WB_ALL } from './content/systems3.js';
+export { MARES_ROADS } from './content/mares.js';
+export { SAHRIM_ROADS } from './content/sahrim.js';
+export { AERIS_ROADS } from './content/aeris.js';
+export { COLISEUM, TRIAL_PORTAL, TRIAL_THEMES, TRIAL_MODS, TRIAL_TIERS, trialLevel, sanitizeTrial, trialKey, trialReward, trialEmblems, trialSpawns, EXCHANGE, EMOTES, LFG_ACTS, LFG } from './content/nexus.js';
 export { STORY_CHAPTERS, STORY_SCENES, ELDORIA_ROADS } from './content/eldoria.js';
 import { PROFESSIONS3, STATIONS3, NODES3, FISH3, FISH_XP3, RECIPES3, SKILLS3 } from './content/systems3.js';
 export * from './content/systems3.js';
@@ -180,7 +191,7 @@ export const SHOP = ['pocao_vida', 'pocao_vida_g', 'pocao_energia', 'espada_ferr
 // Registro de ilhas — estrutura preparada para novas ilhas.
 export const ISLANDS = ISLAND_INFO;
 
-export const MAX_LEVEL = 50; // 4.0: nível máximo 50 (Continente de Eldoria); era 40 na 3.0
+export const MAX_LEVEL = 80; // 4.4: nível máximo 80 (Marés, Sahrim, Aeris); era 50 na 4.0 e 40 na 3.0
 // Até o 40 a curva é a mesma da 3.0 (ninguém perde progresso); do 40 ao 50 cada nível custa 4×.
 export const xpToNext = (lvl) => Math.floor(60 * Math.pow(lvl, 1.55) * (lvl >= 40 ? 4 : 1));
 
@@ -245,6 +256,29 @@ for (const [isl, ids] of Object.entries(SIG_SHOPS)) (SHOPS[isl] ||= []).push(...
 // ---------------- 4.1: Armas Elementais (condição oculta + maestria) e Pincel dos Sonhos ----------------
 Object.assign(ITEMS, ELEM_ITEMS);
 for (const isl of ['alvorecer', 'brumas', 'vulcao', 'almas', 'eldoria']) if (SHOPS[isl]) SHOPS[isl].push(...ELEM_IDS);
+// ---------------- 4.4: três ilhas novas (50–80) e o Nexus dos Heróis (nada antigo removido) ----------------
+for (const [id, M, P] of [['mares', MARES, 'MARES'], ['sahrim', SAHRIM, 'SAHRIM'], ['aeris', AERIS, 'AERIS'], ['nexus', NEXUS, 'NEXUS']]) {
+  ISLAND_INFO[id] = M[P + '_INFO'];
+  Object.assign(ITEMS, M[P + '_ITEMS'], M[P + '_FISH_ITEMS'] || {});
+  for (const t of Object.values(M[P + '_ITEMS'])) if (t.type === 'weapon' && !t.kit) t.kit = WEAPON_KIT[t.id] || t.wtype;
+  Object.assign(ENEMY_TYPES, M[P + '_ENEMIES']);
+  Object.assign(LOCATIONS, M[P + '_LOCATIONS']);
+  Object.assign(SPAWNS, M[P + '_SPAWNS']);
+  Object.assign(DUNGEONS, M[P + '_DUNGEONS']);
+  Object.assign(SHOPS, M[P + '_SHOPS']);
+  Object.assign(QUESTS, M[P + '_QUESTS']);
+  Object.assign(WORLD_EVENTS, M[P + '_EVENTS']);
+  Object.assign(NODES, M[P + '_NODES'] || {});
+  Object.assign(RECIPES, M[P + '_RECIPES'] || {});
+  for (const [cid, c] of Object.entries(M[P + '_CHESTS'] || {})) { const { x, z, ...rest } = c; CHESTS_ALL[cid] = rest; CHEST_POS_ALL[cid] = [x, z]; }
+  Object.assign(LORE_ALL, M[P + '_LORE']);
+  if (M[P + '_FISH']) FISH[id] = M[P + '_FISH'];
+  STORY_CH_ALL.push(...M[P + '_CHAPTERS']); Object.assign(STORY_SC_ALL, M[P + '_SCENES']);
+  if (SHOPS[id] && id !== 'nexus') SHOPS[id].push(...ELEM_IDS);
+}
+STORY_CH_ALL.sort((a, b) => a.n - b.n);
+Object.assign(FISH_XP, { peixe_coral: 160, peixe_areia: 200, peixe_nuvem: 260 });
+Object.assign(WB_ALL, NEXUS.NEXUS_WORLD_BOSSES);
 SHOPS.alvorecer.push('pincel_sonhos', 'montaria_cavalo'); // o Cavalo das Planícies também é vendido pela Tessa (como a coleção promete)
 // categoria de missão (painel de missões 3.0); as antigas recebem uma categoria compatível
 for (const [id, q] of Object.entries(QUESTS)) q.category ||= q.requires?.length ? 'main' : 'side';
@@ -261,7 +295,7 @@ for (const [type, def] of Object.entries(ENEMY_TYPES)) {
   if (!def.model) continue;
   let ref = 99;
   for (const list of Object.values(SPAWNS)) for (const s of list) if (s.type === type) ref = Math.min(ref, s.lvl[0]);
-  def.lvlRef = ref === 99 ? 1 : ref;
+  def.lvlRef = ref === 99 ? (NEXUS.NEXUS_ENEMIES[type] ? def.lvlRef : 1) : ref; // 4.4: chefes do Nexus (fora das listas de criaturas) mantêm o nível de referência
 }
 export function enemyScale(type, lvl) {
   const d = ENEMY_TYPES[type];

@@ -8,11 +8,12 @@
 // Em qualquer modo, o dano de um ataque inimigo é aplicado apenas ao jogador LOCAL de cada cliente.
 // Vida, morte, renascimento e recompensas dos inimigos compartilhados são decididos pelo servidor.
 import * as THREE from './lib/three.module.min.js';
-import { ENEMY_TYPES, SPAWNS, DUNGEONS, enemyScale, enemyXp, isNight } from './data.js';
+import { ENEMY_TYPES, SPAWNS, DUNGEONS, enemyScale, enemyXp, isNight, trialSpawns, WORLD_BOSSES } from './data.js';
 import { buildSlime, buildWolf, buildSkeleton, buildGolem, optimizeRig, vcMat } from './models.js';
 import { CREATURE_BUILDERS } from './models2.js';
 import './models3.js';
 import './models4.js';
+import './models7.js';
 import { angleDiff, clamp, damp, dampAngle, rand, randInt, makeRng, disposeGeometries } from './utils.js';
 import { SEA } from './world.js';
 
@@ -648,10 +649,15 @@ export class EnemyManager {
   loadRegion(region) {
     this.clear();
     this.region = region;
-    (SPAWNS[region] || []).forEach((s, gi) => {
+    // 4.4: a Provação gera as criaturas a partir da configuração escolhida (mesmos ids que o servidor)
+    const list = DUNGEONS[region]?.trial ? (this.game.world?.trial ? trialSpawns(this.game.world.trial) : []) : (SPAWNS[region] || []);
+    // offline, os dois chefes de evento da Fenda não aparecem juntos: um por hora, alternando
+    const offlineSkip = region === 'nexus' && !this.game.net?.playing ? (Math.floor(Date.now() / 3600e3) % 2 ? 'devorador_mundos' : 'rainha_vazio') : null;
+    list.forEach((s, gi) => {
+      if (s.type === offlineSkip && WORLD_BOSSES[s.type]) return;
       for (let i = 0; i < s.n; i++) {
         const lvl = randInt(s.lvl[0], s.lvl[1]);
-        this.list.push(new Enemy(this, s.type, s, lvl, `${region}#${gi}.${i}`));
+        this.list.push(new Enemy(this, s.type, s, lvl, `${region}#${gi}.${i}`, { elite: !!s.elite }));
       }
     });
   }

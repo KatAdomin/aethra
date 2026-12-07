@@ -6,7 +6,7 @@
 import { ITEMS, RARITY, RARITY_ORDER, ATTRS, EQUIP_TYPES, SHOPS, NODES, FISH, FISH_XP, RECIPES, STATIONS, PROFESSIONS, PROF_MAX, profXpToNext,
   QUESTS, LOCATIONS, ISLANDS, DUNGEONS, CHESTS, CHEST_POS, SPAWNS, ENEMY_TYPES, LORE, RELIC_REWARDS, ACHIEVEMENTS, BESTIARY_PAGES, MOUNTS, COSMETICS,
   DAILY_POOL, WEEKLY_POOL, DAILY_COUNT, WEEKLY_COUNT, ENCHANTS, ENCHANT_TIER_LEVEL, ENCHANT_COST, ENCHANT_XP, QUALITY, SPECIAL_EVENTS,
-  enemyXp, xpToNext, isNight, regionIsland, MAX_LEVEL } from './data.js';
+  enemyXp, xpToNext, isNight, regionIsland, MAX_LEVEL, EXCHANGE, COLISEUM, sanitizeTrial, trialReward, trialEmblems } from './data.js';
 import { addXpPure, canSpec, specSpent, computeStats } from './rules.js';
 import { RACES } from './content/races.js';
 import { MASTERY, masteryTier, ELEM_IDS, ELEM_RARITY_ROLL, SECRET_SKILLS, secretsOf } from './content/elemental.js';
@@ -421,11 +421,32 @@ const OPS = {
     else if (S.state.opened.includes(a.id)) return bad('Baú já aberto.');
     if (c.afterBoss && !ctx.bossDefeated) return bad('Uma força mantém o baú selado.');
     if (c.perRun) ctx.runOpened.add(a.id); else S.state.opened.push(a.id);
-    addGold(S, c.gold, fx);
-    for (const [id, q] of c.loot) if (!c.lootCh || ITEMS[id].type !== 'weapon' || ctx.rng() < c.lootCh) invAdd(S, id, q, fx, ctx.rng);
+    // 4.4: Provação personalizada — a recompensa cresce com a dificuldade escolhida (validada pelo servidor)
+    const tr = dg?.trial && c.trial ? sanitizeTrial(ctx.trial || {}) : null, mul = tr ? trialReward(tr) : 1;
+    addGold(S, Math.round(c.gold * mul), fx);
+    for (const [id, q] of c.loot) if (!c.lootCh || ITEMS[id].type !== 'weapon' || ctx.rng() < c.lootCh * Math.min(2, mul)) invAdd(S, id, ITEMS[id].stack ? Math.max(1, Math.round(q * mul)) : q, fx, ctx.rng);
     if (c.rich && c.perRun) randomEquip(S, Math.max(10, S.prog.level), fx, ctx.rng);
+    if (tr && c.afterBoss) { invAdd(S, 'emblema_heroi', trialEmblems(tr), fx, ctx.rng); stat(S, 'trials'); if (tr.tier >= 5) stat(S, 'trialsT5'); }
     stat(S, 'chests');
     fx.push({ t: 'chest', id: a.id, rich: !!c.rich }, { t: 'sound', s: 'chest' });
+  } },
+  // 4.4: troca de Emblemas do Herói com Brom (Nexus)
+  exchange: { fn(S, a, ctx, fx) {
+    const X = EXCHANGE[a.id]; if (!X || !ITEMS[X.item]) return bad('Troca inválida.');
+    if (regionIsland(ctx.region || ctx.island) !== 'nexus') return bad('Trocas só no Nexus dos Heróis.');
+    const have = invCount(S, 'emblema_heroi'); if (have < X.cost) return bad(`Emblemas insuficientes (${have}/${X.cost}).`);
+    if (!roomFor(S, X.item, X.n)) return bad('Inventário cheio!');
+    invRemove(S, 'emblema_heroi', X.cost); invAdd(S, X.item, X.n, fx, ctx.rng); stat(S, 'exchanges');
+    fx.push({ t: 'sound', s: 'coin' }, { t: 'msg', text: `Troca feita: ${ITEMS[X.item].name} ×${X.n} por ${X.cost} Emblemas.`, cls: 'gold' });
+  } },
+  // 4.4: Coliseu dos Ecos — gasta um Selo de Desafio e invoca um campeão (o servidor cria a criatura)
+  challenge: { fn(S, a, ctx, fx) {
+    const E = ENEMY_TYPES[a.id]; if (!E || !E.challenge) return bad('Campeão desconhecido.');
+    if (ctx.region !== 'nexus' || !near(ctx, COLISEUM.x, COLISEUM.z, COLISEUM.r + 14)) return bad('Vá até o Coliseu dos Ecos.');
+    if (ctx.chalBusy) return bad('Já há um campeão na arena. Derrote-o primeiro!');
+    if (invCount(S, 'selo_desafio') < 1) return bad('Você precisa de um Selo de Desafio (troque com Brom ou derrote chefes).');
+    invRemove(S, 'selo_desafio', 1); stat(S, 'challenges');
+    fx.push({ t: 'challenge', id: a.id }, { t: 'sound', s: 'bossroar' });
   } },
   discover: { fn(S, a, ctx, fx) {
     const L = LOCATIONS[a.loc]; if (!L || L.island !== ctx.island) return bad('?');

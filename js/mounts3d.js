@@ -119,6 +119,35 @@ export function buildMount2(id) {
       seat = 1.05; saddle(body, Q.y0, 0.05, 0.32, blanket);
       break;
     }
+    case 'camel': { // 4.4: Camelo de Sahrim — pernas longas, duas corcovas, pescoço em S
+      Q = quadruped(root, body, M, { len: 1.6, r: 0.34, legH: 1.0, legR: 0.07, neck: 0.75, neckAng: 0.95, headLen: 0.4, headR: 0.15, hoof: 0.07, hoofColor: shade(M.color, 0.5), earLen: 0.1, earW: 0.04, tailLen: 0.4, tailR: 0.05, tailUp: 0.3, tailMane: false });
+      for (const z of [0.3, -0.38]) addMesh(body, new THREE.SphereGeometry(0.26, 8, 6), Q.m, 0, Q.y0 + 0.36, z).scale.set(1, 1.05, 1);
+      for (let i = 0; i < 5; i++) addMesh(Q.neck, new THREE.BoxGeometry(0.05, 0.12, 0.08), Q.mane, 0, 0.1 + i * 0.13, -0.1);
+      addMesh(Q.head, new THREE.TorusGeometry(0.1, 0.014, 3, 10), mat(0xe2b33b), 0, -0.05, 0.3, 0, PI / 2 + 0.1, 0);
+      const sd = saddle(body, Q.y0 + 0.12, -0.04, 0.32, blanket);
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) addMesh(sd, new THREE.SphereGeometry(0.035, 5, 4), mat(0xe2b33b), s * 0.33, 0.12, -0.18 + i * 0.18); // pingentes
+      seat = 1.78; break;
+    }
+    case 'turtle': { // 4.4: Tartaruga das Marés — carapaça alta de coral, patas curtas, sela no topo
+      Q = quadruped(root, body, M, { len: 1.3, r: 0.36, legH: 0.32, legR: 0.11, neck: 0.32, neckAng: 1.15, headLen: 0.26, headR: 0.17, hoof: 0.05, hoofColor: shade(M.color, 0.6), earLen: 0.01, earW: 0.01, tailLen: 0.25, tailR: 0.07, tailUp: 1.4, tailMane: false });
+      const shell = addMesh(body, new THREE.SphereGeometry(0.82, 10, 7, 0, PI * 2, 0, PI / 2), mat(M.mane), 0, Q.y0 - 0.12, 0); shell.scale.set(0.95, 0.75, 1.15);
+      addMesh(body, new THREE.CylinderGeometry(0.84, 0.84, 0.08, 12), mat(shade(M.mane, 0.7)), 0, Q.y0 - 0.12, 0).scale.set(0.95, 1, 1.15);
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; addMesh(body, new THREE.DodecahedronGeometry(0.11, 0), M.glow ? glowMat(M.glow, 0.5) : mat(0xff8a6a), Math.sin(a) * 0.5, Q.y0 + 0.28, Math.cos(a) * 0.62); }
+      seat = 1.5; saddle(body, Q.y0 + 0.25, 0, 0.3, blanket); break;
+    }
+    case 'griffin': { // 4.4: Grifo de Aeris — corpo de leão, cabeça de águia com bico e asas de penas
+      Q = quadruped(root, body, M, { len: 1.45, r: 0.33, legH: 0.8, legR: 0.07, neck: 0.4, neckAng: 0.55, headLen: 0.12, headR: 0.2, hoof: 0.08, hoofColor: 0xe2b33b, earLen: 0.2, earW: 0.05, tailLen: 0.8, tailR: 0.06, tailUp: 0.6, tailMane: false });
+      addMesh(Q.head, new THREE.SphereGeometry(0.21, 8, 6), mat(0xf6f2ea), 0, 0.02, 0.02); // cabeça de penas brancas
+      addMesh(Q.head, new THREE.ConeGeometry(0.08, 0.26, 5), mat(0xffc84a), 0, -0.04, 0.28, PI / 2 + 0.35, 0, 0); // bico
+      for (let i = 0; i < 5; i++) addMesh(Q.neck, new THREE.ConeGeometry(0.07, 0.2, 4), mat(0xf6f2ea), 0, 0.05 + i * 0.08, 0.1, 1.9);
+      addMesh(Q.tail, new THREE.SphereGeometry(0.09, 6, 4), Q.mane, 0, -0.78, 0);
+      for (const s of [-1, 1]) {
+        const w = new THREE.Group(); w.position.set(s * 0.3, Q.y0 + 0.2, 0.25); w.rotation.z = s * 0.35; body.add(w);
+        for (let i = 0; i < 5; i++) addMesh(w, new THREE.BoxGeometry(0.9 - i * 0.12, 0.04, 0.22), i % 2 ? Q.mane : mat(0xf6f2ea), s * (0.42 - i * 0.04), 0.05 + i * 0.05, -0.12 - i * 0.12, 0, 0, s * 0.25);
+        (Q.wings ||= []).push(w);
+      }
+      seat = 1.42; saddle(body, Q.y0, -0.05, 0.3, blanket); break;
+    }
     case 'beetle': default: {
       const m = mat(M.color), shell = M.glow ? glowMat(M.mane, 0.3) : mat(shade(M.color, 0.8));
       const sh = addMesh(body, new THREE.SphereGeometry(0.75, 10, 7, 0, PI * 2, 0, PI / 2), shell, 0, 0.55, 0); sh.scale.set(1, 0.75, 1.3);
@@ -140,7 +169,7 @@ export function buildMount2(id) {
     }
   }
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  root.userData = { legs: Q.legs, knees: Q.knees, head: Q.head, neck: Q.neck, tail: Q.tail, bug: !!Q.bug, body, seat, glow: M.glow, t: 0 };
+  root.userData = { legs: Q.legs, knees: Q.knees, head: Q.head, neck: Q.neck, tail: Q.tail, wings: Q.wings, bug: !!Q.bug, body, seat, glow: M.glow, t: 0 };
   return root;
 }
 
@@ -167,5 +196,6 @@ export function animateMount2(mt, speed, time, dt) {
   U.body.rotation.x = Math.sin(P) * 0.04 * k;
   const idle = Math.sin(idleT * 1.3) * 0.05;
   if (U.neck) { U.neck.userData.base ??= U.neck.rotation.x; U.neck.rotation.x = U.neck.userData.base + Math.sin(P + 0.8) * 0.12 * k + idle * (1 - k); }
+  if (U.wings) U.wings.forEach((w, i) => { w.userData.base ??= w.rotation.z; w.rotation.z = w.userData.base + (i ? -1 : 1) * (Math.sin(P * 0.5) * 0.35 * k + Math.sin(idleT * 1.1) * 0.05); });
   if (U.tail) { U.tail.userData.base ??= U.tail.rotation.x; U.tail.rotation.x = U.tail.userData.base + 0.35 * k + Math.sin(P) * 0.1 * k; U.tail.rotation.z = Math.sin(idleT * 1.7) * 0.15 * (1 - k) + Math.sin(P) * 0.1 * k; }
 }

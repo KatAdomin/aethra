@@ -4,7 +4,7 @@
 // confirmada chegar (o servidor aplica, devolve o resultado e uma cópia do estado). Se a conexão
 // cair, as operações pendentes são reenviadas com o mesmo id — o servidor nunca as aplica duas vezes.
 import * as THREE from './lib/three.module.min.js';
-import { ITEMS, RARITY, LOCATIONS, LORE, ISLANDS, ACHIEVEMENTS, ENEMY_TYPES, MOUNTS, QUESTS, PROFESSIONS, COSMETICS, regionIsland } from './data.js';
+import { ITEMS, RARITY, LOCATIONS, LORE, ISLANDS, ACHIEVEMENTS, ENEMY_TYPES, MOUNTS, QUESTS, PROFESSIONS, COSMETICS, regionIsland, COLISEUM } from './data.js';
 import { ecoApply, ensureX3, setHiddenOracle } from './eco.js';
 import { MASTERY } from './content/elemental.js';
 
@@ -68,7 +68,8 @@ export class EcoClient {
     const g = this.game, p = g.player;
     const S = this.buildState();
     const ctx = { rng: Math.random, now: Date.now(), pos: [p.pos.x, p.pos.y, p.pos.z], island: regionIsland(g.world.id), region: g.world.id, internal: true,
-      runOpened: (g.world.runOpened ||= new Set()), bossDefeated: !!g.world.bossDefeated, dgFlags: g.world.dgFlags || {}, partySize: 1 };
+      runOpened: (g.world.runOpened ||= new Set()), bossDefeated: !!g.world.bossDefeated, dgFlags: g.world.dgFlags || {}, partySize: 1,
+      trial: g.world.trial || null, chalBusy: g.enemies.list.some((e) => e.alive && ENEMY_TYPES[e.type]?.challenge) };
     const res = ecoApply(S, { k, a }, ctx);
     if (res.ok) { this.applyData(S, res.fx); if (k !== 'kill' && k !== 'stat' && k !== 'gather') g.save.save(true); }
     else if (res.msg && !opts.quiet) g.ui.toast(res.msg, 'red');
@@ -126,6 +127,10 @@ export class EcoClient {
         case 'gathered': g.events.emit('gathered', { node: f.node, item: f.item, qty: f.qty }); break;
         case 'crafted': g.events.emit('crafted', { recipe: f.recipe, item: f.item }); break;
         case 'chest': g.world.onChestOpened?.(f.id, f.rich); break;
+        case 'challenge': { // 4.4: offline o próprio jogo cria o campeão; online ele chega do servidor (espawn)
+          ui.banner('Coliseu dos Ecos', `${ENEMY_TYPES[f.id]?.name || f.id} entra na arena!`);
+          if (!this.online && g.save.slot !== 3) { const e = g.enemies.spawnDynamic(f.id, 80, COLISEUM.x, COLISEUM.z - 6, null, { r: 12 }); if (e) e.chalUntil = performance.now() + 12 * 60e3; }
+          break; }
         case 'found': g.events.emit('objectFound', f.item); g.audio.play('quest'); break;
         case 'kill': {
           const e = g.enemies.byId(f.id), name = e ? e.name : ENEMY_TYPES[f.type]?.name || f.type;

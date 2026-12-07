@@ -20,6 +20,7 @@ import { Progression } from './progression.js';
 import { QuestSystem } from './quests.js';
 import { UI } from './interface.js';
 import './ui3.js';
+import './ui44.js';
 import { Input } from './controls.js';
 import { SaveSystem } from './save.js';
 import { AudioSystem } from './audio.js';

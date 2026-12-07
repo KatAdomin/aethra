@@ -86,6 +86,42 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Novidades da 4.4 — Três ilhas novas e o Nexus dos Heróis
+O nível máximo sobe de **50 para 80**. A viagem de barco (Viajar) leva às novas regiões depois de visitar Eldoria.
+
+**Ilha das Marés Partidas (níveis 50–60)** — praias, recifes de coral, mangue, uma lagoa com a Fossa Abissal, o farol com feixe giratório,
+a Enseada Pirata e o Cemitério de Navios. Vila **Porto Coralino** com doca, mercado e NPCs com missões.
+- 8 criaturas novas (piratas afogados, sereias abissais, arpoadores fantasmas, golems de coral, medusas elétricas, caranguejos…).
+- Chefes regionais **Capitão Tormenta** e **Kraken Rei**; masmorra **Leviatã Naufragado** (58–60) com o chefe **Leviatã Ancestral**.
+- Eventos: Abordagem em Porto Coralino, Caranguejo Ancião, Baú à Deriva, Maré de Algas Douradas. Montaria nova: **tartaruga das Marés**.
+
+**Deserto de Sahrim (níveis 60–70)** — dunas, mesas vermelhas, oásis, um mar de vidro, o Vale das Tumbas, o Templo do Sol com a esfinge,
+os Colossos e uma cidade-miragem translúcida. A grande **pirâmide** com a avenida dos chacais guarda a masmorra
+**Pirâmide do Sol Negro** (68–70, chefe **Sol Negro**). Chefes regionais **Esfinge Eterna** e **Faraó Akhenrah**.
+- Eventos: Ataque ao Oásis, Verme Colossal, Caravana Soterrada, Chuva no Deserto. Montaria nova: **camelo de Sahrim**.
+
+**Picos de Aeris (níveis 70–80)** — platôs flutuando sobre um mar de nuvens, pontes de pedra, a Cidadela com torres e agulha,
+o ninho dos grifos, o Templo da Tempestade (com relâmpagos), a Forja Estelar, o Observatório, o Trono dos Ventos,
+jardins suspensos com cachoeiras e uma ponte de arco-íris. Masmorra **Cidadela das Estrelas** (78–80, chefe **Astraea, a Estrela Caída**).
+Chefes regionais **Aethon, o Grifo-Rei** e **Tempestarion**. Montaria nova: **grifo**.
+- Eventos: Cerco a Porto Celeste, Grifo Ancião, Meteoro no Bosque, Primavera Suspensa.
+
+**Nexus dos Heróis (a partir do nível 50)** — o ponto de encontro dos jogadores de nível alto: praça com a estátua do herói,
+taverna, Salão dos Campeões, mercado, forja e mirante.
+- **Coliseu dos Ecos**: gaste um *Selo de Desafio* e invoque um de 4 campeões nível 80 (Valdris, Quimera Primordial, Arconte do Vazio,
+  Titã de Aethra). Ele fica 12 minutos na arena; um desafio por vez, e todos os jogadores do Nexus podem ajudar.
+- **Provação dos Ecos** (masmorra personalizada): escolha o tema (Marés, Sahrim, Aeris ou tudo misturado), a dificuldade
+  (1 a 5 estrelas, níveis 72–84) e regras extras (Horda, Fúria, Elites, Chefe Duplo, Armadilhas). Mais difícil = baú melhor e mais Emblemas.
+  Em grupo, todos entram na mesma Provação. O servidor confere a configuração (não dá para inventar regras).
+- **Chefes de evento da Fenda**: Vorthak, o Devorador de Mundos, e Morvenna, Rainha do Vazio, se revezam (a cada 2 horas, online).
+- **Emblemas do Herói** e a **troca com Brom, o Intendente**: Selos, poções, o conjunto do Herói (elmo, diadema, couraça, gibão, manto,
+  anel, amuleto) e a montaria grifo.
+- **Mural de Grupos** (online): anuncie o que quer fazer (Coliseu, Provação, chefe, masmorra…) e encontre companheiros. Os anúncios somem em 15 minutos.
+- **Gestos**: acenar, aplaudir, dançar, reverência, comemorar, sentar, rir e apontar — quem está perto vê.
+
+Também na 4.4: missões e campanha das 4 regiões (capítulos novos), 30 textos de história, 48 locais para descobrir, baús, pontos de coleta
+e de pesca próprios, músicas e sons de ambiente de cada ilha, e **22 conquistas novas** (visitas, chefes, Coliseu, Provação, nível 80).
+
 ## Novidades da 4.3 — Remodelagem visual
 - **Montarias novas**: as 8 montarias foram refeitas — corpo arredondado, pescoço, cabeça com focinho, olhos e orelhas, pernas com joelho e casco, crina, cauda (felpuda no lobo e na raposa), galhada no cervo, presas no javali, espinhos no lagarto e uma **sela de verdade** (manta colorida com barra dourada, assento, estribos).
 - **Galope animado**: pernas em pares com o joelho dobrando, corpo subindo e descendo, pescoço e cauda balançando; parada, a montaria respira devagar.

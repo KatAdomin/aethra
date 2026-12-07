@@ -262,6 +262,8 @@ export class NetworkClient {
       case 'trade': this.onTrade(m); break;
       case 'market': if (m.op === 'list') { this.market = m.list; this.marketHist = m.hist || []; ui.socialChanged?.(); } else if (m.op === 'prices') { (this.prices ||= {})[m.id] = m.list; ui.socialChanged?.(); } break;
       case 'wevent': this.onWorldEvent(m); break;
+      case 'emote': { const r = this.remotes.get(m.id); if (r) ui.showEmote?.(r, m.e); break; }
+      case 'lfg': this.lfg = m.list || []; ui.lfgChanged?.(); break;
     }
   }
   // Sai do personagem online mantendo a conta conectada (volta para a lista de personagens)
@@ -301,8 +303,11 @@ export class NetworkClient {
   joinRegion() {
     const p = this.game.player.pos;
     this.clearRemotes();
-    this.send({ t: 'region', region: this.game.world.id, p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)] });
+    const w = this.game.world;
+    this.send({ t: 'region', region: w.id, p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], trial: w.trial || undefined });
   }
+  sendEmote(e) { if (this.playing) this.send({ t: 'emote', e }); }
+  lfgCmd(op, o = {}) { if (this.playing) this.send({ t: 'lfg', op, ...o }); }
   onRegionChange() { if (this.playing) { this.regionJoined = false; this.joinRegion(); this.sendLook(); } }
   sendLook() {
     if (!this.playing) return;
@@ -356,12 +361,13 @@ export class NetworkClient {
     const g = this.game;
     if (m.region !== g.world.id) return;
     this.regionKey = m.key;
+    if (m.trial && g.world.trial) { g.trialCfg = m.trial; g.world.trial = m.trial; } // 4.4: a Provação do grupo vale para todos
     g.world.applyDungeonFlags?.(m.flags || {});
     const ids = new Set(m.list.map((x) => x.id));
     for (const e of [...g.enemies.list]) if (!ids.has(e.id)) g.enemies.removeDynamic(e); // descarta criaturas só locais
     for (const x of m.list) {
       let e = g.enemies.byId(x.id);
-      if (!e) e = g.enemies.spawnDynamic(x.type, x.lvl, x.x, x.z, x.id, { elite: x.elite, event: x.event });
+      if (!e) e = g.enemies.spawnDynamic(x.type, x.lvl, x.x, x.z, x.id, { elite: x.elite, event: x.event, room: x.room, r: x.chal ? 12 : undefined });
       if (!e) continue;
       e.mode = this.isController ? 'ctrl' : 'puppet'; e.eventId = x.event || null;
       e.setLevel(x.lvl); e.maxHp = x.maxHp; e.hp = x.hp;
@@ -388,7 +394,7 @@ export class NetworkClient {
   onEnemySpawn(m) {
     const g = this.game;
     let e = g.enemies.byId(m.id);
-    if (!e) { e = g.enemies.spawnDynamic(m.type, m.lvl, m.x, m.z, m.id, { elite: m.elite, event: m.event }); if (!e) return; e.eventId = m.event || null; }
+    if (!e) { e = g.enemies.spawnDynamic(m.type, m.lvl, m.x, m.z, m.id, { elite: m.elite, event: m.event, room: m.room, r: m.chal ? 12 : undefined }); if (!e) return; e.eventId = m.event || null; }
     else if (!e.alive) { e.reset(false); e.root.visible = true; }
     if (m.lvl) e.setLevel(m.lvl); if (m.maxHp) e.maxHp = m.maxHp; e.hp = m.hp ?? e.maxHp;
     e.mode = this.isController ? 'ctrl' : 'puppet';
