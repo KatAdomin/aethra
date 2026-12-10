@@ -1,5 +1,6 @@
 // main.js — inicialização, laço principal, estados do jogo (menu/jogo/morte),
 // configurações gráficas adaptativas e integração de todos os sistemas.
+import { loadHero } from './hero.js';
 import * as THREE from './lib/three.module.min.js';
 import { EventBus, isTouchDevice } from './utils.js';
 import { createRegionWorld } from './islands.js';
@@ -22,6 +23,7 @@ import { UI } from './interface.js';
 import './ui3.js';
 import './ui44.js';
 import './ui46.js';
+import './ui47.js';
 import { Input } from './controls.js';
 import { SaveSystem } from './save.js';
 import { AudioSystem } from './audio.js';
@@ -68,6 +70,7 @@ class Game {
 
   async init() {
     this.ui.showScreen('loading');
+    if (this.settings.heroTest !== false) loadHero().catch(() => {}); // 4.7: modelo de teste (carrega em paralelo)
     this.region = 'alvorecer';
     this.world = createRegionWorld(this, 'alvorecer');
     await this.world.build((l, p) => this.ui.setLoading(l, p));

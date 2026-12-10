@@ -1519,7 +1519,7 @@ function buildId() {
 const BUILD = buildId();
 let indexCache = null;
 const indexHtml = () => (indexCache ||= Buffer.from(fs.readFileSync(path.join(WEB_ROOT, 'index.html'), 'utf8').replace('<head>', `<head>\n<meta name="aethra-build" content="${BUILD}">`)));
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary' };
 const httpServer = http.createServer((req, res) => {
   const base = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   let u; try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400, base); return res.end(); }
@@ -1706,4 +1706,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.6.1 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.7 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

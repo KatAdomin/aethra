@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   renderDist: 1, effects: 1, ambient: 0.6, ui: 0.8, uiScale: 1, reducedShake: false, reducedFx: false,
   hideMinimap: false, hideChat: false, hideNames: false, hideDamage: false, hideNotify: false,
   touchSize: 1, touchOpacity: 0.85, highContrast: false, textSize: 1,
+  heroTest: true, // 4.7: modelo de teste (.glb) no lugar do boneco gerado por código
 };
 
 export class SaveSystem {

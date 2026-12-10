@@ -572,3 +572,6 @@ body.menu-open #hud { z-index: 35; }
 /* 4.6.1: aviso de erro na tela (para descobrir problemas que só acontecem em certos celulares) */
 .err-bar{position:fixed;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;max-width:min(92vw,640px);background:#5a1d1d;color:#ffe3e3;border:1px solid #c35b5b;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.35;box-shadow:0 6px 20px #0008;word-break:break-word}
 #load-text .btn{pointer-events:auto}
+/* 4.7: modelo de teste — a criação pede só o nome */
+#create.hero-test .cpanel div.field{display:none}
+.hero-clips{margin:6px 0}

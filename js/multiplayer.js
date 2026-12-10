@@ -11,6 +11,7 @@
 //  social:   chat{ch} · party · guild · invite · trade · market · support · wevent/evact
 //  3.0:      eco{k,a,opId} (economia no servidor) · cast/hit/perfect (dano calculado no servidor) · estatus/eint
 //            mail · rank · cal · wboss · special · notify · ping/pong · reconexão automática com reenvio
+import { disposeHero } from './hero.js';
 import * as THREE from './lib/three.module.min.js';
 import { Player } from './player.js';
 import { ITEMS, ENEMY_TYPES, DUNGEONS, ISLANDS } from './data.js';
@@ -91,7 +92,7 @@ class RemoteAvatar extends Player {
     if (v.z > 1 || !this.root.visible) this.label.style.display = 'none';
     else { this.label.style.display = 'block'; this.label.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; }
   }
-  dispose() { this.game.scene.remove(this.root); disposeGeometries(this.root); this.label.remove(); }
+  dispose() { if (this.hero) { disposeHero(this.hero); this.hero = null; } this.game.scene.remove(this.root); disposeGeometries(this.root); this.label.remove(); }
 }
 
 export class NetworkClient {

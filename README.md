@@ -86,6 +86,24 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Novidades da 4.7 — Modelo de teste (personagem com animações)
+
+- **Personagem novo**: o modelo `assets/models/heroina.glb` (esqueleto e 6 animações) substitui o boneco gerado por
+  código em todos os personagens — o seu e o dos outros jogadores.
+- **Criar personagem pede só o nome**: raça, pele, cabelo, estilo, roupa e arma inicial ficam no padrão (humano, espada).
+  As opções não foram apagadas: ao desligar o modelo de teste elas voltam.
+- **Animações automáticas**: parada (Idle_6), andando (Walking), correndo (Running, segurando correr), pulo
+  (Jump_Over_Obstacle_2_inplace) e investida (Standard_Forward_Charge_inplace) nos ataques e na esquiva. Nadando, o
+  modelo se inclina e anda devagar; derrotado, deita. No barco, na montaria e coletando fica parado.
+- **Configurações → Modelo de teste**: liga/desliga o modelo e tem um botão para cada animação do arquivo (inclusive
+  "Andando 2", que não é usada no automático). A animação escolhida repete até você andar, atacar ou esquivar.
+- A arma vai na mão direita do modelo; a segunda arma (armas duplas) vai na mão esquerda — o ângulo dessa segunda
+  arma ainda não foi conferido em imagem. Armaduras, capacetes, cosméticos e a raça
+  não aparecem no modelo de teste (ele não tem essas peças). Os golpes continuam os mesmos: só o visual mudou.
+- O arquivo traz a altura do quadril numa escala diferente nas animações; o jogo usa só as rotações dos ossos.
+- **Outros modelos**: troque `assets/models/heroina.glb` mantendo os nomes de ossos `mixamorig:*` e os nomes das
+  animações (lista em `js/hero.js`, `HERO_CLIPS`).
+
 ## Novidades da 4.6 — Navegação (ilhas maiores, barcos e o Mar Aberto)
 
 > **4.6.1**: se o jogo não conseguir abrir num navegador, a tela de carregamento agora mostra o erro e o arquivo
@@ -355,6 +373,11 @@ Segurança: os kits ficam em `js/content/kits.js`, usado pelo jogo e pelo servid
   a atracação nas Brumas e o Redemoinho até Aeris; outro jogador viu o barco personalizado; a viagem rápida continuou
   funcionando. No celular, comprar, navegar com o joystick e atracar foram testados em **emulação** de Pixel 7 (paisagem)
   no Chromium, não em aparelho físico.
+- **Modelo de teste (4.7)**: criação só com o nome, o modelo aparece na prévia e no jogo com a espada na mão e o boneco
+  antigo escondido; parada, andando, correndo, pulo e investida trocam sozinhas; o painel toca cada animação e volta ao
+  automático ao andar; desligar e religar o modelo funciona. Online (servidor real local): o servidor entrega o arquivo
+  `.glb` e um jogador vê o outro com o modelo, andando e parando. Celular em **emulação** de Pixel 7 (paisagem): criação,
+  joystick e painel de animações.
 - **Celular**: interface testada em **emulação** de iPhone 13 (paisagem) no Chromium. **Não houve teste em iPhone
   físico** nem no Safari real.
 

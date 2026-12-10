@@ -12,6 +12,7 @@ import { SEA } from './world.js';
 import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS_HAIR, gripOf } from './models2.js';
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
 import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
+import { onHeroReady, makeHero, disposeHero, play as heroPlay } from './hero.js';
 
 const PI = Math.PI;
 const easeOut = (t) => 1 - (1 - t) * (1 - t);
@@ -50,7 +51,59 @@ export class Player {
     this.P = this.model.userData.parts;
     this.root.add(this.model);
     this.pose = {};
+    if (this.hero) { disposeHero(this.hero); this.hero = null; }
     if (this.equipment) this.refreshEquipment(this.equipment);
+    this.attachHero();
+  }
+  // ---- 4.7: modelo de teste (.glb). Fica por cima do boneco antigo, que continua lá, invisível.
+  heroWanted() { return this.game.settings?.heroTest !== false; }
+  attachHero() {
+    if (!this.heroWanted() || !this.model) return;
+    const m = this.model;
+    onHeroReady(() => {
+      if (this.model !== m || this.hero || !this.heroWanted()) return;
+      this.hero = makeHero(); if (!this.hero) return;
+      m.add(this.hero.holder);
+      this.heroSync();
+    });
+  }
+  // esconde o boneco antigo e passa a arma para as mãos do modelo novo
+  heroSync() {
+    const h = this.hero; if (!h || !this.model) return;
+    if (this.weaponMesh) h.handR.add(this.weaponMesh);
+    if (this.offMesh) h.handL.add(this.offMesh);
+    for (const c of this.model.children) if (c !== h.holder) c.traverse((o) => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) o.visible = false; });
+  }
+  // painel de teste: força uma animação (volta ao automático ao andar, atacar ou esquivar)
+  heroForce(name) { if (!this.hero) return false; this.hero.forced = name || null; this.hero.forcedAt = this.game.time; return true; }
+  heroAnimate(dt) {
+    const h = this.hero, sp = this.speed2d || 0, act = this.action;
+    if (h.forced && (sp > 0.6 || act || this.dodge) && this.game.time - (h.forcedAt || 0) > 0.3) h.forced = null;
+    let clip = 'Idle_6', ts = 1, tilt = 0, lie = 0, restartKey = null;
+    if (h.forced) { clip = h.forced; }
+    else if (this.dead) { lie = 1; }
+    else if (this.dodge) { clip = 'Standard_Forward_Charge_inplace'; ts = 0.63 / Math.max(0.15, this.dodge.dur || 0.45); restartKey = this.dodge; }
+    else if (this.boatMesh || this.mountId || this.gatherT > 0 || this.blocking) clip = 'Idle_6';
+    else if (this.swimming) { clip = 'Walking'; ts = 0.7; tilt = 1.15; }
+    else if (act) { clip = 'Standard_Forward_Charge_inplace'; ts = 0.63 / Math.max(0.2, act.dur || 0.6); restartKey = act; }
+    else if (!this.onGround) { clip = 'Jump_Over_Obstacle_2_inplace'; restartKey = this._airKey ||= {}; }
+    else if (sp > 0.4) {
+      const running = sp > this.stats.moveSpeed * 1.2;
+      clip = running ? 'Running' : 'Walking'; ts = running ? clamp(sp / 7, 0.8, 1.5) : clamp(sp / 3.4, 0.6, 1.6);
+    }
+    if (this.onGround && !this.swimming) this._airKey = null;
+    const restart = restartKey && restartKey !== h.key; if (restartKey) h.key = restartKey; else h.key = null;
+    const a = heroPlay(h, clip, restart ? 0.08 : 0.2, restart);
+    if (a) {
+      a.timeScale = ts;
+      // no painel de teste, pulo e investida repetem sem parar; no jogo tocam uma vez
+      const once = !h.forced && (clip === 'Jump_Over_Obstacle_2_inplace' || clip === 'Standard_Forward_Charge_inplace');
+      if (once !== (a.loop === THREE.LoopOnce)) { a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity); if (!once) { a.paused = false; a.enabled = true; a.play(); } }
+    }
+    h.mixer.update(dt);
+    h.holder.rotation.x = damp(h.holder.rotation.x, lie ? -PI / 2 : tilt, 8, dt);
+    h.holder.position.y = damp(h.holder.position.y, lie ? 0.25 : tilt ? 0.55 : 0, 8, dt);
+    h.holder.position.z = damp(h.holder.position.z, tilt ? -0.5 : 0, 8, dt);
   }
   refreshEquipment(eq) {
     this.equipment = eq;
@@ -84,6 +137,7 @@ export class Player {
     buildAccessories(P, eq, ITEMS);
     this.cosFx = applyCosmetics(P, this.appearance || {}, this.extra3 || {});
     this.model.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+    if (this.hero) this.heroSync();
   }
   // Extras 3.0: especialização (aura), título
   setExtras(extra = {}) { this.extra3 = extra; if (this.P) this.cosFx = applyCosmetics(this.P, this.appearance || {}, extra); }
@@ -422,6 +476,7 @@ export class Player {
     if (this.cosFx && !this.game.settings.reducedFx && this.root.visible && Math.random() < dt * 3) this.game.effects.burst(this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6 + Math.random(), (Math.random() - 0.5) * 0.8)), this.cosFx, 2, 0.6, 0.6, -0.6);
     if (P.aura3) P.aura3.material.opacity = 0.3 + Math.sin(time * 2) * 0.12;
     if (P.relic && P.relic.userData.orb && P.relic.children.length) { P.relic.position.y = 0.85 + Math.sin(time * 2.2) * 0.06; P.relic.rotation.y += dt * 1.5; }
+    if (this.hero) this.heroAnimate(dt);
   }
 
   // Pose base de cada empunhadura (parado ou correndo). Ângulos da arma em t.blade (mundo).
