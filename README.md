@@ -101,7 +101,9 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   arma ainda não foi conferido em imagem. Armaduras, capacetes, cosméticos e a raça
   não aparecem no modelo de teste (ele não tem essas peças). Os golpes continuam os mesmos: só o visual mudou.
 - O arquivo traz a altura do quadril numa escala diferente nas animações; o jogo usa só as rotações dos ossos.
-- **Outros modelos**: troque `assets/models/heroina.glb` mantendo os nomes de ossos `mixamorig:*` e os nomes das
+- **Página do Claude**: ela não aceita arquivos `.glb`, então o jogo usa uma cópia do modelo embutida em
+  `js/content/heroina_glb.js` (gerada com `node tools/glb-para-js.cjs assets/models/heroina.glb js/content/heroina_glb.js`).
+- **Outros modelos**: troque `assets/models/heroina.glb` (e gere de novo a cópia embutida) mantendo os nomes de ossos `mixamorig:*` e os nomes das
   animações (lista em `js/hero.js`, `HERO_CLIPS`).
 
 ## Novidades da 4.6 — Navegação (ilhas maiores, barcos e o Mar Aberto)

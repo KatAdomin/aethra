@@ -19,6 +19,19 @@ export const HERO_CLIPS = [
 ];
 
 let base = null, loading = null, failed = null;
+
+// Primeiro tenta o arquivo .glb; se o lugar onde o jogo está não servir .glb (ex.: a página do Claude),
+// usa a cópia embutida em js/content/heroina_glb.js (o mesmo arquivo, em texto base64).
+async function fetchGlb() {
+  try {
+    const r = await fetch(HERO_URL);
+    if (r.ok) { const b = await r.arrayBuffer(); if (b.byteLength > 1000 && new DataView(b).getUint32(0, true) === 0x46546c67) return b; }
+  } catch { /* sem .glb aqui: segue para a cópia embutida */ }
+  const m = await import('./content/heroina_glb.js');
+  const s = atob(m.default), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return u.buffer;
+}
 const listeners = new Set();
 
 // Carrega uma vez só (o arquivo tem ~2 MB). Quem pedir antes de terminar recebe o aviso quando ficar pronto.
@@ -26,7 +39,7 @@ export function loadHero() {
   if (base) return Promise.resolve(base);
   if (loading) return loading;
   loading = new Promise((res, rej) => {
-    new GLTFLoader().load(HERO_URL, (gltf) => {
+    const done = (gltf) => {
       const scene = gltf.scene;
       // As animações deste arquivo trazem a posição do quadril numa escala diferente (o corpo afundaria no chão).
       // Ficamos só com as rotações dos ossos; a altura do quadril é a da pose do próprio modelo.
@@ -37,7 +50,9 @@ export function loadHero() {
       base = { scene, clips, scale: HERO_HEIGHT / h, minY: box.min.y };
       for (const f of listeners) f(base); listeners.clear();
       res(base);
-    }, undefined, (e) => { failed = e; console.error('Modelo de teste não carregou', e); rej(e); });
+    };
+    const fail = (e) => { failed = e || new Error('modelo'); console.error('Modelo de teste não carregou', e); rej(failed); };
+    fetchGlb().then((buf) => new GLTFLoader().parse(buf, '', done, fail)).catch(fail);
   });
   return loading;
 }
