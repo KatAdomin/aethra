@@ -16,6 +16,14 @@ import { onHeroReady, makeHero, disposeHero, play as heroPlay } from './hero.js'
 import { warpTime, twoBoneIK } from './heroAnims.js';
 import { pickHeroClip, heroFamily } from './content/heroClips.js';
 const _ikT = new THREE.Vector3(), _ikP = new THREE.Vector3();
+const _carryQ = new THREE.Quaternion(), _zAxis = new THREE.Vector3(0, 0, 1);
+// 4.8.2: inclinação da arma na mão ao andar/parar (graus; + ponta para baixo, - ponta para cima)
+const CARRY_MODEL = { lantern: 88, bell: 88, censer: 88, whip: 80, sling: 85, flail: 70, harp: -80, umbrella: -85, flute: -10, crossbow: 0, cards: 0, bombs: 0, conch: 0, hourglass: 0, mirror: 0, voidorb: 0, bow: -80, longbow: -80, sunbow: -80, windbow: -80, drums: 0, firegloves: 0, gauntlets: 0, skygauntlets: 0, claws: 0, jackalclaws: 0 };
+function carryDegOf(w, grip) {
+  if (!w) return 0;
+  if (w.model && CARRY_MODEL[w.model] !== undefined) return CARRY_MODEL[w.model];
+  return grip === 'staff' || grip === 'pole' ? -84 : grip === 'two' ? -50 : grip === 'orb' ? 0 : 28;
+}
 
 const PI = Math.PI;
 const easeOut = (t) => 1 - (1 - t) * (1 - t);
@@ -73,6 +81,8 @@ export class Player {
   // esconde o boneco antigo e passa a arma para as mãos do modelo novo
   heroSync() {
     const h = this.hero; if (!h || !this.model) return;
+    // 4.8.2: tira das mãos a arma anterior (antes a espada ficava na mão ao trocar de arma)
+    for (const [hand, keep] of [[h.handR, this.weaponMesh], [h.handL, this.offMesh]]) for (const c of [...hand.children]) if (c !== keep) hand.remove(c);
     if (this.weaponMesh) h.handR.add(this.weaponMesh);
     if (this.offMesh) h.handL.add(this.offMesh);
     for (const c of this.model.children) if (c !== h.holder) c.traverse((o) => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) o.visible = false; });
@@ -170,6 +180,15 @@ export class Player {
       const d = this.grip === 'pole' ? 0.42 : this.grip === 'staff' ? 0.32 : 0.17;
       twoBoneIK(h.bones.LeftArm, h.bones.LeftForeArm, h.bones.LeftHand, h.handR.localToWorld(_ikT.set(0, -d, 0)), h.holder.localToWorld(_ikP.set(0.7, 0.5, -0.4)), h.ikW);
     }
+    // 4.8.2: jeito de carregar cada arma quando nenhum golpe feito à mão está tocando
+    // (cajado e lança em pé, montante inclinado, lanterna pendurada...); some suavemente ao golpear
+    const handMade = !!made[defName];
+    h.carryW = damp(h.carryW ?? 1, handMade || h.forced && made[h.forced] ? 0 : 1, 10, dt);
+    const ang = (this.carryDeg || 0) * h.carryW * PI / 180;
+    for (const hand of [h.handR, h.handL]) {
+      const b = hand.userData.base; if (!b) continue;
+      if (hand.userData.ang !== ang) { hand.quaternion.copy(b).multiply(_carryQ.setFromAxisAngle(_zAxis, ang)); hand.userData.ang = ang; }
+    }
     h.holder.rotation.x = damp(h.holder.rotation.x, lie ? -PI / 2 : tilt, 8, dt);
     h.holder.position.y = damp(h.holder.position.y, lie ? 0.25 : tilt ? 0.55 : 0, 8, dt);
     h.holder.position.z = damp(h.holder.position.z, tilt ? -0.5 : 0, 8, dt);
@@ -182,6 +201,7 @@ export class Player {
     const w = eq.weapon ? ITEMS[eq.weapon.id] : null;
     this.wtype = w ? w.wtype : 'none';
     this.grip = gripOf(w);
+    this.carryDeg = carryDegOf(w, this.grip);
     this.offMesh = null;
     if (w) {
       const glow = w.rarity === 'raro' || w.rarity === 'epico' || w.rarity === 'lendario' || (eq.weapon.up || 0) >= 3;

@@ -108,6 +108,7 @@ export function makeHero() {
   for (const [h, b] of [[handR, bones.RightHand], [handL, bones.LeftHand]]) {
     if (!b) continue;
     h.quaternion.copy(b.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want));
+    h.userData.base = h.quaternion.clone();
   }
   const made = {}; for (const [k] of HERO_MADE) if (actions[k]) made[k] = base.clips.find((c) => c.name === k);
   for (const k of ['Walking_legs', 'Running_legs']) if (actions[k]) actions[k].setLoop(THREE.LoopRepeat, Infinity);

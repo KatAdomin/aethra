@@ -116,6 +116,15 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+### 4.8.2 — Troca de arma e jeito de segurar cada arma
+- **Correção**: ao trocar de arma (ou tirar a arma), a arma antiga não fica mais na mão da personagem de teste.
+- **Jeito de carregar** (parada e andando): cajados e lanças em pé, montantes e machados grandes inclinados para cima,
+  espadas e machados de uma mão com a ponta um pouco para baixo, lanternas/sinos/incensários pendurados,
+  harpa e guarda-chuva para cima. Ao golpear, a inclinação some suavemente e vale o golpe feito à mão.
+- Testado no navegador (Chromium): 7 armas trocadas em sequência + sem arma, mãos só com a arma atual; fotos conferidas.
+- Limite conhecido: nem todas as 84 armas especiais foram conferidas uma a uma nesta versão; as de modelo incomum
+  usam o jeito do seu tipo (uma mão, duas mãos, haste, cajado).
+
 ## Novidades da 4.7 — Modelo de teste (personagem com animações)
 
 - **Personagem novo**: o modelo `assets/models/heroina.glb` (esqueleto e 6 animações) substitui o boneco gerado por
