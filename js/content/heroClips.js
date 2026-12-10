@@ -415,6 +415,83 @@ Object.assign(HERO_CLIPS_DEF, {
   ] },
 });
 
+// ---------------------------------------------------------------- ARCO (4.9): arco na mão esquerda, flecha na direita
+// De lado para o alvo (ombro esquerdo à frente), braço esquerdo esticado, mão direita puxa a corda até o rosto.
+// o = ajustes: hy giro do quadril, la braço do arco (- sobe), up inclina arco e flecha (- aponta para cima),
+// rx/ry/rz/rf braço direito (a mão que puxa), hd cabeça, sx/cx tronco
+const ABS_B = ['lthigh', 'rthigh', 'rhand', 'lhand'];
+const bowAim = (o = {}) => pose(stance(10, 8, -10, 8, { a: 14, hy: -62 + (o.hy ?? 0), hx: o.hx ?? 0 }), {
+  spine: [o.sx ?? 0, -10, 0], chest: [o.cx ?? 0, -8, 0], neck: [0, 30, 0], head: [o.hd ?? 0, 42, 0],
+  larm: [-84 + (o.la ?? 0), 74 + (o.ly ?? 0), 0], lfore: [o.lf ?? -4, 0, 0],
+  rsh: [0, 0, 0], rarm: [o.rx ?? -84, o.ry ?? -40, o.rz ?? -70], rfore: [o.rf ?? -130, 0, 0],
+  lhand: [-90 + (o.up ?? 0) + (o.bt ?? 0), o.bl ?? 0, -90], rhand: [(o.up ?? 0) + (o.at ?? 0), o.al ?? 0, 0] });
+// em guarda: arco baixo à frente, flecha pronta na mão direita
+const bowReady = pose(stance(12, 12, -10, 12, { a: 10, hy: -30 }), {
+  spine: [6, -6, 0], chest: [4, -4, 0], neck: [0, 12, 0], head: [-4, 20, 0],
+  larm: [-40, 40, 10], lfore: [-30, 0, 0], rarm: [-18, -10, -16], rfore: [-56, 0, 0],
+  lhand: [-60, 20, -90], rhand: [40, 30, 0] });
+const bowShot = (aim) => [
+  [0, bowReady],
+  // levanta o arco e encaixa a flecha na corda (mão direita junto da mão do arco)
+  [0.24, bowAim({ ...aim, hy: 14, rx: -86, ry: 52, rz: -18, rf: -34, at: 6 }), 'out'],
+  // puxa a corda até o rosto (cotovelo alto, para trás)
+  [0.5, bowAim({ ...aim }), 'io'],
+  // segura a mira um instante
+  [0.58, bowAim({ ...aim, rz: -73, rf: -134 }), 'lin'],
+  // solta: a mão direita escapa para trás e o arco dá um tranco para frente
+  [0.64, bowAim({ ...aim, rx: -70, ry: -86, rz: -84, rf: -96, bt: -8, la: -3, at: 40 }), 'snap'],
+  [0.8, bowAim({ ...aim, rx: -60, ry: -80, rz: -76, rf: -90, at: 50, hd: 4 }), 'out'],
+  [1, bowReady],
+];
+Object.assign(HERO_CLIPS_DEF, {
+  arco_tiro: { label: 'Arco: puxar e soltar', family: 'arco', dur: 1.0, w: 0.5, s: 0.62, abs: ABS_B, arrowOff: [0.62, 0.86], keys: bowShot({}) },
+  arco_chuva: { label: 'Arco: tiro para o alto', family: 'arco', dur: 1.05, w: 0.5, s: 0.62, abs: ABS_B, arrowOff: [0.62, 0.86],
+    keys: bowShot({ la: -16, up: -42, hd: -12, sx: -16, cx: -14, rx: -98 }) },
+});
+
+// ---------------------------------------------------------------- BESTA (4.9): encostada no ombro, a mão esquerda
+// apoia a frente (lhIK = ponto da arma onde a mão esquerda segura), mira e dá o coice no disparo
+const xbAim = (o = {}) => pose(stance(14, 12, -14, 14, { a: 10, hy: -18 + (o.hy ?? 0), z: o.z ?? 0 }), {
+  spine: [(o.sx ?? 4), -6, 0], chest: [(o.cx ?? 2), -6, 0], neck: [0, 8, 0], head: [o.hd ?? 8, 14, 10],
+  rarm: [o.rx ?? -70, o.ry ?? 30, o.rz ?? -40], rfore: [o.rf ?? -96, 0, 0],
+  larm: [-60, 30, 10], lfore: [-60, 0, 0] }, blade(o.d ?? 0, o.l ?? 0, o.roll ?? 90));
+const xbReady = xbAim({ rx: -24, ry: 10, rz: -14, rf: -70, d: 34, hd: -2, sx: 6, cx: 4 });
+Object.assign(HERO_CLIPS_DEF, {
+  besta: { label: 'Besta: mirar e disparar', family: 'besta', dur: 0.85, w: 0.36, s: 0.46, abs: ABS_R, lhIK: [0, 0.3, -0.02], keys: [
+    [0, xbReady],
+    [0.36, xbAim(), 'io'],
+    [0.46, xbAim({ d: -16, rx: -76, rf: -104, sx: -2, cx: -4, z: -0.04, hd: 4 }), 'snap'],
+    [0.66, xbAim({ d: -2 }), 'io'],
+    [0.8, xbAim()],
+    [1, xbReady],
+  ] },
+});
+
+// ---------------------------------------------------------------- ESPERANDO A ARMA VOLTAR (4.9)
+// Kusarigama: a mão esquerda puxa a corrente em puxões curtos, a foice fica em guarda atrás.
+const chainPull = (k) => pose(stance(16, 14, -14, 16, { hy: -20, z: 0.02 }), blade(-40, -10, 0), {
+  spine: [6 - k * 4, -8, 0], chest: [4 - k * 2, -6, 0], neck: [0, 6, 0], head: [-6, 16, 0],
+  rarm: [-14, -20, -24], rfore: [-84, 0, 0],
+  larm: [-62 + k * 26, 34 - k * 6, 6], lfore: [-40 - k * 46, 0, 0], lhand: [-10 + k * 20, 0, 0] });
+// Bumerangue, machado, âncora: braço aberto à frente, pronta para pegar
+const catchReady = (k) => pose(stance(16, 16, -14, 18, { hy: -10 + k * 4, z: 0.02 }), {
+  spine: [8, -4, 0], chest: [6, -2, 0], neck: [0, 4, 0], head: [-8, 8, 0],
+  rarm: [-62 - k * 6, 18, -12], rfore: [-26 - k * 8, 0, 0], rhand: [-20, 0, 0],
+  larm: [-30, 26, 14], lfore: [-60, 0, 0] });
+Object.assign(HERO_CLIPS_DEF, {
+  esperar_corrente: { label: 'Kusarigama: puxando a corrente', family: 'especial', dur: 0.7, loop: true, abs: ABS_R, keys: [
+    [0, chainPull(0)], [0.45, chainPull(1), 'out'], [0.75, chainPull(0.3), 'io'],
+  ] },
+  esperar_arma: { label: 'Esperando a arma voltar', family: 'especial', dur: 1.2, loop: true, abs: ['lthigh', 'rthigh'], keys: [
+    [0, catchReady(0)], [0.5, catchReady(1), 'io'],
+  ] },
+});
+
+// Kusarigama: o peso está na mão ESQUERDA — o arremesso é o espelho do arremesso normal, com a foice em guarda
+HERO_CLIPS_DEF.kusari_arremesso = { ...HERO_CLIPS_DEF.arremesso, label: 'Kusarigama: lançar o peso', family: 'especial',
+  abs: ['lthigh', 'rthigh', 'lhand', 'rhand'],
+  keys: HERO_CLIPS_DEF.arremesso.keys.map(([t, p, e]) => [t, { ...mirror(p), rhand: [-36, -14, 0], rarm: [-20, -24, -26], rfore: [-86, 0, 0] }, e]) };
+
 // ---------------------------------------------------------------- QUAL ANIMAÇÃO TOCA EM CADA GOLPE
 // Os golpes do jogo têm um nome de animação (anim) — ver js/content/kits.js. Aqui cada nome aponta para uma das
 // animações acima, conforme a arma: família 'espada' (espadas, adagas, lanças), 'machado' (machados e armas de
@@ -434,18 +511,27 @@ const BY_ANIM = {
   leap: 'salto', pounce: 'salto', vault: 'salto', flip: 'salto',
   shout: 'grito',
 };
+const SHOOT = { draw: 1, volley: 1, aim: 1, throw: 1, toss: 1, throw2: 1, cast: 1 };
 // troca conforme a família da arma
 const BY_FAMILY = {
+  kusari: { arremesso: 'kusari_arremesso' },
   machado: { espada_1: 'machado_1', espada_4: 'machado_2', espada_5: 'machado_1' },
   cajado: { magia: 'cajado_1', canalizar: 'cajado_2', espada_4: 'cajado_3', espada_1: 'machado_1', espada_2: 'machado_1' },
 };
-export function heroFamily(wtype, grip) {
+const BOWS = new Set(['bow', 'longbow', 'sunbow', 'windbow']);
+export function heroFamily(wtype, grip, model) {
+  if (BOWS.has(model)) return 'arco';
+  if (model === 'crossbow') return 'besta';
+  if (model === 'kusarigama') return 'kusari';
   if (wtype === 'staff' || grip === 'staff' || grip === 'orb') return 'cajado';
   if (wtype === 'axe' || grip === 'two') return 'machado';
   return 'espada';
 }
 // anim do jogo + arma → nome da animação feita à mão (ou null)
 export function pickHeroClip(anim, family, kind) {
+  // 4.9: arco e besta têm animações próprias de tiro (antes usavam a de arremesso, como quem joga uma pedra)
+  if (family === 'arco' && SHOOT[anim]) return anim === 'volley' ? 'arco_chuva' : 'arco_tiro';
+  if (family === 'besta' && SHOOT[anim]) return 'besta';
   let c = BY_ANIM[anim];
   if (!c) c = kind === 'heavy' ? 'espada_4' : kind === 'skill' ? 'magia' : 'espada_1';
   if (anim === 'bigcast' && family === 'cajado') return 'cajado_2';

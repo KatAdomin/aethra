@@ -31,16 +31,38 @@ function arcCurve(R, a0, a1, r, c, gc) { // arco (do arco e flecha, chakram, kho
   const g = new THREE.TorusGeometry(R, r, 5, 18, a1 - a0); g.rotateZ(a0);
   return new THREE.Mesh(g, metal(c, gc, 0.35));
 }
+// 4.9: puxa a corda do arco até um ponto (mundo) — null solta a corda (volta reta)
+const _bp = new THREE.Vector3(), _bd = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+export function bowPull(holder, world) {
+  const B = holder?.userData?.bow; if (!B) return;
+  if (!world) { if (!B.str.visible) { B.str.visible = true; B.segA.visible = B.segB.visible = false; } return; }
+  B.b.updateWorldMatrix(true, false);
+  const p = B.b.worldToLocal(_bp.copy(world));
+  // só puxa para trás da corda, até o limite do arco
+  p.x = Math.max(B.tipA.x, Math.min(B.tipA.x + B.max, p.x)); p.y = Math.max(-B.tipA.y * 0.5, Math.min(B.tipA.y * 0.5, p.y)); p.z = Math.max(-0.15, Math.min(0.15, p.z));
+  for (const [seg, tip] of [[B.segA, B.tipA], [B.segB, B.tipB]]) {
+    _bd.copy(p).sub(tip); const L = _bd.length();
+    seg.position.copy(tip); seg.quaternion.setFromUnitVectors(_up, _bd.multiplyScalar(1 / (L || 1))); seg.scale.set(1, L, 1); seg.visible = true;
+  }
+  B.str.visible = false;
+}
 function bowModel(c, gc, size = 1, deco = null) {
   const b = G();
   const arc = arcCurve(0.62 * size, -PI * 0.36, PI * 0.36, 0.028, c, gc); arc.rotation.z = PI; arc.position.x = 0.5 * size; b.add(arc);
-  addMesh(b, new THREE.CylinderGeometry(0.004, 0.004, 1.14 * size, 3), new THREE.MeshBasicMaterial({ color: 0xf0ead8 }), 0.5 * size - 0.62 * size * Math.cos(PI * 0.36) + 0.0, 0, 0, 0, 0, 0, false);
+  const sx = 0.5 * size - 0.62 * size * Math.cos(PI * 0.36), sy = 0.62 * size * Math.sin(PI * 0.36), smat = new THREE.MeshBasicMaterial({ color: 0xf0ead8 });
+  const str = addMesh(b, new THREE.CylinderGeometry(0.004, 0.004, 1.14 * size, 3), smat, sx, 0, 0, 0, 0, 0, false);
+  // 4.9: corda em duas metades, usadas quando a mão puxa a flecha (ver bowPull)
+  const half = new THREE.CylinderGeometry(0.004, 0.004, 1, 3).translate(0, 0.5, 0);
+  const segA = addMesh(b, half, smat, sx, sy, 0, 0, 0, 0, false), segB = addMesh(b, half, smat, sx, -sy, 0, 0, 0, 0, false);
+  segA.visible = segB.visible = false;
   grip(b, 0x3a2418, 0, 0.16);
   if (deco === 'leaf') for (const y of [-0.42, 0.42]) addMesh(b, new THREE.ConeGeometry(0.05, 0.16, 4), glowMat(gc, 1.1), -0.06, y * size, 0, 0, 0, y > 0 ? -0.5 : PI + 0.5, false);
   if (deco === 'sun') { addMesh(b, new THREE.TorusGeometry(0.09, 0.02, 4, 12), glowMat(gc, 1.6), -0.04, 0, 0, 0, PI / 2, 0, false); addMesh(b, new THREE.SphereGeometry(0.05, 6, 5), glowMat(0xffffff, 1.4), -0.04, 0, 0, 0, 0, 0, false); }
   if (deco === 'wind') for (const y of [-0.5, 0.5]) addMesh(b, new THREE.TorusGeometry(0.06, 0.012, 4, 10, PI * 1.4), glowMat(gc, 1.4), -0.05, y * size, 0, 0, PI / 2, 0, false);
   b.rotation.y = PI / 2; // o arco fica de lado para o personagem
-  const holder = G(); holder.add(b); return holder;
+  const holder = G(); holder.add(b);
+  holder.userData.bow = { b, str, segA, segB, tipA: new THREE.Vector3(sx, sy, 0), tipB: new THREE.Vector3(sx, -sy, 0), max: 0.78 * size };
+  return holder;
 }
 function arrowInHand(c = 0xd9c7a0, tip = 0xc0c4cc) {
   const a = G();
@@ -177,8 +199,9 @@ export function buildWeapon8(item) {
     }
     case 'crossbow': {
       addMesh(g, new THREE.BoxGeometry(0.06, 0.62, 0.07), mat(0x4a3424), 0, 0.18, 0);
-      const limb = arcCurve(0.32, -PI * 0.3, PI * 0.3, 0.024, c, gc); limb.rotation.z = PI / 2; limb.position.y = 0.32; limb.rotation.x = PI / 2; g.add(limb);
-      addMesh(g, new THREE.BoxGeometry(0.5, 0.004, 0.004), new THREE.MeshBasicMaterial({ color: 0xf0ead8 }), 0, 0.29, 0.0, 0, 0, 0, false);
+      // 4.9: braços do arco deitados no plano da coronha (antes ficavam de pé, como um arco-íris), corda presa nas pontas
+      const limb = arcCurve(0.32, -PI * 0.3, PI * 0.3, 0.024, c, gc); limb.rotation.z = PI / 2; limb.position.y = 0.06; g.add(limb);
+      addMesh(g, new THREE.BoxGeometry(0.52, 0.004, 0.004), new THREE.MeshBasicMaterial({ color: 0xf0ead8 }), 0, 0.06 + 0.32 * Math.cos(PI * 0.3), 0.0, 0, 0, 0, false);
       addMesh(g, new THREE.CylinderGeometry(0.012, 0.012, 0.36, 4), mat(0xc0c4cc), 0, 0.36, 0.04);
       addMesh(g, new THREE.TorusGeometry(0.05, 0.012, 4, 8), metal(0x8a8f99), 0, 0.02, -0.05, 0, PI / 2, 0);
       break;

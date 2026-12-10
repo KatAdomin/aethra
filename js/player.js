@@ -9,6 +9,8 @@ import { hullOf, WHIRLPOOL } from './content/boats.js';
 import { ITEMS } from './data.js';
 import { buildRace, animateRace } from './races3d.js';
 import { SEA } from './world.js';
+import { bowPull } from './models8.js';
+import { Chain } from './chain.js';
 import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS_HAIR, gripOf } from './models2.js';
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
 import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
@@ -16,6 +18,7 @@ import { onHeroReady, makeHero, disposeHero, play as heroPlay } from './hero.js'
 import { warpTime, twoBoneIK } from './heroAnims.js';
 import { pickHeroClip, heroFamily } from './content/heroClips.js';
 const _ikT = new THREE.Vector3(), _ikP = new THREE.Vector3();
+const _cA = new THREE.Vector3(), _cB = new THREE.Vector3();
 const _carryQ = new THREE.Quaternion(), _zAxis = new THREE.Vector3(0, 0, 1);
 // 4.8.2: inclinação da arma na mão ao andar/parar (graus; + ponta para baixo, - ponta para cima)
 const CARRY_MODEL = { lantern: 88, bell: 88, censer: 88, whip: 80, sling: 85, flail: 70, harp: -80, umbrella: -85, flute: -10, crossbow: 0, cards: 0, bombs: 0, conch: 0, hourglass: 0, mirror: 0, voidorb: 0, bow: -80, longbow: -80, sunbow: -80, windbow: -80, drums: 0, firegloves: 0, gauntlets: 0, skygauntlets: 0, claws: 0, jackalclaws: 0 };
@@ -110,9 +113,14 @@ export class Player {
     else if (this.blocking && made.defesa) { clip = 'defesa'; if (sp > 0.5 && h.actions.defesa_up) { up = 'defesa_up'; upT = null; } }
     else if (this.boatMesh || this.mountId || this.gatherT > 0 || this.blocking) clip = 'Idle_6';
     else if (this.swimming) { clip = 'Walking'; ts = 0.7; tilt = 1.15; }
+    else if (!act && made.esperar_arma && this.game.combat?.weaponAway?.(this)) {
+      // 4.9: a arma está voando — puxa a corrente (kusarigama) ou espera com a mão pronta para pegar
+      clip = this.wmodel === 'kusarigama' && made.esperar_corrente ? 'esperar_corrente' : 'esperar_arma';
+      if (sp > 0.5 && h.actions[clip + '_up']) { up = clip + '_up'; upT = null; }
+    }
     else if (act) {
       restartKey = act;
-      const name = pickHeroClip(act.anim, heroFamily(this.wtype, this.grip), act.kind), c = name && made[name];
+      const name = pickHeroClip(act.anim, heroFamily(this.wtype, this.grip, this.wmodel), act.kind), c = name && made[name];
       if (c) {
         // o golpe do jogo dá o dano em "hitAt" (fração do golpe): a animação estica/encolhe para a lâmina chegar lá nessa hora
         let hitAt = act.strike ?? 0.5;
@@ -174,12 +182,24 @@ export class Player {
     h.mixer.update(dt);
     // armas de duas mãos, hastes e cajados: a mão esquerda vai ao cabo nas animações que pedem
     const def = made[defName]?.userData?.def, two = this.grip === 'two' || this.grip === 'pole' || this.grip === 'staff';
-    h.ikW = damp(h.ikW || 0, def?.twoHand && two ? 1 : 0, 12, dt);
+    // 4.9: lhIK = ponto da arma onde a mão esquerda apoia (besta)
+    const lh = def?.lhIK && this.weaponMesh ? def.lhIK : null;
+    h.ikW = damp(h.ikW || 0, (def?.twoHand && two) || lh ? 1 : 0, 12, dt);
+    h.holder.updateMatrixWorld(true);
     if (h.ikW > 0.02 && h.bones.LeftArm && h.bones.LeftForeArm && h.bones.LeftHand) {
-      h.holder.updateMatrixWorld(true);
       const d = this.grip === 'pole' ? 0.42 : this.grip === 'staff' ? 0.32 : 0.17;
-      twoBoneIK(h.bones.LeftArm, h.bones.LeftForeArm, h.bones.LeftHand, h.handR.localToWorld(_ikT.set(0, -d, 0)), h.holder.localToWorld(_ikP.set(0.7, 0.5, -0.4)), h.ikW);
+      const tgt = lh ? this.weaponMesh.localToWorld(_ikT.set(lh[0], lh[1], lh[2])) : h.handR.localToWorld(_ikT.set(0, -d, 0));
+      twoBoneIK(h.bones.LeftArm, h.bones.LeftForeArm, h.bones.LeftHand, tgt, h.holder.localToWorld(_ikP.set(0.7, 0.5, -0.4)), h.ikW);
     }
+    // 4.9: arco — a mão direita puxa a corda; ao soltar, a flecha sai da mão e só volta quando ela pega outra
+    const ph = def && made[defName] ? (up ? upT : drive) : null, phase = ph != null ? ph / made[defName].duration : -1;
+    const bow = this.offMesh?.userData?.bow ? this.offMesh : null;
+    if (bow) {
+      const pulling = def?.family === 'arco' && phase > 0.2 && phase < def.s && this.weaponMesh;
+      if (pulling) { h.holder.updateMatrixWorld(true); bowPull(bow, this.weaponMesh.getWorldPosition(_ikP)); } else bowPull(bow, null);
+    }
+    const hideArrow = !!(def?.arrowOff && phase >= def.arrowOff[0] && phase <= def.arrowOff[1]);
+    if (this.weaponMesh && hideArrow !== !!h.arrowHid) { this.weaponMesh.visible = !hideArrow; h.arrowHid = hideArrow; }
     // 4.8.2: jeito de carregar cada arma quando nenhum golpe feito à mão está tocando
     // (cajado e lança em pé, montante inclinado, lanterna pendurada...); some suavemente ao golpear
     const handMade = !!made[defName];
@@ -201,6 +221,11 @@ export class Player {
     const w = eq.weapon ? ITEMS[eq.weapon.id] : null;
     this.wtype = w ? w.wtype : 'none';
     this.grip = gripOf(w);
+    this.wmodel = w?.model || null;
+    // 4.9: kusarigama tem corrente de verdade (física) entre a foice e o peso
+    const chained = this.wmodel === 'kusarigama' || this.wmodel === 'anchor';
+    if (this.chain && !chained) this.disposeChain();
+    if (!this.chain && chained && this.game?.scene) { this.chain = new Chain(this.game.scene); this.chain.ground = (x, z) => this.game.world.getHeight(x, z); }
     this.carryDeg = carryDegOf(w, this.grip);
     this.offMesh = null;
     if (w) {
@@ -567,7 +592,39 @@ export class Player {
     if (P.aura3) P.aura3.material.opacity = 0.3 + Math.sin(time * 2) * 0.12;
     if (P.relic && P.relic.userData.orb && P.relic.children.length) { P.relic.position.y = 0.85 + Math.sin(time * 2.2) * 0.06; P.relic.rotation.y += dt * 1.5; }
     if (this.hero) this.heroAnimate(dt);
+    if (this.chain) this.updateChain(dt);
   }
+  // 4.9: corrente da kusarigama: do cabo da foice até o peso (na mão, voando ou girando em volta dela)
+  updateChain(dt) {
+    const C = this.chain, R = this.weaponMesh, L = this.offMesh, vis = !!R && this.root.visible && !this.dead;
+    C.visible = vis; if (!vis) return;
+    this.root.updateMatrixWorld(true);
+    if (this.wmodel === 'anchor') {
+      // âncora: a corrente só aparece quando ela é arremessada — vai da mão esquerda até a âncora
+      const b = this.game.combat?.boomOf?.(this, 'anchor'), hand = this.hero?.handL || this.P?.offSocket;
+      if (!b || !hand) { C.visible = false; C.ready = false; return; }
+      C.update(dt, hand.getWorldPosition(_cA), b.holder.position, Math.max(1.2, (b.ev.dist || 8) + 0.8));
+      return;
+    }
+    const a = R.localToWorld(_cA.set(0, -0.12, 0));
+    const b = this.game.combat?.boomOf?.(this, 'weight');
+    let len = 1.15, bp;
+    const twirl = this.action && this.action.anim === 'twirl';
+    if (b) { bp = b.holder.position; len = Math.max(1.15, (b.ev.dist || 8) + 0.6); }
+    else if (twirl) {
+      // golpe pesado: o peso gira em volta dela, preso na corrente esticada
+      const ang = this.action.t * 13 + this.facing, r = Math.min(2.4, this.action.t * 8);
+      bp = _cB.set(this.pos.x + Math.sin(ang) * r, this.pos.y + 1.25 + Math.sin(this.action.t * 6) * 0.15, this.pos.z + Math.cos(ang) * r);
+      len = r + 0.6;
+      if (!this.twirlW) { this.twirlW = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 0), new THREE.MeshLambertMaterial({ color: 0x5a5a62 })); this.game.scene.add(this.twirlW); }
+      this.twirlW.position.copy(bp); this.twirlW.visible = true;
+    }
+    else bp = L ? L.localToWorld(_cB.set(0, 0.1, 0)) : a;
+    if (L) { const hide = !!b || twirl || (L.userData.away || 0) > 0; if (L.visible === hide) L.visible = !hide; }
+    if (!twirl && this.twirlW?.visible) this.twirlW.visible = false;
+    C.update(dt, a, bp, len);
+  }
+  disposeChain() { this.chain?.dispose(); this.chain = null; if (this.twirlW) { this.game.scene.remove(this.twirlW); this.twirlW.geometry.dispose(); this.twirlW = null; } }
 
   // Pose base de cada empunhadura (parado ou correndo). Ângulos da arma em t.blade (mundo).
   gripPose(t, grip, running) {

@@ -23,6 +23,18 @@ let UID = 0;
 const FALL8 = { bomb: 'bomb', anvil: 'anvil', anchor: 'anchor', lightspear: 'lightspear', arrows: 'arrow' };
 const FIELD_ORBIT = { notes: ['note', 5, 1.1], blades: ['chakram', 3, 1.0], swarm: ['scarab', 8, 1.0] };
 
+// 4.9: quais peças saem da mão num arremesso (somem da mão enquanto voam e voltam para ela)
+function boomHands(a, ev) {
+  const R = a.weaponMesh, L = a.offMesh;
+  if (ev.shape === 'weight') return L ? [L] : [];
+  if (ev.shape === 'boomerang' || ev.shape === 'anchor' || (ev.shape === 'axe' && ev.hide)) return R ? [R] : [];
+  if (ev.shape === 'chakram' || ev.shape === 'fan') {
+    if (ev.hand === 'L') return L ? [L] : [];
+    if (ev.hand === 'R') return R ? [R] : [];
+    return [R, L].filter(Boolean);
+  }
+  return [];
+}
 export const WeaponMoves = {
   // ------------------------------------------------------------ kit atual
   kitId() { const w = this.game.inventory.equipment.weapon; return kitIdOf(w ? ITEMS[w.id] : null); },
@@ -218,6 +230,8 @@ export const WeaponMoves = {
         gravity = (2 * ev.lob * speed) / d;
       }
       if (ev.low) { pos.y = a.pos.y + 0.55; dir.y = 0; dir.normalize(); }
+      // 4.9: flechas e virotes caem um pouco com a distância (a ponta acompanha a curva)
+      if (!ev.lob && (ev.shape === 'arrow' || ev.shape === 'bolt')) gravity = ev.shape === 'bolt' ? 2 : 3;
       const vel = dir.multiplyScalar(speed); if (ev.lob) vel.y = ev.lob;
       this.spawnProjectile({
         pos, vel, gravity, owner: ctx.visual ? 'visual' : 'player', src, ev, ctx, color: col, size: ev.size || 1,
@@ -438,25 +452,44 @@ export const WeaponMoves = {
     const dir = v3(Math.sin(a.facing), 0, Math.cos(a.facing));
     if (ctx.target?.alive) { const tp = ctx.target.pos.clone().sub(a.pos); tp.y = 0; if (tp.lengthSq() > 0.2) dir.copy(tp.normalize()); }
     dir.applyAxisAngle(UP, ev.ang || 0);
-    const start = a.pos.clone().add(v3(0, 1.2, 0));
+    // 4.9: a arma arremessada sai da mão (some de lá) e volta para a mesma mão; enquanto estiver fora,
+    // não dá para golpear de novo (ver weaponAway). Peso da kusarigama: sai da mão esquerda, preso na corrente.
+    const own = boomHands(a, ev);
+    const start = own.length && own[0].parent ? own[0].parent.getWorldPosition(v3()) : a.pos.clone().add(v3(0, 1.2, 0));
     holder.position.copy(start);
     this.game.scene.add(holder);
-    if (ev.hide && a.weaponMesh) a.weaponMesh.visible = false;
+    for (const m of own) { m.userData.away = (m.userData.away || 0) + 1; m.visible = false; }
+    const lock = ev.lock ?? (own.length > 0 && !ev.hand);
     this.booms ||= [];
-    this.booms.push({ holder, mesh, ev, src, ctx, dir, start, t: 0, out: true, d: 0, hitOut: new Set(), hitBack: new Set(), col, hand: ev.hand });
+    this.booms.push({ holder, mesh, ev, src, ctx, dir, start, t: 0, out: true, d: 0, hitOut: new Set(), hitBack: new Set(), col, hand: ev.hand, own, lock, chain: ev.shape === 'weight' });
+  },
+  // 4.9: a arma do personagem ainda está voando (precisa esperar voltar para a mão)
+  weaponAway(actor = this.player) { return !!this.booms?.some((b) => b.lock && b.ctx.actor === actor); },
+  boomOf(actor, shape) { return this.booms?.find((b) => b.ctx.actor === actor && (!shape || b.ev.shape === shape)) || null; },
+  boomDone(b) {
+    this.game.scene.remove(b.holder);
+    for (const m of b.own || []) { m.userData.away = Math.max(0, (m.userData.away || 1) - 1); if (!m.userData.away) m.visible = true; }
   },
   updateBooms(dt) {
     if (!this.booms) return;
     for (let i = this.booms.length - 1; i >= 0; i--) {
       const b = this.booms[i], a = b.ctx.actor, sp = b.ev.speed || 20, dist = b.ev.dist || 10;
       b.t += dt;
-      if (b.out) { b.d += sp * dt; if (b.d >= dist) b.out = false; b.holder.position.copy(b.start).addScaledVector(b.dir, b.d).add(v3(-b.dir.z, 0, b.dir.x).multiplyScalar(Math.sin((b.d / dist) * Math.PI) * (b.ev.ang ? Math.sign(b.ev.ang) * 1.5 : 0))); }
+      if (b.out) {
+        // o peso da corrente desacelera no fim (a corrente estica) e dá um tranco antes de voltar
+        const k = b.chain ? Math.max(0.25, 1 - (b.d / dist) ** 3) : 1;
+        b.d += sp * k * dt; if (b.d >= dist - 0.02) { b.out = false; b.pause = b.chain ? 0.09 : 0; }
+        b.holder.position.copy(b.start).addScaledVector(b.dir, b.d).add(v3(-b.dir.z, 0, b.dir.x).multiplyScalar(Math.sin((b.d / dist) * Math.PI) * (b.ev.ang ? Math.sign(b.ev.ang) * 1.5 : 0)));
+        if (b.chain) b.holder.position.y = b.start.y + Math.sin((b.d / dist) * Math.PI) * 0.35;
+      } else if (b.pause > 0) b.pause -= dt;
       else {
-        const home = a.pos.clone().add(v3(0, 1.2, 0)), to = home.clone().sub(b.holder.position), L = to.length();
-        if (L < 0.8 || b.t > 4) { this.game.scene.remove(b.holder); if (b.ev.hide && a.weaponMesh) a.weaponMesh.visible = true; this.booms.splice(i, 1); if (!b.ctx.visual) this.game.audio.play('click'); continue; }
-        b.holder.position.addScaledVector(to.normalize(), Math.min(L, sp * 1.15 * dt));
+        // volta para a mão que arremessou (não para o meio do corpo)
+        const hand = b.own?.[0]?.parent, home = hand ? hand.getWorldPosition(v3()) : a.pos.clone().add(v3(0, 1.2, 0));
+        const to = home.clone().sub(b.holder.position), L = to.length();
+        if (L < 0.45 || b.t > 4) { this.boomDone(b); this.booms.splice(i, 1); if (!b.ctx.visual) this.game.audio.play('click'); continue; }
+        b.holder.position.addScaledVector(to.normalize(), Math.min(L, sp * (b.chain ? 1.5 : 1.15) * dt));
       }
-      b.holder.rotation.y += dt * 22;
+      b.holder.rotation.y += dt * (b.chain ? 9 : 22);
       if (Math.random() < 0.6) this.game.effects.trail(b.holder.position, b.col, 0.35);
       if (b.ctx.visual) continue;
       const set = b.out ? b.hitOut : b.hitBack;
@@ -620,7 +653,7 @@ export const WeaponMoves = {
   updateWeaponFx(dt) { this.updateFields(dt); this.updateBooms(dt); this.updateOrbs(dt); },
   clearWeaponFx() {
     for (const f of this.fields || []) { this.game.scene.remove(f.parts.grp); disposeGeometries(f.parts.grp); }
-    for (const b of this.booms || []) this.game.scene.remove(b.holder);
+    for (const b of this.booms || []) this.boomDone(b);
     for (const o of this.orbs || []) this.game.scene.remove(o.mesh);
     this.fields = []; this.booms = []; this.orbs = []; this.swHits = new Map();
     if (this.player?.weaponMesh) this.player.weaponMesh.visible = true;

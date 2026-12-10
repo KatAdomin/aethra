@@ -42,21 +42,26 @@ export class CombatSystem {
     if (p.dead || p.boatMesh) { this.updateProjectiles(dt); this.updateWeaponFx(dt); return; } // 4.6: sem combate ao leme do barco
     const canAct = !p.dodge && !p.swimming && p.gatherT <= 0;
     // Ataque leve + combos
+    // 4.9: arma arremessada (peso da kusarigama, bumerangue, machado...) ainda no ar: o golpe espera ela voltar
+    const away = this.weaponAway();
+    // a arma voltou para a mão: o golpe que ficou guardado sai agora, continuando o combo
+    if (this.waitCatch && !away && !p.action) { this.waitCatch = false; if (this.queued && canAct) { this.queued = false; input.consume('attack'); this.startCombo(now, true); } }
     if (input.consume('attack') && canAct) {
-      if (!p.action) this.startCombo(now);
+      if (away) { this.queued = true; this.waitCatch = true; }
+      else if (!p.action) this.startCombo(now);
       else if (p.action.kind === 'combo' && p.action.t / p.action.dur > 0.35) this.queued = true;
     }
     // Carregar golpe pesado segurando o ataque
     if (input.held.attack && canAct) {
       this.holdTime += dt;
-      if (this.holdTime > 0.38 && !p.action) {
+      if (this.holdTime > 0.38 && !p.action && !away) {
         if (!this.charging) { this.charging = true; this.chargeT = 0; this.game.audio.play('charge'); }
         this.chargeT += dt;
         if (Math.random() < dt * 30) { const wp = new THREE.Vector3(); (p.weaponMesh || p.model).getWorldPosition(wp); wp.y += 0.6; this.game.effects.trail(wp, this.chargeT > 0.35 ? 0xffd36b : 0xffffff, 0.35); }
       }
     } else this.holdTime = 0;
     if (input.consume('attackUp')) {
-      if (this.charging && this.chargeT > 0.3 && !p.action && canAct) this.startHeavy(now);
+      if (this.charging && this.chargeT > 0.3 && !p.action && canAct && !away) this.startHeavy(now);
       this.cancelCharge();
     }
     if (this.charging) { p.vel.x *= 0.85; p.vel.z *= 0.85; }
@@ -73,8 +78,8 @@ export class CombatSystem {
       const pr0 = prev / a.dur, pr1 = a.t / a.dur;
       if (a.onUpdate) a.onUpdate(a, dt);
       for (const ev of a.events || []) if (!ev.done && pr1 >= ev.at) { ev.done = true; ev.fn(a); }
-      if (a.kind === 'combo' && this.queued && pr1 > 0.72) { this.queued = false; this.startCombo(now, true); }
-      else if (a.t >= a.dur) { p.action = null; if (a.kind === 'combo') this.lastComboEnd = now; }
+      if (a.kind === 'combo' && this.queued && pr1 > 0.72 && !this.weaponAway()) { this.queued = false; this.startCombo(now, true); }
+      else if (a.t >= a.dur) { p.action = null; if (a.kind === 'combo') this.lastComboEnd = now; if (this.queued && this.weaponAway()) this.waitCatch = true; }
     }
     this.updateProjectiles(dt);
     this.updateWeaponFx(dt);
@@ -296,8 +301,27 @@ export class CombatSystem {
     const a8 = projMesh8(shape, col, size); if (a8) return a8; // 4.5: flechas, cartas, notas, bolhas, bombas...
     m = new THREE.Mesh(this.orbGeo, glowMat(col, 1.6)); m.scale.setScalar(size * 0.7); return m;
   }
+  // 4.9: flechas e virotes ficam cravados no chão ou na criatura por alguns segundos
+  stickArrow(pr, groundY) {
+    const m = pr.mesh, e = pr.stuckIn;
+    if (e && e.alive && e.root && e.root.parent) { m.translateZ(0.18); e.root.attach(m); }
+    else if (groundY != null && m.position.y < groundY + 0.4) { m.position.y = groundY + 0.05; m.translateZ(0.12); }
+    else return false;
+    (this.stuck ||= []).push({ m, t: 4, k: m.scale.x }); this.stuckN = (this.stuckN || 0) + 1;
+    if (this.stuck.length > 40) { const o = this.stuck.shift(); o.m.parent?.remove(o.m); }
+    return true;
+  }
+  updateStuck(dt) {
+    if (!this.stuck?.length) return;
+    for (let i = this.stuck.length - 1; i >= 0; i--) {
+      const s = this.stuck[i]; s.t -= dt;
+      if (s.t <= 0 || !s.m.parent) { s.m.parent?.remove(s.m); this.stuck.splice(i, 1); }
+      else if (s.t < 0.4) s.m.scale.setScalar(s.k * Math.max(0.01, s.t / 0.4));
+    }
+  }
   updateProjectiles(dt) {
     const world = this.game.world, p = this.player;
+    this.updateStuck(dt);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       if (pr.delayStart > 0) { pr.delayStart -= dt; pr.mesh.position.y += dt * 0.6; continue; } // espadas espectrais pairam antes de partir
@@ -330,7 +354,7 @@ export class CombatSystem {
           let hx = pos.x, hz = pos.z, hy = pos.y;
           if (pr.ev && pr._lp) { const sx = pos.x - pr._lp.x, sz = pos.z - pr._lp.z, L2 = sx * sx + sz * sz; if (L2 > 1e-6) { const k = Math.max(0, Math.min(1, ((e.pos.x - pr._lp.x) * sx + (e.pos.z - pr._lp.z) * sz) / L2)); hx = pr._lp.x + sx * k; hz = pr._lp.z + sz * k; hy = pr._lp.y + (pos.y - pr._lp.y) * k; } }
           if (Math.hypot(e.pos.x - hx, e.pos.z - hz) < e.radius + pr.radius && Math.abs(ey - hy) < e.height * 0.6 + pr.radius) {
-            pr.hitSet.add(e);
+            pr.hitSet.add(e); pr.stuckIn ||= e;
             if (!pr.aoe) {
               if (pr.ev) this.wHit(pr.ctx, e, pr.src, pr.ev, { knock: pr.knock || 1, from: pos, color: pr.color });
               else this.hitEnemy(e, pr.dmg, { knock: pr.knock || 1, dir: [pr.vel.x / 26, pr.vel.z / 26], color: pr.color, weaponHit: pr.weaponHit, src: pr.srcFor ? pr.srcFor(e) : pr.src });
@@ -356,6 +380,7 @@ export class CombatSystem {
         if (pr.aoe) this.explode(pr);
         else if (pr.endAoe) this.explode({ ...pr, aoe: pr.endAoe, knock: 3 });
         else if (pr.owner === 'player' || pr.ev) this.game.effects.burst(pos, pr.color ?? 0x7ad7ff, 8, 3, 0.25);
+        if ((pr.shape === 'arrow' || pr.shape === 'bolt') && !pr.aoe && !pr.endAoe && !pr.pierce && pr.life > 0 && this.stickArrow(pr, ground)) { this.projectiles.splice(i, 1); continue; }
         this.game.scene.remove(pr.mesh);
         this.projectiles.splice(i, 1);
       }
@@ -649,6 +674,8 @@ export class CombatSystem {
   clearRegion() {
     for (const pr of this.projectiles) this.game.scene.remove(pr.mesh);
     this.projectiles = [];
+    for (const s of this.stuck || []) s.m.parent?.remove(s.m);
+    this.stuck = [];
     for (const b of this.bolts || []) { this.game.scene.remove(b.mesh); b.mesh.geometry.dispose(); }
     this.bolts = []; this.delayed = [];
     this.clearWeaponFx();

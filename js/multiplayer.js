@@ -92,7 +92,7 @@ class RemoteAvatar extends Player {
     if (v.z > 1 || !this.root.visible) this.label.style.display = 'none';
     else { this.label.style.display = 'block'; this.label.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; }
   }
-  dispose() { if (this.hero) { disposeHero(this.hero); this.hero = null; } this.game.scene.remove(this.root); disposeGeometries(this.root); this.label.remove(); }
+  dispose() { if (this.hero) { disposeHero(this.hero); this.hero = null; } this.disposeChain(); this.game.scene.remove(this.root); disposeGeometries(this.root); this.label.remove(); }
 }
 
 export class NetworkClient {

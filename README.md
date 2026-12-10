@@ -116,6 +116,35 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.9 — Física e lógica nas armas (arco, besta, kusarigama e armas arremessadas)
+- **Arco** (Arco do Caçador, Arco Longo Élfico, do Sol Poente, do Vendaval): animação própria no modelo de teste.
+  Ela fica de lado para o alvo, levanta o arco na mão esquerda, encaixa a flecha, puxa a corda até o rosto, segura
+  a mira e solta (a mão escapa para trás). A **corda estica de verdade até a mão** enquanto ela puxa, e a flecha
+  **sai da mão** ao soltar e só volta quando ela pega outra. O tiro para o alto (chuva de flechas) inclina o corpo
+  para trás. Antes o arco usava a animação de arremesso — parecia jogar uma pedra.
+- **Besta**: encostada no ombro, a mão esquerda apoia a frente da arma, mira e dá o **coice** no disparo. O desenho
+  da besta foi corrigido (os braços do arco ficavam de pé, como um arco-íris; agora ficam deitados, presos à coronha).
+- **Flechas e virotes** caem um pouco com a distância (a ponta acompanha a curva) e **ficam cravados** no chão ou
+  na criatura por alguns segundos.
+- **Kusarigama**: **corrente com física** entre o cabo da foice e o peso — pendurada entre as mãos, balança quando
+  ela anda e cai com a gravidade. O peso **sai da mão esquerda** no arremesso, a corrente estica até ele, ele dá
+  um tranco no fim e volta para a mão. No golpe pesado, o peso gira em volta dela preso na corrente.
+- **Esperar a arma voltar**: com o peso da kusarigama, o bumerangue, a âncora ou o machado arremessado ainda no ar,
+  **não dá mais para golpear** — ela fica puxando a corrente (kusarigama) ou com a mão pronta para pegar. Se você
+  apertar atacar nesse meio tempo, o golpe fica guardado e sai assim que a arma volta, continuando o combo.
+  A arma arremessada some da mão enquanto voa e volta para a mesma mão (antes voltava para o meio do corpo).
+- **Corrente da Âncora**: a âncora arremessada também leva uma corrente com física até a mão.
+- Configurações → Modelo de teste: novos grupos "Arco" e "Besta" e as poses de espera.
+- Testado no navegador (Chromium), offline: kusarigama (corrente cai e estica, peso sai e volta, atacar com o peso
+  no ar não golpeia, golpe guardado sai depois), bumerangue e âncora (mesma regra), arco (corda puxada, flecha sai
+  da mão, flecha cravada no chão), besta; também com o boneco antigo (modelo de teste desligado). Online (servidor
+  local, dois navegadores, personagens só do teste): o outro jogador vê o peso da kusarigama sair da mão, voar,
+  a corrente esticar e ela puxando de volta; os testes de modelo/golpe/defesa/montaria continuam passando.
+- **Limites conhecidos**: chakrams e leques de duas mãos (um em cada mão) continuam podendo atacar com a outra mão
+  enquanto um voa. Outras armas de longe (cartas, bombas, funda) ainda usam a animação de arremesso.
+  A regra de esperar a arma voltar é conferida no aparelho de cada jogador (o servidor continua conferindo o dano).
+  Não testado em iPhone de verdade (só no Chromium).
+
 ### 4.8.2 — Troca de arma e jeito de segurar cada arma
 - **Correção**: ao trocar de arma (ou tirar a arma), a arma antiga não fica mais na mão da personagem de teste.
 - **Jeito de carregar** (parada e andando): cajados e lanças em pé, montantes e machados grandes inclinados para cima,
