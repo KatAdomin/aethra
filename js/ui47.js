@@ -3,7 +3,8 @@
 //    ficam no padrão e as opções ficam escondidas, não apagadas: desligando o teste elas voltam).
 // 2) Configurações → "Modelo de teste": liga/desliga o modelo e toca cada animação do arquivo para conferir.
 import { UI } from './interface.js';
-import { HERO_CLIPS, heroFailed } from './hero.js';
+import { HERO_CLIPS, HERO_MADE, heroFailed } from './hero.js';
+const FAM = { espada: 'Espada', machado: 'Machado e armas pesadas', cajado: 'Cajado', especial: 'Ataques especiais', defesa: 'Defesa', esquiva: 'Esquiva', montaria: 'Montada' };
 
 const P = UI.prototype;
 const heroOn = (g) => g.settings.heroTest !== false;
@@ -29,7 +30,8 @@ P.pSettings = function (body) {
     ${on ? (err ? '<p class="red">O arquivo do modelo não carregou. Confira se a pasta assets/models foi enviada.</p>'
       : ready ? `<p class="muted">Toque numa animação para ver. Ela fica repetindo até você andar, atacar ou esquivar (aí volta ao automático).</p>
         <div class="chips hero-clips">${HERO_CLIPS.map(([id, n]) => `<button class="chip ${p.hero.forced === id ? 'on' : ''}" data-hclip="${id}">${n}</button>`).join('')}<button class="chip ${p.hero.forced ? '' : 'on'}" data-hclip="">Automático</button></div>
-        <p class="muted small">Automático: parada, andando, correndo (segure correr), pulo, investida nos ataques e na esquiva.</p>`
+        ${Object.keys(FAM).map((f) => { const l = HERO_MADE.filter((c) => c[2] === f && p.hero.made?.[c[0]]); return l.length ? `<h4 class="hero-fam">${FAM[f]}</h4><div class="chips hero-clips">${l.map(([id, n]) => `<button class="chip ${p.hero.forced === id ? 'on' : ''}" data-hclip="${id}">${n}</button>`).join('')}</div>` : ''; }).join('')}
+        <p class="muted small">Automático: parada, andando, correndo e pulo do arquivo; nos golpes, na defesa (segure defender), na esquiva e na montaria entram as animações feitas à mão, no tempo certo de cada golpe. As de montaria, vistas por aqui a pé, aparecem sentadas no ar.</p>`
       : '<p class="muted">Carregando o modelo…</p>') : ''}`;
   body.appendChild(box);
   box.querySelector('#hero-tog').onclick = () => {

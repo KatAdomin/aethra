@@ -86,6 +86,36 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Novidades da 4.8 — Animações feitas à mão para a personagem de teste
+
+- **20 animações novas** feitas pose a pose para o esqueleto do modelo de teste (`js/content/heroClips.js`), com
+  peso no corpo: o quadril e o tronco giram antes do braço, a cabeça e as mãos chegam um pouco depois, os pés ficam
+  firmes no chão e o passo à frente acompanha o golpe.
+  - **Espada**: corte em diagonal, revés, estocada, golpe pesado de cima e corte para cima.
+  - **Machado e armas pesadas**: golpe lateral, golpe de cima e giro.
+  - **Cajado**: disparo, magia forte e cravar no chão.
+  - **Especiais**: magia (lançar com a mão), canalizar (braços ao céu), arremesso, salto de ataque e grito de guerra.
+  - **Defesa** (guarda, enquanto segura defender) e **esquiva** (rolamento para a frente).
+  - **Montada**: sentada na sela (parada) e **galopando**, no ritmo das patas do animal; quanto mais rápido, mais forte
+    o galope.
+- **Golpear andando ou correndo**: as pernas andam/correm de verdade (passos do arquivo) e o golpe fica da cintura
+  para cima, com o giro do tronco mantido; o mesmo vale para defender andando. Parada, o golpe usa o corpo inteiro
+  (com o passo à frente da própria animação). O avanço automático do golpe não conta como andar.
+- **No tempo do dano**: cada golpe do jogo tem um momento em que o dano sai; a animação estica ou encolhe para a lâmina
+  chegar nesse momento (golpes rápidos e lentos, velocidade de ataque e Fúria incluídos).
+- **Qual animação toca**: pelo nome da animação do golpe (os 50 estilos de arma da 4.5 usam ~60 nomes) e pelo tipo de
+  arma — espadas, adagas e lanças usam as de espada; machados e armas de duas mãos usam as de machado; cajados e orbes
+  usam as de cajado. Habilidades (magias, arremessos, saltos, giros, gritos) usam as especiais.
+- **Duas mãos**: com armas de duas mãos, lanças/hastes e cajados, a mão esquerda segura o cabo durante os golpes e a
+  defesa (cálculo de braço automático).
+- **Empunhadura corrigida**: com o braço solto a lâmina agora aponta para a frente (antes apontava para trás).
+- **Outros jogadores** veem as mesmas animações (golpes, defesa, montaria).
+- **Configurações → Modelo de teste**: além das 6 animações do arquivo, um botão para cada animação nova, separados
+  por grupo. As de montaria, tocadas por ali estando a pé, aparecem sentadas no ar.
+- **Limites conhecidos**: defender ou esquivar em cima do animal desmonta a personagem (regra do jogo que já existia),
+  então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
+  mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
+
 ## Novidades da 4.7 — Modelo de teste (personagem com animações)
 
 - **Personagem novo**: o modelo `assets/models/heroina.glb` (esqueleto e 6 animações) substitui o boneco gerado por
@@ -375,6 +405,13 @@ Segurança: os kits ficam em `js/content/kits.js`, usado pelo jogo e pelo servid
   a atracação nas Brumas e o Redemoinho até Aeris; outro jogador viu o barco personalizado; a viagem rápida continuou
   funcionando. No celular, comprar, navegar com o joystick e atracar foram testados em **emulação** de Pixel 7 (paisagem)
   no Chromium, não em aparelho físico.
+- **Animações feitas à mão (4.8)**: offline, no jogo: espada (golpe 1, golpe 2 encadeado, pesado), machado (golpe e
+  giro), arma de duas mãos (mão esquerda no cabo), cajado (disparo), defesa, rolamento, montada parada e galopando e
+  parar de galopar — em todos o dano saiu a até ~0,1 s do impacto da animação (o navegador de teste roda a poucos
+  quadros por segundo). O painel mostra as 20 animações e toca cada uma. Online (servidor real local): um jogador vê o
+  golpe, a defesa e a montaria do outro com as animações novas (a montaria foi colocada direto na tela de quem via,
+  porque o servidor só aceita animal que o jogador possui). Cada animação também foi conferida quadro a quadro em
+  imagens; a montaria em 7 animais diferentes.
 - **Modelo de teste (4.7)**: criação só com o nome, o modelo aparece na prévia e no jogo com a espada na mão e o boneco
   antigo escondido; parada, andando, correndo, pulo e investida trocam sozinhas; o painel toca cada animação e volta ao
   automático ao andar; desligar e religar o modelo funciona. Online (servidor real local): o servidor entrega o arquivo

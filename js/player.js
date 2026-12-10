@@ -13,6 +13,9 @@ import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
 import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
 import { onHeroReady, makeHero, disposeHero, play as heroPlay } from './hero.js';
+import { warpTime, twoBoneIK } from './heroAnims.js';
+import { pickHeroClip, heroFamily } from './content/heroClips.js';
+const _ikT = new THREE.Vector3(), _ikP = new THREE.Vector3();
 
 const PI = Math.PI;
 const easeOut = (t) => 1 - (1 - t) * (1 - t);
@@ -77,30 +80,96 @@ export class Player {
   // painel de teste: força uma animação (volta ao automático ao andar, atacar ou esquivar)
   heroForce(name) { if (!this.hero) return false; this.hero.forced = name || null; this.hero.forcedAt = this.game.time; return true; }
   heroAnimate(dt) {
-    const h = this.hero, sp = this.speed2d || 0, act = this.action;
+    const h = this.hero, sp = this.speed2d || 0, act = this.action, made = h.made || {};
     if (h.forced && (sp > 0.6 || act || this.dodge) && this.game.time - (h.forcedAt || 0) > 0.3) h.forced = null;
-    let clip = 'Idle_6', ts = 1, tilt = 0, lie = 0, restartKey = null;
+    let clip = 'Idle_6', ts = 1, tilt = 0, lie = 0, restartKey = null, drive = null, gallop = 0, up = null, upT = null;
     if (h.forced) { clip = h.forced; }
     else if (this.dead) { lie = 1; }
-    else if (this.dodge) { clip = 'Standard_Forward_Charge_inplace'; ts = 0.63 / Math.max(0.15, this.dodge.dur || 0.45); restartKey = this.dodge; }
+    else if (this.dodge) {
+      restartKey = this.dodge;
+      // 4.8: rolamento feito à mão, no tempo exato da esquiva
+      if (made.rolamento) { clip = 'rolamento'; drive = clamp(this.dodge.t / (this.dodge.dur || 0.5), 0, 1) * made.rolamento.duration; }
+      else { clip = 'Standard_Forward_Charge_inplace'; ts = 0.63 / Math.max(0.15, this.dodge.dur || 0.45); }
+    }
+    else if (this.mountId && this.mountMesh && made.montaria) {
+      // 4.8: sentada na sela; com o animal andando mistura o galope, no ritmo das patas
+      clip = 'montaria';
+      const U = this.mountMesh.userData; gallop = made.galope ? clamp((U.spd || 0) / 6, 0, 1) : 0;
+      h.gallopT = ((((U.ph || 0) % (PI * 2)) + PI * 2) % (PI * 2)) / (PI * 2);
+    }
+    else if (this.blocking && made.defesa) { clip = 'defesa'; if (sp > 0.5 && h.actions.defesa_up) { up = 'defesa_up'; upT = null; } }
     else if (this.boatMesh || this.mountId || this.gatherT > 0 || this.blocking) clip = 'Idle_6';
     else if (this.swimming) { clip = 'Walking'; ts = 0.7; tilt = 1.15; }
-    else if (act) { clip = 'Standard_Forward_Charge_inplace'; ts = 0.63 / Math.max(0.2, act.dur || 0.6); restartKey = act; }
+    else if (act) {
+      restartKey = act;
+      const name = pickHeroClip(act.anim, heroFamily(this.wtype, this.grip), act.kind), c = name && made[name];
+      if (c) {
+        // o golpe do jogo dá o dano em "hitAt" (fração do golpe): a animação estica/encolhe para a lâmina chegar lá nessa hora
+        let hitAt = act.strike ?? 0.5;
+        if (act.events?.length) hitAt = Math.min(...act.events.map((e) => e.at));
+        hitAt = clamp(hitAt, 0.12, 0.92);
+        const w = clamp(act.windup ?? hitAt * 0.7, 0.05, hitAt * 0.92);
+        clip = name; drive = warpTime(clamp(act.t / (act.dur || 0.6), 0, 1), { windup: w, strike: hitAt }, c.userData.def);
+        // 4.8.1: golpeando enquanto anda/corre, as pernas andam de verdade e o golpe fica da cintura para cima
+        const pr = act.t / (act.dur || 0.6), lunging = act.lunge && pr > (act.lungeFrom ?? 0.15) && pr < (act.lungeTo ?? 0.5);
+        const walkSp = this.remote ? (lunging ? 0 : sp) : (this.moveIntent || 0);
+        if (walkSp > 0.8 && h.actions[name + '_up'] && this.onGround) { up = name + '_up'; upT = drive; }
+      } else { clip = 'Standard_Forward_Charge_inplace'; ts = 0.63 / Math.max(0.2, act.dur || 0.6); }
+    }
     else if (!this.onGround) { clip = 'Jump_Over_Obstacle_2_inplace'; restartKey = this._airKey ||= {}; }
     else if (sp > 0.4) {
       const running = sp > this.stats.moveSpeed * 1.2;
       clip = running ? 'Running' : 'Walking'; ts = running ? clamp(sp / 7, 0.8, 1.5) : clamp(sp / 3.4, 0.6, 1.6);
     }
     if (this.onGround && !this.swimming) this._airKey = null;
+    const defName = clip; // animação que define a pose dos braços (para a mão esquerda no cabo)
+    if (up) {
+      const running = sp > this.stats.moveSpeed * 1.2;
+      clip = running ? 'Running_legs' : 'Walking_legs'; ts = running ? clamp(sp / 7, 0.8, 1.5) : clamp(sp / 3.4, 0.6, 1.6);
+      if (!h.actions[clip]) { clip = defName; up = null; }
+      restartKey = null; drive = null;
+    }
     const restart = restartKey && restartKey !== h.key; if (restartKey) h.key = restartKey; else h.key = null;
     const a = heroPlay(h, clip, restart ? 0.08 : 0.2, restart);
     if (a) {
       a.timeScale = ts;
-      // no painel de teste, pulo e investida repetem sem parar; no jogo tocam uma vez
-      const once = !h.forced && (clip === 'Jump_Over_Obstacle_2_inplace' || clip === 'Standard_Forward_Charge_inplace');
-      if (once !== (a.loop === THREE.LoopOnce)) { a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity); if (!once) { a.paused = false; a.enabled = true; a.play(); } }
+      if (drive != null) { a.paused = true; a.time = drive; }
+      else if (made[clip]) a.paused = false;
+      else {
+        // no painel de teste, pulo e investida repetem sem parar; no jogo tocam uma vez
+        const once = !h.forced && (clip === 'Jump_Over_Obstacle_2_inplace' || clip === 'Standard_Forward_Charge_inplace');
+        if (once !== (a.loop === THREE.LoopOnce)) { a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity); if (!once) { a.paused = false; a.enabled = true; a.play(); } }
+      }
+    }
+    // galope por cima da pose sentada
+    const g = h.actions.galope;
+    if (g) {
+      if (clip === 'montaria' && !h.forced) {
+        if (!g.isScheduled()) { g.reset(); g.play(); }
+        g.enabled = true; g.paused = true; g.time = (h.gallopT || 0) * g.getClip().duration;
+        h.gW = damp(h.gW || 0, gallop, 6, dt); g.setEffectiveWeight(h.gW); a?.setEffectiveWeight(1 - h.gW * 0.999);
+      } else if (g.isScheduled() && h.cur !== 'galope') { h.gW = 0; g.stop(); }
+    }
+    // parte de cima (golpe ou defesa) por cima das pernas andando
+    if (h.upName && h.upName !== up) { const o = h.actions[h.upName]; if (up) o.stop(); else { h.upW = damp(h.upW || 0, 0, 14, dt); o.setEffectiveWeight(h.upW); if (h.upW < 0.02) { o.stop(); h.upName = null; } } }
+    if (up) {
+      const u = h.actions[up];
+      if (h.upName !== up) { u.reset(); u.play(); h.upName = up; h.upW = 0; }
+      u.enabled = true;
+      if (upT != null) { u.paused = true; u.time = upT; } else u.paused = false;
+      h.upW = damp(h.upW || 0, 1, 14, dt); u.setEffectiveWeight(h.upW);
+      // o golpe inteiro (se ainda estiver saindo) acompanha o mesmo tempo
+      if (upT != null && h.actions[defName]) h.actions[defName].time = upT;
     }
     h.mixer.update(dt);
+    // armas de duas mãos, hastes e cajados: a mão esquerda vai ao cabo nas animações que pedem
+    const def = made[defName]?.userData?.def, two = this.grip === 'two' || this.grip === 'pole' || this.grip === 'staff';
+    h.ikW = damp(h.ikW || 0, def?.twoHand && two ? 1 : 0, 12, dt);
+    if (h.ikW > 0.02 && h.bones.LeftArm && h.bones.LeftForeArm && h.bones.LeftHand) {
+      h.holder.updateMatrixWorld(true);
+      const d = this.grip === 'pole' ? 0.42 : this.grip === 'staff' ? 0.32 : 0.17;
+      twoBoneIK(h.bones.LeftArm, h.bones.LeftForeArm, h.bones.LeftHand, h.handR.localToWorld(_ikT.set(0, -d, 0)), h.holder.localToWorld(_ikP.set(0.7, 0.5, -0.4)), h.ikW);
+    }
     h.holder.rotation.x = damp(h.holder.rotation.x, lie ? -PI / 2 : tilt, 8, dt);
     h.holder.position.y = damp(h.holder.position.y, lie ? 0.25 : tilt ? 0.55 : 0, 8, dt);
     h.holder.position.z = damp(h.holder.position.z, tilt ? -0.5 : 0, 8, dt);
@@ -305,6 +374,7 @@ export class Player {
     // Trava de câmera: o personagem encara o alvo (ou a mira) e anda de lado.
     const faceTo = this.remote ? null : this.game.camlock?.desiredFacing();
     let desiredX = 0, desiredZ = 0;
+    this.moveIntent = 0; // 4.8.1: quanto o jogador quer andar (sem contar o avanço automático do golpe)
     if (this.dodge) {
       const d = this.dodge; d.t += dt;
       const k = 1 - d.t / d.dur;
@@ -313,7 +383,7 @@ export class Player {
       if (d.t >= d.dur) this.dodge = null;
       this.vel.x = desiredX; this.vel.z = desiredZ;
     } else if (!lockMove && mag > 0.05) {
-      targetSpeed = speed * Math.min(1, mag * 1.25);
+      targetSpeed = speed * Math.min(1, mag * 1.25); this.moveIntent = targetSpeed;
       desiredX = mx * targetSpeed; desiredZ = mz * targetSpeed;
       if (faceTo == null && !moveAtk) this.facing = dampAngle(this.facing, Math.atan2(mx, mz), 14, dt);
     }

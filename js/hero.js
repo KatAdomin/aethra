@@ -5,6 +5,8 @@
 import * as THREE from './lib/three.module.min.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { clone as cloneSkinned } from './lib/SkeletonUtils.js';
+import { bakeClip, restInfo } from './heroAnims.js';
+import { HERO_CLIPS_DEF } from './content/heroClips.js';
 
 export const HERO_URL = 'assets/models/heroina.glb';
 export const HERO_HEIGHT = 1.8; // altura no jogo (m); o boneco antigo tem ~1,8 m
@@ -17,6 +19,9 @@ export const HERO_CLIPS = [
   ['Jump_Over_Obstacle_2_inplace', 'Pulo'],
   ['Standard_Forward_Charge_inplace', 'Investida'],
 ];
+// 4.8: animações feitas à mão para este esqueleto (js/content/heroClips.js): [nome, rótulo, grupo]
+export const HERO_MADE = Object.entries(HERO_CLIPS_DEF).filter(([k]) => !k.startsWith('t_')).map(([k, d]) => [k, d.label || k, d.family || '']);
+export const heroDef = (name) => HERO_CLIPS_DEF[name] || null;
 
 let base = null, loading = null, failed = null;
 
@@ -47,7 +52,23 @@ export function loadHero() {
       scene.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(scene), h = Math.max(0.1, box.max.y - box.min.y);
       scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material) o.material.side = THREE.FrontSide; } });
-      base = { scene, clips, scale: HERO_HEIGHT / h, minY: box.min.y };
+      const scale = HERO_HEIGHT / h;
+      // 4.8: as animações feitas à mão viram clipes comuns, calculados uma vez sobre a pose de descanso
+      try {
+        const rest = restInfo(scene);
+        for (const [k] of HERO_MADE) {
+          const d = HERO_CLIPS_DEF[k];
+          clips.push(bakeClip(k, d, rest, 1 / scale));
+          // 4.8.1: versão só da cintura para cima, para golpear/defender andando
+          if (d.walk !== false && d.family !== 'montaria' && d.family !== 'esquiva') clips.push(bakeClip(k + '_up', d, rest, 1 / scale, true));
+        }
+        // pernas da caminhada e da corrida (sem braços e tronco), para tocar junto com o golpe
+        for (const n of ['Walking', 'Running']) {
+          const c = clips.find((x) => x.name === n); if (!c) continue;
+          const l = c.clone(); l.name = n + '_legs'; l.tracks = l.tracks.filter((t) => /(Hips|UpLeg|Leg|Foot|ToeBase|Toe_End)\.quaternion$/.test(t.name)); clips.push(l);
+        }
+      } catch (e) { console.error('Animações feitas à mão não foram montadas', e); }
+      base = { scene, clips, scale, minY: box.min.y };
       for (const f of listeners) f(base); listeners.clear();
       res(base);
     };
@@ -79,8 +100,18 @@ export function makeHero() {
   // os ossos estão na escala do arquivo: o suporte desfaz essa escala para a arma ter o tamanho normal do jogo
   const inv = 1 / base.scale; handR.scale.setScalar(inv); handL.scale.setScalar(inv);
   handR.position.set(0, 0.08 * inv, 0.02 * inv); handL.position.set(0, 0.08 * inv, 0.02 * inv);
-  handR.rotation.set(0, 0, Math.PI / 2); handL.rotation.set(0, 0, -Math.PI / 2);
-  const hero = { holder, obj, bones, mixer, actions, cur: null, handR, handL, forced: null };
+  // orientação: com o braço solto (pose de descanso) a ponta da arma aponta para a FRENTE e o fio fica na vertical,
+  // como numa pegada de verdade (antes apontava para trás)
+  obj.updateMatrixWorld(true);
+  const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+  for (const [h, b] of [[handR, bones.RightHand], [handL, bones.LeftHand]]) {
+    if (!b) continue;
+    h.quaternion.copy(b.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want));
+  }
+  const made = {}; for (const [k] of HERO_MADE) if (actions[k]) made[k] = base.clips.find((c) => c.name === k);
+  for (const k of ['Walking_legs', 'Running_legs']) if (actions[k]) actions[k].setLoop(THREE.LoopRepeat, Infinity);
+  const hero = { holder, obj, bones, mixer, actions, cur: null, handR, handL, forced: null, made, ikW: 0 };
   play(hero, 'Idle_6', 0);
   return hero;
 }
