@@ -45,7 +45,7 @@ class Game {
     this.eco = new EcoClient(this);
     this.touch = isTouchDevice();
     this.canvas = document.getElementById('game');
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.touch, powerPreference: 'high-performance' });
+    this.renderer = makeRenderer(this.canvas, this.touch);
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -475,10 +475,45 @@ class Game {
   }
 }
 
-const game = new Game();
+// 4.11.1: em alguns PCs o 3D do navegador (WebGL) não liga do jeito "alto desempenho" (placa de vídeo bloqueada,
+// notebook com duas placas, aceleração de hardware desligada). Tenta modos mais simples antes de desistir e,
+// se nenhum funcionar, explica na tela como ligar o 3D (em vez de só mostrar um erro técnico).
+function glWorks(opts) {
+  try { const c = document.createElement('canvas'); const gl = c.getContext('webgl2', opts) || c.getContext('webgl', opts) || c.getContext('experimental-webgl', opts); if (!gl) return false; gl.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; }
+}
+function makeRenderer(canvas, touch) {
+  const tries = [
+    { antialias: !touch, powerPreference: 'high-performance' },
+    { antialias: false, powerPreference: 'default' },
+    { antialias: false, powerPreference: 'low-power' },
+    { antialias: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false, depth: true, stencil: false, precision: 'mediump' },
+  ];
+  for (const o of tries) {
+    if (!glWorks(o)) continue;
+    try { return new THREE.WebGLRenderer({ canvas, ...o }); } catch (e) { console.warn('3D: modo não funcionou', o, e?.message); }
+  }
+  const err = new Error('AETHRA_SEM_3D'); err.noWebGL = true; throw err;
+}
+export function showNoWebGL() {
+  const t = document.getElementById('load-text'); if (!t) return;
+  t.innerHTML = `<b>O 3D deste navegador está desligado</b>, por isso o jogo não abre aqui (no celular costuma funcionar).<br><br>
+    Para ligar no computador:<br>
+    • <b>Chrome ou Edge</b>: Configurações → Sistema → ligue <b>"Usar aceleração de gráficos quando disponível"</b> e clique em <b>Reiniciar</b>.<br>
+    • <b>Firefox</b>: Configurações → Geral → Desempenho → desmarque "Usar configurações recomendadas" e marque <b>"Usar aceleração de hardware"</b>; feche e abra o Firefox.<br>
+    • Se já estiver ligado: atualize o navegador e o driver da placa de vídeo, ou tente outro navegador (Chrome, Edge ou Firefox).<br>
+    • Para conferir se o 3D funciona: abra <b>get.webgl.org</b> — deve aparecer um cubo girando.`;
+  t.style.maxWidth = '640px'; t.style.textAlign = 'left'; t.style.lineHeight = '1.45';
+  const r = document.createElement('button'); r.className = 'btn'; r.textContent = 'Tentar de novo'; r.style.marginTop = '14px'; r.onclick = () => location.reload();
+  t.appendChild(document.createElement('br')); t.appendChild(r);
+  window.__aethraNo3D = true;
+}
+
+let game;
+try { game = new Game(); } catch (e) { if (e?.noWebGL || /WebGL/i.test(e?.message || '')) { showNoWebGL(); throw Object.assign(new Error('AETHRA_SEM_3D'), { noWebGL: true }); } throw e; }
 window.__game = game; // útil para depuração no console
 game.init().catch((e) => {
   console.error(e);
+  if (/WebGL/i.test(e?.message || '')) { showNoWebGL(); return; }
   const t = document.getElementById('load-text');
   t.textContent = 'Erro ao iniciar: ' + e.message + '. Verifique se o navegador suporta WebGL.';
 });

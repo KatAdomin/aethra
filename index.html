@@ -119,7 +119,7 @@
     <button class="btn" id="btn-title-settings">Configurações</button>
     <button class="btn" id="btn-controls">Controles</button>
   </div>
-  <p class="foot">Versão 4.11 · Modelo de teste: corpo feminino ou masculino e escolha de cores · jeito de segurar próprio para cada arma · 41 animações feitas à mão · arco, besta e kusarigama com física · Navegação: barcos, o Mar Aberto e o Redemoinho · jogue offline ou conecte-se a um servidor real</p>
+  <p class="foot">Versão 4.11.1 · Roupas com cores definidas · Modelo de teste: corpo feminino ou masculino e escolha de cores · jeito de segurar próprio para cada arma · 41 animações feitas à mão · arco, besta e kusarigama com física · Navegação: barcos, o Mar Aberto e o Redemoinho · jogue offline ou conecte-se a um servidor real</p>
 </div>
 
 <div id="select" class="screen hidden">
@@ -177,9 +177,15 @@
 <script>
 // 4.6.1: se algum arquivo do jogo falhar ao abrir (comum só em certos celulares), mostra o motivo na tela em vez de
 // ficar preso em "Preparando o arquipélago…" sem explicação. Não mostra nada pessoal: só o erro e o arquivo.
+// 4.11.1: navegadores de PC um pouco antigos (Safari antes do 15.4, Chrome antes do 92) não têm .at()
+(function () {
+  function at(i) { i = Math.trunc(i) || 0; if (i < 0) i += this.length; return i < 0 || i >= this.length ? undefined : this[i]; }
+  [Array, String].forEach(function (C) { if (!C.prototype.at) Object.defineProperty(C.prototype, 'at', { value: at, writable: true, configurable: true }); });
+})();
 (function () {
   var shown = false;
   function show(msg) {
+    if (window.__aethraNo3D || /AETHRA_SEM_3D/.test(msg)) return; // 4.11.1: a explicação de como ligar o 3D já está na tela
     var t = document.getElementById('load-text'), l = document.getElementById('loading');
     var where = l && !l.classList.contains('hidden') ? t : null;
     if (!where) { // erro depois de abrir: faixa discreta no topo, só a primeira

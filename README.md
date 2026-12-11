@@ -116,6 +116,13 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.11.1 — Roupas definidas e abertura no PC
+
+- **Roupas sem degradê:** cada parte do corpo (pele, parte de cima, parte de baixo, calçado) agora tem a cor bem separada, com uma bainha mais escura na divisa — parece roupa de verdade. Vale para o corpo feminino e o masculino (`js/heroBody.js` mede o corpo e decide a região de cada ponto).
+- **PC que mostrava "não foi possível abrir o jogo":** o jogo agora tenta 4 jeitos diferentes de ligar o 3D (com e sem suavização, placa de vídeo forte ou econômica). Se o 3D (WebGL) estiver totalmente desligado no navegador, aparece uma explicação de como ligar a "aceleração de hardware" no Chrome, Edge e Firefox, com botão "Tentar de novo".
+- **Limite honesto:** se o navegador do PC estiver com o 3D bloqueado, o jogo não tem como abrir até o jogador ligar a aceleração de hardware (ou trocar de navegador / atualizar o driver de vídeo). Testado só no Chromium (emulação de PC 1080p, 1366 com zoom 125%, extensões com erro e 3D desligado); Firefox, Edge e Safari reais não foram testados.
+- Navegadores um pouco antigos ganharam um ajuste (`.at()`) para não travarem na abertura.
+
 ## Novidades da 4.11 — Corpo masculino e escolha de cores
 - **Corpo masculino**: na criação do personagem e na aba **Visual** agora dá para escolher **Feminino** ou
   **Masculino**. O modelo masculino usa o mesmo tipo de esqueleto da heroína, então **todas as animações** valem

@@ -9,6 +9,7 @@ import { bakeClip, restInfo, bodyMeasure, bodyMul } from './heroAnims.js';
 import { HOLD_DEFS, maskBones } from './content/heroHolds.js';
 import { HERO_CLIPS_DEF } from './content/heroClips.js';
 import { HERO_PALETTE, cleanHeroLook, heroKind } from './content/heroLook.js';
+import { readBody, clothRegion } from './heroBody.js';
 
 export const HERO_URL = 'assets/models/heroina.glb';
 export const HERO_HEIGHT = 1.8; // altura no jogo (m); o boneco antigo tem ~1,8 m
@@ -101,13 +102,12 @@ export function loadHero(kind = 'f') {
 export const heroFailed = (kind) => (kind ? kindOf(kind).failed : KINDS.f.failed || KINDS.m.failed);
 export function onHeroReady(f, kind = 'f') { const K = kindOf(kind); if (K.base) f(K.base); else { K.listeners.add(f); loadHero(kind).catch(() => {}); } }
 
-// ---- 4.11: cores por parte do corpo. Cada ponto da malha sabe quanto pertence a cada parte (pelo peso dos ossos)
-const REGION = (n) => /Head|Neck|Hand/.test(n) ? 0 : /Foot|Toe/.test(n) ? 3 : /Hips|UpLeg|Leg/.test(n) ? 2 : 1; // 0 pele, 1 cima, 2 baixo, 3 calçado
+// ---- 4.11/4.12: cores por parte do corpo. Cada ponto pertence a UMA parte (pele, roupa de cima, de baixo, calçado):
+// a divisão fica reta como numa roupa de verdade (cintura, gola, tornozelo), sem degradê.
 function prepRegions(mesh) {
   const g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight; if (!si || !sw || g.attributes.aReg) return;
-  const reg = mesh.skeleton.bones.map((b) => REGION(b.name.replace(/^mixamorig:?/, '')));
-  const out = new Float32Array(si.count * 4);
-  for (let i = 0; i < si.count; i++) for (const [c, k] of [['getX', 0], ['getY', 1], ['getZ', 2], ['getW', 3]]) out[i * 4 + (reg[si[c](i)] ?? 1)] += sw[c](i);
+  const B = readBody(mesh), out = new Float32Array(si.count * 4);
+  for (let i = 0; i < si.count; i++) out[i * 4 + clothRegion(B, i)] = 1;
   g.setAttribute('aReg', new THREE.BufferAttribute(out, 4));
   // a textura de cor do arquivo vira só luz e sombra (a cor vem da escolha do jogador)
   const m = mesh.material; let lum = 1;
@@ -125,8 +125,11 @@ function colorMaterial(mesh) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = aReg;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCol[4];\nuniform float uMapLum;\nvarying vec4 vReg;')
       .replace('#include <map_fragment>', `
-        vec4 rw = vReg / max(0.0001, vReg.x + vReg.y + vReg.z + vReg.w);
-        vec3 rc = uCol[0] * rw.x + uCol[1] * rw.y + uCol[2] * rw.z + uCol[3] * rw.w;
+        // a parte com mais peso decide a cor (linha nítida); perto da divisão, uma costura um pouco mais escura
+        float m1 = max(max(vReg.x, vReg.y), max(vReg.z, vReg.w));
+        vec3 rc = vReg.x >= m1 ? uCol[0] : vReg.y >= m1 ? uCol[1] : vReg.z >= m1 ? uCol[2] : uCol[3];
+        float m2 = vReg.x + vReg.y + vReg.z + vReg.w - m1;
+        rc *= 1.0 - 0.28 * smoothstep(0.55, 0.92, m2 / max(m1, 0.0001));
         #ifdef USE_MAP
           vec4 tx = texture2D( map, vMapUv );
           rc *= clamp( dot( tx.rgb, vec3( 0.299, 0.587, 0.114 ) ) / uMapLum, 0.55, 1.25 );
