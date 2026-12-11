@@ -51,7 +51,7 @@ class Enemy {
     this.pos = this.root.position;
     this.vel = new THREE.Vector3();
     (this.game.world?.scene || this.game.scene).add(this.root);
-    this.cds = []; this.extra = []; this.phaseDone = []; this.speedMult = 1; this.cdMult = 1;
+    this.cds = []; this.extra = []; this.phaseDone = []; this.fury = false; this.waves = null; this.speedMult = 1; this.cdMult = 1;
     this.reset(true);
   }
   setLevel(lvl) {
@@ -75,7 +75,7 @@ class Enemy {
     this.hp = this.maxHp; this.alive = true; this.state = 'idle'; this.stateT = rand(0, 2);
     this.facing = rand(0, Math.PI * 2); this.slowT = 0; this.stunT = 0; this.flashT = 0; this.hurtT = 0;
     this.lastHit = -99; this.atkCd = rand(0.5, 1.5); this.anim = 0; this.deathT = 0; this.vy = 0;
-    this.cds = []; this.extra = []; this.phaseDone = []; this.speedMult = 1; this.cdMult = 1; this.enraged = false; this.target = null;
+    this.cds = []; this.extra = []; this.phaseDone = []; this.fury = false; this.waves = null; this.speedMult = 1; this.cdMult = 1; this.enraged = false; this.target = null;
     this.burnT = 0; this.vulnT = 0; this.netPos = null; this.atk = null;
     this.root.visible = true; this.root.scale.setScalar(this.baseScale); this.root.rotation.z = 0;
     this.root.rotation.set(0, this.facing, 0);
@@ -152,6 +152,8 @@ class Enemy {
       if (this.respawnT <= 0) { this.root.rotation.z = 0; this.reset(false); }
       return;
     }
+    if (this.waves) this.waveUpdate(player);
+    if (this.fury && Math.random() < dt * 9) { const a = Math.random() * 6.28, r = this.radius * 0.9; this.game.effects.burst(new THREE.Vector3(this.pos.x + Math.sin(a) * r, this.pos.y + Math.random() * this.height, this.pos.z + Math.cos(a) * r), 0xff3b1a, 2, 1.5, 0.35, -3); }
     if (this.mode === 'puppet') { this.puppetUpdate(dt, player); return; }
     this.checkPhases();
     // Alvo: o jogador local ou outro jogador (online) mais próximo dentro do alcance de agressão
@@ -453,6 +455,7 @@ class Enemy {
       const near = Math.hypot(this.game.player.pos.x - this.pos.x, this.game.player.pos.z - this.pos.z) < 70;
       if (near && p.msg) { this.game.ui.toast(p.msg, 'red'); this.game.ui.banner(this.name, `Fase ${i + 2}`); }
       this.game.effects.ring(this.pos, 0xff4d3d, this.radius * 4, 0.7); this.game.camera.shake(0.3);
+      if (this.boss && this.phaseDone.filter(Boolean).length === ph.length) this.fury = true; // 4.15: última fase — aura de fúria
     });
   }
   inRange(a, d) {
@@ -461,6 +464,7 @@ class Enemy {
       case 'aoe': return a.at === 'self' ? d < a.radius + 0.5 : a.at === 'front' ? d < (a.dist || 2) + a.radius : d < 26;
       case 'cone': return d < (a.range || 7) - 0.5;
       case 'meteors': return d < 30;
+      case 'wave': return d < (a.radius || 16) - 2;
       case 'summon': return this.mgr.list.filter((e) => e.summoner === this && e.alive).length < 4 && d < 26;
       default: return Array.isArray(r) ? d >= r[0] && d <= r[1] : d <= (r || this.def.attackRange) + this.radius * 0.5;
     }
@@ -508,13 +512,17 @@ class Enemy {
       case 'leap': fx.telegraph(gp(tx, tz), a.radius || 2.4, this.stateT + 0.5, col); break;
       case 'proj': if (a.gravity && a.aoe) fx.telegraph(gp(tx, tz), a.aoe, this.stateT + 1.0, col); break;
       case 'blink': fx.burst(this.pos.clone().add(new THREE.Vector3(0, 1, 0)), col, 10, 2); break;
+      case 'wave': fx.telegraph(this.pos.clone().setY(w.groundHeight(this.pos.x, this.pos.z, this.pos.y + 1)), Math.max(3, this.radius * 2.5), this.stateT, col); fx.ring(this.pos, col, a.radius || 16, this.stateT); break;
     }
     if (a.type !== 'blink' && a.type !== 'summon') this.game.audio.play(this.boss ? 'growl' : 'swing');
   }
   executeAttack() {
     const a = this.atk; if (!a) { this.state = 'chase'; return; }
     const g = this.game, fx = g.effects, P = g.player, combat = g.combat, dmg = this.dmg * (a.mult || 1);
-    const lp = (c, r) => !P.dead && Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < r + 0.4 && Math.abs(P.pos.y - c.y) < 2.6;
+    // 4.15: altura comparada pelo chão sob o jogador — em encostas (Ignarok, arenas inclinadas) a diferença de altura
+    // impedia golpes grandes de acertar; quem pula alto continua desviando
+    const lv = (cy, r, tol) => { const gy = g.world.groundHeight(P.pos.x, P.pos.z, P.pos.y + 0.5); return P.pos.y - gy < 1.6 ? Math.abs(gy - cy) < Math.max(tol, 2 + r * 0.45) : Math.abs(P.pos.y - cy) < tol; };
+    const lp = (c, r) => !P.dead && Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < r + 0.4 && lv(c.y, r, 2.6);
     this.state = 'attack'; this.stateT = 0.35;
     switch (a.type) {
       case 'melee': {
@@ -550,7 +558,7 @@ class Enemy {
         for (let k = 0; k < 14; k++) { const ang = this.facing + (Math.random() - 0.5) * 1.1, dd = Math.random() * r; fx.burst(new THREE.Vector3(this.pos.x + Math.sin(ang) * dd, this.pos.y + 1, this.pos.z + Math.cos(ang) * dd), a.color || 0xff6a2a, 3, 3, 0.4); }
         g.audio.play('fire');
         const d = Math.hypot(P.pos.x - this.pos.x, P.pos.z - this.pos.z), ang = Math.atan2(P.pos.x - this.pos.x, P.pos.z - this.pos.z);
-        if (!P.dead && d < r + 0.5 && Math.abs(angleDiff(this.facing, ang)) < 0.6 && Math.abs(P.pos.y - this.pos.y) < 3) combat.damagePlayer(dmg, this.pos, { attacker: this, aoe: true });
+        if (!P.dead && d < r + 0.5 && Math.abs(angleDiff(this.facing, ang)) < 0.6 && lv(this.pos.y, r, 3)) combat.damagePlayer(dmg, this.pos, { attacker: this, aoe: true });
         break;
       }
       case 'meteors': {
@@ -559,6 +567,16 @@ class Enemy {
           combat.later(k * 0.08, () => combat.spawnProjectile({ pos: new THREE.Vector3(x, y + 16, z), vel: new THREE.Vector3(0, -28, 0), owner: 'enemy', dmg, attacker: this, color: a.color || 0xff6a2a, size: 1.6, aoe: a.radius, life: 1.5 }));
         });
         g.audio.play('fire');
+        break;
+      }
+      case 'wave': {
+        // 4.15: onda de choque — cresce do chefe; só acerta quem estiver no chão quando ela passar (pule ou role por cima)
+        const c = this.pos.clone(), n = a.count || 1, sp = a.speed || 11, R = a.radius || 16;
+        for (let k = 0; k < n; k++) combat.later(k * (a.gap || 0.75), () => {
+          if (!this.alive) return;
+          fx.shockwave(c, a.color || 0xff6a2a, R, sp); g.audio.play('slam'); g.camera.shake(0.25);
+          (this.waves ||= []).push({ x: c.x, y: c.y, z: c.z, t0: g.time, sp, R, dmg, hit: false });
+        });
         break;
       }
       case 'summon': {
@@ -578,6 +596,20 @@ class Enemy {
         break;
       }
     }
+  }
+  waveUpdate(P) {
+    const t = this.game.time;
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const v = this.waves[i], r = (t - v.t0) * v.sp;
+      if (r > v.R + 1) { this.waves.splice(i, 1); continue; }
+      if (v.hit || P.dead) continue;
+      const d = Math.hypot(P.pos.x - v.x, P.pos.z - v.z);
+      if (Math.abs(d - r) > 0.9) continue;
+      const gy = this.game.world.groundHeight(P.pos.x, P.pos.z, P.pos.y + 0.5);
+      if (P.pos.y - gy > 0.55 || Math.abs(gy - v.y) > 4) continue; // no ar (pulando) ou em outro andar: passa por baixo
+      v.hit = true; this.game.combat.damagePlayer(v.dmg, new THREE.Vector3(v.x, v.y, v.z), { attacker: this, aoe: true });
+    }
+    if (!this.waves.length) this.waves = null;
   }
   genericAttackUpdate(dt, P, set) {
     const a = this.atk, combat = this.game.combat;

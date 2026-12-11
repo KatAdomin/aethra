@@ -116,6 +116,41 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.15 — Presságios, chefes e masmorras repaginados
+
+- **Os eventos não começam mais sozinhos.** Primeiro aparece um **Presságio** no lugar do evento (com um feixe de luz
+  e um aviso no canto da tela), e alguém precisa cumpri-lo em até 5 minutos:
+  - **Tambores de Guerra** (invasão): derrote 8 criaturas da ilha perto dos tambores.
+  - **Carroça Atolada** (escolta): derrote 6 criaturas perto da carroça.
+  - **Rastros Frescos** (criatura rara) e **Mapa Rasgado** (tesouro): siga 3 pistas espalhadas pela ilha, **na ordem**.
+  - **Sementes Adormecidas** (florada): desperte 4 sementes, em qualquer ordem.
+  - **Altar Profanado** (chefe desperto): rompa o selo e derrote 3 guardiões de elite.
+  - Cada presságio pede um **nível mínimo** (um pouco abaixo do nível do evento). Se ninguém cumprir, ele se desfaz e
+    o próximo só surge depois de 6 a 10 minutos.
+  - Quem ajudou a despertar o evento ganha **+20%** na recompensa, e todas as recompensas de evento subiram 30%.
+  - Online, o servidor confere tudo: distância de cada pista, a ordem, o nível, o selo (só uma vez) e as criaturas
+    derrotadas. Durante os eventos especiais do calendário, os presságios aparecem mais rápido e pedem metade dos abates.
+- **Invasões em 3 ondas**: a segunda traz uma criatura de elite e a terceira um **capitão** com escolta.
+- **Chefes**: na última fase, todos os 29 chefes com modelo próprio ganham a **Onda de Choque** — um anel na cor do
+  chefe que cresce a partir dele. **Pule** (ou role) quando ele passar por você. Chefes do mundo e os de 3 fases soltam
+  duas ondas seguidas. Na última fase o chefe também solta faíscas vermelhas de fúria. Quem tinha só uma fase ganhou
+  uma segunda aos 25% de vida.
+- **Masmorras**: ao entrar na sala do chefe, **o portão se fecha atrás de você** e só volta a abrir quando o chefe cai.
+  Quem estiver do lado de fora (ou renascer na entrada) encontra o portão aberto para voltar à luta.
+- **Correções**:
+  - golpes de área e em cone de chefes grandes (Ignarok e outros) erravam quem estava num terreno inclinado; agora a
+    altura é medida pelo chão debaixo do jogador (pular continua desviando);
+  - a florada nas ilhas depois do Vulcão criava Ervas Lunares de nível 1; agora usa a erva mais forte da ilha;
+  - criaturas criadas muito abaixo do nível de referência (Sandbox e desafios) podiam ficar com vida e dano negativos.
+- **Como foi testado**: varredura de 25 chefes (ataques começados e executados, acertos, troca de fase, pose de
+  ataque, sem travar e sem erros); Onda de Choque acerta quem está no chão e erra quem pula (7 chefes); arena selada em
+  4 masmorras; os 6 tipos de presságio sem internet; e o protocolo online num servidor local com contas só desse teste
+  (14 de 14 verificações). O teste antigo dos barcos com passageiros continua passando (32 de 32).
+- **Limites conhecidos**: testado só no Chromium (Playwright, sem placa de vídeo), não num iPhone nem no Safari. No
+  teste online não derrotei criaturas de verdade para contar os abates dos Tambores/Carroça e dos guardiões do altar
+  (essa contagem foi testada sem internet, e no servidor usa o mesmo caminho das outras mortes). A capacidade do
+  servidor não foi medida.
+
 ## Novidades da 4.14 — Navegar de uma ilha a outra sem sair do mundo
 
 - **As outras ilhas aparecem no horizonte**: de qualquer ilha dá para ver as vizinhas no mar, com nome, nível e

@@ -293,7 +293,7 @@ export class UI {
     let html = '';
     const active = Object.keys(q.state).filter((id) => q.state[id].st === 'active');
     active.sort((a, b) => (b === q.tracked) - (a === q.tracked));
-    for (const id of active.slice(0, g.worldEvents?.active ? 1 : 2)) {
+    for (const id of active.slice(0, g.worldEvents?.active || g.worldEvents?.omen ? 1 : 2)) {
       const ready = q.ready(id);
       html += `<div class="tq"><h4>${esc(QUESTS[id].name)}</h4>${ready ? `<div class="done">Entregar a ${esc(g.npcs.nameOf(QUESTS[id].turnIn || QUESTS[id].giver))}</div>` : QUESTS[id].objectives.map((o, i) => `<div class="${q.state[id].prog[i] >= q.need(o) ? 'done' : ''}">${esc(q.objectiveText(id, i))}</div>`).join('')}</div>`;
     }
@@ -304,6 +304,8 @@ export class UI {
     }
     const ev = g.worldEvents?.active;
     if (ev) html = `<div class="tq ev"><h4>⚑ ${esc(ev.def.name)}</h4><div>${esc(g.worldEvents.progressText(ev))}</div></div>` + html;
+    const om = g.worldEvents?.omen; // 4.15: presságio esperando ser cumprido
+    if (om && !ev) html = `<div class="tq ev omen"><h4>☽ Presságio: ${esc(om.T.name)}</h4><div>${esc(g.worldEvents.omenText())}</div></div>` + html;
     $('#tracker').innerHTML = html;
   }
   setPlayerInfo(name, app = {}) {

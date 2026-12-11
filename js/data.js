@@ -287,6 +287,20 @@ SHOPS.alvorecer.push('pincel_sonhos', 'montaria_cavalo'); // o Cavalo das Planí
 for (const [id, t] of Object.entries(ARSENAL_ITEMS)) if (!ITEMS[id]) ITEMS[id] = t;
 for (const [isl, ids] of Object.entries(ARSENAL_SHOP)) (SHOPS[isl] ||= []).push(...ids);
 for (const [boss, list] of Object.entries(ARSENAL_DROPS)) if (ENEMY_TYPES[boss]) (ENEMY_TYPES[boss].drops ||= []).push(...list);
+// 4.15: última fase de cada chefe ganha a Onda de Choque (anel que cresce do chefe — pule para desviar), na cor do chefe.
+// Chefes com fase única ganham uma 2ª fase aos 25% de vida. Golpes acrescentados no fim da lista: o índice dos golpes antigos
+// não muda (o servidor confere golpes pelo índice da lista base).
+for (const d of Object.values(ENEMY_TYPES)) {
+  if (!d.boss || !d.model || !Array.isArray(d.attacks) || d.attacks.some((a) => a.type === 'wave')) continue;
+  const color = d.attacks.find((a) => a.color)?.color || 0xff6a2a;
+  const big = (d.phases?.length || 0) >= 3 || d.worldBoss;
+  const wave = { type: 'wave', radius: big ? 20 : 16, speed: big ? 12 : 10.5, count: big ? 2 : 1, gap: 0.8, windup: 1.3, mult: 0.9, color, cd: big ? 10 : 12 };
+  if (!d.phases?.length) d.phases = [];
+  if (d.phases.length < 2 && !d.phases.some((p) => p.at <= 0.3)) d.phases.push({ at: 0.25, msg: `${d.name} libera toda a sua fúria!`, cdMult: 0.85 });
+  const last = d.phases.reduce((a, b) => (b.at < a.at ? b : a));
+  (last.add ||= []).push(wave);
+}
+
 Object.assign(NEXUS.EXCHANGE, ARSENAL_EXCHANGE);
 // ---------------- 4.6: Navegação — o Mar Aberto entre as ilhas (região especial, sem criaturas) ----------------
 // 4.14: o Mar Aberto é contínuo — o mar entre as águas das ilhas, em coordenadas do arquipélago (sem terreno).
@@ -315,7 +329,8 @@ export function enemyScale(type, lvl) {
   const d = ENEMY_TYPES[type];
   if (!d.model) return { hp: Math.round(d.hp * (1 + 0.18 * (lvl - 1))), dmg: d.dmg * (1 + 0.12 * (lvl - 1)) };
   const k = lvl - (d.lvlRef || 1);
-  return { hp: Math.round(d.hp * (1 + 0.07 * k)), dmg: d.dmg * (1 + 0.05 * k) };
+  // 4.15: piso de 30% — bem abaixo do nível de referência (Sandbox, desafios) a vida e o dano ficavam negativos
+  return { hp: Math.round(d.hp * Math.max(0.3, 1 + 0.07 * k)), dmg: d.dmg * Math.max(0.3, 1 + 0.05 * k) };
 }
 export function enemyXp(type, lvl, playerLevel) {
   const d = ENEMY_TYPES[type];

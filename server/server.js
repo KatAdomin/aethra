@@ -38,6 +38,7 @@ import { SECRET_SKILLS, BRUSH, MASTERY, classifyTrail, TRAIL_WALL } from '../js/
 import { normMove } from '../js/content/kits.js';
 import { SEA_REGION, SKY_ISLAND, WHIRLPOOL, WHIRL_EXIT, validCfg, boatCfgOf, seatsOf, hullOf } from '../js/content/boats.js';
 import { ARCHI, isArchiRegion, toGlobal, regionPlausible, nearestIsland, BOAT_MAX_SPEED, BOARD_MODES, BOARD_RANGE, BOARD_MAX_SPEED, PORT_RANGE, isOldSeaPos, oldSeaIsland } from '../js/content/archipelago.js';
+import { OMEN_TYPES, OMEN_LIFE, OMEN_GAP, OMEN_FIRST, OMEN_SPECIAL_GAP, OMEN_CLUE_R, OMEN_SEAL_R, EVENT_REWARD_MULT, omenLevel, omenPoints, omenGuardian, eventLevel, eventWaves, wavesTotal } from '../js/content/omens.js';
 import { AI_ON, aiStatus, checkPng, moderateDrawing, interpretAttack, buildBrushMove } from './brush.js';
 import { vitalsInit, vitalsTick, spendEnergy, gainEnergy, addHeal, skillHealBudget, itemUseBudget, reportVitals, noteHurt, noteDodge, strikeDamage, strikeCheck, clearOwed, noteShield, SKILL_IFRAMES } from './vitals.js';
 
@@ -46,6 +47,8 @@ const PORT = Number(process.env.PORT) || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dir, 'data');
 const AUDIT_FILE = path.join(DATA_DIR, 'audit.log');
 const TICK_MS = Number(process.env.TICK_MS) || 100;
+// espera até o primeiro presságio de uma ilha com jogadores (segundos). Padrão: OMEN_FIRST (150 s). Útil em testes locais.
+const OMEN_FIRST_S = Math.max(1, Number(process.env.AETHRA_OMEN_FIRST) || OMEN_FIRST);
 const PROTOCOL = 3;
 const MAX_GOLD = 50_000_000, MAX_CHARS = 3, MARKET_TAX = 0.05, MARKET_MAX = 10;
 const PARTY_GRACE = 90e3, INSTANCE_KEEP = 5 * 60e3;
@@ -291,7 +294,7 @@ function getRegion(key, trial) {
 }
 function addEnemy(R, id, type, lvl, x, z, o) {
   const sc = enemyScale(type, lvl), mult = o.elite ? 4 : 1;
-  const e = { id, type, lvl, maxHp: Math.round(sc.hp * mult), hp: Math.round(sc.hp * mult), alive: true, x, z, sx: x, sz: z, dmgBy: new Map(), hitsBy: new Map(), respawnAt: 0, elite: !!o.elite, dyn: !!o.dyn, event: o.event || null, room: o.room || 0, def: ENEMY_TYPES[type], st: {}, vulnUntil: 0, casting: null, hunt: !!o.hunt };
+  const e = { id, type, lvl, maxHp: Math.round(sc.hp * mult), hp: Math.round(sc.hp * mult), alive: true, x, z, sx: x, sz: z, dmgBy: new Map(), hitsBy: new Map(), respawnAt: 0, elite: !!o.elite, dyn: !!o.dyn, event: o.event || null, omen: o.omen || null, room: o.room || 0, def: ENEMY_TYPES[type], st: {}, vulnUntil: 0, casting: null, hunt: !!o.hunt };
   R.enemies.set(id, e);
   return e;
 }
@@ -336,7 +339,7 @@ function pickController(R) {
   R.ctrl = cs[0] || null;
   for (const c of cs) send(c, { t: 'ctrl', on: c === R.ctrl });
 }
-const enemyState = (e) => ({ id: e.id, type: e.type, lvl: e.lvl, hp: e.hp, maxHp: e.maxHp, alive: e.alive, x: +e.x.toFixed(1), z: +e.z.toFixed(1), elite: e.elite, dyn: e.dyn, event: e.event, room: e.room || undefined, chal: e.chalUntil ? 1 : undefined, st: statusView(e) });
+const enemyState = (e) => ({ id: e.id, type: e.type, lvl: e.lvl, hp: e.hp, maxHp: e.maxHp, alive: e.alive, x: +e.x.toFixed(1), z: +e.z.toFixed(1), elite: e.elite, dyn: e.dyn, event: e.event, omen: e.omen || undefined, room: e.room || undefined, chal: e.chalUntil ? 1 : undefined, st: statusView(e) });
 const statusView = (e) => { const t = now(), o = {}; for (const [k, v] of Object.entries(e.st)) if (v.until > t) o[k] = +((v.until - t) / 1000).toFixed(1); return o; };
 function joinRegion(c, region, p, trial) {
   leaveRegion(c);
@@ -351,6 +354,7 @@ function joinRegion(c, region, p, trial) {
   if (c.brush) toRegion(c.rkey, brushView(c), c);
   c.trail = null;
   const ev = activeEvents.get(region); if (ev && !DUNGEONS[region]) send(c, eventMsg(ev, 'start'));
+  const om = activeOmens.get(region); if (om && !DUNGEONS[region]) send(c, omenMsg(om, 'start'));
   // primeira visita a uma ilha: registrada pelo servidor (requisito de viagem, conquistas)
   if (ISLANDS[region]) runEco(c, 'visit', { island: region }, { internal: true });
 }
@@ -529,6 +533,7 @@ function killEnemy(R, e) {
   if (e.hunt && Math.random() < 0.06) for (const c of rewarded) runEco(c, 'grant', { reward: { items: [['montaria_dunas', 1]] } }, { internal: true });
   e.dmgBy.clear(); e.hitsBy.clear();
   if (e.event) eventKill(e);
+  else omenKill(R, e);
   if (e.dyn) R.enemies.delete(e.id);
 }
 // 4.0: quem caiu da conexão há pouco (≤ 3 min) e ajudou a derrotar o inimigo recebe a recompensa no próprio save
@@ -1407,35 +1412,85 @@ function tickMail() {
 }
 
 // ---------------------------------------------------------------- eventos dinâmicos e especiais
+// 4.15: os eventos não começam sozinhos. Primeiro surge um PRESSÁGIO (js/content/omens.js) e os jogadores precisam
+// cumpri-lo — tudo conferido aqui: criaturas derrotadas perto, pistas tocadas de perto e na ordem, selo rompido e
+// guardiões derrotados, nível mínimo. Só então o evento começa.
 const activeEvents = new Map(); // ilha → evento
-const nextEventAt = new Map();
-function eventMsg(ev, op) { return { t: 'wevent', op, id: ev.id, island: ev.island, idx: ev.idx, left: Math.max(0, (ev.endsAt - now()) / 1000), kills: ev.kills, goal: ev.goal, special: ev.special || null }; }
-function startEvent(island, forceType, special) {
+const activeOmens = new Map();  // ilha → presságio
+const nextEventAt = new Map();  // ilha → quando pode surgir o próximo presságio
+const levelOf = (c) => db.chars[c.char?.id]?.data?.prog?.level || 1;
+function eventMsg(ev, op) { return { t: 'wevent', op, id: ev.id, island: ev.island, idx: ev.idx, left: Math.max(0, (ev.endsAt - now()) / 1000), kills: ev.kills, goal: ev.goal, wave: ev.wave, waves: ev.waves.length, special: ev.special || null }; }
+function omenMsg(o, op) { return { t: 'omen', op, id: o.id, island: o.island, idx: o.idx, type: o.type, pts: o.pts, got: o.got, need: o.need, done: [...o.done], sealed: o.sealed, left: Math.max(0, (o.endsAt - now()) / 1000), req: o.req, special: o.special || null }; }
+function startOmen(island, forceType, special) {
   const list = WORLD_EVENTS[island]; if (!list?.length) return;
-  let idxs = list.map((d, i) => i); if (forceType) { const f = idxs.filter((i) => list[i].type === forceType); if (f.length) idxs = f; }
-  const idx = idxs[Math.floor(Math.random() * idxs.length)], def = list[idx];
-  const ev = { id: newId('e'), island, idx, def, endsAt: now() + def.dur * 1000, kills: 0, goal: def.goal || 1, rewarded: new Set(), participants: new Set(), special };
+  let idxs = list.map((d, i) => i).filter((i) => OMEN_TYPES[list[i].type]);
+  if (forceType) { const f = idxs.filter((i) => list[i].type === forceType); if (f.length) idxs = f; }
+  if (!idxs.length) return;
+  const idx = idxs[crypto.randomInt(idxs.length)], def = list[idx], T = OMEN_TYPES[def.type], seed = crypto.randomInt(1e9);
+  const pts = omenPoints(island, def, seed);
+  const need = T.kind === 'clues' ? pts.length : special && T.kind === 'kills' ? Math.ceil(T.need / 2) : T.need;
+  const o = { id: newId('o'), island, idx, def, type: def.type, kind: T.kind, pts, got: 0, need, done: new Set(), sealed: T.kind === 'guard' ? true : undefined, endsAt: now() + OMEN_LIFE * 1000, req: omenLevel(island, def), helpers: new Set(), special };
+  activeOmens.set(island, o);
+  toRegion(island, omenMsg(o, 'start'));
+}
+function clearOmenGuards(o) {
+  const R = regions.get(o.island); if (!R) return;
+  for (const e of [...R.enemies.values()]) if (e.omen === o.id) { R.enemies.delete(e.id); toRegion(R.key, { t: 'edie', id: e.id, silent: true }); }
+}
+function endOmen(o, ok) {
+  if (activeOmens.get(o.island) !== o) return;
+  activeOmens.delete(o.island); clearOmenGuards(o);
+  toRegion(o.island, { ...omenMsg(o, 'end'), ok });
+  if (ok) startEvent(o.island, o.idx, o.special, o.helpers);
+}
+function omenStep(o, c) { o.got++; if (c) o.helpers.add(c.char.id); if (o.got >= o.need) endOmen(o, true); else toRegion(o.island, omenMsg(o, 'progress')); }
+// criatura derrotada: guardião do altar, ou criatura comum da ilha perto dos tambores / da carroça
+function omenKill(R, e) {
+  const o = activeOmens.get(R.key); if (!o) return;
+  if (e.omen) { if (e.omen === o.id && o.sealed === false) { for (const id of e.dmgBy.keys()) o.helpers.add(id); omenStep(o, null); } return; }
+  if (o.kind !== 'kills' || e.dyn || e.wb || e.def.boss) return;
+  if (Math.hypot(e.x - o.def.x, e.z - o.def.z) > OMEN_TYPES[o.type].r) return;
+  const who = [...e.dmgBy.keys()].map(online).filter((c) => c && c.rkey === R.key && levelOf(c) >= o.req);
+  if (!who.length) return; // só conta se quem derrotou tem o nível do presságio
+  for (const c of who) o.helpers.add(c.char.id);
+  omenStep(o, null);
+}
+function startEvent(island, idx, special, helpers) {
+  const list = WORLD_EVENTS[island], def = list?.[idx]; if (!def) return;
+  const waves = eventWaves(def, special);
+  const ev = { id: newId('e'), island, idx, def, endsAt: now() + def.dur * 1000, kills: 0, goal: def.goal || 1, wave: 1, waves, rewarded: new Set(), participants: new Set(helpers || []), helpers: new Set(helpers || []), special };
   activeEvents.set(island, ev);
-  const R = getRegion(island);
-  const spawnG = (type, n, lvl, elite) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, d = (def.r || 6) * 0.6; const e = addEnemy(R, `dyn#${++R.dyn}`, type, lvl, def.x + Math.sin(a) * d, def.z + Math.cos(a) * d, { dyn: true, event: ev.id, elite, hunt: special === 'cacada' }); toRegion(R.key, { t: 'espawn', ...enemyState(e) }); } };
-  if (def.type === 'invasao' || def.type === 'raro') for (const [type, n, lvl, elite] of def.enemies) spawnG(type, special === 'invasao' ? n + 2 : n, lvl, elite || special === 'cacada');
-  if (def.type === 'chefe') { spawnG(def.boss, 1, (ENEMY_TYPES[def.boss].lvlRef || 10) + 2, true); ev.goal = 1; }
-  if (special === 'invasao') ev.goal = Math.round(ev.goal * 1.4);
+  if (def.type === 'invasao' || def.type === 'raro') { ev.goal = wavesTotal(waves); spawnWave(ev, 0); }
+  if (def.type === 'chefe') { spawnWaveList(ev, [[def.boss, 1, (ENEMY_TYPES[def.boss].lvlRef || 10) + 2, true]]); ev.goal = 1; }
   toRegion(island, eventMsg(ev, 'start'));
 }
+function spawnWaveList(ev, list) {
+  const R = getRegion(ev.island), def = ev.def;
+  for (const [type, n, lvl, elite] of list) for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, d = (def.r || 6) * (0.45 + Math.random() * 0.35);
+    const e = addEnemy(R, `dyn#${++R.dyn}`, type, lvl, def.x + Math.sin(a) * d, def.z + Math.cos(a) * d, { dyn: true, event: ev.id, elite, hunt: ev.special === 'cacada' });
+    toRegion(R.key, { t: 'espawn', ...enemyState(e) });
+  }
+}
+function spawnWave(ev, k) { ev.wave = k + 1; spawnWaveList(ev, ev.waves[k]); }
 function eventKill(e) {
   for (const ev of activeEvents.values()) {
     if (ev.id !== e.event) continue;
     for (const id of e.dmgBy.keys()) ev.participants.add(id);
     ev.kills++;
+    // invasão: acabou a onda, vem a próxima
+    const R = regions.get(ev.island);
+    const left = R ? [...R.enemies.values()].filter((x) => x.event === ev.id && x.alive).length : 0;
+    if (!left && ev.wave < ev.waves.length && ev.kills < ev.goal) { spawnWave(ev, ev.wave); toRegion(ev.island, { t: 'system', msg: ev.wave === ev.waves.length ? `${ev.def.name}: o capitão chegou!` : `${ev.def.name}: onda ${ev.wave} de ${ev.waves.length}!` }); }
     toRegion(ev.island, eventMsg(ev, 'progress'));
     if (ev.kills >= ev.goal && ['invasao', 'raro', 'chefe'].includes(ev.def.type)) endEvent(ev, true);
   }
 }
 function eventReward(c, ev) {
   if (ev.rewarded.has(c.char.id)) return; ev.rewarded.add(c.char.id);
-  const r = ev.def.reward, mult = ev.special ? 1.5 : 1;
+  const r = ev.def.reward, helper = ev.helpers.has(c.char.id), mult = (ev.special ? 1.5 : 1) * EVENT_REWARD_MULT * (helper ? 1.2 : 1);
   runEco(c, 'event', { name: ev.def.name, reward: { xp: Math.round(r.xp * mult), gold: Math.round((r.gold || 0) * mult), items: r.items || [] } }, { internal: true });
+  if (helper) sys(c, 'Bônus do presságio: +20% por ter ajudado a despertar o evento.');
 }
 function endEvent(ev, ok) {
   activeEvents.delete(ev.island);
@@ -1448,6 +1503,30 @@ function endEvent(ev, ok) {
   toRegion(ev.island, { ...eventMsg(ev, 'end'), ok });
 }
 function onEventAct(c, m) {
+  if (!c.evBucket.take()) return;
+  // 4.15: presságios — pista tocada de perto (e na ordem) ou selo do altar rompido; nível conferido
+  if (m.op === 'clue' || m.op === 'seal') {
+    const o = activeOmens.get(c.region); if (!o || o.id !== m.id || !c.p) return;
+    if (levelOf(c) < o.req) return sys(c, `Você precisa do nível ${o.req} para cumprir este presságio.`);
+    if (m.op === 'clue' && o.kind === 'clues') {
+      const i = Math.floor(num(m.i, -1)), P = o.pts[i];
+      if (!P || o.done.has(i)) return;
+      if (OMEN_TYPES[o.type].order && i !== o.got) return sys(c, 'Esta não é a próxima pista.');
+      if (Math.hypot(c.p[0] - P[0], c.p[2] - P[1]) > OMEN_CLUE_R + 2) return;
+      o.done.add(i); omenStep(o, c);
+    } else if (m.op === 'seal' && o.kind === 'guard' && o.sealed) {
+      if (Math.hypot(c.p[0] - o.def.x, c.p[2] - o.def.z) > OMEN_SEAL_R + 2) return;
+      o.sealed = false; o.helpers.add(c.char.id);
+      const R = getRegion(o.island), type = omenGuardian(o.island), lvl = eventLevel(o.island, o.def);
+      for (let i = 0; i < o.need; i++) {
+        const a = (i / o.need) * Math.PI * 2, e = addEnemy(R, `dyn#${++R.dyn}`, type, lvl, o.def.x + Math.sin(a) * 6, o.def.z + Math.cos(a) * 6, { dyn: true, elite: true, omen: o.id });
+        toRegion(R.key, { t: 'espawn', ...enemyState(e) });
+      }
+      o.endsAt = Math.max(o.endsAt, now() + 180000); // tempo para lutar com os guardiões
+      toRegion(o.island, omenMsg(o, 'progress'));
+    }
+    return;
+  }
   const ev = activeEvents.get(c.region); if (!ev || ev.id !== m.id || !c.p) return;
   const d = Math.hypot(c.p[0] - ev.def.x, c.p[2] - ev.def.z);
   if (ev.def.type === 'tesouro' && m.op === 'chest' && d < 8) { ev.participants.add(c.char.id); endEvent(ev, true); }
@@ -1461,6 +1540,7 @@ const specialActive = (id) => calendarWindow(id, now()).active;
 function tickEvents() {
   const t = now();
   for (const ev of [...activeEvents.values()]) if (t > ev.endsAt) endEvent(ev, false);
+  for (const o of [...activeOmens.values()]) if (t > o.endsAt) endOmen(o, false);
   // eventos especiais do calendário: anúncio global ao começar
   for (const id of Object.keys(SPECIAL_EVENTS)) {
     const on = specialActive(id);
@@ -1468,13 +1548,13 @@ function tickEvents() {
     if (!on && specialOn.has(id)) { specialOn.delete(id); for (const c of clients) if (c.char) send(c, { t: 'special', op: 'end', id }); }
   }
   for (const island of Object.keys(ISLANDS)) {
-    if (ISLANDS[island].sea || activeEvents.has(island)) continue;
+    if (ISLANDS[island].sea || activeEvents.has(island) || activeOmens.has(island)) continue;
     if (!regionClients(island).length) { nextEventAt.delete(island); continue; }
     const special = specialActive('invasao') ? 'invasao' : specialActive('cacada') ? 'cacada' : null;
-    if (!nextEventAt.has(island)) nextEventAt.set(island, t + (special ? 20e3 : 90e3));
+    if (!nextEventAt.has(island)) nextEventAt.set(island, t + (special ? Math.min(30, OMEN_FIRST_S) : OMEN_FIRST_S) * 1000);
     if (t >= nextEventAt.get(island)) {
-      nextEventAt.set(island, t + (special ? 120 : 300 + Math.random() * 240) * 1000);
-      startEvent(island, special === 'invasao' ? 'invasao' : special === 'cacada' ? 'raro' : null, special);
+      nextEventAt.set(island, t + (special ? OMEN_SPECIAL_GAP : OMEN_GAP[0] + Math.random() * (OMEN_GAP[1] - OMEN_GAP[0])) * 1000);
+      startOmen(island, special === 'invasao' ? 'invasao' : special === 'cacada' ? 'raro' : null, special);
     }
   }
 }
@@ -1670,9 +1750,9 @@ wss.on('connection', (ws, req) => {
   const c = { ws, id: 'p' + nextId++, ip: clientIp(req), user: null, char: null, save: null, rkey: null, region: null, p: null, f: 0, a: 'idle', hp: 100, mhp: 100, party: null, trade: null, invites: new Map(), flags: 0, eq: null, look: null,
     cds: {}, casts: new Map(), swings: new Map(), lastSwing: null, lastSwingS: 0, furiaUntil: 0, sombraUntil: 0, mt: null, seen: [],
     msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
-    ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5), rideBucket: new Bucket(1, 4), emoteBucket: new Bucket(0.5, 3), lfgBucket: new Bucket(0.5, 4) };
+    ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5), rideBucket: new Bucket(1, 4), emoteBucket: new Bucket(0.5, 3), lfgBucket: new Bucket(0.5, 4), evBucket: new Bucket(2, 6) };
   clients.add(c);
-  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.14 — Navegação sem telas: zarpe do porto rumo às ilhas do horizonte e leve amigos no seu barco!' });
+  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.15 — Presságios: os eventos agora precisam ser despertados. Chefes com Onda de Choque e arenas seladas nas masmorras!' });
   ws.on('message', async (raw) => {
     if (!c.msgBucket.take()) { if (++c.flags > 200) ws.close(); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1827,4 +1907,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.14 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.15 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

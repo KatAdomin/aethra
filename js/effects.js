@@ -99,6 +99,17 @@ export class Effects {
     const mesh = new THREE.Mesh(g, m); mesh.rotation.x = -Math.PI / 2; mesh.position.set(pos.x, pos.y + y, pos.z);
     this._add(mesh, life, (it, f) => { const s = radius * (1 - f * f * 0.85 + 0.15); mesh.scale.set(s, s, s); m.opacity = f; });
   }
+  // 4.15: onda de choque — anel alto que cresce do chefe até maxR (pular por cima para desviar)
+  shockwave(pos, color, maxR = 16, speed = 11) {
+    const life = maxR / speed, grp = new THREE.Group();
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.9, 48, 1, true), m); wall.position.y = 0.45; grp.add(wall);
+    const m2 = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48), m2); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.1; grp.add(rim);
+    grp.position.set(pos.x, pos.y, pos.z);
+    this._add(grp, life, (it, f) => { const s = Math.max(0.3, maxR * (1 - f)); wall.scale.set(s, 1, s); rim.scale.set(s, s, s); m.opacity = 0.35 + f * 0.5; m2.opacity = f * 0.6; });
+    return grp;
+  }
   beam(pos, color, life = 1.2, r = 1.2) {
     const g = new THREE.CylinderGeometry(r, r, 14, 12, 1, true);
     const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });

@@ -880,7 +880,24 @@ export class DungeonWorld extends World {
     const game = this.game, p = game.player;
     // portões: abrem quando todos os inimigos da sala anterior morreram
     for (const d of this.doors) {
-      if (d.open) { if (d.gate.position.y > -5.2) d.gate.position.y -= dt * 4; continue; }
+      if (d.open) {
+        // 4.15: arena selada — ao entrar na sala do chefe o portão desce atrás de você e só volta a abrir quando o chefe cai.
+        // Decisão local (colisão de cada jogador): quem está fora (ou renasceu na entrada) encontra o portão aberto.
+        if (d.room === this.dungeon.rooms.length - 1) {
+          const [rx, rz, rw, rd] = this.dungeon.rooms[d.room];
+          const inside = !p.dead && Math.abs(p.pos.x - rx) < rw / 2 - 2.5 && Math.abs(p.pos.z - rz) < rd / 2 - 2.5;
+          const bossAlive = !this.bossDefeated && game.enemies.list.some((e) => e.spawn.room === d.room && e.boss && e.alive);
+          const seal = inside && bossAlive;
+          if (seal !== !!d.sealed) {
+            d.sealed = seal; d.col.h = seal ? 99 : -999;
+            if (seal) { game.ui.toast('O portão se fecha atrás de você! Derrote o guardião para sair.', 'red'); game.audio.play('slam'); game.camera.shake(0.25); }
+            else if (!bossAlive) game.ui.toast('O selo da arena se desfaz.', 'gold');
+          }
+          const ty = d.sealed ? 0 : -5.2; d.gate.position.y += Math.sign(ty - d.gate.position.y) * Math.min(Math.abs(ty - d.gate.position.y), dt * (d.sealed ? 9 : 4));
+          continue;
+        }
+        if (d.gate.position.y > -5.2) d.gate.position.y -= dt * 4; continue;
+      }
       const alive = game.enemies.list.some((e) => e.spawn.room === d.prev && e.alive);
       if (!alive && !this.roomChallengeDone(d.prev)) { if (!d.hinted) { d.hinted = true; game.ui.toast(this.dungeon.puzzle?.room === d.prev ? 'O portão está selado por runas. Leia a inscrição da sala.' : 'Os pilares de cristal mantêm o portão selado.', 'gold'); } continue; }
       if (!alive) { d.open = true; d.col.h = -999; game.audio.play('chest'); if (d.room === this.dungeon.rooms.length - 1) game.ui.toast('O portão do chefe se abre…', 'red'); else game.ui.toast('Um portão se abre.', 'gold'); }

@@ -291,6 +291,7 @@ export class NetworkClient {
       case 'trade': this.onTrade(m); break;
       case 'market': if (m.op === 'list') { this.market = m.list; this.marketHist = m.hist || []; ui.socialChanged?.(); } else if (m.op === 'prices') { (this.prices ||= {})[m.id] = m.list; ui.socialChanged?.(); } break;
       case 'wevent': this.onWorldEvent(m); break;
+      case 'omen': if (m.island === this.game.world.id) this.game.worldEvents.onOmenMsg(m); break; // 4.15: presságios
       case 'emote': { const r = this.remotes.get(m.id); if (r) ui.showEmote?.(r, m.e); break; }
       case 'lfg': this.lfg = m.list || []; ui.lfgChanged?.(); break;
     }
@@ -475,8 +476,8 @@ export class NetworkClient {
   onWorldEvent(m) {
     const W = this.game.worldEvents;
     if (m.island !== this.game.world.id) return;
-    if (m.op === 'start') { if (!W.active || W.active.id !== m.id) W.start(m.idx, { id: m.id, remote: true, left: m.left }); }
-    else if (m.op === 'progress' && W.active?.id === m.id) { W.active.kills = m.kills; W.active.goal = m.goal; this.game.ui.eventHud(W.active); }
+    if (m.op === 'start') { if (!W.active || W.active.id !== m.id) W.start(m.idx, { id: m.id, remote: true, left: m.left, kills: m.kills, goal: m.goal, wave: m.wave }); }
+    else if (m.op === 'progress' && W.active?.id === m.id) { const nw = m.wave && m.wave > W.active.wave; W.active.kills = m.kills; W.active.goal = m.goal; if (m.wave) W.active.wave = m.wave; if (nw) this.game.ui.toast(m.wave === W.active.waves.length ? `${W.active.def.name}: o capitão chegou!` : `${W.active.def.name}: onda ${m.wave} de ${W.active.waves.length}!`, 'red'); this.game.ui.eventHud(W.active); }
     else if (m.op === 'end' && W.active?.id === m.id) { const ev = W.active; ev.done = true; ev.failed = !m.ok; this.game.ui.toast(m.ok ? `Evento concluído: ${ev.def.name}!` : `O evento "${ev.def.name}" terminou.`, m.ok ? 'gold' : ''); this.game.ui.eventHud(ev); setTimeout(() => { if (W.active === ev) W.clear(); }, 4000); }
   }
   // ---------------- troca e mercado ----------------
