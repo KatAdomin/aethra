@@ -9,6 +9,7 @@ import { ITEMS, RARITY, RARITY_ORDER, ATTRS, EQUIP_TYPES, SHOPS, NODES, FISH, FI
   enemyXp, xpToNext, isNight, regionIsland, MAX_LEVEL, EXCHANGE, COLISEUM, sanitizeTrial, trialReward, trialEmblems } from './data.js';
 import { addXpPure, canSpec, specSpent, computeStats } from './rules.js';
 import { RACES } from './content/races.js';
+import { cleanHeroLook } from './content/heroLook.js';
 import { BOATS, HULLS, CUSTOM_PRICE, CUSTOM_DEFAULT, validCfg, parseBoatCfg, customCost } from './content/boats.js';
 import { MASTERY, masteryTier, ELEM_IDS, ELEM_RARITY_ROLL, SECRET_SKILLS, secretsOf } from './content/elemental.js';
 
@@ -586,7 +587,8 @@ const OPS = {
       if (k !== 'skin' && !cosmeticUnlocked(S, k, v)) return bad('Opção ainda bloqueada.');
       out[k] = v;
     }
-    S.x3.look = out; fx.push({ t: 'look' });
+    // 4.11: corpo e cores do modelo de teste (índices da paleta; fora dela volta ao padrão)
+    S.x3.look = { ...out, ...cleanHeroLook(ap) }; fx.push({ t: 'look' });
   } },
   // 4.2: personagens criados antes das raças escolhem a raça uma única vez (os novos já nascem com ela)
   race: { fn(S, a, ctx, fx) {

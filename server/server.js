@@ -33,6 +33,7 @@ import { setHiddenOracle } from '../js/eco.js';
 import { ecoApply, ensureX3, newCharacter, remapOldAppearance, mergeClientState, mergeInv, invSig, scheduleNext, calendarWindow, invFind, invFree, statValue } from '../js/eco.js';
 import { EQUIP_KEYS, gearTrigger, computeStats, computeHit, kitFor, SKILL_DMG, dotDps, specSpent, mainSpec, moveSkill } from '../js/rules.js';
 import { validRace } from '../js/content/races.js';
+import { cleanHeroLook, HERO_LOOK_DEFAULT } from '../js/content/heroLook.js';
 import { SECRET_SKILLS, BRUSH, MASTERY, classifyTrail, TRAIL_WALL } from '../js/content/elemental.js';
 import { normMove } from '../js/content/kits.js';
 import { SEA_REGION, SKY_ISLAND, WHIRLPOOL, WHIRL_EXIT, SEA_MAX_SPEED, seaDock, validCfg, boatCfgOf } from '../js/content/boats.js';
@@ -50,7 +51,7 @@ const PARTY_GRACE = 90e3, INSTANCE_KEEP = 5 * 60e3;
 const now = () => Date.now();
 
 // ---------------------------------------------------------------- persistência + cópias de segurança
-const defaultLook = () => ({ skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, face: 0, hat: 0, cape: 0, mask: 0, accessory: 0, fx: 0 });
+const defaultLook = () => ({ skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, face: 0, hat: 0, cape: 0, mask: 0, accessory: 0, fx: 0, ...HERO_LOOK_DEFAULT });
 let db = { accounts: {}, chars: {}, guilds: {}, market: [], sessions: {}, mail: [], marketHist: [], bossLog: [], seq: 1 };
 fs.mkdirSync(DATA_DIR, { recursive: true });
 let store;
@@ -1466,7 +1467,7 @@ function onChars(c, m) {
     if (!okName(name)) return send(c, { t: 'charErr', msg: 'Nome inválido (3–16 caracteres).' });
     if (Object.values(db.chars).some((x) => x.name.toLowerCase() === name.toLowerCase())) return send(c, { t: 'charErr', msg: 'Esse nome já está em uso.' });
     const id = newId('c');
-    const ap = m.appearance || {}, appearance = { ...defaultLook(), skin: Math.floor(num(ap.skin)) % 8, hairColor: Math.floor(num(ap.hairColor)) % 10, hairStyle: Math.floor(num(ap.hairStyle)) % 8, outfit: Math.floor(num(ap.outfit)) % 10 };
+    const ap = m.appearance || {}, appearance = { ...defaultLook(), skin: Math.floor(num(ap.skin)) % 8, hairColor: Math.floor(num(ap.hairColor)) % 10, hairStyle: Math.floor(num(ap.hairStyle)) % 8, outfit: Math.floor(num(ap.outfit)) % 10, ...cleanHeroLook(ap) };
     const data = newCharacter(m.startWeapon); data.prog.race = validRace(m.race); appearance.race = data.prog.race; data.x3.look = appearance; data.created = now(); // dados iniciais criados AQUI (não pelo navegador)
     db.chars[id] = { id, owner: c.user, name, appearance, startWeapon: data.inv.equipment.weapon.id, created: now(), rev: 1, data, guild: null, ops: [], fresh: true };
     acc.chars.push(id); markDirty(); saveNow(); audit('char.create', { user: c.user, name });
@@ -1706,4 +1707,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.10 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.11 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

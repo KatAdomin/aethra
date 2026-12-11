@@ -14,7 +14,7 @@ import { Chain } from './chain.js';
 import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS_HAIR, gripOf } from './models2.js';
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
 import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
-import { onHeroReady, makeHero, disposeHero, play as heroPlay, heroHold, holdDef } from './hero.js';
+import { onHeroReady, makeHero, disposeHero, play as heroPlay, heroHold, holdDef, setHeroColors, heroKind } from './hero.js';
 import { holdName } from './content/heroHolds.js';
 import { warpTime, twoBoneIK, ikWin, bodyCaps, keepOutOfBody, weaponSpan } from './heroAnims.js';
 import { pickHeroClip, heroFamily } from './content/heroClips.js';
@@ -62,7 +62,7 @@ export class Player {
     const race = app.race || this.raceId || 'humano'; this.raceId = race;
     app = { ...app, race }; this.appearance = app;
     if (this.model) this.root.remove(this.model);
-    const o = humanoidOpts(app);
+    const o = humanoidOpts(app); this.heroSkin = o.skin;
     this.model = buildHumanoid(o);
     this.raceAnim = buildRace(this.model, this.model.userData.parts, app, o.skin, o.hair);
     optimizeRig(this.model);
@@ -77,13 +77,14 @@ export class Player {
   heroWanted() { return this.game.settings?.heroTest !== false; }
   attachHero() {
     if (!this.heroWanted() || !this.model) return;
-    const m = this.model;
+    const m = this.model, kind = heroKind(this.appearance || {}); // 4.11: corpo feminino ou masculino
     onHeroReady(() => {
       if (this.model !== m || this.hero || !this.heroWanted()) return;
-      this.hero = makeHero(); if (!this.hero) return;
+      this.hero = makeHero(kind); if (!this.hero) return;
+      setHeroColors(this.hero, this.heroSkin, this.appearance); // 4.11: cores escolhidas
       m.add(this.hero.holder);
       this.heroSync();
-    });
+    }, kind);
   }
   // esconde o boneco antigo e passa a arma para as mãos do modelo novo
   heroSync() {
@@ -239,7 +240,7 @@ export class Player {
   }
   keepWeaponOut(h) {
     if (!h.bones || h.forced) return;
-    const n = bodyCaps(h.bones); if (!n) return;
+    const n = bodyCaps(h.bones, h.bodyMul); if (!n) return;
     h.holder.updateMatrixWorld(true);
     for (const [mesh, holder, hand] of [[this.weaponMesh, h.handR, h.bones.RightHand], [this.offMesh, h.handL, h.bones.LeftHand]]) {
       if (!mesh || !mesh.visible || mesh.parent !== holder || !hand) continue;
@@ -667,9 +668,10 @@ export class Player {
       const w = (bn, v) => bn.getWorldPosition(v);
       const hips = w(B.Hips, _cc[0]), neck = w(B.Neck, _cc[1]), head = w(B.Head, _cc[2]);
       const k = hips.distanceTo(neck) / 0.33; // tamanho do modelo (0.33 = quadril até o pescoço no visualizador)
-      C.setCap(0, hips, neck, 0.17 * k);
+      const M = this.hero?.bodyMul || { t: 1, h: 1, l: 1, s: 1 };
+      C.setCap(0, hips, neck, 0.17 * k * M.t);
       _cc[3].copy(head).sub(neck).normalize().multiplyScalar(0.12 * k).add(head);
-      C.setCap(1, _cc[3], _cc[3], 0.2 * k);
+      C.setCap(1, _cc[3], _cc[3], 0.2 * k * M.h);
       let i = 2;
       for (const [u, l, r] of CHAIN_LIMBS) if (B[u] && B[l]) C.setCap(i++, w(B[u], _cc[4]), w(B[l], _cc[5]), r * k);
     } else if (this.root) {

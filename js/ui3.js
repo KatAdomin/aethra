@@ -4,6 +4,7 @@
 // bestiário, itens, relíquias, montarias), especializações, visual (aparência, transmutação, títulos,
 // montaria), social 3.0 (grupo, guilda, mercado, correio, rankings), encantamento e configurações 3.0.
 // Toda ação que muda o personagem passa por g.eco.run (servidor online / regras locais offline).
+import { HERO_BODIES, HERO_PALETTE, HERO_PARTS, HERO_LOOK_DEFAULT } from './content/heroLook.js';
 import { UI, itemIcon } from './interface.js';
 import {
   ITEMS, RARITY, QUESTS, ISLANDS, DUNGEONS, ENEMY_TYPES, LOCATIONS, LORE, ACHIEVEMENTS, ACH_CATEGORIES, BESTIARY_PAGES, RELIC_REWARDS,
@@ -292,13 +293,16 @@ const LOOK_CATS = [['skin', 'Pele'], ['hairStyle', 'Penteado'], ['hairColor', 'C
 const unlockText = (u) => { if (!u) return ''; const [k, v] = u.split(':'); return k === 'ach' ? `Conquista “${ACHIEVEMENTS[v]?.name || v}”` : k === 'relics' ? `${v} relíquias` : k === 'lore' ? `${v} descobertas` : k === 'level' ? `Nível ${v}` : k === 'festival' ? 'Festival das Lanternas' : u; };
 P.p3_look = function (body) {
   const g = this.game, S = this.s3(), x = S.x3;
-  const cur = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, face: 0, hat: 0, cape: 0, mask: 0, accessory: 0, fx: 0, ...(x.look || {}) };
+  const cur = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, face: 0, hat: 0, cape: 0, mask: 0, accessory: 0, fx: 0, ...HERO_LOOK_DEFAULT, ...(x.look || {}) };
   this.lookDraft ||= { ...cur };
   const D = this.lookDraft;
   const opts = (cat) => cat === 'skin' ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i, `Tom ${i + 1}`, true, ''])
     : COSMETICS[cat].map(([n, u], i) => [i, n, cosmeticUnlocked(S, cat, i), unlockText(u)]);
   const sel = LOOK_CATS.map(([cat, name]) => `<div class="set"><label>${name}</label><select data-look="${cat}">${opts(cat).map(([i, n, ok, why]) => `<option value="${i}" ${D[cat] === i ? 'selected' : ''} ${ok ? '' : 'disabled'}>${esc(n.startsWith('#') ? `Cor ${i + 1}` : n)}${ok ? '' : ' 🔒 ' + esc(why)}</option>`).join('')}</select></div>`).join('');
-  const changed = LOOK_CATS.some(([c]) => D[c] !== cur[c]);
+  const changed = LOOK_CATS.some(([c]) => D[c] !== cur[c]) || ['body', ...HERO_PARTS.map(([k]) => k)].some((k) => D[k] !== cur[k]);
+  // 4.11: corpo e cores do modelo novo
+  const heroBox = `<div class="set"><label>Corpo</label><div class="chips">${HERO_BODIES.map(([, n], i) => `<button class="chip ${D.body === i ? 'on' : ''}" data-hl="body" data-v="${i}">${n}</button>`).join('')}</div></div>`
+    + HERO_PARTS.map(([k, n]) => `<div class="set"><label>${n}</label><div class="swatches">${HERO_PALETTE.map((c, i) => `<button class="sw ${D[k] === i ? 'on' : ''}" style="background:${c}" data-hl="${k}" data-v="${i}" aria-label="${n}: cor ${i + 1}"></button>`).join('')}</div></div>`).join('');
   const tm = EQUIP_TYPES.filter((t) => t !== 'ring').map((slot) => { const list = (x.wardrobe || []).filter((id) => ITEMS[id]?.type === slot);
     return `<div class="set"><label>${TYPE_PT[slot]}<small>${list.length} visual(is) no guarda-roupa</small></label><select data-tmog="${slot}"><option value="">Item equipado</option>${list.map((id) => `<option value="${id}" ${x.tmog?.[slot] === id ? 'selected' : ''}>${esc(ITEMS[id].name)}</option>`).join('')}</select></div>`; }).join('');
   const titles = `<select id="ltitle"><option value="">Sem título</option>${(x.titles || []).map((t) => `<option ${x.title === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
@@ -309,11 +313,12 @@ P.p3_look = function (body) {
     : `<div class="box"><h3>Escolha sua raça</h3><p class="muted">Seu personagem foi criado antes das raças existirem. Escolha uma raça — <b>só dá para escolher uma vez</b>. Toque numa raça para ver como fica.</p>
       <div class="races">${RACE_IDS.map((id) => `<button class="race ${this.racePick === id ? 'on' : ''}" data-rpick="${id}"><b>${RACES[id].icon}</b>${esc(RACES[id].name)}</button>`).join('')}</div>
       ${this.racePick ? `<div class="race-info"><p>${esc(RACES[this.racePick].lore)}</p>${raceList(RACES[this.racePick])}</div><div class="row"><button class="btn primary" id="rpok">Virar ${esc(RACES[this.racePick].name)}</button></div>` : ''}</div>`;
-  body.innerHTML = `${raceBox}<div class="cols"><div class="box"><h3>Aparência</h3><p class="muted">Cosméticos são apenas visuais (nenhuma vantagem em combate). Itens bloqueados mostram como liberar.</p>${sel}
+  body.innerHTML = `${raceBox}<div class="cols"><div class="box"><h3>Aparência</h3><p class="muted">Cosméticos são apenas visuais (nenhuma vantagem em combate). Itens bloqueados mostram como liberar.</p>${heroBox}${sel}
       <div class="row"><button class="btn primary" id="lsave" ${changed ? '' : 'disabled'}>Aplicar aparência</button><button class="btn" id="lreset" ${changed ? '' : 'disabled'}>Desfazer</button></div></div>
     <div class="box"><h3>Transmutação Visual</h3><p class="muted">Use a aparência de qualquer equipamento que já esteve no seu inventário sem perder os atributos do item equipado. Outros jogadores veem a aparência escolhida.</p>${tm}
       <h3 style="margin-top:12px">Título</h3><p class="muted">Aparece acima do seu nome para outros jogadores.</p>${titles}</div></div>`;
   for (const el of body.querySelectorAll('[data-look]')) el.onchange = () => { D[el.dataset.look] = +el.value; g.player.setAppearance?.(D); g.player.setExtras?.({ ...D, spec: g.progression.mainSpec(), glow: g.progression.stats.glow }); this.renderPanel(); };
+  for (const el of body.querySelectorAll('[data-hl]')) el.onclick = () => { D[el.dataset.hl] = +el.dataset.v; g.player.setAppearance?.(D); g.player.refreshEquipment?.(g.inventory.equipment); g.player.setExtras?.({ ...D, spec: g.progression.mainSpec(), glow: g.progression.stats.glow }); this.renderPanel(); };
   for (const el of body.querySelectorAll('[data-rpick]')) el.onclick = () => { this.racePick = el.dataset.rpick; g.player.setAppearance?.({ ...D, race: this.racePick }); g.player.refreshEquipment?.(g.inventory.equipment); this.renderPanel(); };
   const rpok = body.querySelector('#rpok');
   if (rpok) rpok.onclick = () => this.modal(`Virar ${RACES[this.racePick].name}? Não dá para trocar depois.`, [['Confirmar', async () => { const r = await g.eco.run('race', { race: this.racePick }, { key: 'race' }); this.racePick = null; g.applyLook(); this.renderPanel(); if (!r.ok) this.toast(r.msg || 'Não foi possível', 'red'); }], ['Cancelar', () => {}]]);

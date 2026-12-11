@@ -116,6 +116,27 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.11 — Corpo masculino e escolha de cores
+- **Corpo masculino**: na criação do personagem e na aba **Visual** agora dá para escolher **Feminino** ou
+  **Masculino**. O modelo masculino usa o mesmo tipo de esqueleto da heroína, então **todas as animações** valem
+  para ele: parada, andar, correr, pulo, as 41 animações feitas à mão (golpes, defesa, rolamento, montaria,
+  arco, besta, kusarigama, esperar a arma voltar) e o jeito de segurar de cada uma das 78 armas. O arquivo enviado
+  tinha 16 MB e 157 mil pontos; foi reduzido para 1,4 MB (23 mil triângulos) para rodar leve no celular.
+  Ele só é baixado quando alguém usa o corpo masculino.
+- **Escolha de cores**: pele (os tons da raça), **roupa de cima**, **roupa de baixo** e **calçado**, cada uma com
+  20 cores. As cores pintam o modelo (cabeça, pescoço e mãos ficam com a pele; tronco e braços com a roupa de
+  cima; quadril e pernas com a de baixo; pés com o calçado), com passagem suave entre as partes.
+- Os outros jogadores veem o seu corpo e as suas cores. O servidor confere: corpo e cores só podem ser os da lista
+  (qualquer outro valor volta ao padrão).
+- Com o modelo de teste ligado, a criação agora mostra também corpo, pele e cores (antes pedia só o nome).
+- Testado no navegador (Chromium): criação com corpo masculino e cores (prévia e depois no jogo, salvo),
+  as 78 armas com o jeito de segurar no masculino, golpes de 15 tipos de arma, troca na aba Visual; online
+  (servidor local, dois navegadores, personagens só do teste): o outro jogador vê o corpo e as cores, vê a troca e
+  valores inválidos são recusados. Medição automática de "arma dentro do corpo" também no corpo masculino.
+- **Limites conhecidos**: o boneco antigo (modelo de teste desligado) não muda com o corpo nem com as novas cores.
+  O masculino não tem a segunda caminhada nem a investida do arquivo da heroína (o jogo usa as outras). Não testado
+  em iPhone de verdade (só no Chromium).
+
 ## Novidades da 4.10 — Cada arma com seu jeito de segurar e seus golpes
 - **Jeito de segurar único para cada uma das 77 armas** (mais as 3 antigas): parada, andando e correndo, a
   personagem de teste segura cada arma de um jeito próprio — o montante apoiado com as duas mãos, o florete em

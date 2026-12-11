@@ -196,7 +196,7 @@ export function ikWin(def, phase) {
 // (do cabo à ponta) entra numa cápsula, o pulso gira o mínimo para tirar a arma de dentro (3 passadas).
 const _A = new THREE.Vector3(), _B = new THREE.Vector3(), _H = new THREE.Vector3(), _P = new THREE.Vector3(), _Q = new THREE.Vector3(),
   _n = new THREE.Vector3(), _ax = new THREE.Vector3(), _qr = new THREE.Quaternion(), _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3();
-const CAPS = Array.from({ length: 10 }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0 }));
+const CAPS = Array.from({ length: 12 }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0 }));
 // menor distância entre os segmentos p1-q1 e p2-q2; devolve [d, ponto no 1º, ponto no 2º]
 function segSeg(p1, q1, p2, q2, o1, o2) {
   const d1 = _t1.copy(q1).sub(p1), d2 = _t2.copy(q2).sub(p2), r = _P.copy(p1).sub(p2);
@@ -209,20 +209,56 @@ function segSeg(p1, q1, p2, q2, o1, o2) {
   }
   o1.copy(p1).addScaledVector(d1, s); o2.copy(p2).addScaledVector(d2, t); return o1.distanceTo(o2);
 }
-export function bodyCaps(B) {
+// 4.11: largura do corpo medida na malha de cada modelo (o masculino é mais largo): multiplica os raios das cápsulas.
+// Valores de referência = heroína (as cápsulas foram ajustadas nela).
+export const BODY_REF = { t: 0.132, h: 0.1636, l: 0.0828, s: 0.0737 };
+export function bodyMeasure(mesh) {
+  const sk = mesh?.skeleton; if (!sk) return null;
+  const name = (b) => b.name.replace(/^mixamorig:?/, ''), byN = {}; for (const b of sk.bones) byN[name(b)] = b;
+  if (!byN.Hips || !byN.Neck || !byN.Head) return null;
+  mesh.updateMatrixWorld(true);
+  const P = (n) => byN[n].getWorldPosition(new THREE.Vector3());
+  const hips = P('Hips'), neck = P('Neck'), k = hips.distanceTo(neck) / 0.33;
+  const head = P('Head'); head.add(head.clone().sub(neck).normalize().multiplyScalar(0.12 * k));
+  const seg = (a, b) => (v) => { const ab = b.clone().sub(a), t = Math.min(1, Math.max(0, v.clone().sub(a).dot(ab) / ab.lengthSq())); return v.distanceTo(a.clone().addScaledVector(ab, t)); };
+  const G = { t: [/^(Hips|Spine|Spine1|Spine2)$/, seg(hips, neck)], h: [/^Head/, (v) => v.distanceTo(head)],
+    lL: [/^LeftUpLeg$/, seg(P('LeftUpLeg'), P('LeftLeg'))], lR: [/^RightUpLeg$/, seg(P('RightUpLeg'), P('RightLeg'))],
+    sL: [/^LeftLeg$/, seg(P('LeftLeg'), P('LeftFoot'))], sR: [/^RightLeg$/, seg(P('RightLeg'), P('RightFoot'))] };
+  const D = {}; for (const g in G) D[g] = [];
+  const g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new THREE.Vector3();
+  const step = Math.max(1, Math.floor(si.count / 6000));
+  for (let i = 0; i < si.count; i += step) {
+    let bi = si.getX(i), bw = sw.getX(i); for (const c of ['getY', 'getZ', 'getW']) if (sw[c](i) > bw) { bw = sw[c](i); bi = si[c](i); }
+    const n = name(sk.bones[bi]);
+    for (const gk in G) if (G[gk][0].test(n)) { mesh.getVertexPosition(i, v); mesh.localToWorld(v); D[gk].push(G[gk][1](v) / k); break; }
+  }
+  const pc = (a) => { if (!a.length) return 0; a.sort((x, y) => x - y); return a[Math.floor(a.length * 0.85)]; };
+  return { t: pc(D.t), h: pc(D.h), l: (pc(D.lL) + pc(D.lR)) / 2, s: (pc(D.sL) + pc(D.sR)) / 2 };
+}
+export const bodyMul = (m) => {
+  if (!m || !BODY_REF.t) return null;
+  const r = (x, y) => (x && y ? Math.min(1.6, Math.max(0.9, x / y)) : 1);
+  return { t: r(m.t, BODY_REF.t), h: r(m.h, BODY_REF.h), l: r(m.l, BODY_REF.l), s: r(m.s, BODY_REF.s) };
+};
+export function bodyCaps(B, mul) {
   if (!B?.Hips || !B.Neck || !B.Head) return 0;
+  const M = mul || { t: 1, h: 1, l: 1, s: 1 };
   const w = (bn, v) => bn.getWorldPosition(v);
-  const hips = w(B.Hips, CAPS[0].a), neck = w(B.Neck, CAPS[0].b), k = hips.distanceTo(neck) / 0.33; CAPS[0].r = 0.105 * k;
-  const head = w(B.Head, CAPS[1].a); _n.copy(head).sub(neck).normalize(); head.addScaledVector(_n, 0.12 * k); CAPS[1].b.copy(head); CAPS[1].r = 0.165 * k;
+  const hips = w(B.Hips, CAPS[0].a), neck = w(B.Neck, CAPS[0].b), k = hips.distanceTo(neck) / 0.33; CAPS[0].r = 0.105 * k * M.t;
+  const head = w(B.Head, CAPS[1].a); _n.copy(head).sub(neck).normalize(); head.addScaledVector(_n, 0.12 * k); CAPS[1].b.copy(head); CAPS[1].r = 0.165 * k * M.h;
   let i = 2;
   // lados do peito/quadril (o tronco é mais largo do que fundo)
   if (B.Spine2 && B.LeftArm && B.RightArm && B.LeftUpLeg && B.RightUpLeg) {
     for (const [ul, ar] of [[B.LeftUpLeg, B.LeftArm], [B.RightUpLeg, B.RightArm]]) {
-      w(ul, _P); CAPS[i].a.copy(hips).lerp(_P, 0.55); w(ar, _Q); w(B.Spine2, CAPS[i].b).lerp(_Q, 0.4); CAPS[i].r = 0.085 * k; i++;
+      w(ul, _P); CAPS[i].a.copy(hips).lerp(_P, 0.55); w(ar, _Q); w(B.Spine2, CAPS[i].b).lerp(_Q, 0.4); CAPS[i].r = 0.085 * k * M.t; i++;
     }
   }
   for (const [u, l, r] of [['LeftUpLeg', 'LeftLeg', 0.09], ['RightUpLeg', 'RightLeg', 0.09], ['LeftLeg', 'LeftFoot', 0.065], ['RightLeg', 'RightFoot', 0.065]]) {
-    if (!B[u] || !B[l]) continue; w(B[u], CAPS[i].a); w(B[l], CAPS[i].b); CAPS[i].r = r * k; i++;
+    if (!B[u] || !B[l]) continue; w(B[u], CAPS[i].a); w(B[l], CAPS[i].b); CAPS[i].r = r * k * (r > 0.08 ? M.l : M.s); i++;
+  }
+  // pés (golpes pesados que terminam no chão passavam pelo pé)
+  for (const [f, t] of [['LeftFoot', 'LeftToeBase'], ['RightFoot', 'RightToeBase']]) {
+    if (!B[f] || !B[t]) continue; w(B[f], CAPS[i].a); w(B[t], CAPS[i].b); CAPS[i].b.sub(CAPS[i].a).multiplyScalar(1.6).add(CAPS[i].a); CAPS[i].r = 0.055 * k * M.s; i++;
   }
   return i;
 }

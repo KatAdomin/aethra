@@ -16,8 +16,8 @@ P.openCreate = function (slot, online = false) {
   box.classList.toggle('hero-test', on);
   let note = document.getElementById('c-hero-note');
   if (!note) { note = document.createElement('p'); note.id = 'c-hero-note'; note.className = 'muted small'; box.querySelector('.cpanel h2').after(note); }
-  note.textContent = on ? 'Personagem de teste: você começa com o modelo novo. Só escolha o nome.' : '';
-  if (on) { this.app = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, race: 'humano' }; this.startWeapon = 'espada_treino'; }
+  note.textContent = on ? 'Personagem de teste: você começa com o modelo novo. Escolha o nome, o corpo e as cores.' : '';
+  if (on) { this.app = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, race: 'humano', body: 0, cTop: 11, cBottom: 16, cShoes: 19 }; this.startWeapon = 'espada_treino'; }
 };
 
 const origSettings = P.pSettings;

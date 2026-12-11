@@ -1,5 +1,6 @@
 // interface.js — HUD, menus (personagem, inventário, habilidades, missões, mapa, online,
 // configurações), loja, forja, diálogos, telas de título/seleção/criação e minimapa.
+import { HERO_BODIES, HERO_PALETTE, HERO_PARTS, HERO_LOOK_DEFAULT } from './content/heroLook.js';
 import { ITEMS, RARITY, SKILLS, ATTRS, QUESTS, LOCATIONS, xpToNext, MAX_LEVEL, ISLANDS, DUNGEONS, PROFESSIONS, RECIPES, STATIONS, NODES, PROF_MAX, profXpToNext, regionIsland } from './data.js';
 import { EQUIP_SLOTS, INV_CATEGORIES, itemCategory } from './inventory.js';
 import { SIG_TAGS, perkLines } from './content/signature.js';
@@ -962,7 +963,7 @@ export class UI {
   openCreate(slot, online = false) {
     const g = this.game;
     this.createSlot = slot; this.createOnline = online;
-    this.app = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, race: 'humano' };
+    this.app = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, race: 'humano', ...HERO_LOOK_DEFAULT };
     this.startWeapon = 'espada_treino';
     $('#c-name').value = '';
     const sw = (id, colors, key) => { $(id).innerHTML = colors.map((c, i) => `<button class="sw ${this.app[key] === i ? 'on' : ''}" style="background:${hex(c)}" data-k="${key}" data-v="${i}" aria-label="Cor ${i + 1}"></button>`).join(''); };
@@ -971,6 +972,8 @@ export class UI {
       const R = RACES[this.app.race];
       $('#c-race-info').innerHTML = `<p>${esc(R.lore)}</p><ul>${R.buffs.map((t) => `<li class="up">${esc(t)}</li>`).join('')}${R.nerfs.map((t) => `<li class="down">${esc(t)}</li>`).join('')}</ul>`;
       for (const b of document.querySelectorAll('#create [data-race]')) b.onclick = () => { this.app.race = b.dataset.race; render(); g.previewCharacter(this.app, this.startWeapon); g.audio.play('click'); };
+      $('#c-body').innerHTML = HERO_BODIES.map(([, n], i) => `<button class="chip ${this.app.body === i ? 'on' : ''}" data-k="body" data-v="${i}">${n}</button>`).join('');
+      for (const [k] of HERO_PARTS) sw('#c-' + k, HERO_PALETTE.map((c) => parseInt(c.slice(1), 16)), k); // 4.11: cores do modelo
       sw('#c-skin', R.skins.map((c) => parseInt(c.slice(1), 16)), 'skin'); sw('#c-hair', HAIR_COLORS, 'hairColor'); sw('#c-outfit', OUTFIT_COLORS, 'outfit');
       $('#c-style').innerHTML = HAIR_STYLES.map((n, i) => `<button class="chip ${this.app.hairStyle === i ? 'on' : ''}" data-k="hairStyle" data-v="${i}">${n}</button>`).join('');
       $('#c-weapon').innerHTML = [['espada_treino', 'Espada'], ['machado_lenhador', 'Machado'], ['cajado_aprendiz', 'Cajado']].map(([id, n]) => `<button class="chip ${this.startWeapon === id ? 'on' : ''}" data-w="${id}">${n}</button>`).join('');

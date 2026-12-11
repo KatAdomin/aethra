@@ -574,6 +574,7 @@ body.menu-open #hud { z-index: 35; }
 #load-text .btn{pointer-events:auto}
 /* 4.7: modelo de teste — a criação pede só o nome */
 #create.hero-test .cpanel div.field{display:none}
+#create.hero-test .cpanel div.field.hero-keep{display:block} /* 4.11: corpo e cores valem para o modelo de teste */
 .hero-clips{margin:6px 0}
 
 .hero-box h4.hero-fam{margin:10px 0 4px;font-size:13px;opacity:.85}
