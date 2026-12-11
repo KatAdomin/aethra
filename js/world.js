@@ -7,7 +7,9 @@ import { CollisionWorld } from './collision.js';
 import { LOCATIONS, ISLANDS, NODES, STATIONS } from './data.js';
 import { LORE } from './content/systems3.js';
 import { buildBoat, animateBoat, disposeBoat } from './boat3d.js';
-import { boatCfgOf } from './content/boats.js';
+import { boatCfgOf, boatName, hullOf } from './content/boats.js';
+import { oceanGeometry, waterMaterial, depthTexture, followCamera } from './ocean.js';
+import { originOf } from './content/archipelago.js';
 
 export const SEA = 0;
 export const SIZE = 440, N = 120, CELL = SIZE / N;
@@ -72,7 +74,8 @@ export class World {
   // Descarta toda a geometria da região (troca de ilha / masmorra).
   dispose() {
     this.game.scene.remove(this.root);
-    this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    this.depthTex?.dispose?.(); this.depthTex = null;
     if (this.sun && this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     this.interactables = []; this.animated = [];
   }
@@ -118,16 +121,22 @@ export class World {
     const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, a = O.w;
     return (a[j * n + i] * (1 - tx) + a[j * n + i + 1] * tx) * (1 - tz) + (a[(j + 1) * n + i] * (1 - tx) + a[(j + 1) * n + i + 1] * tx) * tz;
   }
-  buildOceanMask() {
+  buildOceanMask() { for (const _ of this.buildOceanMaskGen()); }
+  // 4.14: em pedaços (gerador), para poder montar a região em segundo plano enquanto o jogo roda
+  *buildOceanMaskGen() {
     const C = 4, n = Math.ceil(this.SIZE / C) + 1, half = this.SIZE / 2, base = this.growBase ?? SEA, N2 = n * n;
     const wet = new Uint8Array(N2);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) wet[j * n + i] = this.baseHeight(-half + i * C, -half + j * C) < base - 0.8 ? 1 : 0;
+    for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) wet[j * n + i] = this.baseHeight(-half + i * C, -half + j * C) < base - 0.8 ? 1 : 0; if ((j & 7) === 7) yield; }
     const morph = (src, keep, R) => { const out = new Uint8Array(N2); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = keep; for (let b = -R; b <= R && v === keep; b++) for (let a = -R; a <= R; a++) { const ii = i + a, jj = j + b; const s = ii < 0 || jj < 0 || ii >= n || jj >= n ? 1 : src[jj * n + ii]; if (s !== keep) { v = 1 - keep; break; } } out[j * n + i] = v; } return out; };
+    yield;
     const er = morph(wet, 1, 2); // erosão: canais de até ~16 m somem
+    yield;
     const sea = new Uint8Array(N2), st = [];
     for (let i = 0; i < n; i++) for (const q of [i, (n - 1) * n + i, i * n, i * n + n - 1]) if (er[q] && !sea[q]) { sea[q] = 1; st.push(q); }
     while (st.length) { const q = st.pop(), i = q % n, j = (q / n) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue; const r = jj * n + ii; if (er[r] && !sea[r]) { sea[r] = 1; st.push(r); } } }
+    yield;
     const dil = morph(sea, 0, 2);
+    yield;
     // suaviza (caixa 7×7): a praia antiga vira encosta, sem deixar uma faixa de areia no meio da ilha
     const R = 3, tmp = new Float32Array(N2), w = new Float32Array(N2);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let s = 0; for (let a = -R; a <= R; a++) { const ii = Math.min(n - 1, Math.max(0, i + a)); s += dil[j * n + ii]; } tmp[j * n + i] = s / (2 * R + 1); }
@@ -135,17 +144,86 @@ export class World {
     this._ocean = { C, n, w };
   }
   growKeep() { return []; }
-  // 4.6: o barco do jogador fica amarrado ao lado do píer
+  // 4.6: o barco do jogador fica amarrado ao lado do píer.
+  // 4.14: é dele que você zarpa: navegando, o barco amarrado some (é o mesmo barco) e o cais ganha um anel dourado
+  // na água, onde você para para desembarcar. A pé, no píer, aparece "Embarcar".
   showMyBoat() {
-    const cfg = boatCfgOf(this.game.x3);
-    if (this.myBoat && this.myBoat.userData.cfg === cfg) return;
-    if (this.myBoat) { this.scene.remove(this.myBoat); disposeBoat(this.myBoat); this.myBoat = null; }
-    if (!cfg || !this.dockPos || this.isDungeon || this.isSea) return;
-    const b = buildBoat(cfg), [dx, dz] = this.dockPos, L = b.userData.len;
-    const x = dx - 2.2 - b.userData.hull.beam, z = dz + 2;
-    b.position.set(x, SEA - 0.1, z); b.rotation.y = 0; this.scene.add(b); this.myBoat = b;
-    this.col.addBox(x, z, b.userData.hull.beam * 0.5, L * 0.5, 0);
-    if (!this._myBoatAnim) { this._myBoatAnim = true; this.animated.push((dt) => { const m = this.myBoat; if (!m) return; m.position.y = SEA - 0.1 + Math.sin(this.time * 1.2) * 0.1; m.rotation.z = Math.sin(this.time * 0.9) * 0.03; animateBoat(m, 2, dt); }); }
+    const g = this.game, cfg = boatCfgOf(g.x3), aboard = !!g.aboard;
+    if (!this.dockPos || this.isDungeon || this.isSea) return;
+    const m = cfg ? this.mooringFor(cfg) : null;
+    if (!this.myBoat || this.myBoat.userData.cfg !== cfg) {
+      if (this.myBoat) { this.scene.remove(this.myBoat); disposeBoat(this.myBoat); this.myBoat = null; }
+      if (this.myBoatCol) { this.myBoatCol.h = -99; this.myBoatCol = null; } // a vaga antiga deixa de bloquear
+      if (cfg) {
+        const b = buildBoat(cfg);
+        b.position.set(m.x, SEA - 0.1, m.z); b.rotation.y = 0; this.scene.add(b); this.myBoat = b;
+        this.myBoatCol = this.col.addBox(m.x, m.z, m.beam * 0.5, m.len * 0.5, 0);
+        if (!this._myBoatAnim) { this._myBoatAnim = true; this.animated.push((dt) => { const mb = this.myBoat; if (!mb || !mb.visible) return; mb.position.y = SEA - 0.1 + Math.sin(this.time * 1.2) * 0.1; mb.rotation.z = Math.sin(this.time * 0.9) * 0.03; animateBoat(mb, 2, dt); }); }
+      }
+    }
+    if (this.myBoat) this.myBoat.visible = !aboard;
+    if (this.myBoatCol) this.myBoatCol.h = aboard ? -99 : 99; // navegando, a vaga fica livre para o seu barco
+    this.dockMarks(m, aboard);
+  }
+  // Vaga do barco ao lado do píer: o lugar de sempre se tiver fundo e estiver livre; senão o mais perto que estiver
+  mooringFor(cfg) {
+    const H = hullOf(cfg), key = H.id + ':' + this.dockPos.join(',');
+    if (this._moor?.key === key) return this._moor;
+    const [dx, dz] = this.dockPos, L = H.len, Bm = H.beam;
+    let pick = null;
+    for (const zo of [2, 5, 8, 11, 14, 18, 22, 27]) {
+      for (const [side, extra] of [[-1, 0], [1, 0], [-1, 2.5], [1, 2.5], [-1, 5], [1, 5]]) {
+        const x = dx + side * (2.2 + Bm + extra), z = dz + zo;
+        if (this.mooringFree(x, z, L, Bm)) { pick = [x, z]; break; }
+      }
+      if (pick) break;
+    }
+    if (!pick) pick = [dx - 2.2 - Bm, dz + 2];
+    return (this._moor = { key, x: pick[0], z: pick[1], len: L, beam: Bm, hull: H.id });
+  }
+  mooringFree(x, z, L, Bm) {
+    const t = new THREE.Vector3();
+    for (let k = -L / 2; k <= L / 2 + 0.01; k += 1.5) for (const s of [-0.5, 0, 0.5]) {
+      const px = x + s * Bm, pz = z + k;
+      if (this.getHeight(px, pz) > -0.95) return false;
+      t.set(px, 0, pz); if (this.col.resolve(t, 0.35, 0)) return false;
+    }
+    // e a saída para o mar (à frente do barco) também precisa ter fundo
+    for (let k = L / 2; k < L / 2 + 30; k += 3) if (this.getHeight(x, z + k) > -0.95) return false;
+    return true;
+  }
+  // Anel dourado (desembarcar) + "Embarcar" no píer
+  dockMarks(m, aboard) {
+    const g = this.game;
+    if (!this.dockRing) {
+      const ring = new THREE.Group(); ring.name = 'cais';
+      const gold = new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+      const disc = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), gold); disc.rotation.x = -Math.PI / 2; ring.add(disc);
+      const beamM = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 16, 12, 1, true), beamM); beam.position.y = 8; ring.add(beam);
+      ring.userData = { disc, beam }; ring.visible = false; this.scene.add(ring); this.dockRing = ring;
+      this.animated.push(() => { const r = this.dockRing; if (!r?.visible) return; const k = 1 + Math.sin(this.time * 2.4) * 0.05; r.userData.disc.scale.set(k, k, k); r.userData.disc.material.opacity = 0.65 + Math.sin(this.time * 2.4) * 0.2; });
+      const self = this;
+      this.landIt = this.addInteractable({ kind: 'dock', pos: new THREE.Vector3(0, 0, 0), radius: 0, label: () => 'Desembarcar aqui', marker: false,
+        enabled: () => !!g.aboard && !g.player.cinematic && !!self._moorNow, interact: () => g.disembark?.() });
+      this.boardIt = this.addInteractable({ kind: 'dock', pos: new THREE.Vector3(0, 0, 0), radius: 0, label: () => `Embarcar no ${boatName(g.x3)}`, marker: false,
+        enabled: () => !g.aboard && !g.riding && !!boatCfgOf(g.x3) && !!self._moorNow && !g.player.dead, interact: () => g.setSail?.() });
+      // barco de outro jogador parado perto (multiplayer.js escolhe qual e põe a posição aqui)
+      this.rideIt = this.addInteractable({ kind: 'dock', pos: new THREE.Vector3(0, -99, 0), radius: 0, label: () => `Subir no barco de ${self.rideIt.target?.name || 'outro jogador'}`, marker: false,
+        enabled: () => !!self.rideIt.target && !g.aboard && !g.riding && !g.player.dead, interact: () => { const r = self.rideIt.target; if (r) g.net.rideCmd?.('join', { id: r.id }); } });
+    }
+    this._moorNow = m;
+    const R = this.dockRing;
+    if (!m) { R.visible = false; this.landIt.radius = this.boardIt.radius = 0; return; }
+    // o anel fica onde o leme do barco amarrado estaria
+    const hz = m.z - m.len * 0.3, rr = Math.max(4.5, m.beam * 1.6);
+    R.position.set(m.x, SEA + 0.35, hz); R.userData.disc.scale.setScalar(1); R.userData.disc.geometry.dispose();
+    R.userData.disc.geometry = new THREE.RingGeometry(rr - 0.45, rr, 48);
+    R.visible = aboard;
+    this.landIt.pos.set(m.x, 0, hz); this.landIt.radius = rr + 9;
+    // "Embarcar": no ponto do píer mais perto do barco
+    const [dx, dz] = this.dockPos;
+    this.boardIt.pos.set(clamp(m.x, dx - 1.2, dx + 1.2), 1.1, clamp(m.z, dz - 8, dz + 8)); this.boardIt.radius = 4.5;
   }
   heightAt(x, z) {
     let h = this.growHeight(x, z, this.baseHeight(x, z));
@@ -181,10 +259,26 @@ export class World {
     await step('Desenhando o mapa', 95, this.buildMap);
   }
 
-  buildTerrain() {
+  // 4.14: a mesma construção de build(), mas como gerador: quem chama decide quanto tempo dar por quadro.
+  // Usada para montar a próxima região do arquipélago em segundo plano, enquanto o barco navega.
+  *buildSteps() {
+    const P = World.prototype;
+    if (this.buildTerrain === P.buildTerrain) yield* this.buildTerrainGen(); else this.buildTerrain();
+    yield; this.buildWaterSky();
+    yield; this.buildVillage();
+    yield; this.buildLandmarks();
+    yield; if (this.buildVegetation === P.buildVegetation) yield* this.buildVegetationGen(); else this.buildVegetation();
+    yield; this.buildInteractables();
+    yield; if (this.buildMap === P.buildMap) yield* this.buildMapGen(); else this.buildMap();
+  }
+
+  buildTerrain() { for (const _ of this.buildTerrainGen()); }
+  *buildTerrainGen() {
     const W = this.N + 1;
-    for (let iz = 0; iz <= this.N; iz++) for (let ix = 0; ix <= this.N; ix++) {
-      this.H[iz * W + ix] = this.heightAt(-this.SIZE / 2 + ix * this.CELL, -this.SIZE / 2 + iz * this.CELL);
+    if (this.grow > 1 && !this._ocean) yield* this.buildOceanMaskGen();
+    for (let iz = 0; iz <= this.N; iz++) {
+      for (let ix = 0; ix <= this.N; ix++) this.H[iz * W + ix] = this.heightAt(-this.SIZE / 2 + ix * this.CELL, -this.SIZE / 2 + iz * this.CELL);
+      if ((iz & 3) === 3) yield;
     }
     const tris = this.N * this.N * 2;
     const pos = new Float32Array(tris * 9), colr = new Float32Array(tris * 9);
@@ -220,10 +314,14 @@ export class World {
       for (let k = 0; k < 3; k++) { colr[o * 9 + k * 3] = c.r; colr[o * 9 + k * 3 + 1] = c.g; colr[o * 9 + k * 3 + 2] = c.b; }
       o++;
     };
-    for (let iz = 0; iz < this.N; iz++) for (let ix = 0; ix < this.N; ix++) {
-      pushTri(ix, iz, ix, iz + 1, ix + 1, iz);
-      pushTri(ix, iz + 1, ix + 1, iz + 1, ix + 1, iz);
+    for (let iz = 0; iz < this.N; iz++) {
+      for (let ix = 0; ix < this.N; ix++) {
+        pushTri(ix, iz, ix, iz + 1, ix + 1, iz);
+        pushTri(ix, iz + 1, ix + 1, iz + 1, ix + 1, iz);
+      }
+      if ((iz & 7) === 7) yield;
     }
+    yield;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
@@ -266,48 +364,13 @@ export class World {
     this.sky.renderOrder = -10; this.sky.frustumCulled = false;
     scene.add(this.sky);
 
-    // Água com ondas, espuma na costa e facetas low poly
-    const WS = Math.max(900, this.SIZE * 1.9), wg = new THREE.PlaneGeometry(WS, WS, 110, 110); wg.rotateX(-Math.PI / 2);
-    const wp = wg.attributes.position;
-    const depth = new Float32Array(wp.count);
-    for (let i = 0; i < wp.count; i++) {
-      const x = wp.getX(i), z = wp.getZ(i);
-      depth[i] = Math.abs(x) < this.SIZE / 2 && Math.abs(z) < this.SIZE / 2 ? Math.max(0, SEA - this.heightAt(x, z)) : 12;
-    }
-    wg.setAttribute('aDepth', new THREE.BufferAttribute(depth, 1));
-    this.waterMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      uniforms: {
-        uTime: this.windUniform, uSun: { value: this.sunDir },
-        uShallow: { value: new THREE.Color(T.shallow) }, uDeep: { value: new THREE.Color(T.deep) }, uFoam: { value: new THREE.Color(0xf2fbff) },
-        uFogColor: { value: new THREE.Color(T.fog) }, uFogNear: { value: 100 }, uFogFar: { value: 380 },
-      },
-      vertexShader: `uniform float uTime; attribute float aDepth; varying vec3 vWorld; varying float vDepth; varying float vFog;
-        void main(){ vec3 p = position;
-          float amp = clamp(aDepth * 0.35, 0.15, 1.0);
-          p.y += (sin(p.x * 0.16 + uTime * 1.1) * 0.2 + cos(p.z * 0.13 + uTime * 0.85) * 0.2 + sin((p.x + p.z) * 0.31 + uTime * 2.0) * 0.07) * amp;
-          vec4 wp = modelMatrix * vec4(p, 1.0); vWorld = wp.xyz; vDepth = aDepth;
-          vec4 mv = viewMatrix * wp; vFog = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform vec3 uShallow,uDeep,uFoam,uSun,uFogColor; uniform float uFogNear,uFogFar,uTime;
-        varying vec3 vWorld; varying float vDepth; varying float vFog;
-        void main(){ vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld))); if (n.y < 0.0) n = -n;
-          float dt = clamp(vDepth / 7.0, 0.0, 1.0);
-          vec3 col = mix(uShallow, uDeep, dt);
-          float diff = max(dot(n, normalize(uSun)), 0.0);
-          col *= 0.62 + 0.5 * diff;
-          vec3 v = normalize(cameraPosition - vWorld);
-          vec3 h = normalize(normalize(uSun) + v);
-          col += pow(max(dot(n, h), 0.0), 70.0) * 0.7;
-          float fr = pow(1.0 - max(dot(v, n), 0.0), 3.0);
-          col = mix(col, vec3(0.8, 0.93, 1.0), fr * 0.3);
-          float foam = 1.0 - smoothstep(0.0, 0.75, vDepth + sin(uTime * 2.2 + vWorld.x * 0.45 + vWorld.z * 0.3) * 0.14);
-          col = mix(col, uFoam, foam * 0.9);
-          float a = max(mix(0.62, 0.94, dt), foam);
-          col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, vFog));
-          gl_FragColor = vec4(col, a); }`,
-    });
+    // Água com ondas, espuma na costa e facetas low poly. 4.14: a malha acompanha a câmera e vai até o
+    // horizonte; a profundidade vem do terreno da região (textura) e as ondas usam a posição no arquipélago.
+    const D = this.isSea ? null : depthTexture(this); this.depthTex = D?.tex || null;
+    this.waterMat = waterMaterial({ theme: T, wind: this.windUniform, sunDir: this.sunDir, depth: D, origin: originOf(this.id) });
+    const wg = oceanGeometry();
     this.water = new THREE.Mesh(wg, this.waterMat);
-    this.water.position.y = SEA; this.water.renderOrder = 2;
+    this.water.position.y = SEA; this.water.renderOrder = 2; this.water.frustumCulled = false;
     scene.add(this.water);
 
     // Nuvens low poly
@@ -322,19 +385,10 @@ export class World {
       m.userData.speed = 1 + this.rng() * 2;
       scene.add(m); this.clouds.push(m);
     }
-    // Ilhas distantes — futuras áreas do arquipélago
-    const B = new Batcher();
-    const far = this.farIslandList();
-    for (const [x, z, id] of far) {
-      B.setBase(x, -2, z, this.rng() * 3);
-      B.cyl(40, 48, 6, 9, 0xd9c48c, 0, 0, 0);
-      B.cone(34, id === 'vulcao' ? 50 : 34, 8, id === 'vulcao' ? 0x7a4b3a : 0x5c9a4a, 0, 20, 0);
-      B.cone(18, 24, 7, id === 'vulcao' ? 0x5a3328 : 0x6fae55, 14, 14, 10);
-      if (id === 'vulcao') B.cyl(6, 9, 4, 8, 0xff6a2a, 0, 46, 0);
-      if (id === 'alvorecer') B.cyl(3, 3.5, 10, 8, 0xf4ecd8, -12, 18, 6);
-    }
-    this.farIslands = B.build(vcMat, { cast: false, receive: false });
-    if (this.farIslands) scene.add(this.farIslands);
+    // 4.14: as ilhas distantes agora são as ilhas de verdade do arquipélago (farislands.js). O sorteio que as
+    // silhuetas antigas usavam continua sendo feito, para o resto da ilha (árvores, pedras) ficar no mesmo lugar.
+    for (let i = 0, n = this.farIslandList().length; i < n; i++) this.rng();
+    this.farIslands = null;
   }
 
   farIslandList() { return [[330, -120, 'brumas'], [-300, -200, 'vulcao'], [-340, 160, null], [250, 280, null]]; }
@@ -645,7 +699,8 @@ export class World {
   }
 
   // ---------------- VEGETAÇÃO INSTANCIADA ----------------
-  buildVegetation() {
+  buildVegetation() { for (const _ of this.buildVegetationGen()); }
+  *buildVegetationGen() {
     const rng = this.rng;
     const vegMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const wind = this.windUniform;
@@ -694,6 +749,7 @@ export class World {
       return true;
     };
     for (let i = 0, NV = Math.round(26000 * Math.min(2.2, (this.SIZE / SIZE) ** 2)); i < NV; i++) {
+      if ((i & 255) === 255) yield;
       const x = (rng() - 0.5) * this.SIZE * 0.95, z = (rng() - 0.5) * this.SIZE * 0.95;
       const h = this.heightAt(x, z);
       if (h < 0.3) continue;
@@ -738,6 +794,7 @@ export class World {
       im.castShadow = !t.decor && !['grass', 'fl1', 'fl2', 'fl3'].includes(k); im.receiveShadow = true;
       im.userData.full = t.list.length; im.userData.decor = t.decor || ['grass', 'fl1', 'fl2', 'fl3', 'bush'].includes(k);
       this.scene.add(im); this.instanced[k] = im;
+      yield;
     }
     // Vagalumes / partículas ambientes (clareira, pântano, brasas…)
     const ff = this.fireflySpot || [this.fairyPos[0], this.fairyPos[1], this.fairyPos[2], 14, 0xc8ffb0];
@@ -976,10 +1033,12 @@ export class World {
   }
 
   // ---------------- MINIMAPA ----------------
-  buildMap() {
+  buildMap() { for (const _ of this.buildMapGen()); }
+  *buildMapGen() {
     const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
     const ctx = cv.getContext('2d'); const img = ctx.createImageData(S, S);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      if (i === 0 && (j & 15) === 15) yield;
       const x = -this.SIZE / 2 + (i / S) * this.SIZE, z = -this.SIZE / 2 + (j / S) * this.SIZE, h = this.getHeight(x, z);
       let r, g, b;
       if (h < SEA) { const d = clamp(-h / 8, 0, 1); r = lerp(90, 30, d); g = lerp(210, 110, d); b = lerp(210, 175, d); }
@@ -1002,6 +1061,7 @@ export class World {
     for (const f of [...this.animated]) f(dt);
     for (const c of this.clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 280) c.position.x = -280; }
     this.sky.position.copy(camera.position);
+    if (this.water) followCamera(this.water, camera.position);
     // Sombra segue o jogador
     this.sun.position.set(ppos.x + this.sunDir.x * 80, ppos.y + this.sunDir.y * 80, ppos.z + this.sunDir.z * 80);
     this.sun.target.position.copy(ppos);

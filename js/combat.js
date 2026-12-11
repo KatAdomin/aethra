@@ -39,7 +39,7 @@ export class CombatSystem {
     for (const k in this.cooldowns) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     this.updateDelayed(dt);
     this.updateTrails(dt);
-    if (p.dead || p.boatMesh) { this.updateProjectiles(dt); this.updateWeaponFx(dt); return; } // 4.6: sem combate ao leme do barco
+    if (p.dead || p.boatMesh || this.game.riding) { this.updateProjectiles(dt); this.updateWeaponFx(dt); return; } // 4.6: sem combate ao leme do barco (4.14: nem de passageiro)
     const canAct = !p.dodge && !p.swimming && p.gatherT <= 0;
     // Ataque leve + combos
     // 4.9: arma arremessada (peso da kusarigama, bumerangue, machado...) ainda no ar: o golpe espera ela voltar

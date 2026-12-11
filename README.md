@@ -116,6 +116,88 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.14 — Navegar de uma ilha a outra sem sair do mundo
+
+- **As outras ilhas aparecem no horizonte**: de qualquer ilha dá para ver as vizinhas no mar, com nome, nível e
+  distância. Cada uma é uma versão simplificada do terreno de verdade (morros, praias e cores no lugar certo, numa
+  grade de 8 m), gerada a partir da própria ilha (`tools/gerar-silhuetas.cjs`). Os Picos de Aeris flutuam lá no alto,
+  sobre o Redemoinho. Com névoa, chuva forte e à noite, as ilhas distantes somem na bruma.
+- **O seu barco fica amarrado ao lado do píer** de cada ilha (o barco pronto que você usa ou o personalizado). Chegue
+  perto e toque em **"Embarcar no (nome do barco)"**, ou use **"⛵ Zarpar com meu barco"** no porto: você sobe no barco
+  ali mesmo, sem mudar de tela.
+- **Saia navegando na direção da ilha que quiser**: o mar agora é um só. Cada ilha tem as suas águas (até 500 m da
+  costa) e entre elas fica o Mar Aberto, com o Redemoinho no meio. Enquanto você navega, a próxima ilha é montada
+  escondida, um pouco por quadro; ao cruzar a linha das águas dela, a troca acontece num único quadro, **sem tela de
+  carregamento**. Se o aparelho ainda não terminou de montar a ilha, o barco espera na linha; se a espera passar de
+  8 segundos, o jogo usa a transição antiga.
+- **Desembarcar**: no cais de cada ilha há um **anel dourado**. Chegue nele e toque em **"Desembarcar aqui"**.
+- **Mar revolto**: as águas de uma ilha acima do seu nível não deixam o barco passar, e o aviso diz o nível que falta.
+  Os Picos de Aeris continuam só pelo Redemoinho (nível 70 e a visita ao Deserto de Sahrim); em Aeris, "Descer até o
+  mar com meu barco" leva você ao mar perto do Redemoinho.
+- **Sair do jogo navegando**: ao voltar, você está de novo a bordo, no mesmo ponto do mar. Quem saiu navegando numa
+  versão antiga (quando o Mar Aberto era um lugar separado) volta ao porto da ilha mais perto que já pode visitar;
+  nada mais muda no save. Vale para o save do navegador e para o do servidor.
+- **A viagem rápida continua** no porto, como antes.
+
+### Outros jogadores no seu barco (online)
+
+- **Lugares por casco** (contando o capitão). O painel do porto mostra os lugares de cada barco, e o Barco
+  Personalizado tem os lugares do casco escolhido:
+
+| Casco | Lugares | Barcos prontos |
+|---|---|---|
+| Bote | 2 | Bote do Pescador |
+| Saveiro | 3 | Saveiro das Marés |
+| Caravela | 5 | Caravela Dourada, Corsário Negro |
+| Drakkar | 6 | Drakkar Rubro, Barca de Coral |
+| Galeão | 8 | Galeão Real |
+
+- **Quem pode subir**: a barra do barco, no alto da tela, mostra quantos estão a bordo e quem são, e tem o botão
+  **"Quem sobe"**: **Grupo** (o padrão, só quem está no seu grupo), **Todos** ou **Ninguém**.
+- **Subir no barco de alguém**: chegue perto do barco de outro jogador (até 12 m, com o barco quase parado) e toque em
+  **"Subir no barco de (nome)"**. O passageiro vai em pé no convés e acompanha o capitão, inclusive até as águas de
+  outra ilha, também sem tela de carregamento.
+- **Descer**: o botão **"Descer do barco"** deixa você no cais, se o barco estiver no porto, ou no porto mais perto,
+  se estiver no meio do mar. Quando o capitão atraca no anel dourado, todos descem no cais. Se o capitão sai do barco
+  ou a conexão dele cai, os passageiros voltam ao porto mais perto. Um passageiro sem nível para as águas de uma ilha
+  desce no porto mais perto ao chegar na linha, e o capitão é avisado.
+- **Quem decide é o servidor**:
+  - só embarca quem tem barco, e perto do porto;
+  - para subir no barco de outro, o servidor confere o modo do capitão, o grupo, se há lugar livre, a distância e
+    se o barco está parado; barco cheio é recusado, e trocar de barco com alguém a bordo também;
+  - a passagem para as águas de outra ilha só vale navegando, com nível e visitas conferidos e chegada perto da linha
+    (um pulo direto para longe é recusado);
+  - a posição de um passageiro é sempre a do barco do capitão;
+  - quando o servidor leva alguém para outro lugar (troca de ilha, volta ao porto), as posições antigas que o
+    navegador ainda mandar são ignoradas, sem correção nem alerta;
+  - há limite de frequência nos pedidos do barco (subir, descer, trocar o "Quem sobe").
+- **Testado no navegador (Chromium, num computador, com desenho por software)**:
+  - offline, de galeão, do Alvorecer até as Brumas: uma troca de ilha sem tela, nenhuma espera na linha e nenhuma
+    transição antiga; a ilha seguinte ficou montada em 0,2 s e a troca levou 16 milésimos de segundo; desembarque no anel
+    dourado;
+  - offline (6 de 6): o Mar revolto no nível 5; do Alvorecer até o Mar Aberto sem tela; o Redemoinho levando até
+    Aeris; descer de Aeris até o mar; salvar a bordo e abrir o save de novo;
+  - online (32 de 32), num servidor local, com dois navegadores e um terceiro jogador feito pelo teste, todos com
+    contas que só existiram nesse servidor de teste. Foram testados:
+    - só o grupo sobe, depois "Ninguém" e "Todos";
+    - subir no barco e o barco cheio;
+    - trocar para o galeão;
+    - a travessia até as Brumas com dois passageiros, sem nenhuma correção de posição;
+    - atracar no anel dourado e descer no meio do mar;
+    - a conexão do capitão caindo;
+  - regras do servidor direto no protocolo (14 de 14): sem barco, sem nível, pulo para longe, limite de frequência,
+    passageiro sem nível na linha e posição antiga ignorada depois da volta ao porto;
+  - saves antigos feitos no mar (10 de 10), no navegador e no servidor: voltam ao porto da ilha mais perto que o
+    personagem já pode visitar; saves da 4.14 continuam a bordo; os inventários ficam intactos;
+  - fotos das ilhas no horizonte com o céu limpo, comparando a névoa antiga com a nova.
+- **Limites conhecidos**:
+  - Não testado em iPhone de verdade nem no Safari (só no Chromium).
+  - Ao entrar nas águas de outra ilha pode haver um tranco curto: no teste, o quadro mais lento levou 0,25 s, com
+    desenho por software.
+  - De longe as ilhas não têm casas, árvores e pessoas em 3D; tudo isso aparece ao entrar nas águas da ilha.
+  - O maior teste teve 3 pessoas no mesmo barco. O galeão cheio (8) e muitos barcos navegando juntos não foram
+    testados, e a capacidade do servidor para isso não foi medida.
+
 ## Novidades da 4.13 — 7 raças novas e 22 penteados no modelo novo
 
 - **7 raças novas** na criação do personagem (agora são **15**). Os efeitos são calculados pelo servidor, como nas

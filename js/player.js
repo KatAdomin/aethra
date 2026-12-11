@@ -5,7 +5,8 @@ import * as THREE from './lib/three.module.min.js';
 import { buildHumanoid, buildWeapon, buildHelmet, buildArmorParts, optimizeRig } from './models.js';
 import { clamp, damp, dampAngle, lerp, angleDiff } from './utils.js';
 import { buildBoat, animateBoat, disposeBoat } from './boat3d.js';
-import { hullOf, WHIRLPOOL } from './content/boats.js';
+import { hullOf, WHIRLPOOL, seatWorld } from './content/boats.js';
+import { isArchiRegion } from './content/archipelago.js';
 import { ITEMS } from './data.js';
 import { buildRace, animateRace } from './races3d.js';
 import { SEA } from './world.js';
@@ -352,8 +353,15 @@ export class Player {
       this.pos.x = px; this.pos.z = pz; this.boatSpeed *= 0.25;
       if (now - (this._beachMsg || -9) > 4) { this._beachMsg = now; g.ui.toast('Raso demais para o barco! Vire e procure o cais (anel dourado).'); }
     }
-    const bd = w.bounds, R = Math.hypot(this.pos.x - bd.cx, this.pos.z - bd.cz);
-    if (R > bd.r) { const k = bd.r / R; this.pos.x = bd.cx + (this.pos.x - bd.cx) * k; this.pos.z = bd.cz + (this.pos.z - bd.cz) * k; this.boatSpeed *= 0.5; if (now - (this._edgeMsg || 0) > 4) { this._edgeMsg = now; g.ui.toast('Além daqui o mar é só névoa e tempestade.'); } }
+    // 4.14: no arquipélago a viagem decide (borda do mundo, mar revolto e a troca de região sem tela de carregamento)
+    const V = g.voyage;
+    if (V && isArchiRegion(w.id)) {
+      const ok = V.allowMove(this.pos.x, this.pos.z); // 'swapped': this.pos já está nas coordenadas da região nova
+      if (ok === false) { this.pos.x = px; this.pos.z = pz; this.boatSpeed *= 0.8; }
+    } else {
+      const bd = w.bounds, R = Math.hypot(this.pos.x - bd.cx, this.pos.z - bd.cz);
+      if (R > bd.r) { const k = bd.r / R; this.pos.x = bd.cx + (this.pos.x - bd.cx) * k; this.pos.z = bd.cz + (this.pos.z - bd.cz) * k; this.boatSpeed *= 0.5; if (now - (this._edgeMsg || 0) > 4) { this._edgeMsg = now; g.ui.toast('Além daqui o mar é só névoa e tempestade.'); } }
+    }
     this.pos.y = SEA - 0.1 + Math.sin(this.boatT * 1.3) * 0.12;
     this.vel.set(vx, 0, vz); this.speed2d = Math.hypot(vx, vz);
     const bm = this.boatMesh;
@@ -362,6 +370,23 @@ export class Player {
     if (this.boatSpeed > 5 && Math.random() < dt * 6) { const L = bm.userData.len; g.effects.splash(new THREE.Vector3(this.pos.x - Math.sin(this.facing) * L * 0.35, SEA, this.pos.z - Math.cos(this.facing) * L * 0.35)); }
     this.root.rotation.y = this.facing;
     this.animate(dt);
+  }
+  // 4.14: passageiro no barco de outro jogador: vai sentado no convés, no assento que o servidor deu
+  updateRide(dt, input) {
+    const g = this.game, R = g.riding, cap = g.net?.remotes?.get(R.cap);
+    input.consume('dodge'); input.consume('jump'); input.consume('mount');
+    this.action = null; this.dodge = null; this.blocking = false; this.swimming = false; this.onGround = true;
+    if (cap?.boatCfg) {
+      const ox = this.pos.x, oz = this.pos.z;
+      seatWorld(cap.pos, cap.facing, cap.boatCfg, R.seat, this.pos);
+      const k = 1 / Math.max(dt, 1e-3); this.vel.set((this.pos.x - ox) * k, 0, (this.pos.z - oz) * k);
+      if (this.vel.lengthSq() > 3600) this.vel.set(0, 0, 0); // salto (troca de região): não é velocidade
+      this.facing = cap.facing;
+    } else this.vel.set(0, 0, 0);
+    this.speed2d = 0;
+    this.root.rotation.y = this.facing;
+    this.animate(dt);
+    if (this.model) this.model.position.y = 0.47; // em pé no convés (depois da animação, que zera a altura do modelo)
   }
   // Redemoinho: o barco gira, afunda e é arremessado para o alto (main.js conduz a sequência)
   updateCinematic(dt) {
@@ -417,6 +442,7 @@ export class Player {
     this.hurtT = Math.max(0, this.hurtT - dt);
     for (const k of Object.keys(this.buffs)) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) { delete this.buffs[k]; if (this.buffInfo[k]) { delete this.buffInfo[k]; this.game.progression.recompute(); } if (k === 'escudo') this.shield = 0; } }
 
+    if (this.game.riding && !this.remote) return this.updateRide(dt, input);
     if (this.boatMesh && !this.remote) return this.updateBoat(dt, input, cam);
     // Direção desejada relativa à câmera
     const f = cam.forward();

@@ -27,6 +27,12 @@ export class CameraController {
     return out;
   }
   forward() { return { x: -Math.sin(this.yaw), z: -Math.cos(this.yaw) }; }
+  // 4.14: troca de região sem tela (navegando): tudo passa para as coordenadas da região nova, sem salto na imagem
+  shiftOrigin(dx, dz) {
+    this.target.x += dx; this.target.z += dz; this.pos.x += dx; this.pos.z += dz;
+    this.cam.position.x += dx; this.cam.position.z += dz; this.cam.updateMatrixWorld();
+    if (this.view === 'lock') { this.view = 'normal'; this.lockTarget = null; }
+  }
 
   update(dt, player, input, settings) {
     if (this.mode === 'menu') return this.updateMenu(dt);

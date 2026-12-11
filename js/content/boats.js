@@ -7,6 +7,8 @@
 // - O Mar Aberto liga todas as ilhas. A Ilha do Céu (Picos de Aeris) não tem porto no mar: só se chega
 //   a ela pelo Redemoinho, que engole o barco e o arremessa até as nuvens.
 
+import { OPEN_SEA, WHIRL, WHIRL_OUT, ARCHI_BOUND, BOAT_MAX_SPEED, HULL_SEATS, seatLocal } from './archipelago.js';
+
 // Cascos: velocidade (m/s), giro (rad/s), tamanho e nível mínimo
 export const HULLS = [
   { id: 'bote', name: 'Bote', speed: 15, turn: 1.9, len: 5, beam: 2.0, lvl: 1, price: 0, masts: 1, oars: true, desc: 'Pequeno e ágil. Remos e uma vela simples.' },
@@ -88,31 +90,25 @@ export function boatCfgOf(x3, id = x3?.boat) {
 }
 export const boatName = (x3, id = x3?.boat) => (id === 'custom' ? (x3?.boatName || 'Meu Barco') : BOATS[id]?.name || 'Barco');
 export function hullOf(cfg) { return HULLS[parseBoatCfg(cfg).hull]; }
+// 4.14: lugares no barco (contando o capitão) e o índice do casco (para os assentos dos passageiros)
+export const hullIndexOf = (cfg) => parseBoatCfg(cfg).hull;
+export const seatsOf = (cfg) => HULL_SEATS[parseBoatCfg(cfg).hull] ?? 2;
+// Onde fica o assento `seat` (1 = primeiro passageiro) de um barco cujo capitão está em capPos, virado para capF
+export function seatWorld(capPos, capF, cfg, seat, out) {
+  const H = hullOf(cfg), s = seatLocal(parseBoatCfg(cfg).hull, seat, H.len, H.beam) || { x: 0, z: H.len * 0.55 };
+  const c = Math.cos(capF), sn = Math.sin(capF);
+  out.x = capPos.x + s.x * c + s.z * sn; out.z = capPos.z - s.x * sn + s.z * c; out.y = capPos.y;
+  return out;
+}
 
 // ------------------------------------------------------------------ Mar Aberto
-// Mapa do mar (metros). Cada ilha aparece como uma silhueta, com um cais voltado para o centro.
-export const SEA_REGION = 'mar';
-export const SEA_SIZE = 1600;
-export const SEA_ISLANDS = {
-  alvorecer: { x: 0, z: 560, r: 62, h: 16, color: 0x6fb85a, sand: 0xecd59c, look: 'vila' },
-  nexus: { x: 360, z: 430, r: 48, h: 12, color: 0x6ab86a, sand: 0xe0d4b8, look: 'coliseu' },
-  brumas: { x: -440, z: 360, r: 64, h: 18, color: 0x4a7a5a, sand: 0xbfb08a, look: 'brumas' },
-  vulcao: { x: -600, z: -40, r: 66, h: 34, color: 0x5a3a30, sand: 0x6a5a50, look: 'vulcao' },
-  almas: { x: -400, z: -430, r: 66, h: 20, color: 0x6a8a7a, sand: 0xd8d0b8, look: 'almas' },
-  eldoria: { x: 40, z: -600, r: 104, h: 26, color: 0x5aa04a, sand: 0xd8c8a0, look: 'castelo' },
-  mares: { x: 460, z: -360, r: 74, h: 14, color: 0x5ab84a, sand: 0xf4e4b8, look: 'palmeiras' },
-  sahrim: { x: 610, z: 90, r: 76, h: 16, color: 0xe0b070, sand: 0xecc88a, look: 'deserto' },
-};
-// O cais de cada silhueta fica do lado voltado para o centro do mar
-export function seaDock(id) {
-  const I = SEA_ISLANDS[id]; if (!I) return null;
-  const L = Math.hypot(I.x, I.z) || 1, ux = -I.x / L, uz = -I.z / L;
-  const d = I.r + 14;
-  return { x: I.x + ux * d, z: I.z + uz * d, f: Math.atan2(ux, uz) };
-}
+// 4.14: o mar agora é contínuo — as ilhas ficam todas num só mapa (content/archipelago.js) e o "Mar Aberto" é só
+// o mar entre as águas das ilhas, em coordenadas do arquipélago. Os nomes antigos continuam valendo.
+export const SEA_REGION = OPEN_SEA;
+export const SEA_SIZE = ARCHI_BOUND * 2;
 // Redemoinho: no meio do arquipélago, sob os Picos de Aeris (que flutuam lá no alto)
-export const WHIRLPOOL = { x: 40, z: -40, r: 26, pull: 90 };
-export const WHIRL_EXIT = { x: 40, z: 70, f: 0 }; // onde quem desce de Aeris volta ao mar
+export const WHIRLPOOL = WHIRL;
+export const WHIRL_EXIT = WHIRL_OUT; // onde quem desce de Aeris volta ao mar
 export const SKY_ISLAND = 'aeris';
-export const SEA_BOUNDS = { cx: 0, cz: 0, r: 760 };
-export const SEA_MAX_SPEED = 30; // limite do servidor (o casco mais rápido + folga)
+export const SEA_BOUNDS = { cx: 0, cz: 0, r: ARCHI_BOUND };
+export const SEA_MAX_SPEED = BOAT_MAX_SPEED; // limite do servidor (o casco mais rápido + folga)

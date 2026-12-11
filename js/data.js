@@ -289,9 +289,10 @@ for (const [isl, ids] of Object.entries(ARSENAL_SHOP)) (SHOPS[isl] ||= []).push(
 for (const [boss, list] of Object.entries(ARSENAL_DROPS)) if (ENEMY_TYPES[boss]) (ENEMY_TYPES[boss].drops ||= []).push(...list);
 Object.assign(NEXUS.EXCHANGE, ARSENAL_EXCHANGE);
 // ---------------- 4.6: Navegação — o Mar Aberto entre as ilhas (região especial, sem criaturas) ----------------
+// 4.14: o Mar Aberto é contínuo — o mar entre as águas das ilhas, em coordenadas do arquipélago (sem terreno).
 ISLAND_INFO[SEA_REGION] = { name: 'Mar Aberto', sea: true, hidden: true, seed: 4646, active: true, level: 'livre', minLevel: 1,
-  desc: 'O mar que liga todas as ilhas. Navegue com seu barco até o cais de qualquer ilha — e, no meio de tudo, o Redemoinho.',
-  size: SEA_SIZE, gridN: 100, bounds: SEA_BOUNDS, respawn: WHIRL_EXIT, start: WHIRL_EXIT,
+  desc: 'O mar que liga todas as ilhas. Navegue com seu barco até as águas de qualquer ilha — e, no meio de tudo, o Redemoinho.',
+  size: SEA_SIZE, gridN: 4, bounds: SEA_BOUNDS, respawn: WHIRL_EXIT, start: WHIRL_EXIT,
   weather: { sol: 0.6, chuva: 0.2, neblina: 0.1, tempestade: 0.1 } };
 // categoria de missão (painel de missões 3.0); as antigas recebem uma categoria compatível
 for (const [id, q] of Object.entries(QUESTS)) q.category ||= q.requires?.length ? 'main' : 'side';

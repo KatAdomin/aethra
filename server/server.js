@@ -36,7 +36,8 @@ import { validRace } from '../js/content/races.js';
 import { cleanHeroLook, HERO_LOOK_DEFAULT } from '../js/content/heroLook.js';
 import { SECRET_SKILLS, BRUSH, MASTERY, classifyTrail, TRAIL_WALL } from '../js/content/elemental.js';
 import { normMove } from '../js/content/kits.js';
-import { SEA_REGION, SKY_ISLAND, WHIRLPOOL, WHIRL_EXIT, SEA_MAX_SPEED, seaDock, validCfg, boatCfgOf } from '../js/content/boats.js';
+import { SEA_REGION, SKY_ISLAND, WHIRLPOOL, WHIRL_EXIT, validCfg, boatCfgOf, seatsOf, hullOf } from '../js/content/boats.js';
+import { ARCHI, isArchiRegion, toGlobal, regionPlausible, nearestIsland, BOAT_MAX_SPEED, BOARD_MODES, BOARD_RANGE, BOARD_MAX_SPEED, PORT_RANGE, isOldSeaPos, oldSeaIsland } from '../js/content/archipelago.js';
 import { AI_ON, aiStatus, checkPng, moderateDrawing, interpretAttack, buildBrushMove } from './brush.js';
 import { vitalsInit, vitalsTick, spendEnergy, gainEnergy, addHeal, skillHealBudget, itemUseBudget, reportVitals, noteHurt, noteDodge, strikeDamage, strikeCheck, clearOwed, noteShield, SKILL_IFRAMES } from './vitals.js';
 
@@ -107,6 +108,12 @@ function migrateChar(ch) {
   ensureX3(ch.data);
   ch.data.x3.look ||= { ...defaultLook(), ...remapOldAppearance(ch.appearance || {}) }; // personagem 2.0: índices antigos convertidos
   ch.ops ||= [];
+  // 4.14: quem saiu navegando no Mar Aberto antigo (outro mapa) volta ao porto da ilha mais perto (nada se perde)
+  const D = ch.data;
+  if (D.region === SEA_REGION && isOldSeaPos(D.pos)) {
+    const lvl = D.prog?.level || 1, vis = D.state?.visited || ['alvorecer'];
+    D.region = oldSeaIsland(D.pos, (id) => vis.includes(id) && (ISLANDS[id]?.minLevel || 1) <= lvl); D.pos = null; D.aboard = false;
+  }
 }
 function migrateGuild(G) {
   G.level ||= 1; G.xp ||= 0; G.desc ??= ''; G.emblem ??= 0;
@@ -195,6 +202,7 @@ function onEco(c, m) {
   const ch = db.chars[c.char.id];
   const k = String(m.k), opId = clean(m.opId, 40);
   if (!CLIENT_OPS.has(k)) return;
+  if ((k === 'boatSet' || k === 'boatCustom') && (c.onBoat || c.ride)) return send(c, { t: 'eco', k, opId, ok: false, msg: 'Desembarque no cais antes de trocar de barco.', rev: ch.rev });
   // proteção contra mensagens duplicadas (reenvio após reconexão): a mesma operação nunca é aplicada duas vezes
   if (opId) {
     const prev = ch.ops.find((o) => o.id === opId);
@@ -769,33 +777,117 @@ function worldBossDefeated(e, ranking) {
 }
 
 // ---------------------------------------------------------------- movimento
-// 4.6: regras do mar. Zarpar só do porto (com barco), atracar só no cais da ilha e a Ilha do Céu só pelo
-// Redemoinho (depois da primeira chegada, a viagem rápida até ela fica liberada).
+// 4.14: o mar é contínuo (js/content/archipelago.js). Embarcar só no porto, com barco. Navegando, a troca de região
+// (águas de uma ilha ↔ mar aberto ↔ ilha vizinha) é conferida pela continuidade da posição no mapa do arquipélago.
+// A Ilha do Céu continua só pelo Redemoinho (depois da primeira chegada, a viagem rápida até ela fica liberada).
 const flat = (p, q) => Math.hypot(p[0] - q.x, p[2] - q.z);
-function seaGate(c, region, p, d) {
+const hasBoat = (d) => !!(d.x3.boat && d.x3.boats?.includes(d.x3.boat) && boatCfgOf(d.x3));
+const nearPort = (region, p, tol = 0) => { const port = ISLANDS[region]?.port; return !!(port && p && flat(p, port) < PORT_RANGE + tol); };
+function seaGate(c, region, p, d, via) {
   const from = c.region;
+  if (via === 'sail') { // navegando: a mesma posição do arquipélago, do outro lado da linha
+    if (!c.onBoat) return 'Você não está navegando.';
+    if (!from || from === region || !isArchiRegion(from) || !isArchiRegion(region) || !c.p) return 'Rota inválida.';
+    const a = toGlobal(from, c.p[0], c.p[2]), b = toGlobal(region, p[0], p[2]);
+    const dt = Math.max(0.05, (now() - c.lastMove) / 1000);
+    if (Math.hypot(a.x - b.x, a.z - b.z) > BOAT_MAX_SPEED * dt + 40) return 'Posição de chegada inválida.';
+    if (!regionPlausible(region, b.x, b.z)) return 'Essas águas são de outra região.';
+    return null;
+  }
   if (region === SEA_REGION) {
-    if (!d.x3.boats?.length || !d.x3.boat || !d.x3.boats.includes(d.x3.boat)) return 'Você precisa de um barco. Fale com o barqueiro no porto.';
-    if (!from) return null; // retomando a sessão já no mar
-    if (from === SEA_REGION) return 'Você já está no mar.';
+    if (!hasBoat(d)) return 'Você precisa de um barco. Fale com o barqueiro no porto.';
+    if (!from) return null; // retomando a sessão a bordo
     if (from === SKY_ISLAND) return flat(p, WHIRL_EXIT) < 14 ? null : 'Posição de saída inválida.';
-    const dock = seaDock(from); if (!dock) return 'Não há saída para o mar daqui.';
-    if (flat(p, dock) > 16) return 'Posição de saída inválida.';
-    const port = ISLANDS[from]?.port; if (c.p && port && flat(c.p, port) > 70) return 'Vá até o porto para zarpar.';
-    return null;
+    return 'Para chegar ao mar aberto, navegue: embarque no porto e saia das águas da ilha.';
   }
-  if (from === SEA_REGION) {
-    if (region === SKY_ISLAND) return c.p && flat(c.p, WHIRLPOOL) < WHIRLPOOL.r + 14 ? null : 'Só o Redemoinho leva à Ilha do Céu.';
-    const dock = seaDock(region); if (!dock || !c.p || flat(c.p, dock) > 45) return 'Atraque no cais da ilha.';
-    return null;
-  }
+  if (from === SEA_REGION && region === SKY_ISLAND) return c.p && flat(c.p, WHIRLPOOL) < WHIRLPOOL.r + 14 ? null : 'Só o Redemoinho leva à Ilha do Céu.';
   if (region === SKY_ISLAND && !d.state.visited.includes(SKY_ISLAND)) return 'A Ilha do Céu só se alcança pelo Redemoinho, no Mar Aberto.';
   return null;
+}
+// pode estar nessa região? (nível e ilha anterior visitada) — passageiros também
+function regionOk(d, region) {
+  const req = ISLANDS[region]?.minLevel ?? DUNGEONS[region]?.minLevel ?? 1;
+  if ((d.prog.level || 1) < req) return false;
+  const rv = ISLANDS[region]?.requiresVisit; return !(rv && !d.state.visited.includes(rv) && !d.state.visited.includes(region));
+}
+
+// ---------------------------------------------------------------- 4.14: barco com passageiros
+// O capitão (quem navega o próprio barco) escolhe quem pode subir: só o grupo (padrão), todos ou ninguém.
+// Lugares por casco (contando o capitão): bote 2, saveiro 3, caravela 5, drakkar 6, galeão 8. Para subir, o
+// barco precisa estar quase parado e perto. Os passageiros acompanham o capitão de região em região; se o capitão
+// sai do barco longe de um cais (ou cai a conexão), eles voltam ao porto mais perto.
+const byPid = (id) => { for (const o of clients) if (o.id === id && o.char) return o; return null; };
+const crewOf = (cap) => [...(cap.crew?.values() || [])].map(byPid).filter((o) => o && o.ride?.cap === cap.id);
+function seatsFree(cap) { const d = db.chars[cap.char.id]?.data; const cfg = d && boatCfgOf(d.x3); return cfg ? Math.max(0, seatsOf(cfg) - 1 - (cap.crew?.size || 0)) : 0; }
+// O servidor levou o jogador para outro lugar (troca de região do barco, volta ao porto): os estados que o navegador
+// mandou antes de saber disso chegam com o número antigo e são ignorados por alguns segundos (sem correção nem alerta).
+const serverMoved = (c) => { c.mv = (c.mv || 0) + 1; c.mvUntil = now() + 3000; return c.mv; };
+function rideOff(pc, reason, msg) {
+  const cap = pc.ride && byPid(pc.ride.cap); if (cap?.crew) for (const [k, v] of cap.crew) if (v === pc.id) cap.crew.delete(k);
+  pc.ride = null;
+  if (reason === 'dock') { pc.rideOffUntil = now() + 6000; send(pc, { t: 'ride', op: 'off', reason, msg }); return; }
+  // longe de um cais: volta ao porto mais perto (de uma ilha que o personagem já pode visitar)
+  const d = db.chars[pc.char.id].data, g = pc.p && isArchiRegion(pc.region) ? toGlobal(pc.region, pc.p[0], pc.p[2]) : null;
+  let to = ARCHI[pc.region] && regionOk(d, pc.region) ? pc.region : null;
+  if (!to && g) { const n = nearestIsland(g.x, g.z).id; if (regionOk(d, n)) to = n; }
+  to ||= 'alvorecer';
+  const R = ISLANDS[to].respawn, p = [R.x, 2, R.z];
+  send(pc, { t: 'ride', op: 'off', reason, msg, region: to, p, mv: serverMoved(pc) });
+  if (to !== pc.region) { pc.p = null; joinRegion(pc, to, p); } else { pc.p = p; pc.lastMove = now(); }
+}
+function dropCrew(cap, reason, msg) { for (const pc of crewOf(cap)) rideOff(pc, reason, msg); cap.crew?.clear(); }
+function onRide(c, m) {
+  if (!c.rideBucket.take()) return;
+  const op = String(m.op || '');
+  if (op === 'mode') { const mode = String(m.mode); if (BOARD_MODES.includes(mode)) c.boardMode = mode; return send(c, { t: 'ride', op: 'mode', mode: c.boardMode || 'grupo' }); }
+  if (op === 'join') {
+    const cap = byPid(String(m.id || ''));
+    if (!cap || cap === c || !cap.onBoat || cap.rkey !== c.rkey || !c.p || !cap.p) return sys(c, 'Esse barco não está aqui.');
+    if (c.onBoat || c.ride || c.dead) return sys(c, 'Você já está num barco.');
+    const mode = cap.boardMode || 'grupo';
+    if (mode === 'fechado' || (mode === 'grupo' && (!c.party || c.party !== cap.party))) return sys(c, mode === 'fechado' ? 'O capitão não está levando passageiros.' : 'Esse barco só leva quem é do grupo do capitão.');
+    if (!seatsFree(cap)) return sys(c, 'O barco está cheio.');
+    const d = db.chars[cap.char.id].data, H = hullOf(boatCfgOf(d.x3));
+    if (dist(c.p, cap.p) > BOARD_RANGE + H.len / 2 + 4) return sys(c, 'Chegue mais perto do barco.');
+    if ((cap.spd || 0) > BOARD_MAX_SPEED + 1) return sys(c, 'Espere o barco parar.');
+    cap.crew ||= new Map();
+    let seat = 1; while (cap.crew.has(seat)) seat++;
+    cap.crew.set(seat, c.id); c.ride = { cap: cap.id, seat }; c.mt = null;
+    send(c, { t: 'ride', op: 'on', cap: cap.id, seat, name: cap.char.name });
+    send(cap, { t: 'system', msg: `${c.char.name} subiu no seu barco.` });
+    return;
+  }
+  if (op === 'leave') { // sair do barco: no cais, desce no píer; no mar, volta ao porto mais perto
+    if (!c.ride) return;
+    const cap = byPid(c.ride.cap), docked = cap && nearPort(cap.region, cap.p, 10) && (cap.spd || 0) < 6;
+    send(cap, { t: 'system', msg: `${c.char.name} desceu do seu barco.` });
+    return rideOff(c, docked ? 'dock' : 'sea', docked ? null : 'Você voltou ao porto mais perto.');
+  }
+  if (op === 'kick') { // o capitão tira alguém do barco
+    const pc = byPid(String(m.id || '')); if (!pc || pc.ride?.cap !== c.id) return;
+    return rideOff(pc, nearPort(c.region, c.p, 10) ? 'dock' : 'sea', `O capitão ${c.char.name} pediu para você descer do barco.`);
+  }
+}
+// embarcar (no porto, com barco) / desembarcar (no cais; a bordo, em qualquer lugar, se o personagem morreu)
+function onBoard(c, m) {
+  if (!c.rideBucket.take()) return;
+  const d = db.chars[c.char.id].data, on = !!m.on;
+  if (on) {
+    if (c.ride) return sys(c, 'Você está no barco de outro jogador.');
+    if (!hasBoat(d)) return send(c, { t: 'boardDenied', why: 'Você precisa de um barco.' });
+    if (!isArchiRegion(c.region)) return send(c, { t: 'boardDenied', why: 'Não há mar aqui.' });
+    if (!c.onBoat && c.region !== SEA_REGION && !nearPort(c.region, c.p, 30)) return send(c, { t: 'boardDenied', why: 'Vá até o porto para embarcar.' });
+    c.onBoat = true; d.aboard = true;
+    return;
+  }
+  if (!c.onBoat) return;
+  c.onBoat = false; c.bt = null; d.aboard = false;
+  const docked = nearPort(c.region, c.p, 30);
+  if (c.crew?.size) dropCrew(c, docked ? 'dock' : 'sea', docked ? `O capitão ${c.char.name} atracou. Bem-vindo(a) à ${ISLANDS[c.region]?.name || 'ilha'}!` : `O capitão ${c.char.name} saiu do barco. Você voltou ao porto mais perto.`);
 }
 function tpAllowed(region, p) {
   const pts = [];
   const I = ISLANDS[region];
-  if (region === SEA_REGION) for (const id of Object.keys(ISLANDS)) { const k = seaDock(id); if (k) pts.push(k); }
   if (I) { if (I.start) pts.push(I.start); pts.push(I.respawn); for (const dg of Object.values(DUNGEONS)) if (dg.island === region) pts.push(dg.exitTo); }
   if (DUNGEONS[region]) pts.push({ x: 0, z: -2 });
   return pts.some((q) => Math.hypot(q.x - p[0], q.z - p[2]) < 12);
@@ -803,17 +895,25 @@ function tpAllowed(region, p) {
 function onState(c, m) {
   if (!Array.isArray(m.p) || m.p.length !== 3 || !m.p.every(Number.isFinite)) return;
   const t = now(), dt = Math.max(0.05, (t - c.lastMove) / 1000);
+  if (c.mvUntil > t && m.mv !== c.mv) return; // enviado antes de o navegador saber que o servidor o levou (ver serverMoved)
   const d = db.chars[c.char.id].data;
   // montaria: só se o personagem a conhece e a região permite
   const mt = typeof m.mt === 'string' && d.x3.mounts.includes(m.mt) && !MOUNT_BLOCKED_REGIONS.includes(c.region) && !m.sw ? m.mt : null;
-  if (c.p) {
+  if (c.ride) { // 4.14: passageiro: está no barco do capitão. Longe dele, vale a posição do barco (quem decide é o servidor).
+    const cap = byPid(c.ride.cap);
+    if (!cap || cap.rkey !== c.rkey || !cap.p) return;
+    if (dist(cap.p, m.p) > 26) m.p = cap.p.slice();
+  } else if (c.p) {
     const dd = dist(c.p, m.p);
-    const maxSpeed = c.region === SEA_REGION ? SEA_MAX_SPEED : mt || c.mt ? 16 * (MOUNTS[mt || c.mt]?.speed || 1.6) * 0.95 : 16;
-    if (dd > maxSpeed * dt + 6) { c.flags++; send(c, { t: 'correct', p: c.p }); return; }
+    const maxSpeed = c.onBoat && isArchiRegion(c.region) ? BOAT_MAX_SPEED : mt || c.mt ? 16 * (MOUNTS[mt || c.mt]?.speed || 1.6) * 0.95 : 16;
+    // renascer (depois de cair) e descer de um barco no cais são saltos permitidos
+    const jumpOk = (c.dead && !m.dead && tpAllowed(c.region, m.p)) || (c.rideOffUntil > t && nearPort(c.region, m.p, 30));
+    if (dd > maxSpeed * dt + 6 && !jumpOk) { c.flags++; send(c, { t: 'correct', p: c.p }); return; }
+    c.spd = (c.spd || 0) * 0.5 + (dd / dt) * 0.5;
   }
-  c.p = m.p; c.lastMove = t; c.mt = mt;
+  c.p = m.p; c.lastMove = t; c.mt = c.ride ? null : mt;
   if (c.trail) trailSample(c);
-  c.bt = c.region === SEA_REGION && typeof m.bt === 'string' && validCfg(m.bt) && m.bt === boatCfgOf(d.x3) ? m.bt : null; // 4.6: só o barco que o personagem tem
+  c.bt = c.onBoat && isArchiRegion(c.region) && typeof m.bt === 'string' && validCfg(m.bt) && m.bt === boatCfgOf(d.x3) ? m.bt : null; // 4.6: só o barco que o personagem tem
   c.f = num(m.f); c.a = clean(m.a, 12); c.sw = !!m.sw; c.blocking = !!m.blk; c.lvl = d.prog.level || 1;
   // 4.0: vida conferida pelo livro-caixa do servidor (vitals.js)
   const st = statsOf(c), fix = reportVitals(c, st, t, num(m.hp, NaN), !!m.dead);
@@ -1570,9 +1670,9 @@ wss.on('connection', (ws, req) => {
   const c = { ws, id: 'p' + nextId++, ip: clientIp(req), user: null, char: null, save: null, rkey: null, region: null, p: null, f: 0, a: 'idle', hp: 100, mhp: 100, party: null, trade: null, invites: new Map(), flags: 0, eq: null, look: null,
     cds: {}, casts: new Map(), swings: new Map(), lastSwing: null, lastSwingS: 0, furiaUntil: 0, sombraUntil: 0, mt: null, seen: [],
     msgBucket: new Bucket(60, 120), chatBucket: new Bucket(1, 5), hitBucket: new Bucket(40, 60), hurtBucket: new Bucket(20, 40), saveBucket: new Bucket(0.5, 4), marketBucket: new Bucket(1, 4),
-    ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5), emoteBucket: new Bucket(0.5, 3), lfgBucket: new Bucket(0.5, 4) };
+    ecoBucket: new Bucket(6, 14), brushBucket: new Bucket(1 / 6, 3), gatherBucket: new Bucket(0.8, 3), fishBucket: new Bucket(0.4, 2), mailBucket: new Bucket(0.5, 3), perfBucket: new Bucket(3, 4), infoBucket: new Bucket(2, 6), roomBucket: new Bucket(0.1, 5), rideBucket: new Bucket(1, 4), emoteBucket: new Bucket(0.5, 3), lfgBucket: new Bucket(0.5, 4) };
   clients.add(c);
-  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.6 — Navegação: compre seu barco no porto e explore o Mar Aberto!' });
+  send(c, { t: 'hello', proto: PROTOCOL, build: BUILD, now: now(), brushAi: AI_ON, motd: 'Bem-vindo ao servidor de Aethra 4.14 — Navegação sem telas: zarpe do porto rumo às ilhas do horizonte e leve amigos no seu barco!' });
   ws.on('message', async (raw) => {
     if (!c.msgBucket.take()) { if (++c.flags > 200) ws.close(); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1600,16 +1700,32 @@ wss.on('connection', (ws, req) => {
           if (!Array.isArray(m.p) || !m.p.every(Number.isFinite)) return;
           const d = db.chars[c.char.id].data, lvl = d.prog.level || 1;
           const req = ISLANDS[region]?.minLevel ?? DUNGEONS[region]?.minLevel ?? 1;
-          if (lvl < req) return sys(c, 'Nível insuficiente para essa região.');
-          const rv = ISLANDS[region]?.requiresVisit; if (rv && !d.state.visited.includes(rv) && !d.state.visited.includes(region)) return sys(c, `Visite antes a ${ISLANDS[rv].name}.`);
-          { const why = seaGate(c, region, m.p, d); if (why) { send(c, { t: 'seaDenied', region, why }); return sys(c, why); } }
-          if (c.region && !tpAllowed(region, m.p)) return sys(c, 'Posição de chegada inválida.');
+          const via = m.via === 'sail' ? 'sail' : null;
+          if (c.ride) return; // passageiro: quem muda a região dele é o servidor, junto com o capitão
+          if (lvl < req) { if (via) send(c, { t: 'seaDenied', region, why: 'Nível insuficiente para essas águas.', via }); return sys(c, 'Nível insuficiente para essa região.'); }
+          const rv = ISLANDS[region]?.requiresVisit; if (rv && !d.state.visited.includes(rv) && !d.state.visited.includes(region)) { if (via) send(c, { t: 'seaDenied', region, why: `Visite antes a ${ISLANDS[rv].name}.`, via }); return sys(c, `Visite antes a ${ISLANDS[rv].name}.`); }
+          { const why = seaGate(c, region, m.p, d, via); if (why) { send(c, { t: 'seaDenied', region, why, via }); return sys(c, why); } }
+          if (!via && c.region && !tpAllowed(region, m.p)) return sys(c, 'Posição de chegada inválida.');
+          const from = c.region;
+          // retomando a sessão a bordo (o último salvamento estava navegando, com barco)
+          if (!from && d.aboard && hasBoat(d) && isArchiRegion(region)) c.onBoat = true;
+          if (!via && c.onBoat) { c.onBoat = false; c.bt = null; d.aboard = false; if (c.crew?.size) dropCrew(c, 'sea', `O barco de ${c.char.name} partiu sem você. Você voltou ao porto mais perto.`); }
           c.p = null;
           joinRegion(c, region, m.p, DUNGEONS[region]?.trial ? sanitizeTrial(m.trial || {}) : null);
+          // os passageiros acompanham o capitão (quem não pode estar nessas águas desce no porto mais perto)
+          if (via && c.crew?.size) for (const pc of crewOf(c)) {
+            const pd = db.chars[pc.char.id].data;
+            if (!regionOk(pd, region)) { rideOff(pc, 'sea', `Você ainda não pode navegar nas águas da ${ISLANDS[region]?.name || 'região'}: desceu no porto mais perto.`); send(c, { t: 'system', msg: `${pc.char.name} ainda não pode navegar nessas águas e desceu no porto mais perto.` }); continue; }
+            send(pc, { t: 'rideRegion', region, from, p: m.p, mv: serverMoved(pc) });
+            pc.p = null; joinRegion(pc, region, m.p);
+            if (pc.party) partyUpdate(parties.get(pc.party));
+          }
           if (c.party) partyUpdate(parties.get(c.party));
           return;
         }
         case 'state': return onState(c, m);
+        case 'board': return onBoard(c, m);
+        case 'ride': return onRide(c, m);
         case 'tp': if (tpAllowed(c.region, m.p || [])) { c.p = m.p; c.lastMove = now(); } return;
         case 'look': return broadcastLook(c);
         case 'act': if (c.rkey) toRegion(c.rkey, { t: 'act', id: c.id, k: clean(m.k, 10), anim: clean(m.anim, 12), dur: Math.min(3, num(m.dur, 0.5)), w: num(m.w, 0.3), s: num(m.s, 0.55), skill: clean(m.skill, 20), pr: m.pr && Array.isArray(m.pr.p) ? m.pr : undefined, kv: Array.isArray(m.kv) ? [clean(m.kv[0], 16), Math.max(-1, Math.min(9, Math.floor(num(m.kv[1])))), Number.isFinite(m.kv[2]) ? +num(m.kv[2]).toFixed(1) : null, Number.isFinite(m.kv[3]) ? +num(m.kv[3]).toFixed(1) : null] : undefined, lift: m.lift ? Math.min(4, num(m.lift)) : undefined, tu: m.tu ? Math.min(8, num(m.tu)) : undefined }, c); return;
@@ -1682,6 +1798,8 @@ wss.on('connection', (ws, req) => {
     clients.delete(c);
     if (c.char && db.chars[c.char.id]) db.chars[c.char.id].lastOff = now();
     if (c.trade) { const T = tradeOf(c); if (T) tradeClose(T, 'O outro jogador desconectou.'); }
+    if (c.crew?.size) dropCrew(c, 'sea', `A conexão do capitão ${c.char?.name || ''} caiu. Você voltou ao porto mais perto.`);
+    if (c.ride) { const cap = byPid(c.ride.cap); if (cap?.crew) for (const [k, v] of cap.crew) if (v === c.id) cap.crew.delete(k); c.ride = null; }
     leaveRegion(c);
     // grupo: tolerância de 90 s para reconectar sem perder o grupo nem a instância da masmorra
     if (c.party && c.char) {
@@ -1699,7 +1817,7 @@ setInterval(() => {
   const byKey = new Map();
   for (const c of clients) if (c.char && c.rkey && c.p) { if (!byKey.has(c.rkey)) byKey.set(c.rkey, []); byKey.get(c.rkey).push(c); }
   for (const [, list] of byKey) {
-    const players = list.map((c) => ({ id: c.id, name: c.char.name, p: c.p, f: c.f, a: c.a, hp: Math.round(c.hp), mhp: Math.round(c.mhp), lvl: c.lvl, sw: c.sw, dead: c.dead, party: c.party, guild: guildOf(c)?.name || null, mt: c.mt, bt: c.bt || undefined, ti: c.lookExtra?.title || null, sp: c.lookExtra?.spec || null }));
+    const players = list.map((c) => ({ id: c.id, name: c.char.name, p: c.p, f: c.f, a: c.a, hp: Math.round(c.hp), mhp: Math.round(c.mhp), lvl: c.lvl, sw: c.sw, dead: c.dead, party: c.party, guild: guildOf(c)?.name || null, mt: c.mt, bt: c.bt || undefined, ti: c.lookExtra?.title || null, sp: c.lookExtra?.spec || null, rd: c.ride ? [c.ride.cap, c.ride.seat] : undefined, bm: c.bt ? BOARD_MODES.indexOf(c.boardMode || 'grupo') : undefined, bf: c.bt ? seatsFree(c) : undefined }));
     for (const c of list) send(c, { t: 'snap', players, now: now() });
   }
   tickTrails();
@@ -1709,4 +1827,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.13 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.14 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

@@ -33,7 +33,12 @@ import { remapOldAppearance } from './eco.js';
 import { EcoClient } from './ecoClient.js';
 import { ensureX3, newCharacter } from './eco.js';
 import { validRace } from './content/races.js';
-import { SEA_REGION, SKY_ISLAND, WHIRLPOOL, WHIRL_EXIT, seaDock, boatCfgOf, boatName } from './content/boats.js';
+import { SEA_REGION, SKY_ISLAND, WHIRLPOOL, WHIRL_EXIT, boatCfgOf, boatName } from './content/boats.js';
+import { patchFog, VIEW_FAR } from './ocean.js';
+import { FarIslands } from './farislands.js';
+import { LightPool } from './lightpool.js';
+import { Voyage } from './voyage.js';
+import { isArchiRegion, toGlobal, nearestIsland, PORT_RANGE, isOldSeaPos, oldSeaIsland } from './content/archipelago.js';
 
 const START = ISLANDS.alvorecer.start;
 
@@ -73,8 +78,12 @@ class Game {
     this.ui.showScreen('loading');
     if (this.settings.heroTest !== false) loadHero().catch(() => {}); // 4.7: modelo de teste (carrega em paralelo)
     this.region = 'alvorecer';
+    this.lightPool = new LightPool(this.scene, 8); // 4.14: número fixo de luzes (trocar de região sem travar)
     this.world = createRegionWorld(this, 'alvorecer');
     await this.world.build((l, p) => this.ui.setLoading(l, p));
+    this.world.poolLights = this.lightPool.adopt(this.world.root); this.lightPool.setSources(this.world.poolLights);
+    this.far = new FarIslands(this); this.far.setRegion('alvorecer'); // 4.14: o resto do arquipélago no horizonte
+    this.voyage = new Voyage(this);
     this.env = new Environment(this);
     this.prof = new Professions(this);
     this.ui.setLoading('Despertando criaturas', 97);
@@ -117,9 +126,7 @@ class Game {
     if (this.world) {
       const sun = this.world.sun;
       if (sun.castShadow !== shadows || full) {
-        sun.castShadow = shadows;
-        const size = q === 'alto' ? 2048 : 1024;
-        if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+        this.applyWorldSettings(this.world, q);
         this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => (m.needsUpdate = true)); } });
       }
       this.world.setDensity(s.density * (q === 'baixo' ? 0.45 : q === 'medio' ? 0.75 : 1));
@@ -127,12 +134,23 @@ class Game {
       this.scene.fog.near = near; this.scene.fog.far = far;
       if (this.env) { this.env.fogNear = near; this.env.fogFar = far; }
       this.world.waterMat.uniforms.uFogNear.value = near; this.world.waterMat.uniforms.uFogFar.value = far;
-      this.cam.far = far + 700; this.cam.updateProjectionMatrix();
+      // 4.14: a névoa deixa ver as outras ilhas bem longe (até 12× a distância normal da névoa)
+      this.cam.far = Math.min(5000, far * VIEW_FAR * (s.renderDist ?? 1) + 100); this.cam.updateProjectionMatrix();
     }
     this.audio.setVolumes(s.sfx, s.music, s.ambient ?? 0.6, s.ui ?? 0.8);
     this.applySettings3?.(s, q);
     this.ui?.hideJoystick();
     document.getElementById('fps').classList.toggle('hidden', !s.fps);
+  }
+  // 4.14: sombra, densidade e névoa de uma região (também a que está sendo montada em segundo plano, antes da troca)
+  applyWorldSettings(w, q = this.quality()) {
+    const s = this.settings, shadows = s.shadows && q !== 'baixo', size = q === 'alto' ? 2048 : 1024, sun = w.sun;
+    if (sun) {
+      sun.castShadow = shadows;
+      if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    }
+    if (w !== this.world) w.setDensity(s.density * (q === 'baixo' ? 0.45 : q === 'medio' ? 0.75 : 1));
+    const u = w.waterMat?.uniforms; if (u && this.scene.fog) { u.uFogNear.value = this.scene.fog.near; u.uFogFar.value = this.scene.fog.far; u.uFogColor.value.copy(this.scene.fog.color); }
   }
   onResize() {
     this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix();
@@ -166,7 +184,12 @@ class Game {
     this.x3 = D.x3;
     this.eco.pending.clear(); this.eco.busy.clear();
     let region = ISLANDS[s.region] ? s.region : 'alvorecer';
-    if (region === SEA_REGION && !boatCfgOf(D.x3)) { region = 'alvorecer'; s.pos = null; } // 4.6: no mar sem barco? volta ao porto inicial
+    // 4.14: navegando quando saiu? volta a bordo (o mar agora é contínuo). Sem barco: volta ao porto.
+    const canGo = (id) => (ISLANDS[id]?.minLevel || 1) <= (D.prog?.level || 1) && (id === 'alvorecer' || (this.state.visited || []).includes(id));
+    if (region === SEA_REGION && isOldSeaPos(s.pos)) { region = oldSeaIsland(s.pos, canGo); s.pos = null; s.aboard = false; } // mapa antigo do mar
+    this.aboard = !!(s.aboard && boatCfgOf(D.x3) && isArchiRegion(region));
+    if (region === SEA_REGION && !this.aboard) { const n = s.pos ? nearestIsland(s.pos.x, s.pos.z).id : 'alvorecer'; region = n && canGo(n) ? n : 'alvorecer'; s.pos = null; }
+    else if (s.aboard && !this.aboard) s.pos = null; // estava navegando, mas não tem mais barco: acorda no porto
     if (region !== this.world.id) await this.loadRegion(region, null, true);
     const p = this.player;
     p.setAppearance({ ...(s.appearance || { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0 }), race: this.progression.race || 'humano' });
@@ -177,6 +200,7 @@ class Game {
     this.combat.cooldowns = {}; this.combat.cancelCharge();
     const pos = s.pos || (region === 'alvorecer' ? START : ISLANDS[region].respawn);
     p.pos.set(pos.x, this.world.groundHeight(pos.x, pos.z, (pos.y ?? 0) + 1), pos.z);
+    if (this.aboard) p.pos.y = 0;
     p.facing = pos.f ?? START.f;
     p.hp = fresh ? this.progression.stats.maxHp : Math.max(1, s.hp ?? this.progression.stats.maxHp);
     p.energy = fresh ? this.progression.stats.maxEnergy : (s.energy ?? this.progression.stats.maxEnergy);
@@ -184,6 +208,7 @@ class Game {
     this.syncBoat(); this.world.showMyBoat?.();
     this.syncWorldState();
     this.enemies.resetAll();
+    this.riding = null;
     this.camera.mode = 'play'; this.camera.menuFocus = null; this.camera.snap(p);
     this.running = true; this.ui.hideJoystick();
     this.ui.showScreen(null);
@@ -193,6 +218,8 @@ class Game {
     delete s.fresh;
     this.save.save();
     this.net.onCharacterStart?.();
+    if (this.aboard) this.net.sendBoard?.(true); // depois de entrar na região (o servidor confere)
+    this.ui.updateBoatHud?.();
     if (fresh) {
       this.ui.banner('Bem-vindo(a) à', 'Ilha do Alvorecer');
       setTimeout(() => this.ui.toast('Siga a estrada para o norte e fale com o Ancião Bram (!) na vila.', 'gold'), 2500);
@@ -226,28 +253,101 @@ class Game {
     if (island === SKY_ISLAND && !(this.state.visited || []).includes(SKY_ISLAND)) return { ok: false, why: 'Só pelo Redemoinho do Mar Aberto (com seu barco).' };
     return { ok: true };
   }
-  // ---------------- 4.6: NAVEGAÇÃO ----------------
-  syncBoat() { this.player.setBoat(this.world?.isSea ? boatCfgOf(this.x3) : null); }
-  // Zarpar com o próprio barco: do porto da ilha (ou descendo de Aeris) para o Mar Aberto
+  // ---------------- 4.6 / 4.14: NAVEGAÇÃO ----------------
+  // 4.14: "a bordo" vale em qualquer água do arquipélago (não existe mais um lugar separado para o mar)
+  syncBoat() { this.player.setBoat(this.aboard && !this.world?.isDungeon ? boatCfgOf(this.x3) : null); this.ui?.updateBoatHud?.(); }
+  // Zarpar: o seu barco já está amarrado ao lado do píer; você sobe nele e sai navegando (sem tela de carregamento).
+  // De Aeris (a ilha do céu) o barco desce até o mar, ao lado do Redemoinho (aí sim com a transição).
   async setSail() {
     const x = this.x3 || {}, cfg = boatCfgOf(x);
     if (!cfg) { this.ui.toast('Você ainda não tem barco. Compre um com o barqueiro.', 'red'); return false; }
+    if (this.aboard) { this.ui.toast('Você já está a bordo.'); return false; }
+    if (this.riding) { this.ui.toast('Você está no barco de outro jogador. Desça antes (botão no alto da tela).', 'red'); return false; }
     const here = regionIsland(this.world.id);
-    if (DUNGEONS[this.world.id] || this.world.isSea) return false;
-    const spawn = here === SKY_ISLAND ? WHIRL_EXIT : seaDock(here);
-    if (!spawn) { this.ui.toast('Não há saída para o mar daqui.', 'red'); return false; }
+    if (DUNGEONS[this.world.id] || this.world.isSea || this.busy) return false;
     this.ui.closeDialog(); this.ui.closePanel();
-    this.lastIsland = here;
-    await this.loadRegion(SEA_REGION, spawn, false, here === SKY_ISLAND ? 'descend' : 'sail');
-    if (this.world.isSea) setTimeout(() => this.ui.toast(`${boatName(x)}: use o direcional para navegar. Siga os anéis dourados até o cais de outra ilha.`, 'gold'), 600);
+    if (here === SKY_ISLAND) {
+      this.lastIsland = here;
+      this.aboard = true;
+      await this.loadRegion(SEA_REGION, WHIRL_EXIT, false, 'descend');
+      if (this.world.id !== SEA_REGION) { this.aboard = false; this.syncBoat(); return false; }
+      this.net.sendBoard?.(true);
+      setTimeout(() => this.ui.toast(`${boatName(x)}: use o direcional para navegar. As ilhas aparecem no horizonte, com o nome e a distância.`, 'gold'), 600);
+      return true;
+    }
+    return this.embark();
+  }
+  // Onde o barco fica amarrado: ao lado do píer (o mesmo lugar onde ele aparece quando você não está navegando)
+  mooring(w = this.world, cfg = boatCfgOf(this.x3)) {
+    if (!w?.dockPos || !cfg || !w.mooringFor) return null;
+    return w.mooringFor(cfg);
+  }
+  embark() {
+    const p = this.player, w = this.world, cfg = boatCfgOf(this.x3), m = this.mooring(w, cfg);
+    if (!m) { this.ui.toast('Não há cais aqui.', 'red'); return false; }
+    const port = ISLANDS[w.id]?.port;
+    if (port && Math.hypot(p.pos.x - port.x, p.pos.z - port.z) > PORT_RANGE) { this.ui.toast('Vá até o porto para embarcar.', 'red'); return false; }
+    if (p.dead || p.cinematic) return false;
+    p.setMount?.(null);
+    this.aboard = true;
+    // o barco amarrado vira o seu barco: você fica ao leme (o leme fica a 30% do comprimento, atrás do meio)
+    p.pos.set(m.x, 0, m.z - m.len * 0.3 - 0.2); p.facing = 0; p.vel.set(0, 0, 0); p.action = null; p.dodge = null;
+    this.syncBoat(); w.showMyBoat?.(); this.camera.snap(p);
+    this.audio.play('click');
+    this.net.sendBoard?.(true);
+    this.save.save();
+    this.ui.updateBoatHud?.();
+    this.ui.toast(`Você embarcou no ${boatName(this.x3)}! Navegue até outra ilha: os nomes aparecem no horizonte. Para desembarcar, pare no anel dourado de um cais.`, 'gold');
     return true;
   }
-  // Atracar no cais de uma ilha (dentro do Mar Aberto)
-  async dockAt(island) {
-    const c = this.canTravel(island);
-    if (!c.ok && island !== regionIsland(this.lastIsland || '')) { this.ui.toast(c.why, 'red'); return; }
-    const I = ISLANDS[island];
-    await this.loadRegion(island, I.start || I.respawn, false, 'boat');
+  // Desembarcar no cais (anel dourado): você sobe no píer e o barco fica amarrado ao lado
+  disembark() {
+    const p = this.player, w = this.world, m = this.mooring(w);
+    if (!this.aboard || !m || p.cinematic) return false;
+    if (Math.hypot(p.pos.x - m.x, p.pos.z - (m.z - m.len * 0.3)) > 26) { this.ui.toast('Chegue mais perto do cais (anel dourado).', 'red'); return false; }
+    this.aboard = false; this.syncBoat();
+    const [dx, dz] = w.dockPos;
+    p.pos.set(dx, w.groundHeight(dx, dz + 2, 3), dz + 2); p.facing = Math.PI; p.vel.set(0, 0, 0); p.boatSpeed = 0;
+    w.showMyBoat?.();
+    this.camera.snap(p);
+    this.net.sendBoard?.(false);
+    this.save.save();
+    this.ui.updateBoatHud?.();
+    this.ui.toast(`Você desembarcou na ${ISLANDS[w.id]?.name || 'ilha'}. O barco fica amarrado ao lado do píer.`, 'gold');
+    return true;
+  }
+  // 4.14: passageiro no barco de outro jogador (o servidor decide; aqui só a tela e a posição)
+  onRide(m) {
+    const p = this.player;
+    if (m.op === 'on') {
+      if (this.aboard) return;
+      this.riding = { cap: m.cap, seat: m.seat, name: m.name || 'capitão' };
+      p.setMount?.(null); p.action = null; p.dodge = null; p.vel.set(0, 0, 0);
+      this.audio.play('click');
+      this.ui.toast(`Você subiu no barco de ${this.riding.name}. Boa viagem! Para descer, use o botão no alto da tela.`, 'gold');
+    } else if (m.op === 'off') {
+      const was = this.riding; this.riding = null;
+      if (p.model) p.model.position.y = 0;
+      if (m.region && Array.isArray(m.p)) { // longe do cais: o servidor levou você ao porto mais perto
+        if (m.region !== this.world.id) this.loadRegion(m.region, { x: m.p[0], z: m.p[2], f: Math.PI }, false, 'boat', { server: true });
+        else { p.pos.set(m.p[0], this.world.groundHeight(m.p[0], m.p[2], 50), m.p[2]); p.vel.set(0, 0, 0); this.camera.snap(p); }
+      } else if (was && this.world.dockPos) { // no cais: desce no píer
+        const [dx, dz] = this.world.dockPos, k = (was.seat % 2 ? 0.7 : -0.7), z = dz - Math.min(6, was.seat);
+        p.pos.set(dx + k, this.world.groundHeight(dx + k, z, 3), z); p.facing = Math.PI; p.vel.set(0, 0, 0); this.camera.snap(p);
+      }
+      if (m.msg) this.ui.toast(m.msg, 'gold');
+    } else if (m.op === 'mode' && m.mode) this.settings.boardMode = m.mode;
+    this.ui.updateBoatHud?.();
+  }
+  // o servidor não deixou embarcar (sem barco, longe do porto…)
+  onBoardDenied(m) {
+    this.ui.toast(m.why || 'Não foi possível embarcar.', 'red');
+    if (!this.aboard) return;
+    this.aboard = false; this.syncBoat(); this.world.showMyBoat?.(); this.ui.updateBoatHud?.();
+    const w = this.world, p = this.player;
+    if (w.isSea) { const g0 = toGlobal(w.id, p.pos.x, p.pos.z), n = nearestIsland(g0.x, g0.z).id, isl = ISLANDS[n] && (ISLANDS[n].minLevel || 1) <= this.progression.level ? n : 'alvorecer', R = ISLANDS[isl].respawn; this.loadRegion(isl, { x: R.x, z: R.z, f: Math.PI }, false, 'boat'); return; }
+    const R = ISLANDS[w.id]?.respawn; // na água, longe da terra: volta ao ponto de partida da ilha
+    if (R && w.getHeight(p.pos.x, p.pos.z) < -1.5) { p.pos.set(R.x, w.groundHeight(R.x, R.z, 50), R.z); p.vel.set(0, 0, 0); this.camera.snap(p); this.net.command?.('tp', { p: [R.x, +p.pos.y.toFixed(2), R.z] }); }
   }
   // O barco entrou no olho do Redemoinho
   onWhirlpool() {
@@ -272,8 +372,10 @@ class Game {
       for (let i = 0; i < 200 && p.cinematic && !p.cinematic.done; i++) await wait(50);
       if (!p.cinematic) return;
       const A = ISLANDS[SKY_ISLAND], R = A.respawn;
+      this.aboard = false;
       await this.loadRegion(SKY_ISLAND, { x: R.x, z: R.z, f: Math.PI, drop: 140 }, false, 'sky');
-      if (this.world.id !== SKY_ISLAND) { p.cinematic = null; return; }
+      if (this.world.id !== SKY_ISLAND) { p.cinematic = null; this.aboard = true; this.syncBoat(); return; }
+      this.net.sendBoard?.(false);
       this.ui.toast('Você foi arremessado acima das nuvens!', 'gold');
       this._landWatch = true;
     })();
@@ -282,8 +384,12 @@ class Game {
   async travel(island) {
     const c = this.canTravel(island);
     if (!c.ok) { this.ui.toast(c.why, 'red'); return false; }
+    if (this.riding) { this.ui.toast('Você está no barco de outro jogador. Desça antes (botão no alto da tela).', 'red'); return false; }
     this.ui.closeDialog(); this.ui.closePanel();
+    const was = this.aboard; this.aboard = false;
     await this.loadRegion(island, ISLANDS[island].start || ISLANDS[island].respawn, false, 'boat');
+    if (this.world.id !== island) { this.aboard = was; this.syncBoat(); return false; }
+    if (was) this.net.sendBoard?.(false);
     return true;
   }
   async enterDungeon(dgId) {
@@ -299,8 +405,9 @@ class Game {
     await this.loadRegion(dg.island, dg.exitTo, false, 'dungeon');
   }
   // Troca a região ativa: descarta a geometria antiga e constrói a nova.
-  async loadRegion(region, spawn, silent = false, kind = 'boat') {
+  async loadRegion(region, spawn, silent = false, kind = 'boat', opts = {}) {
     if (this.busy) return; this.busy = true;
+    this.voyage?.cancel();
     const wasRunning = this.running; let failed = false;
     this.running = false;
     if (wasRunning) this.save.save();
@@ -320,6 +427,10 @@ class Game {
     this.world = createRegionWorld(this, region);
     this.region = region;
     await this.world.build((l, p) => this.ui.transitionProgress(l, p));
+    this.world.poolLights = this.lightPool.adopt(this.world.root); this.lightPool.setSources(this.world.poolLights);
+    this.far?.setRegion(region);
+    if (this.env) this.env.blend = null;
+    if (!isArchiRegion(region)) this.aboard = false;
     this.camera.world = this.world;
     this.enemies.loadRegion(region);
     this.audio.setRegion?.(region, this.env?.night || 0);
@@ -329,14 +440,15 @@ class Game {
     this.applySettings(true);
     const p = this.player;
     if (spawn) {
-      p.pos.set(spawn.x, this.world.groundHeight(spawn.x, spawn.z, 50), spawn.z);
+      p.pos.set(spawn.x, this.aboard ? 0 : this.world.groundHeight(spawn.x, spawn.z, 50), spawn.z);
       p.facing = spawn.f ?? Math.PI; p.vel.set(0, 0, 0); p.action = null; p.dodge = null;
       if (spawn.drop) { p.pos.y += spawn.drop; p.onGround = false; p.vel.y = -4; }
       this.camera.snap(p);
     }
     this.syncBoat(); this.world.showMyBoat?.();
     this.syncWorldState();
-    this.net.onRegionChange?.(region);
+    // (ao abrir o personagem, quem entra na região no servidor é o início da sessão online, já na posição certa)
+    if (wasRunning) this.net.onRegionChange?.(region, opts);
     // a transição tem duração mínima para a viagem de barco ser perceptível
     const minT = silent ? 0 : kind === 'boat' || kind === 'sail' ? 1600 : kind === 'sky' ? 1200 : 700;
     const left = minT - (performance.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left));
@@ -379,6 +491,24 @@ class Game {
   }
   respawn() {
     this.eco.run('death', {}, { key: 'death' });
+    // 4.14: passageiro: renasce onde está e desce do barco (o servidor leva ao cais ou ao porto mais perto)
+    if (this.riding) {
+      const p = this.player; p.respawn(p.pos.x, p.pos.z); p.buffs = {}; p.buffInfo = {}; p.shield = 0;
+      this.net.rideCmd?.('leave');
+      return;
+    }
+    // 4.14: derrotado navegando: acorda em terra (o barco fica amarrado no porto da ilha mais próxima)
+    if (this.aboard || this.world.isSea) {
+      const was = this.aboard; this.aboard = false; this.syncBoat(); if (was) this.net.sendBoard?.(false);
+      if (this.world.isSea) {
+        const g0 = toGlobal(this.world.id, this.player.pos.x, this.player.pos.z), n = nearestIsland(g0.x, g0.z).id;
+        const isl = ISLANDS[n] && (ISLANDS[n].minLevel || 1) <= this.progression.level ? n : 'alvorecer', R = ISLANDS[isl].respawn;
+        this.player.respawn(R.x, R.z); this.player.pos.y = 0;
+        this.loadRegion(isl, { x: R.x, z: R.z, f: Math.PI }, false, 'boat');
+        return;
+      }
+      this.world.showMyBoat?.();
+    }
     const isDg = !!DUNGEONS[this.world.id];
     const R = isDg ? { x: 0, z: -2 } : ISLANDS[this.world.id].respawn;
     this.player.respawn(R.x, R.z);
@@ -452,6 +582,9 @@ class Game {
       this.world.update(paused ? 0 : rdt, focus, this.cam);
     }
     this.effects.update(paused ? 0 : dt, this.cam);
+    if (this.running) this.voyage?.update(rdt); // 4.14: prepara a próxima região do arquipélago em segundo plano
+    this.far?.update(paused ? 0 : rdt, this.cam);
+    this.lightPool?.update(this.cam.position);
     armorPump(8); // 4.12: monta as peças de armadura que faltam, um pouco por quadro (sem travar o jogo)
     this.input.endFrame();
     this.renderer.render(this.scene, this.cam);
@@ -510,6 +643,7 @@ export function showNoWebGL() {
   window.__aethraNo3D = true;
 }
 
+patchFog(); // 4.14: antes de qualquer material ser compilado
 let game;
 try { game = new Game(); } catch (e) { if (e?.noWebGL || /WebGL/i.test(e?.message || '')) { showNoWebGL(); throw Object.assign(new Error('AETHRA_SEM_3D'), { noWebGL: true }); } throw e; }
 window.__game = game; // útil para depuração no console

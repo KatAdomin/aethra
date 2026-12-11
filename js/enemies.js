@@ -666,6 +666,19 @@ export class EnemyManager {
     this.list = []; this.game.ui?.bossBar(null);
   }
   byId(id) { return this.list.find((e) => e.id === id); }
+  // 4.14: navegando, a região seguinte é montada escondida. As criaturas dela entram junto (uma de cada tipo, fora da
+  // lista) só para os sombreadores ficarem prontos — senão o primeiro quadro na região nova para para prepará-los.
+  // Depois de compilar, saem da cena; os materiais ficam (são eles que seguram os sombreadores prontos).
+  warmModels(region, parent) {
+    const out = [], seen = new Set();
+    for (const s of SPAWNS[region] || []) {
+      if (seen.has(s.type) || !ENEMY_TYPES[s.type]) continue;
+      seen.add(s.type);
+      try { const e = new Enemy(this, s.type, s, s.lvl?.[0] || 1, 'aquecer#' + s.type, { elite: !!s.elite }); parent.add(e.root); out.push(e.root); } catch (err) { console.warn('aquecer', s.type, err); }
+    }
+    return out;
+  }
+  unwarm(list) { for (const r of list || []) { r.parent?.remove(r); disposeGeometries(r); } }
   // Criatura dinâmica (eventos, invocações). Online, o servidor escolhe o id.
   spawnDynamic(type, lvl, x, z, id, opts = {}) {
     if (!ENEMY_TYPES[type]) return null;

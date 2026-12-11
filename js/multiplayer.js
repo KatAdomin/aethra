@@ -20,6 +20,8 @@ import { EQUIP_KEYS } from './rules.js';
 import { normMove } from './content/kits.js';
 import { textureFromDataUrl } from './brushfx.js';
 import { disposeGeometries } from './utils.js';
+import { seatWorld, hullOf } from './content/boats.js';
+import { BOARD_RANGE, BOARD_MAX_SPEED } from './content/archipelago.js';
 
 export const NET_STATUS = { OFFLINE: 'offline', CONNECTING: 'conectando', ONLINE: 'online', ERROR: 'erro' };
 export const ONLINE_SLOT = 3; // índice do personagem online (nunca é gravado no localStorage)
@@ -53,6 +55,9 @@ class RemoteAvatar extends Player {
     if ((s.mt || null) !== (this.mountId || null)) this.setMount(s.mt || null);
     if ((s.bt || null) !== (this.boatCfg || null)) this.setBoat(s.bt || null);
     if ((s.sp || null) !== (this.extra3?.spec || null)) this.setExtras({ spec: s.sp || null });
+    // 4.14: passageiro no barco de alguém (vai sentado no convés) e, no capitão, quem pode subir e quantos lugares sobram
+    this.ride = Array.isArray(s.rd) ? { cap: s.rd[0], seat: s.rd[1] } : null;
+    this.capInfo = s.bt ? { mode: s.bm ?? 0, free: s.bf ?? 0 } : null;
   }
   playAct(m) {
     const g = this.game;
@@ -67,7 +72,13 @@ class RemoteAvatar extends Player {
   }
   tick(dt, camera) {
     const renderT = performance.now() - 120, b = this.buffer;
-    if (b.length) {
+    const net = this.game.net, R = this.ride, cap = R ? (R.cap === net.myId ? this.game.player : net.remotes.get(R.cap)) : null;
+    if (cap?.boatCfg) { // passageiro: preso ao assento no barco do capitão (o barco já vem suavizado)
+      seatWorld(cap.pos, cap.facing, cap.boatCfg, R.seat, this.pos); this.facing = cap.facing; this.root.rotation.y = cap.facing;
+      this.speed2d = 0; this.onGround = true; this.vel.set(0, 0, 0);
+      if (this.model) this.model.position.y = 0.47;
+    } else if (b.length) {
+      if (this._seated && this.model) { this.model.position.y = this.mountMesh ? this.mountMesh.userData.seat - 0.6 : this.boatMesh ? this.boatMesh.userData.helmY : 0; }
       const i = b.findIndex((s) => s.t > renderT);
       let p, f;
       if (i <= 0) { p = b[b.length - 1].p; f = b[b.length - 1].f; }
@@ -80,6 +91,7 @@ class RemoteAvatar extends Player {
       this.onGround = Math.abs(this.vel.y) < 2.5 || this.swimming;
       this.blocking = this.a === 'block';
     }
+    this._seated = !!cap?.boatCfg;
     if (this.action) { this.action.t += dt; if (this.action.t >= this.action.dur) this.action = null; }
     if (this.dodge) { this.dodge.t += dt; if (this.dodge.t >= this.dodge.dur) this.dodge = null; }
     if (this.gatherT > 0) this.gatherT -= dt;
@@ -191,6 +203,7 @@ export class NetworkClient {
   // ---------------- mensagens ----------------
   onMessage(m) {
     const g = this.game, ui = g.ui;
+    if (g.voyage?.after?.length) g.voyage.flushAfter(); // 4.14: a região acabou de trocar: termina de montá-la antes
     switch (m.t) {
       case 'hello':
         this.setStatus(NET_STATUS.ONLINE);
@@ -247,10 +260,15 @@ export class NetworkClient {
       case 'leave': { const r = this.remotes.get(m.id); if (r) { r.dispose(); this.remotes.delete(m.id); } break; }
       case 'look': { const r = this.remotes.get(m.id); if (r) r.setLook(m.look, m.eq); else (this.pendingLooks ||= {})[m.id] = m; break; }
       case 'act': { const r = this.remotes.get(m.id); if (r) r.playAct(m); break; }
-      case 'seaDenied': { // 4.6: o servidor recusou a viagem pelo mar — volta para a ilha de onde saiu
+      case 'seaDenied': { // o servidor recusou a viagem pelo mar
+        if (m.via === 'sail' && g.voyage) { g.voyage.denied(m); break; } // 4.14: navegando: volta para o lado de onde veio
         const back = g.lastIsland && ISLANDS[g.lastIsland] && !ISLANDS[g.lastIsland].sea ? g.lastIsland : 'alvorecer', I = ISLANDS[back];
         if (g.world.id === m.region) setTimeout(() => g.loadRegion(back, I.start || I.respawn, false, 'boat'), 400);
         break; }
+      // 4.14: passageiros
+      case 'ride': if (m.mv != null) this.mv = m.mv; g.onRide?.(m); break;
+      case 'rideRegion': if (m.mv != null) this.mv = m.mv; g.voyage?.serverSwap(m); break;
+      case 'boardDenied': g.onBoardDenied?.(m); break;
       case 'correct': if (Array.isArray(m.p)) { g.player.pos.set(m.p[0], m.p[1], m.p[2]); g.player.vel.set(0, 0, 0); } break;
       case 'chat': ui.chatMessage(m.from, m.msg, m.ch, m.to); break;
       case 'system': ui.chatSystem(m.msg); break;
@@ -319,7 +337,39 @@ export class NetworkClient {
   }
   sendEmote(e) { if (this.playing) this.send({ t: 'emote', e }); }
   lfgCmd(op, o = {}) { if (this.playing) this.send({ t: 'lfg', op, ...o }); }
-  onRegionChange() { if (this.playing) { this.regionJoined = false; this.joinRegion(); this.sendLook(); } }
+  // 4.14: navegando, a troca de região é sem tela: os outros jogadores continuam na tela (só mudam de sistema de
+  // coordenadas) e o servidor confere a passagem pela linha (via 'sail'). `server`: quem trocou a região foi o servidor
+  // (passageiro acompanhando o capitão), então não há o que pedir.
+  onRegionChange(region, opts = {}) {
+    if (!this.playing) return;
+    this.regionJoined = false;
+    if (opts.seamless) this.shiftRemotes(opts.dx || 0, opts.dz || 0); else this.clearRemotes();
+    if (!opts.server) {
+      const p = this.game.player.pos, w = this.game.world;
+      this.send({ t: 'region', region, p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], via: opts.seamless || opts.via === 'sail' ? 'sail' : undefined, trial: w.trial || undefined });
+    }
+    this.sendLook();
+  }
+  shiftRemotes(dx, dz) {
+    for (const r of this.remotes.values()) {
+      r.pos.x += dx; r.pos.z += dz; r.root.position.x = r.pos.x; r.root.position.z = r.pos.z;
+      for (const b of r.buffer) b.p = [b.p[0] + dx, b.p[1], b.p[2] + dz];
+    }
+  }
+  sendBoard(on) { if (!this.playing) return; this.send({ t: 'board', on: !!on }); if (on) this.send({ t: 'ride', op: 'mode', mode: this.game.settings.boardMode || 'grupo' }); }
+  rideCmd(op, o = {}) { if (!this.playing) return false; this.send({ t: 'ride', op, ...o }); return true; }
+  // barco de outro jogador perto, parado, com lugar e aberto para mim (o grupo, ou todos)
+  boardTarget() {
+    const g = this.game, p = g.player;
+    if (!this.playing || g.aboard || g.riding || p.dead || p.boatMesh || g.busy) return null;
+    let best = null, bd = Infinity;
+    for (const r of this.remotes.values()) {
+      const ci = r.capInfo; if (!ci || !r.boatCfg || r.ride || ci.free <= 0 || ci.mode === 2 || (ci.mode === 0 && !r.partyMate)) continue;
+      const L = hullOf(r.boatCfg).len, d = Math.hypot(r.pos.x - p.pos.x, r.pos.z - p.pos.z);
+      if (d < BOARD_RANGE + L / 2 && d < bd && r.speed2d < BOARD_MAX_SPEED + 0.5) { bd = d; best = r; }
+    }
+    return best;
+  }
   sendLook() {
     if (!this.playing) return;
     const s = this.game.save.data.slots[ONLINE_SLOT], eq = this.game.inventory.equipment;
@@ -459,12 +509,15 @@ export class NetworkClient {
   }
   update(dt, camera) {
     const g = this.game;
+    { const t = performance.now(); if (t - (this._bhAt || 0) > 1000) { this._bhAt = t; if (g.aboard || g.riding) g.ui.updateBoatHud?.(); } } // a barra do barco (quem está a bordo), 1x por segundo
+    const it = g.world?.rideIt;
+    if (it) { const r = this.boardTarget(); it.target = r; if (r) { it.pos.set(r.pos.x, g.player.pos.y, r.pos.z); it.radius = BOARD_RANGE + hullOf(r.boatCfg).len / 2; } else it.radius = 0; }
     if (this.playing && g.running) {
       const p = g.player;
       this.sendTimer -= dt;
       if (this.sendTimer <= 0 && p.cinematic?.phase !== 'eject' && !g.busy) { // 4.6: o voo do Redemoinho é só visual
         this.sendTimer = 0.1; // 10 Hz
-        this.send({ t: 'state', p: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2), +p.pos.z.toFixed(2)], f: +p.facing.toFixed(2), a: p.blocking ? 'block' : (p.speed2d > 0.5 ? 'move' : 'idle'), hp: Math.round(p.hp), mhp: g.progression.stats.maxHp, sw: p.swimming, dead: p.dead, mt: p.mountId || null, blk: p.blocking ? 1 : 0, bt: p.boatCfg || undefined });
+        this.send({ t: 'state', p: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2), +p.pos.z.toFixed(2)], f: +p.facing.toFixed(2), a: p.blocking ? 'block' : (p.speed2d > 0.5 ? 'move' : 'idle'), hp: Math.round(p.hp), mhp: g.progression.stats.maxHp, sw: p.swimming, dead: p.dead, mt: p.mountId || null, blk: p.blocking ? 1 : 0, bt: p.boatCfg || undefined, mv: this.mv });
       }
       if (p.action && p.action !== this.lastAct) { this.lastAct = p.action; this.send({ t: 'act', k: 'a', anim: p.action.anim, dur: +p.action.dur.toFixed(2), w: p.action.windup ?? 0.3, s: p.action.strike ?? 0.55, skill: p.action.skill || '', ...(p.action.kv ? { kv: p.action.kv } : {}), ...(p.action.lift ? { lift: p.action.lift } : {}), ...(p.action.turns ? { tu: p.action.turns } : {}) }); }
       if (!p.action) this.lastAct = null;

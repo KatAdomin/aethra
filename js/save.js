@@ -2,6 +2,8 @@
 // salvamento automático, configurações globais e exportação/importação de código de save.
 
 import { ensureX3, remapOldAppearance } from './eco.js';
+import { ISLANDS } from './data.js';
+import { oldSeaIsland } from './content/archipelago.js';
 
 const KEY = 'aethra_save_v1';
 const VERSION = 3;
@@ -79,7 +81,11 @@ export class SaveSystem {
   positionFor(g, p) {
     const dg = g.world?.isDungeon ? g.world.dungeon : null;
     if (dg) return { region: dg.island, pos: { ...dg.exitTo, y: 0, f: 0 } };
-    return { region: g.world?.id || 'alvorecer', pos: p.dead ? null : { x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), f: +p.facing.toFixed(2) } };
+    // 4.14: "aboard" = navegando (volta a bordo ao entrar). sv 2 = coordenadas do mar contínuo (arquipélago).
+    const region = g.world?.id || 'alvorecer', aboard = !!g.aboard && !p.dead;
+    const pos = p.dead ? null : { x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), f: +p.facing.toFixed(2) };
+    if (pos && region === 'mar') pos.sv = 2;
+    return { region, pos, aboard };
   }
   createSlot(i, name, appearance, startWeapon) {
     this.data.slots[i] = { name, appearance, startWeapon, created: Date.now(), playtime: 0, fresh: true };
@@ -106,6 +112,9 @@ export function migrate(d) {
     if (s.inv && s.inv.equipment) { s.inv.equipment.amulet ??= null; s.inv.equipment.relic ??= null; s.inv.equipment.gloves ??= null; s.inv.equipment.legs ??= null; s.inv.equipment.boots ??= null; }
     // 3.0: conquistas, coleções, especializações… (bestiário/coleção partem do que o save já tem)
     if (s.prog) { const had = !!s.x3; ensureX3(s); if (!had && !s.x3.look) s.x3.look = { face: 0, hat: 0, cape: 0, mask: 0, accessory: 0, fx: 0, ...remapOldAppearance(s.appearance || {}) }; }
+    // 4.14: o Mar Aberto antigo (antes do mar contínuo) tinha outro mapa: quem saiu do jogo navegando volta ao porto
+    // da ilha que estava mais perto naquele mapa (nada se perde: só a posição no mar é trocada pelo porto).
+    if (s.region === 'mar' && !(s.pos && s.pos.sv >= 2)) { s.region = oldSeaIsland(s.pos, (id) => s.state.visited.includes(id) && (ISLANDS[id]?.minLevel || 1) <= (s.prog?.level || 1)); s.pos = null; s.aboard = false; }
   }
   d.version = VERSION;
   return d;

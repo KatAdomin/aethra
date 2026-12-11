@@ -695,7 +695,7 @@ export function mergeClientState(srv, cli, questSP) {
   ensureX3(srv);
   const out = { ...srv };
   // posição e estado volátil
-  for (const k of ['region', 'pos', 'hp', 'energy', 'playtime', 'savedAt', 'skillBar', 'created']) if (cli[k] !== undefined) out[k] = cli[k];
+  for (const k of ['region', 'pos', 'aboard', 'hp', 'energy', 'playtime', 'savedAt', 'skillBar', 'created']) if (cli[k] !== undefined) out[k] = cli[k];
   // inventário: só reorganizar, equipar ou diminuir (consumir/descartar). Nada novo, nada maior.
   out.inv = mergeInv(srv.inv, cli.inv, srv.prog?.level || 1);
   // progresso: atributos e habilidades gastos, validados contra o que o nível permite

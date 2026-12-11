@@ -41,9 +41,28 @@ export class Environment {
     const h = (this.phase * 24 + 6) % 24; // fase 0 = 6h
     return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   }
+  // 4.14: navegando, a troca de região é instantânea; céu, luz, névoa e cor da água mudam aos poucos (4 s)
+  blendFrom(oldTheme, oldWater) {
+    const w = this.game.world; if (!w || !oldTheme || oldTheme === w.theme) { this.blend = null; return; }
+    const u = w.waterMat?.uniforms, wat = u && oldWater?.uShallow ? { s0: oldWater.uShallow.value.clone(), d0: oldWater.uDeep.value.clone(), s1: u.uShallow.value.clone(), d1: u.uDeep.value.clone(), u } : null;
+    this.blend = { from: oldTheme, t: 0, wat, mix: {} };
+  }
+  mixTheme(B, T, k) {
+    const A = B.from, M = B.mix, c = this.c1, d = this.c2;
+    for (const key of ['hemi', 'sun']) M[key] = lerp(A[key] ?? T[key], T[key], k);
+    M.fogMul = lerp(A.fogMul ?? 1, T.fogMul ?? 1, k);
+    for (const key of ['sunColor', 'hemiSky', 'fog', 'skyTop', 'horizon']) M[key] = (A[key] === undefined || T[key] === undefined) ? T[key] : c.setHex(A[key]).lerp(d.setHex(T[key]), k).getHex();
+    const W = B.wat; if (W) { W.u.uShallow.value.copy(W.s0).lerp(W.s1, k); W.u.uDeep.value.copy(W.d0).lerp(W.d1, k); }
+    return M;
+  }
   update(dt, cam) {
     const g = this.game, w = g.world; if (!w) return;
-    const T = w.theme;
+    let T = w.theme;
+    if (this.blend) {
+      const B = this.blend; B.t += dt / 4;
+      if (B.t >= 1 || (B.wat && B.wat.u !== w.waterMat?.uniforms)) { if (B.wat && B.wat.u === w.waterMat?.uniforms) { B.wat.u.uShallow.value.copy(B.wat.s1); B.wat.u.uDeep.value.copy(B.wat.d1); } this.blend = null; }
+      else T = this.mixTheme(B, T, smooth01(B.t));
+    }
     this.phase = this.override?.phase ?? dayPhase();
     const indoor = !!w.isDungeon;
     const wNow = indoor ? 'sol' : (this.override?.weather ?? weatherAt(w.islandId));
@@ -92,8 +111,11 @@ export class Environment {
     // Ilha das Almas: a névoa sobe ao anoitecer (nightFog). Distância de visão do jogador (renderDist).
     const nightFog = !indoor && ISLANDS[w.id]?.nightFog ? lerp(1, 0.6, this.night) : 1;
     const mul = (T.fogMul ?? 1) * lerp(1, 0.32, this.fogAmt) * lerp(1, 0.75, this.rainAmt) * nightFog * (g.settings?.renderDist ?? 1);
-    g.scene.fog.near = this.fogNear * mul * (indoor ? 0.4 : 1);
+    // 4.14: com tempo bom a névoa "tem teto" e deixa ver as outras ilhas ao longe (ocean.js). O teto depende da
+    // razão perto/longe: neblina e chuva aproximam o começo da névoa e o horizonte some.
+    const clearK = clamp(1 - this.fogAmt * 1.2 - this.rainAmt * 0.25, 0, 1);
     g.scene.fog.far = this.fogFar * mul;
+    g.scene.fog.near = g.scene.fog.far * lerp(0.12, this.fogNear / this.fogFar, clearK) * (indoor ? 0.4 : 1);
     if (w.waterMat?.uniforms) {
       w.waterMat.uniforms.uFogColor.value.copy(fogCol);
       w.waterMat.uniforms.uFogNear.value = g.scene.fog.near; w.waterMat.uniforms.uFogFar.value = g.scene.fog.far;

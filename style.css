@@ -578,3 +578,7 @@ body.menu-open #hud { z-index: 35; }
 .hero-clips{margin:6px 0}
 
 .hero-box h4.hero-fam{margin:10px 0 4px;font-size:13px;opacity:.85}
+/* 4.14: barco no alto da tela (capitão: lugares e quem sobe; passageiro: descer) */
+#boat-hud { position: absolute; top: calc(10px + var(--st)); left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(16, 44, 46, .85); padding: 6px 12px; clip-path: var(--cut); display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 13px; white-space: nowrap; pointer-events: auto; max-width: 70vw; overflow: hidden; }
+#boat-hud small { color: var(--dim); font-weight: 600; overflow: hidden; text-overflow: ellipsis; max-width: 22vw; }
+#boat-hud .btn.small { padding: 4px 10px; font-size: 12px; }
