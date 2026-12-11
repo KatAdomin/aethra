@@ -12,6 +12,7 @@
 //  3.0:      eco{k,a,opId} (economia no servidor) · cast/hit/perfect (dano calculado no servidor) · estatus/eint
 //            mail · rank · cal · wboss · special · notify · ping/pong · reconexão automática com reenvio
 import { disposeHero } from './hero.js';
+import { clearHeroArmor } from './heroArmor.js';
 import * as THREE from './lib/three.module.min.js';
 import { Player } from './player.js';
 import { ITEMS, ENEMY_TYPES, DUNGEONS, ISLANDS } from './data.js';
@@ -92,7 +93,7 @@ class RemoteAvatar extends Player {
     if (v.z > 1 || !this.root.visible) this.label.style.display = 'none';
     else { this.label.style.display = 'block'; this.label.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; }
   }
-  dispose() { if (this.hero) { disposeHero(this.hero); this.hero = null; } this.disposeChain(); this.game.scene.remove(this.root); disposeGeometries(this.root); this.label.remove(); }
+  dispose() { if (this.hero) { clearHeroArmor(this.hero); disposeHero(this.hero); this.hero = null; } this.disposeChain(); this.game.scene.remove(this.root); disposeGeometries(this.root); this.label.remove(); }
 }
 
 export class NetworkClient {
@@ -110,6 +111,10 @@ export class NetworkClient {
       // 4.1: trocar de arma é salvo logo (o servidor apaga o desenho do Pincel e confere as habilidades secretas)
       const wu = this.game.inventory.equipment.weapon?.uid || null;
       if (this.playing && wu !== this._lastWeaponUid) { this._lastWeaponUid = wu; this.game.save.save(); this.requestSave(true); }
+      // 4.12: as peças de armadura aparecem no corpo novo: salva logo (≈1 s, juntando trocas seguidas) para os outros
+      // verem a troca. Antes só ia no salvamento automático (até 30 s). O servidor continua limitando a frequência.
+      const eq = this.game.inventory.equipment, sig = ['helmet', 'armor', 'gloves', 'legs', 'boots'].map((k) => eq[k]?.uid || '').join(',');
+      if (this.playing && sig !== this._lastArmorSig) { this._lastArmorSig = sig; this.savePending = true; this.saveT = Math.min(this.saveT, 0.8); }
     });
     this.hookProjectiles();
   }

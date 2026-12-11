@@ -15,6 +15,7 @@ import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
 import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
 import { onHeroReady, makeHero, disposeHero, play as heroPlay, heroHold, holdDef, setHeroColors, heroKind } from './hero.js';
+import { heroArmor, clearHeroArmor } from './heroArmor.js';
 import { holdName } from './content/heroHolds.js';
 import { warpTime, twoBoneIK, ikWin, bodyCaps, keepOutOfBody, weaponSpan } from './heroAnims.js';
 import { pickHeroClip, heroFamily } from './content/heroClips.js';
@@ -69,7 +70,7 @@ export class Player {
     this.P = this.model.userData.parts;
     this.root.add(this.model);
     this.pose = {};
-    if (this.hero) { disposeHero(this.hero); this.hero = null; }
+    if (this.hero) { clearHeroArmor(this.hero); disposeHero(this.hero); this.hero = null; }
     if (this.equipment) this.refreshEquipment(this.equipment);
     this.attachHero();
   }
@@ -94,6 +95,8 @@ export class Player {
     if (this.weaponMesh) h.handR.add(this.weaponMesh);
     if (this.offMesh) h.handL.add(this.offMesh);
     for (const c of this.model.children) if (c !== h.holder) c.traverse((o) => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) o.visible = false; });
+    // 4.12: armaduras moldadas no corpo novo (capacete, peitoral, luvas, perneiras e botas acompanham cada animação)
+    heroArmor(h, this.equipment || {}, ITEMS);
   }
   // painel de teste: força uma animação (volta ao automático ao andar, atacar ou esquivar)
   heroForce(name) { if (!this.hero) return false; this.hero.forced = name || null; this.hero.forcedAt = this.game.time; return true; }

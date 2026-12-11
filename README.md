@@ -116,6 +116,40 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.12 — Armaduras novas, moldadas no corpo
+
+- **Todas as 202 peças refeitas** (53 capacetes, 59 peitorais, 30 luvas, 30 perneiras e 30 botas) para os corpos
+  novos, feminino e masculino. Cada peça é moldada na superfície do próprio corpo e presa ao mesmo esqueleto, então
+  **acompanha todas as animações**: parada, andar, correr, pulo, golpes, defesa, rolamento, montaria e o jeito de
+  segurar cada arma.
+- **Mesmo estilo dos personagens**: low-poly, cores chapadas (sem degradê) e bordas bem definidas — placas com
+  divisões e ombreiras, mantos com barra, faixa e mangas largas, couro com costuras e cadarços, cota de malha,
+  escamas, conchas, casca de árvore, cristais, penas, capuzes, véus, elmos, coroas e chapéus. Cada peça mantém as
+  cores e o brilho do item.
+- **Nada atravessando debaixo de mantos e saias compridas**: a calça e o cano da bota que ficam por baixo são
+  cortados na barra, e a perna do corpo fica escondida debaixo do tecido.
+- **A peça de fora fica sempre por fora**: debaixo de um peitoral fechado, a calça termina na cintura (o cós não
+  aparece através dele); debaixo de um casaco aberto na frente, o saiote e a calça bufante ficam mais justos, cada aba
+  do casaco segue a perna do seu lado e a frente das abas fica um pouco mais solta no alto (com a perna levantada na
+  frente, a coxa não fura a aba).
+- **Leve para o celular**: em média cerca de 2 mil pontos por peça (a mais pesada tem 7,7 mil). Cada peça é montada
+  uma vez para cada corpo e depois reaproveitada; peças novas são montadas aos poucos, um pouco por quadro, para o
+  jogo não travar quando muitos jogadores aparecem juntos.
+- **Os outros jogadores veem as suas peças** (quem decide o que cada um está vestindo continua sendo o servidor). Ao
+  trocar uma peça online, o jogo salva logo, então os outros veem a troca em poucos segundos (no teste, de cerca de
+  1 a 6,5 s; antes podia levar até 30 s). O servidor continua limitando quantos salvamentos aceita por segundo.
+- Com o modelo de teste desligado, o boneco antigo continua com as armaduras antigas.
+- **Testado no navegador (Chromium)**: as 404 combinações (202 peças × 2 corpos) montam sem erro; fotos de todas as
+  peças nos dois corpos; poses (parada, andar, correr, golpes, defesa, giro, pulo, chute e montaria) com placas,
+  manto, casaco, saiote e túnica; casaco comprido com quatro tipos de calça (placas, bermuda, listrada e grevas) nas
+  poses de defesa e de tiro com arco; no jogo: vestir, trocar, tirar, trocas rápidas seguidas, trocar de corpo e
+  desligar/ligar o modelo de teste; online (servidor local, dois navegadores, personagens só do teste): um jogador vê
+  a túnica do outro e vê quando ela é tirada e vestida de novo.
+- **Limites conhecidos**: em poses muito abertas, a barra de uma peça larga (manto, saia, casaco) pode encostar ou
+  atravessar um pouco a perna (por exemplo, com casaco comprido no corpo masculino, na pose de defesa, ainda pode
+  aparecer um risquinho da calça perto do quadril). A primeira vez que uma peça aparece ela leva uma fração de
+  segundo para ser montada (depois fica guardada). Não testado em iPhone de verdade nem no Safari (só no Chromium).
+
 ## Novidades da 4.11.1 — Roupas definidas e abertura no PC
 
 - **Roupas sem degradê:** cada parte do corpo (pele, parte de cima, parte de baixo, calçado) agora tem a cor bem separada, com uma bainha mais escura na divisa — parece roupa de verdade. Vale para o corpo feminino e o masculino (`js/heroBody.js` mede o corpo e decide a região de cada ponto).
@@ -526,6 +560,8 @@ Segurança: os kits ficam em `js/content/kits.js`, usado pelo jogo e pelo servid
 - **Trava de câmera**: só ajusta câmera, direção e mira assistida no navegador; o dano continua calculado pelas mesmas
   regras (no servidor quando online). Jogadores não são alvos da trava (não há PvP).
 - **Não implementado**: shards/várias instâncias do mundo aberto, criptografia própria (use **wss://** via proxy TLS).
+- **Armaduras moldadas (4.12)**: em poses muito abertas a barra de mantos/saias pode atravessar um pouco a perna; testadas
+  só no Chromium (não em iPhone nem Safari de verdade).
 
 ## Estrutura
 ```
@@ -543,6 +579,10 @@ js/environment.js   dia/noite e clima
 js/professions.js   profissões, pesca e produção
 js/events.js        eventos dinâmicos
 js/multiplayer.js   cliente de rede, avatares remotos, inimigos compartilhados, social
+js/hero.js, heroBody.js   modelo de teste (corpos feminino e masculino), animações e cores da roupa
+js/heroArmor.js     4.12: armaduras moldadas no corpo (monta, guarda e veste as peças; fila sem travar)
+js/heroMesh.js      4.12: ferramentas de malha (corte, faixas, pintura, pesos de pele, simplificação)
+js/content/heroArmorStyles.js  4.12: o desenho de cada estilo de peça (capacetes, peitorais, luvas, perneiras, botas)
 js/enemies.js, combat.js, player.js, inventory.js, progression.js, quests.js, npcs.js, interface.js, save.js…
 js/content/         dados da expansão (regiões, inimigos, itens, habilidades, profissões)
 server/server.js    servidor autoritativo (Node + ws)

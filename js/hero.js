@@ -118,12 +118,15 @@ function prepRegions(mesh) {
 function colorMaterial(mesh) {
   const src = mesh.material; if (!src || !mesh.geometry.attributes.aReg) return null;
   const m = src.clone(); m.color.set(0xffffff);
-  const U = { uCol: { value: [0, 1, 2, 3].map(() => new THREE.Color(0xcccccc)) }, uMapLum: { value: mesh.userData.mapLum || 1 } };
+  // uHide (4.12): faixa de altura (pose de descanso) em que as pernas ficam escondidas — debaixo de manto/saia fechada,
+  // para a perna não atravessar o tecido nas animações. (0, 0) = nada escondido.
+  const U = { uCol: { value: [0, 1, 2, 3].map(() => new THREE.Color(0xcccccc)) }, uMapLum: { value: mesh.userData.mapLum || 1 }, uHide: { value: new THREE.Vector2(0, 0) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aReg;\nvarying vec4 vReg;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = aReg;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCol[4];\nuniform float uMapLum;\nvarying vec4 vReg;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aReg;\nvarying vec4 vReg;\nvarying float vBY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = aReg;\nvBY = position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCol[4];\nuniform float uMapLum;\nuniform vec2 uHide;\nvarying vec4 vReg;\nvarying float vBY;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (vReg.z > 0.5 && vBY > uHide.x && vBY < uHide.y) discard;')
       .replace('#include <map_fragment>', `
         // a parte com mais peso decide a cor (linha nítida); perto da divisão, uma costura um pouco mais escura
         float m1 = max(max(vReg.x, vReg.y), max(vReg.z, vReg.w));

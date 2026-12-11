@@ -1,6 +1,7 @@
 // main.js — inicialização, laço principal, estados do jogo (menu/jogo/morte),
 // configurações gráficas adaptativas e integração de todos os sistemas.
 import { loadHero } from './hero.js';
+import { armorPump } from './heroArmor.js';
 import * as THREE from './lib/three.module.min.js';
 import { EventBus, isTouchDevice } from './utils.js';
 import { createRegionWorld } from './islands.js';
@@ -451,6 +452,7 @@ class Game {
       this.world.update(paused ? 0 : rdt, focus, this.cam);
     }
     this.effects.update(paused ? 0 : dt, this.cam);
+    armorPump(8); // 4.12: monta as peças de armadura que faltam, um pouco por quadro (sem travar o jogo)
     this.input.endFrame();
     this.renderer.render(this.scene, this.cam);
   }
