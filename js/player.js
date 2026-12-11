@@ -15,7 +15,7 @@ import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
 import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
 import { onHeroReady, makeHero, disposeHero, play as heroPlay, heroHold, holdDef, setHeroColors, heroKind } from './hero.js';
-import { heroArmor, clearHeroArmor } from './heroArmor.js';
+import { heroArmor, clearHeroArmor, heroLook, animateHeroLook } from './heroArmor.js';
 import { holdName } from './content/heroHolds.js';
 import { warpTime, twoBoneIK, ikWin, bodyCaps, keepOutOfBody, weaponSpan } from './heroAnims.js';
 import { pickHeroClip, heroFamily } from './content/heroClips.js';
@@ -95,6 +95,9 @@ export class Player {
     if (this.weaponMesh) h.handR.add(this.weaponMesh);
     if (this.offMesh) h.handL.add(this.offMesh);
     for (const c of this.model.children) if (c !== h.holder) c.traverse((o) => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) o.visible = false; });
+    // 4.13: cabelo e traços da raça moldados na cabeça e no corpo novos (antes da armadura: o capacete corta o cabelo)
+    const app = this.appearance || {};
+    heroLook(h, { hair: app.hairStyle ?? 0, race: this.raceId || 'humano', skin: this.heroSkin, hairColor: HAIR_COLORS[app.hairColor ?? 1] ?? HAIR_COLORS[1] });
     // 4.12: armaduras moldadas no corpo novo (capacete, peitoral, luvas, perneiras e botas acompanham cada animação)
     heroArmor(h, this.equipment || {}, ITEMS);
   }
@@ -201,6 +204,7 @@ export class Player {
       if (upT != null && h.actions[defName]) h.actions[defName].time = upT;
     }
     h.mixer.update(dt);
+    animateHeroLook(h, dt, sp); // 4.13: cauda balança, asas batem, orbes giram
     // 4.10: a arma não atravessa o corpo dela — o pulso gira o mínimo para a lâmina/haste passar por fora
     this.keepWeaponOut(h);
     // armas de duas mãos, hastes e cajados: a mão esquerda vai ao cabo nas animações que pedem

@@ -158,7 +158,7 @@ class Game {
     const inv = this.inventory, fresh = !s.prog;
     // personagem novo: dados iniciais pela mesma função usada no servidor
     const D = fresh ? newCharacter(s.startWeapon) : ensureX3({ inv: s.inv, prog: s.prog, quests: s.quests || {}, prof: s.prof || {}, state: { visited: ['alvorecer'], mapRewards: [], ...(s.state || {}) }, x3: s.x3 });
-    if (fresh) D.prog.race = validRace(s.appearance?.race); // 4.2: raça escolhida na criação
+    if (fresh) { D.prog.race = validRace(s.appearance?.race); D.prog.racePicked = true; } // 4.2: raça escolhida na criação (4.13: marcada como escolhida)
     inv.load(D.inv); this.progression.load(D.prog); this.quests.load(D.quests);
     this.prof.load(D.prof);
     this.state = { opened: [], discovered: [], flags: {}, visited: ['alvorecer'], mapRewards: [], ...D.state };

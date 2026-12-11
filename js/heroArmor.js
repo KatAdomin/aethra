@@ -8,8 +8,10 @@ import * as THREE from './lib/three.module.min.js';
 import { readBody, G } from './heroBody.js';
 import { EMesh, ArmorGeo, topSkin, rigidSkin, decimate } from './heroMesh.js';
 import { armorStyle, buildArmorStyle } from './content/heroArmorStyles.js';
+import { buildLook, hairPad, raceNoHair, PAD_STYLES } from './content/heroLookStyles.js';
 
 export const ARMOR_SLOTS = ['helmet', 'armor', 'gloves', 'legs', 'boots'];
+export const LOOK_SLOTS = ['hair', 'race']; // 4.13: cabelo e partes da raça (ver o fim do arquivo)
 
 // ---------------------------------------------------------------- material único (cor, metal e brilho vêm de cada ponto)
 let MAT = null;
@@ -31,6 +33,8 @@ export function armorMaterial() {
 export const MATS = {
   cloth: [0, 0.92, 0], leather: [0.05, 0.72, 0], fur: [0, 1, 0], wood: [0, 0.85, 0], bone: [0.05, 0.6, 0],
   metal: [0.55, 0.38, 0], dark: [0.4, 0.5, 0], gold: [0.65, 0.3, 0.05], crystal: [0.2, 0.2, 0.35], glow: [0, 0.5, 1.1], shell: [0.15, 0.45, 0],
+  // 4.13: cabelo (um pouco de brilho), pele das partes de raça (igual à do corpo), chifre/bico
+  hair: [0.02, 0.62, 0], skin: [0, 0.85, 0], horn: [0.05, 0.5, 0],
 };
 
 // ---------------------------------------------------------------- leitura do corpo para montar peças
@@ -93,14 +97,17 @@ function makeKit(C, it) {
     // tom mais escuro (k < 1) ou mais claro (k > 1)
     tone(c, k) { const o = color(c); if (k <= 1) return o.multiplyScalar(k); return o.lerp(new THREE.Color(1, 1, 1), Math.min(1, k - 1)); },
     // rótulo de aparência (cor + material + facetado). sg separa grupos de normais suaves
-    look(c, m = MATS.cloth, flat = false, sg = 1) {
-      const col = color(c), key = col.getHexString() + m.join(',') + flat + sg;
-      let L = looks.get(key); if (!L) { L = { id: looks.size, col, m, flat, sg }; looks.set(key, L); }
+    // tint (4.13, cabelos e raças): [peso da cor da pele, peso da cor do cabelo, some debaixo de capacete fechado];
+    // a cor final da parte tingida = cor do ponto (um cinza: 1 = a cor escolhida, menos = mais escura) × cor escolhida
+    look(c, m = MATS.cloth, flat = false, sg = 1, tint = null) {
+      const col = color(c), key = col.getHexString() + m.join(',') + flat + sg + (tint ? '|' + tint.join(',') : '');
+      let L = looks.get(key); if (!L) { L = { id: looks.size, col, m, flat, sg, tint }; looks.set(key, L); }
       return L;
     },
     // peças grandes (casca, saia, cúpula) sempre com sombreado liso: facetado custaria 3 pontos por triângulo
-    smooth(t) { return t && t.flat ? t.sm || (t.sm = K.look(t.col, t.m, false, t.sg || 1)) : t; },
-    rimOf(tag) { if (!tag.rim) tag.rim = K.look(tag.col.clone().multiplyScalar(0.72), tag.m, tag.flat, tag.flat ? 0 : 7); return tag.rim; },
+    // (4.13: cabelo "facetado" de propósito — t.facet — continua facetado)
+    smooth(t) { return t && t.flat && !t.facet ? t.sm || (t.sm = K.look(t.col, t.m, false, t.sg || 1, t.tint)) : t; },
+    rimOf(tag) { if (!tag.rim) { tag.rim = K.look(tag.col.clone().multiplyScalar(0.72), tag.m, tag.flat, tag.flat ? 0 : 7, tag.tint); if (tag.facet) tag.rim.facet = true; } return tag.rim; },
     bone: (nm) => Math.max(0, C.bone(nm)),
     sideOf: (i) => (C.px[i * 3] >= 0 ? 1 : -1),
     // máscaras de vértices do corpo
@@ -156,6 +163,7 @@ function makeKit(C, it) {
         M.addV(v.x, v.y, v.z, nn.x, nn.y, nn.z, sk || (typeof skin === 'function' ? skin(v) : nearSkin(C, v)));
       }
       for (let i = 0; i < P.count; i += 3) M.addT(i, i + 1, i + 2, tag);
+      if (tag?.glass) M.glass = true; // 4.13: peça translúcida (asas de fada) vai para a malha transparente
       parts.push(M); return M;
     },
     // matriz: posição, rotação (euler) e escala
@@ -456,7 +464,7 @@ function orientOut(M, outDir) {
 function solidify(M, K, thick, rimTag) {
   const B = M.boundary(), n = M.nv, nt = M.nt, off = new Int32Array(n);
   for (let i = 0; i < n; i++) off[i] = M.addV(M.p[i * 3] - M.od[i * 3] * thick, M.p[i * 3 + 1] - M.od[i * 3 + 1] * thick, M.p[i * 3 + 2] - M.od[i * 3 + 2] * thick, -M.od[i * 3], -M.od[i * 3 + 1], -M.od[i * 3 + 2], M.sk[i], M.src[i]);
-  for (let f = 0; f < nt; f++) { const tg = M.tag[f]; M.addT(off[M.t[f * 3]], off[M.t[f * 3 + 2]], off[M.t[f * 3 + 1]], tg.inner || (tg.inner = K.look(tg.col.clone().multiplyScalar(0.6), tg.m, tg.flat, (tg.sg || 1) + 50))); }
+  for (let f = 0; f < nt; f++) { const tg = M.tag[f]; M.addT(off[M.t[f * 3]], off[M.t[f * 3 + 2]], off[M.t[f * 3 + 1]], tg.inner || (tg.inner = K.look(tg.col.clone().multiplyScalar(0.6), tg.m, tg.flat, (tg.sg || 1) + 50, tg.tint))); }
   for (const [a, b, f] of B) { const tg = rimTag || K.rimOf(M.tag[f]); M.addT(a, off[a], off[b], tg); M.addT(a, off[b], b, tg); }
 }
 
@@ -466,7 +474,7 @@ const GEO = new Map();
 const GEO_MAX = 160;
 function trimGeo() {
   if (GEO.size <= GEO_MAX) return;
-  for (const [k, g] of GEO) { if (GEO.size <= GEO_MAX) break; if (g && (g.userData.refs || 0) > 0) continue; GEO.delete(k); g?.dispose(); }
+  for (const [k, g] of GEO) { if (GEO.size <= GEO_MAX) break; if (g && (g.userData.refs || 0) > 0) continue; GEO.delete(k); g?.userData.glass?.dispose(); g?.dispose(); }
 }
 const dropMesh = (m) => { if (!m) return; m.parent?.remove(m); const u = m.geometry?.userData; if (u) u.refs = Math.max(0, (u.refs || 0) - 1); };
 // opts.below: corta a peça acima desta altura (calça debaixo de manto longo: a parte escondida não atravessa a saia)
@@ -477,11 +485,14 @@ export function armorGeometry(bodyMesh, kind, slot, id, item, opts = {}) {
   try {
     const st = armorStyle(id, item, slot);
     if (st) {
-      const C = bodyCtx(bodyMesh), K = makeKit(C, item); K.id = id; K.slot = slot; K.under = opts.under || null;
+      const C = bodyCtx(bodyMesh), K = makeKit(C, item); K.id = id; K.slot = slot; K.under = opts.under || null; K.pad = opts.pad || 0;
       buildArmorStyle(K, slot, st.style, st.opt || {});
       if (opts.below != null) for (const M of K.parts) M.cut((x, y) => opts.below - y, 0, 1);
       const out = new ArmorGeo(); for (const M of K.parts) if (M.nt) out.emit(M, (t) => t);
-      if (out.idx.length) { geo = out.build(); const U = geo.userData; U.cover = K.meta.cover ?? null; U.waist = K.meta.waist ?? null; U.openSkirt = K.meta.openSkirt ?? null; }
+      if (out.idx.length) {
+        geo = out.build(); const U = geo.userData; U.cover = K.meta.cover ?? null; U.waist = K.meta.waist ?? null; U.openSkirt = K.meta.openSkirt ?? null;
+        if (slot === 'helmet') { U.hairCut = helmetCut(C, out.pos); U.faceCover = helmetFace(C, out.pos); } // 4.13: até onde o cabelo fica escondido debaixo dele; rosto coberto (viseira)?
+      }
     }
   } catch (e) { console.error('Armadura não montada', id, e); }
   GEO.set(key, geo); trimGeo();
@@ -521,12 +532,15 @@ export function armorPump(maxMs = 8) {
 export const armorQueued = () => QUEUE.size;
 // tira todas as peças (ex.: modelo de teste desligado) e esquece o personagem na fila
 export function clearHeroArmor(hero) {
-  if (!hero?.armor) return;
+  if (!hero) return;
+  for (const slot of LOOK_SLOTS) dropLook(hero, slot);
+  for (const m of hero.lookMats || []) m.dispose(); hero.lookMats = null;
+  if (!hero.armor) return;
   for (const slot of ARMOR_SLOTS) dropMesh(hero.armor[slot]?.mesh);
   hero.armor = {}; hero.armorWait = 0; hero.armorDead = true; QUEUE.delete(hero);
   for (const U of hero.colU || []) U.uHide?.value.set(0, 0);
 }
-const optKey = (opts) => (opts.below != null ? '|b' + opts.below.toFixed(3) : '') + (opts.under ? '|u' + opts.under.flare.toFixed(3) : '');
+const optKey = (opts) => (opts.below != null ? '|b' + opts.below.toFixed(3) : '') + (opts.under ? '|u' + opts.under.flare.toFixed(3) : '') + (opts.pad ? '|p' + opts.pad.toFixed(3) : '');
 function geoKey(kind, slot, id, opts) { return kind + '|' + slot + '|' + id + optKey(opts); }
 // B: null = só usa peças já montadas; { t0, max, n } = pode montar enquanto sobrar tempo neste quadro. Devolve quantas montou.
 function applyArmor(hero, B) {
@@ -541,6 +555,8 @@ function applyArmor(hero, B) {
     // ficaria escondida e, nos movimentos, furaria o tecido); saiote/calça bufante debaixo de casaco aberto: mais justos.
     // Espera a peça do corpo ficar pronta para saber essas medidas.
     let opts = {};
+    // 4.13: tiara/coroa de flores/chifres em faixa ficam POR CIMA do cabelo (a faixa cresce a grossura do penteado)
+    if (slot === 'helmet' && it) { const pad = helmetPad(hero, id, it); if (pad) opts.pad = pad; }
     if ((slot === 'legs' || slot === 'boots') && it) {
       const aid = eq.armor?.id || null, A = hero.armor.armor;
       if (aid && ITEMS[aid] && (!A || A.id !== aid)) { wait++; continue; }
@@ -570,6 +586,26 @@ function applyArmor(hero, B) {
     geo.userData.refs = (geo.userData.refs || 0) + 1;
     hero.armor[slot] = { id, key: vkey, mesh: m };
   }
+  // 4.13: cabelo e partes da raça (mesma fila: entram quando prontos; o visual anterior fica até lá)
+  hero.look = hero.look || {};
+  for (const slot of LOOK_SLOTS) {
+    const want = hero.lookWant?.[slot] ?? null, vkey = want == null ? null : String(want), cur = hero.look[slot];
+    if ((cur?.key ?? null) === vkey) continue;
+    let geo = null;
+    if (vkey != null) {
+      const key = geoKey(hero.kind, slot, vkey, {});
+      if (GEO.has(key)) { geo = GEO.get(key); GEO.delete(key); GEO.set(key, geo); }
+      else if (canBuild(B)) { geo = lookGeometry(body, hero.kind, slot, want); B.n++; built++; }
+      else { wait++; continue; }
+    }
+    dropLook(hero, slot);
+    if (vkey == null) continue;
+    hero.look[slot] = geo ? attachLook(hero, body, geo) : { meshes: [], bones: [] };
+    hero.look[slot].key = vkey;
+  }
+  // debaixo de capacete fechado: cabelo (e orelhas, cristas...) acima da borda do capacete não aparece
+  const HU = hero.armor.helmet?.mesh?.geometry.userData || {}, hc = HU.hairCut;
+  for (const mm of hero.lookMats || []) { mm.userData.U.uCut.value = hc != null ? hc + 0.012 : 1e9; mm.userData.U.uFace.value = HU.faceCover ? 1 : 0; }
   hero.armorWait = wait;
   if (wait) QUEUE.add(hero);
   // pernas debaixo de saia/manto fechado: escondidas entre a barra (+10 cm) e o quadril (nunca atravessam o tecido)
@@ -577,4 +613,142 @@ function applyArmor(hero, B) {
   const hide = cov != null && cov + 0.1 < Lb.hips - 0.06 ? [cov + 0.1, Lb.hips - 0.06] : [0, 0];
   for (const U of hero.colU || []) U.uHide?.value.set(hide[0], hide[1]);
   return built;
+}
+
+// ================================================================ 4.13: cabelos e partes de raça no personagem novo
+// Feitos com o mesmo kit das armaduras (moldados na cabeça e no corpo, presos aos mesmos ossos). A malha é a mesma
+// para todos com o mesmo penteado/raça; a COR vem do material de cada personagem (pele e cabelo escolhidos).
+// Caudas, asas e órbitas usam ossos extras (filhos do quadril/costas) que balançam por código: animateHeroLook().
+function lookMaterial(glass) {
+  const U = { uSkin: { value: new THREE.Color(0xe0b48c) }, uHair: { value: new THREE.Color(0x5a3825) }, uCut: { value: 1e9 }, uFace: { value: 0 } };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, flatShading: true });
+  if (glass) { m.transparent = true; m.opacity = 0.6; m.side = THREE.DoubleSide; m.depthWrite = false; }
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aMat;\nattribute vec3 aLook;\nvarying vec3 vMat;\nvarying vec3 vLook;\nvarying float vRY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;\nvLook = aLook;\nvRY = position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSkin;\nuniform vec3 uHair;\nuniform float uCut;\nuniform float uFace;\nvarying vec3 vMat;\nvarying vec3 vLook;\nvarying float vRY;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if ((vLook.z > 0.5 && vLook.z < 1.5 && vRY > uCut) || (vLook.z > 1.5 && uFace > 0.5)) discard;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= mix(vec3(1.0), uSkin, vLook.x) * mix(vec3(1.0), uHair, vLook.y);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vMat.y;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vMat.x;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vMat.z;');
+  };
+  m.customProgramCacheKey = () => 'heroLook413c' + (glass ? 'g' : '');
+  m.userData.U = U;
+  return m;
+}
+const lookMats = (hero) => hero.lookMats || (hero.lookMats = [lookMaterial(false), lookMaterial(true)]);
+// Cabelo e raça do personagem novo. look: { hair: índice do penteado | null, race: id, skin: cor, hairColor: cor }
+export function heroLook(hero, look = {}) {
+  if (!hero) return;
+  const race = look.race || null, hair = look.hair == null || raceNoHair(race) ? null : Math.floor(look.hair);
+  hero.lookWant = { hair, race };
+  for (const m of lookMats(hero)) { const U = m.userData.U; U.uSkin.value.set(look.skin ?? 0xe0b48c).convertSRGBToLinear(); U.uHair.value.set(look.hairColor ?? 0x5a3825).convertSRGBToLinear(); }
+  hero.armorDead = false;
+  applyArmor(hero, null);
+}
+// grossura do penteado para tiaras e coroas em faixa (só alguns estilos de capacete)
+function helmetPad(hero, id, it) {
+  const hs = hero.lookWant?.hair; if (hs == null) return 0;
+  const st = armorStyle(id, it, 'helmet'); if (!st || !PAD_STYLES.has(st.style)) return 0;
+  return hairPad(hs);
+}
+// viseira: o capacete passa na frente do rosto (na altura dos olhos)? Então bicos, focinhos e olhos da raça somem
+function helmetFace(C, pos) {
+  const { hc, hs } = C.L; let front = -1e9; for (let i = 0; i < C.n; i++) if (C.grp[i] === G.head && C.px[i * 3 + 2] > front) front = C.px[i * 3 + 2];
+  const eye = hc.y - hs.y * 0.02;
+  for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i] - hc.x) < 0.05 && pos[i + 1] > eye - 0.06 && pos[i + 1] < eye + 0.02 && pos[i + 2] > front - 0.012) return true;
+  return false;
+}
+// capacete fechado (cobre o alto da cabeça)? Então devolve a altura da borda (o cabelo acima dela fica escondido)
+function helmetCut(C, pos) {
+  const { hc, hs } = C.L; let top = -1e9; for (let i = 0; i < C.n; i++) if (C.grp[i] === G.head && C.px[i * 3 + 1] > top) top = C.px[i * 3 + 1];
+  const R = Math.max(hs.x, hs.z) * 0.5 + 0.07; let closed = false, rim = 1e9;
+  for (let i = 0; i < pos.length; i += 3) {
+    const d = Math.hypot(pos[i] - hc.x, pos[i + 2] - hc.z), y = pos[i + 1];
+    if (y > top - 0.025 && d < 0.07) closed = true;
+    if (d < R && y < rim) rim = y;
+  }
+  return closed && rim < 1e8 ? Math.round(rim * 1000) / 1000 : null;
+}
+export function lookGeometry(bodyMesh, kind, slot, id) {
+  const key = geoKey(kind, slot, String(id), {});
+  if (GEO.has(key)) return GEO.get(key);
+  let geo = null;
+  try {
+    const C = bodyCtx(bodyMesh), K = makeKit(C, { color: 0xffffff }); K.id = id; K.slot = slot; K.kind = kind;
+    // ossos extras (cauda, asas...): devolve o índice do osso para usar nos pesos da peça
+    K.rig = (name, parent, p, info = {}) => { const R = K.meta.rig || (K.meta.rig = []); R.push({ name, parent, p: [p.x, p.y, p.z], ...info }); return C.names.length + R.length - 1; };
+    buildLook(K, slot, id);
+    const out = new ArmorGeo(), glass = new ArmorGeo();
+    // facetado pelo material (flatShading): os pontos são divididos entre os triângulos vizinhos (≈4× menos pontos)
+    const shared = (t) => (t.flat ? t.shared || (t.shared = { ...t, flat: false }) : t);
+    for (const M of K.parts) if (M.nt) (M.glass ? glass : out).emit(M, shared);
+    const g1 = out.idx.length ? out.build() : null, g2 = glass.idx.length ? glass.build() : null;
+    geo = g1 || g2;
+    if (geo) { geo.userData.glass = g1 && g2 ? g2 : null; geo.userData.isGlass = !g1; geo.userData.rig = K.meta.rig || null; }
+  } catch (e) { console.error('Visual não montado', slot, id, e); }
+  GEO.set(key, geo); trimGeo();
+  return geo;
+}
+// ossos extras presos a um osso do corpo (ou a outro osso extra); na pose de descanso ficam alinhados com o corpo
+function makeRig(body, rig) {
+  const sk = body.skeleton, bones = sk.bones, names = bones.map((b) => b.name.replace(/^mixamorig:?/, ''));
+  const extra = [], inv = [], world0 = [];
+  for (const r of rig) {
+    const T = new THREE.Matrix4().makeTranslation(r.p[0], r.p[1], r.p[2]);
+    let parent, P0;
+    if (typeof r.parent === 'number') { parent = extra[r.parent]; P0 = world0[r.parent]; }
+    else { const i = Math.max(0, names.indexOf(r.parent)); parent = bones[i]; P0 = sk.boneInverses[i].clone().invert(); }
+    const b = new THREE.Bone(); b.name = 'look_' + r.name;
+    P0.clone().invert().multiply(T).decompose(b.position, b.quaternion, b.scale);
+    b.userData.q0 = b.quaternion.clone(); b.userData.r = r;
+    parent.add(b); extra.push(b); world0.push(T); inv.push(T.clone().invert());
+  }
+  return { skel: new THREE.Skeleton(bones.concat(extra), sk.boneInverses.concat(inv)), bones: extra };
+}
+function attachLook(hero, body, geo) {
+  const [mat, glassMat] = lookMats(hero), out = { meshes: [], bones: [], skel: null, geo };
+  let skel = body.skeleton;
+  if (geo.userData.rig?.length) { const r = makeRig(body, geo.userData.rig); skel = r.skel; out.bones = r.bones; out.skel = skel; }
+  const pairs = geo.userData.isGlass ? [[geo, glassMat]] : [[geo, mat], [geo.userData.glass, glassMat]];
+  for (const [g, m] of pairs) {
+    if (!g) continue;
+    const sm = new THREE.SkinnedMesh(g, m);
+    sm.name = 'look'; sm.userData.armor = 'look'; sm.frustumCulled = false; sm.castShadow = m === mat; sm.receiveShadow = false;
+    body.parent.add(sm); sm.position.copy(body.position); sm.quaternion.copy(body.quaternion); sm.scale.copy(body.scale);
+    sm.bind(skel, body.bindMatrix);
+    out.meshes.push(sm);
+  }
+  geo.userData.refs = (geo.userData.refs || 0) + 1;
+  return out;
+}
+function dropLook(hero, slot) {
+  const L = hero.look?.[slot]; if (!L) return;
+  for (const m of L.meshes || []) m.parent?.remove(m);
+  for (const b of L.bones || []) b.parent?.remove(b);
+  L.skel?.dispose();
+  if (L.geo) L.geo.userData.refs = Math.max(0, (L.geo.userData.refs || 0) - 1);
+  delete hero.look[slot];
+}
+// balanço da cauda, bater das asas e giro das órbitas (a cada quadro). speed: velocidade no chão (m/s)
+const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion();
+export function animateHeroLook(hero, dt, speed = 0) {
+  const bones = hero?.look?.race?.bones; if (!bones?.length) return;
+  const A = hero.lookAnim || (hero.lookAnim = { t: Math.random() * 10, v: speed, tph: 0, wph: 0 });
+  dt = Math.min(dt || 0, 0.1); A.t += dt; A.v += (speed - A.v) * (1 - Math.exp(-5 * dt));
+  const m = Math.min(1, A.v / 5);
+  for (const b of bones) {
+    const r = b.userData.r; let x = 0, y = 0, z = 0;
+    if (r.kind === 'tail') {
+      const amp = (r.amp ?? 0.2) * (1 + m * 0.6), sp = (r.speed ?? 2) * (1 + m);
+      if (r.i === 0) A.tph = (A.tph + sp * dt) % (Math.PI * 200);
+      y = Math.sin(A.tph - r.i * 0.6) * amp * (r.i ? 0.8 : 1); x = (r.curl ?? 0) * (r.i / Math.max(1, r.n) + 0.3) - (r.droop ?? 0) * m;
+    } else if (r.kind === 'wing') {
+      if (r.s > 0) A.wph = (A.wph + (r.rate ?? 4.5) * (1 + m) * dt) % (Math.PI * 200);
+      y = r.s * Math.sin(A.wph) * (r.amp ?? 0.3) * (1 + 0.6 * m);
+    } else if (r.kind === 'spin') y = (A.t * (r.rate ?? 1.2)) % (Math.PI * 2);
+    _e.set(x, y, z); b.quaternion.copy(b.userData.q0).multiply(_q.setFromEuler(_e));
+  }
 }

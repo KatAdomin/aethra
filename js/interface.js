@@ -13,6 +13,8 @@ import { OFFICIAL_SITE, detectHomeServer } from './config.js';
 import { kitOf } from './content/kits.js';
 import { ARSENAL_LABEL } from './content/arsenal5.js';
 import { RACES, RACE_IDS, raceOf } from './content/races.js';
+import { COSMETICS } from './content/systems3.js';
+import { raceNoHair } from './content/heroLookStyles.js';
 import { Painter } from './painter.js';
 import { MASTERY, masteryTier, SECRET_SKILLS, secretsOf, BRUSH_SKILLS, SECRET_KEYS } from './content/elemental.js';
 // nome do tipo de arma pelo modelo (armas novas têm formas próprias)
@@ -966,16 +968,20 @@ export class UI {
     this.app = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, race: 'humano', ...HERO_LOOK_DEFAULT };
     this.startWeapon = 'espada_treino';
     $('#c-name').value = '';
+    const freeN = (cat) => { const L = COSMETICS[cat] || []; const i = L.findIndex((x) => x[1]); return i < 0 ? L.length : i; }; // cores livres na criação (as bloqueadas liberam depois)
     const sw = (id, colors, key) => { $(id).innerHTML = colors.map((c, i) => `<button class="sw ${this.app[key] === i ? 'on' : ''}" style="background:${hex(c)}" data-k="${key}" data-v="${i}" aria-label="Cor ${i + 1}"></button>`).join(''); };
     const render = () => {
       $('#c-race').innerHTML = RACE_IDS.map((id) => `<button class="race ${this.app.race === id ? 'on' : ''}" data-race="${id}"><b>${RACES[id].icon}</b>${esc(RACES[id].name)}</button>`).join('');
       const R = RACES[this.app.race];
-      $('#c-race-info').innerHTML = `<p>${esc(R.lore)}</p><ul>${R.buffs.map((t) => `<li class="up">${esc(t)}</li>`).join('')}${R.nerfs.map((t) => `<li class="down">${esc(t)}</li>`).join('')}</ul>`;
+      // 4.13: raças sem cabelo (dracônico; corvino tem penas na cor do cabelo)
+      const noHair = raceNoHair(this.app.race) ? `<p class="muted">${this.app.race === 'corvino' ? 'Sem cabelo: a cor do cabelo pinta as penas.' : 'Sem cabelo (o penteado não aparece).'}</p>` : '';
+      $('#c-race-info').innerHTML = `<p>${esc(R.lore)}</p><ul>${R.buffs.map((t) => `<li class="up">${esc(t)}</li>`).join('')}${R.nerfs.map((t) => `<li class="down">${esc(t)}</li>`).join('')}</ul>${noHair}`;
       for (const b of document.querySelectorAll('#create [data-race]')) b.onclick = () => { this.app.race = b.dataset.race; render(); g.previewCharacter(this.app, this.startWeapon); g.audio.play('click'); };
       $('#c-body').innerHTML = HERO_BODIES.map(([, n], i) => `<button class="chip ${this.app.body === i ? 'on' : ''}" data-k="body" data-v="${i}">${n}</button>`).join('');
       for (const [k] of HERO_PARTS) sw('#c-' + k, HERO_PALETTE.map((c) => parseInt(c.slice(1), 16)), k); // 4.11: cores do modelo
-      sw('#c-skin', R.skins.map((c) => parseInt(c.slice(1), 16)), 'skin'); sw('#c-hair', HAIR_COLORS, 'hairColor'); sw('#c-outfit', OUTFIT_COLORS, 'outfit');
-      $('#c-style').innerHTML = HAIR_STYLES.map((n, i) => `<button class="chip ${this.app.hairStyle === i ? 'on' : ''}" data-k="hairStyle" data-v="${i}">${n}</button>`).join('');
+      sw('#c-skin', R.skins.map((c) => parseInt(c.slice(1), 16)), 'skin'); sw('#c-hair', HAIR_COLORS.slice(0, freeN('hairColor')), 'hairColor'); sw('#c-outfit', OUTFIT_COLORS.slice(0, freeN('outfit')), 'outfit');
+      // 4.13: penteados que pedem desbloqueio aparecem com cadeado (liberam na aba Visual)
+      $('#c-style').innerHTML = HAIR_STYLES.map((n, i) => (COSMETICS.hairStyle[i]?.[1] ? `<button class="chip" disabled title="Libera depois, na aba Visual">🔒 ${esc(n)}</button>` : `<button class="chip ${this.app.hairStyle === i ? 'on' : ''}" data-k="hairStyle" data-v="${i}">${esc(n)}</button>`)).join('');
       $('#c-weapon').innerHTML = [['espada_treino', 'Espada'], ['machado_lenhador', 'Machado'], ['cajado_aprendiz', 'Cajado']].map(([id, n]) => `<button class="chip ${this.startWeapon === id ? 'on' : ''}" data-w="${id}">${n}</button>`).join('');
       for (const b of document.querySelectorAll('#create [data-k]')) b.onclick = () => { this.app[b.dataset.k] = +b.dataset.v; render(); g.previewCharacter(this.app, this.startWeapon); g.audio.play('click'); };
       for (const b of document.querySelectorAll('#create [data-w]')) b.onclick = () => { this.startWeapon = b.dataset.w; render(); g.previewCharacter(this.app, this.startWeapon); g.audio.play('click'); };

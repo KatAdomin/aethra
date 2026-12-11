@@ -127,6 +127,9 @@ function headPoint(K, y, th, off = 0) {
 }
 // abertura do rosto (positivo fora dela)
 function faceOpen(K, rx = 0.33, ry = 0.36, dy = -0.01) { const H = head(K); return K.F.neg(K.F.ell(V3(H.hc.x, H.hc.y + dy, H.front), H.hs.x * rx, H.hs.y * ry, 0.13)); }
+// 4.13: folga extra de faixas (tiara, coroa de flores...) por cima do cabelo — menor na testa, cheia dos lados e atrás.
+// K.pad = grossura do penteado (0 sem cabelo: a peça fica igual à de antes)
+function padAt(K) { const p = K.pad || 0; return (th) => (p ? p * (0.3 + 0.7 * sstep(0.25, 1.1, Math.abs(Math.atan2(Math.sin(th), Math.cos(th))))) : 0); }
 
 // capinha sobre o pescoço e os ombros (capuz): anel que desce alargando, preso ao pescoço, tronco e braços
 function capelet(K, yTop, yBot, off, tag) {
@@ -339,10 +342,10 @@ const STY = {
     },
     // coroa de ossos
     bonecrown(K, o) {
-      const { MATS: M } = K, H = head(K), bone = K.look(K.c1, M.bone, true);
-      headBand(K, H.brow + 0.01, H.brow + 0.055, 0.02, K.look(K.tone(K.c1, 0.8), M.bone));
-      for (let i = 0; i < 7; i++) { const th = (i / 7) * TAU, p = headPoint(K, H.brow + 0.05, th, 0.02); const out = V3(Math.sin(th) * 0.25, 1, Math.cos(th) * 0.25); horn(K, p, out, V3(Math.sin(th) * 0.4, 0, Math.cos(th) * 0.4), i === 0 ? 0.15 : 0.1, 0.02, bone, H.bone, 2); }
-      K.deco(gem(0.035), K.m4(headPoint(K, H.brow + 0.03, 0, 0.04)), H.bone, K.look(0x9b59ff, M.glow, true));
+      const { MATS: M } = K, H = head(K), bone = K.look(K.c1, M.bone, true), pd = padAt(K);
+      headBand(K, H.brow + 0.01, H.brow + 0.055, 0.02, K.look(K.tone(K.c1, 0.8), M.bone), { r: (t, th) => pd(th) });
+      for (let i = 0; i < 7; i++) { const th = (i / 7) * TAU, p = headPoint(K, H.brow + 0.05, th, 0.02 + pd(th)); const out = V3(Math.sin(th) * 0.25, 1, Math.cos(th) * 0.25); horn(K, p, out, V3(Math.sin(th) * 0.4, 0, Math.cos(th) * 0.4), i === 0 ? 0.15 : 0.1, 0.02, bone, H.bone, 2); }
+      K.deco(gem(0.035), K.m4(headPoint(K, H.brow + 0.03, 0, 0.04 + pd(0))), H.bone, K.look(0x9b59ff, M.glow, true));
     },
     // elmo fechado (viseira) — com variações: asas, orelhas, coral, penacho, ouro
     greathelm(K, o) {
@@ -366,9 +369,9 @@ const STY = {
       if (o.hollow) K.deco(box(H.hs.x * 0.62, 0.02, 0.03), K.m4(fp.clone().add(V3(0, 0.0, 0.004))), H.bone, K.look(K.c2, M.glow, true));
     },
     flamecrown(K, o) {
-      const { MATS: M } = K, H = head(K);
-      headBand(K, H.brow, H.brow + 0.06, 0.022, K.look(0x6a4a2a, M.metal));
-      for (let i = 0; i < 9; i++) { const th = (i / 9) * TAU, p = headPoint(K, H.brow + 0.06, th, 0.024), h = i % 2 ? 0.11 : 0.17; K.deco(cone(0.035, h, 4), K.aim(p.clone().add(V3(0, h / 2, 0)), V3(Math.sin(th) * 0.15, 1, Math.cos(th) * 0.15)), H.bone, K.look(i % 2 ? 0xffb347 : 0xff5a1f, M.glow, true)); }
+      const { MATS: M } = K, H = head(K), pd = padAt(K);
+      headBand(K, H.brow, H.brow + 0.06, 0.022, K.look(0x6a4a2a, M.metal), { r: (t, th) => pd(th) });
+      for (let i = 0; i < 9; i++) { const th = (i / 9) * TAU, p = headPoint(K, H.brow + 0.06, th, 0.024 + pd(th)), h = i % 2 ? 0.11 : 0.17; K.deco(cone(0.035, h, 4), K.aim(p.clone().add(V3(0, h / 2, 0)), V3(Math.sin(th) * 0.15, 1, Math.cos(th) * 0.15)), H.bone, K.look(i % 2 ? 0xffb347 : 0xff5a1f, M.glow, true)); }
     },
     // chapéu de aba
     brim(K, o) {
@@ -392,12 +395,12 @@ const STY = {
       headBand(K, H.chin + 0.05, H.chin + 0.075, 0.05, K.look(K.tone(K.c1, 0.75), M.metal));
     },
     circlet(K, o) {
-      const { MATS: M } = K, H = head(K), gold = K.look(K.c1, M.gold), gl = K.glow || K.color(o.gem ?? K.c2);
-      headBand(K, H.brow + 0.02, H.brow + 0.045, 0.014, gold, { thick: 0.01 });
-      const fp = headPoint(K, H.brow + 0.035, 0, 0.022);
+      const { MATS: M } = K, H = head(K), gold = K.look(K.c1, M.gold), gl = K.glow || K.color(o.gem ?? K.c2), pd = padAt(K);
+      headBand(K, H.brow + 0.02, H.brow + 0.045, 0.014, gold, { thick: 0.01, r: (t, th) => pd(th) });
+      const fp = headPoint(K, H.brow + 0.035, 0, 0.022 + pd(0));
       K.deco(gem(0.034), K.m4(fp, 0, 0, 0, V3(1, 1.3, 0.7)), H.bone, K.look(gl, M.glow, true));
-      for (const s of [1, -1]) K.deco(gem(0.018), K.m4(headPoint(K, H.brow + 0.033, s * 0.75, 0.02)), H.bone, K.look(gl, M.glow, true));
-      if (o.points) for (let i = -2; i <= 2; i++) { const th = i * 0.32, p = headPoint(K, H.brow + 0.05, th, 0.018); K.deco(cone(0.018, i ? 0.05 : 0.08, 4), K.m4(p.clone().add(V3(0, i ? 0.025 : 0.04, 0))), H.bone, gold); }
+      for (const s of [1, -1]) K.deco(gem(0.018), K.m4(headPoint(K, H.brow + 0.033, s * 0.75, 0.02 + pd(0.75))), H.bone, K.look(gl, M.glow, true));
+      if (o.points) for (let i = -2; i <= 2; i++) { const th = i * 0.32, p = headPoint(K, H.brow + 0.05, th, 0.018 + pd(th)); K.deco(cone(0.018, i ? 0.05 : 0.08, 4), K.m4(p.clone().add(V3(0, i ? 0.025 : 0.04, 0))), H.bone, gold); }
     },
     // capuz de bicho (raposa, salamandra, lobo)
     beast(K, o) {
@@ -425,10 +428,10 @@ const STY = {
       feather(K, headPoint(K, H.brow + 0.07, 0, 0.065), V3(0.15, 1, -0.2), 0.16, K.look(0xf4f0e8, M.cloth, true), H.bone, 0.03);
     },
     flowers(K, o) {
-      const { MATS: M } = K, H = head(K);
-      headBand(K, H.brow + 0.02, H.brow + 0.04, 0.016, K.look(K.c1, M.wood), { thick: 0.01 });
-      for (let i = 0; i < 9; i++) { const th = (i / 9) * TAU, p = headPoint(K, H.brow + 0.035, th, 0.03); flower(K, p, V3(Math.sin(th) * 0.6, 0.8, Math.cos(th) * 0.6), 0.024, K.look(i % 2 ? K.c2 : 0xfff0a0, M.cloth, true), K.look(0xffd36b, M.cloth, true), H.bone); }
-      for (let i = 0; i < 9; i++) { const th = (i / 9) * TAU + 0.35, p = headPoint(K, H.brow + 0.03, th, 0.024); const g = gem(0.02); g.scale(1, 0.4, 1.8); K.deco(g, K.aim(p, V3(Math.sin(th), 0.5, Math.cos(th))), H.bone, K.look(K.tone(K.c1, 0.85), M.cloth, true)); }
+      const { MATS: M } = K, H = head(K), pd = padAt(K);
+      headBand(K, H.brow + 0.02, H.brow + 0.04, 0.016, K.look(K.c1, M.wood), { thick: 0.01, r: (t, th) => pd(th) });
+      for (let i = 0; i < 9; i++) { const th = (i / 9) * TAU, p = headPoint(K, H.brow + 0.035, th, 0.03 + pd(th)); flower(K, p, V3(Math.sin(th) * 0.6, 0.8, Math.cos(th) * 0.6), 0.024, K.look(i % 2 ? K.c2 : 0xfff0a0, M.cloth, true), K.look(0xffd36b, M.cloth, true), H.bone); }
+      for (let i = 0; i < 9; i++) { const th = (i / 9) * TAU + 0.35, p = headPoint(K, H.brow + 0.03, th, 0.024 + pd(th)); const g = gem(0.02); g.scale(1, 0.4, 1.8); K.deco(g, K.aim(p, V3(Math.sin(th), 0.5, Math.cos(th))), H.bone, K.look(K.tone(K.c1, 0.85), M.cloth, true)); }
     },
     lantern(K, o) {
       const { MATS: M } = K, H = head(K), cap = K.look(K.c1, M.leather);
@@ -475,15 +478,15 @@ const STY = {
       for (const s of [1, -1]) K.deco(ball(0.012, 5, 3), K.m4(fr.clone().add(V3(s * 0.018, 0.03, 0.02))), H.bone, K.look(0xffe08a, M.glow, true));
     },
     antlers(K, o) {
-      const { MATS: M } = K, H = head(K), ant = K.look(K.c2, M.bone, true);
-      headBand(K, H.brow + 0.01, H.brow + 0.045, 0.02, K.look(K.c1, M.wood));
+      const { MATS: M } = K, H = head(K), ant = K.look(K.c2, M.bone, true), pd = padAt(K);
+      headBand(K, H.brow + 0.01, H.brow + 0.045, 0.02, K.look(K.c1, M.wood), { r: (t, th) => pd(th) });
       for (const s of [1, -1]) {
         const p = V3(H.hc.x + s * H.hs.x * 0.28, H.top - 0.03, H.cz + 0.02);
         horn(K, p, V3(s * 0.55, 1, -0.1), V3(s * 0.4, 0.2, -0.4), 0.3, 0.022, ant, H.bone, 3);
         horn(K, p.clone().add(V3(s * 0.06, 0.1, 0)), V3(s * 0.2, 1, 0.5), V3(0, 0, 0.2), 0.13, 0.014, ant, H.bone, 2);
         horn(K, p.clone().add(V3(s * 0.11, 0.18, -0.02)), V3(s * 0.4, 1, -0.4), V3(0, 0, 0), 0.11, 0.012, ant, H.bone, 2);
       }
-      if (K.id === 'coroa_raizes') for (let i = 0; i < 6; i++) { const th = (i / 6) * TAU; const g = gem(0.022); g.scale(1, 0.4, 1.8); K.deco(g, K.aim(headPoint(K, H.brow + 0.03, th, 0.026), V3(Math.sin(th), 0.5, Math.cos(th))), H.bone, K.look(0x7dcc6a, M.cloth, true)); }
+      if (K.id === 'coroa_raizes') for (let i = 0; i < 6; i++) { const th = (i / 6) * TAU; const g = gem(0.022); g.scale(1, 0.4, 1.8); K.deco(g, K.aim(headPoint(K, H.brow + 0.03, th, 0.026 + pd(th)), V3(Math.sin(th), 0.5, Math.cos(th))), H.bone, K.look(0x7dcc6a, M.cloth, true)); }
     },
     chef(K, o) {
       const { MATS: M } = K, H = head(K), white = K.look(K.c1, M.cloth);
@@ -494,9 +497,9 @@ const STY = {
       K.deco(ball(0.1, 7, 5), K.m4(c.clone().add(V3(0, 0.14, 0))), H.bone, white);
     },
     spikes(K, o) {
-      const { MATS: M } = K, H = head(K), base = K.look(K.c1, M.metal), sp = K.look(K.glow || K.c2, K.glow ? M.glow : M.metal, true);
-      headBand(K, H.brow + 0.01, H.brow + 0.06, 0.024, base);
-      for (let i = 0; i < 9; i++) { const th = (i / 9) * TAU, h = i === 0 ? 0.2 : i % 2 ? 0.1 : 0.14, p = headPoint(K, H.brow + 0.06, th, 0.026); K.deco(cone(0.026, h, 4), K.aim(p.clone().add(V3(0, h / 2, 0)), V3(Math.sin(th) * 0.2, 1, Math.cos(th) * 0.2)), H.bone, sp); }
+      const { MATS: M } = K, H = head(K), base = K.look(K.c1, M.metal), sp = K.look(K.glow || K.c2, K.glow ? M.glow : M.metal, true), pd = padAt(K);
+      headBand(K, H.brow + 0.01, H.brow + 0.06, 0.024, base, { r: (t, th) => pd(th) });
+      for (let i = 0; i < 9; i++) { const th = (i / 9) * TAU, h = i === 0 ? 0.2 : i % 2 ? 0.1 : 0.14, p = headPoint(K, H.brow + 0.06, th, 0.026 + pd(th)); K.deco(cone(0.026, h, 4), K.aim(p.clone().add(V3(0, h / 2, 0)), V3(Math.sin(th) * 0.2, 1, Math.cos(th) * 0.2)), H.bone, sp); }
     },
     goggles(K, o) {
       const { MATS: M, F } = K, H = head(K), cap = K.look(K.c1, M.leather);
@@ -932,3 +935,6 @@ export function buildArmorStyle(K, slot, style, o) {
   if (fn) fn(K, o);
 }
 export const armorStyleNames = () => Object.fromEntries(Object.entries(STY).map(([k, v]) => [k, Object.keys(v)]));
+
+// 4.13: ajudantes usados pelos cabelos e partes de raça (js/content/heroLookStyles.js)
+export const AH = { head, headPoint, headBand, dome, faceOpen, horn, feather, flower, mixMaps, sstep, lin, clamp, GR, V3, PI, TAU, box, cone, cyl, ball, gem, rock, ring, bodyPoint, limbPoint, onSurf };

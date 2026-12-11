@@ -8,7 +8,7 @@ import { ITEMS, RARITY, RARITY_ORDER, ATTRS, EQUIP_TYPES, SHOPS, NODES, FISH, FI
   DAILY_POOL, WEEKLY_POOL, DAILY_COUNT, WEEKLY_COUNT, ENCHANTS, ENCHANT_TIER_LEVEL, ENCHANT_COST, ENCHANT_XP, QUALITY, SPECIAL_EVENTS,
   enemyXp, xpToNext, isNight, regionIsland, MAX_LEVEL, EXCHANGE, COLISEUM, sanitizeTrial, trialReward, trialEmblems } from './data.js';
 import { addXpPure, canSpec, specSpent, computeStats } from './rules.js';
-import { RACES } from './content/races.js';
+import { RACES, racePickable } from './content/races.js';
 import { cleanHeroLook } from './content/heroLook.js';
 import { BOATS, HULLS, CUSTOM_PRICE, CUSTOM_DEFAULT, validCfg, parseBoatCfg, customCost } from './content/boats.js';
 import { MASTERY, masteryTier, ELEM_IDS, ELEM_RARITY_ROLL, SECRET_SKILLS, secretsOf } from './content/elemental.js';
@@ -591,10 +591,11 @@ const OPS = {
     S.x3.look = { ...out, ...cleanHeroLook(ap) }; fx.push({ t: 'look' });
   } },
   // 4.2: personagens criados antes das raças escolhem a raça uma única vez (os novos já nascem com ela)
+  // 4.13: humanos criados antes da 4.13 também escolhem uma única vez (podem continuar humanos)
   race: { fn(S, a, ctx, fx) {
-    if (S.prog.race) return bad('A raça já foi escolhida.');
-    if (!RACES[a.race]) return bad('Raça inválida.');
-    S.prog.race = a.race; fx.push({ t: 'look' }, { t: 'msg', text: `Agora você é ${RACES[a.race].name}!`, cls: 'gold' });
+    if (!racePickable(S.prog)) return bad('A raça já foi escolhida.');
+    if (typeof a.race !== 'string' || !Object.prototype.hasOwnProperty.call(RACES, a.race)) return bad('Raça inválida.');
+    S.prog.race = a.race; S.prog.racePicked = true; fx.push({ t: 'look' }, { t: 'msg', text: `Agora você é ${RACES[a.race].name}!`, cls: 'gold' });
   } },
   // ---- inventário: descartar e ordenar feitos aqui (no servidor quando online), nunca pelo salvamento
   discard: { fn(S, a) {

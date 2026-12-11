@@ -14,7 +14,7 @@ import {
 import { refreshDailies, dailyDef, dailyReward, statValue, cosmeticUnlocked, bestiaryIsland, calendarWindow, scheduleNext } from './eco.js';
 import { NPC_ISLAND } from './npcs.js';
 import { escapeHtml as esc } from './utils.js';
-import { RACES, RACE_IDS, raceOf } from './content/races.js';
+import { RACES, RACE_IDS, raceOf, racePickable } from './content/races.js';
 
 const $ = (s) => document.querySelector(s);
 const P = UI.prototype;
@@ -307,12 +307,16 @@ P.p3_look = function (body) {
     return `<div class="set"><label>${TYPE_PT[slot]}<small>${list.length} visual(is) no guarda-roupa</small></label><select data-tmog="${slot}"><option value="">Item equipado</option>${list.map((id) => `<option value="${id}" ${x.tmog?.[slot] === id ? 'selected' : ''}>${esc(ITEMS[id].name)}</option>`).join('')}</select></div>`; }).join('');
   const titles = `<select id="ltitle"><option value="">Sem título</option>${(x.titles || []).map((t) => `<option ${x.title === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   // 4.2: raça (escolhida na criação; personagens antigos escolhem uma única vez aqui)
-  const rc = g.progression.race, RR = raceOf(rc);
+  // 4.13: humanos criados antes da 4.13 também escolhem uma única vez (com o modelo novo a criação não mostrava as raças)
+  const rc = g.progression.race, RR = raceOf(rc), canPick = racePickable(g.progression);
   const raceList = (R) => `<ul>${R.buffs.map((t) => `<li class="up">${esc(t)}</li>`).join('')}${R.nerfs.map((t) => `<li class="down">${esc(t)}</li>`).join('')}</ul>`;
-  const raceBox = rc ? `<div class="box"><h3>Raça: ${RR.icon} ${esc(RR.name)}</h3><div class="race-info"><p>${esc(RR.lore)}</p>${raceList(RR)}</div></div>`
-    : `<div class="box"><h3>Escolha sua raça</h3><p class="muted">Seu personagem foi criado antes das raças existirem. Escolha uma raça — <b>só dá para escolher uma vez</b>. Toque numa raça para ver como fica.</p>
+  const pickWhy = rc ? `Personagens humanos criados antes da versão 4.13 podem escolher a raça <b>uma única vez</b> (com o modelo novo a tela de criação não mostrava as raças). Vire outra raça ou continue ${esc(RR.name)}. Toque numa raça para ver como fica.`
+    : 'Seu personagem foi criado antes das raças existirem. Escolha uma raça — <b>só dá para escolher uma vez</b>. Toque numa raça para ver como fica.';
+  const pickName = (id) => `${id === rc ? 'Continuar' : 'Virar'} ${RACES[id].name}`;
+  const raceBox = !canPick ? `<div class="box"><h3>Raça: ${RR.icon} ${esc(RR.name)}</h3><div class="race-info"><p>${esc(RR.lore)}</p>${raceList(RR)}</div></div>`
+    : `<div class="box" id="race-pick"><h3>${rc ? `Raça: ${RR.icon} ${esc(RR.name)} · escolha única` : 'Escolha sua raça'}</h3><p class="muted">${pickWhy}</p>
       <div class="races">${RACE_IDS.map((id) => `<button class="race ${this.racePick === id ? 'on' : ''}" data-rpick="${id}"><b>${RACES[id].icon}</b>${esc(RACES[id].name)}</button>`).join('')}</div>
-      ${this.racePick ? `<div class="race-info"><p>${esc(RACES[this.racePick].lore)}</p>${raceList(RACES[this.racePick])}</div><div class="row"><button class="btn primary" id="rpok">Virar ${esc(RACES[this.racePick].name)}</button></div>` : ''}</div>`;
+      ${this.racePick ? `<div class="race-info"><p>${esc(RACES[this.racePick].lore)}</p>${raceList(RACES[this.racePick])}</div><div class="row"><button class="btn primary" id="rpok">${esc(pickName(this.racePick))}</button></div>` : ''}</div>`;
   body.innerHTML = `${raceBox}<div class="cols"><div class="box"><h3>Aparência</h3><p class="muted">Cosméticos são apenas visuais (nenhuma vantagem em combate). Itens bloqueados mostram como liberar.</p>${heroBox}${sel}
       <div class="row"><button class="btn primary" id="lsave" ${changed ? '' : 'disabled'}>Aplicar aparência</button><button class="btn" id="lreset" ${changed ? '' : 'disabled'}>Desfazer</button></div></div>
     <div class="box"><h3>Transmutação Visual</h3><p class="muted">Use a aparência de qualquer equipamento que já esteve no seu inventário sem perder os atributos do item equipado. Outros jogadores veem a aparência escolhida.</p>${tm}
@@ -321,7 +325,7 @@ P.p3_look = function (body) {
   for (const el of body.querySelectorAll('[data-hl]')) el.onclick = () => { D[el.dataset.hl] = +el.dataset.v; g.player.setAppearance?.(D); g.player.refreshEquipment?.(g.inventory.equipment); g.player.setExtras?.({ ...D, spec: g.progression.mainSpec(), glow: g.progression.stats.glow }); this.renderPanel(); };
   for (const el of body.querySelectorAll('[data-rpick]')) el.onclick = () => { this.racePick = el.dataset.rpick; g.player.setAppearance?.({ ...D, race: this.racePick }); g.player.refreshEquipment?.(g.inventory.equipment); this.renderPanel(); };
   const rpok = body.querySelector('#rpok');
-  if (rpok) rpok.onclick = () => this.modal(`Virar ${RACES[this.racePick].name}? Não dá para trocar depois.`, [['Confirmar', async () => { const r = await g.eco.run('race', { race: this.racePick }, { key: 'race' }); this.racePick = null; g.applyLook(); this.renderPanel(); if (!r.ok) this.toast(r.msg || 'Não foi possível', 'red'); }], ['Cancelar', () => {}]]);
+  if (rpok) rpok.onclick = () => this.modal(`${pickName(this.racePick)}? Não dá para trocar depois.`, [['Confirmar', async () => { const r = await g.eco.run('race', { race: this.racePick }, { key: 'race' }); this.racePick = null; g.applyLook(); this.renderPanel(); if (!r.ok) this.toast(r.msg || 'Não foi possível', 'red'); }], ['Cancelar', () => {}]]);
   body.querySelector('#lreset').onclick = () => { this.lookDraft = null; g.applyLook(); this.renderPanel(); };
   body.querySelector('#lsave').onclick = async (e) => { e.target.disabled = true; const r = await g.eco.run('appearance', { app: D }, { key: 'appearance' }); if (r.ok) { this.lookDraft = null; this.toast('Aparência atualizada', 'gold'); } else { this.lookDraft = null; g.applyLook(); } this.renderPanel(); };
   for (const el of body.querySelectorAll('[data-tmog]')) el.onchange = async () => { el.disabled = true; await g.eco.run('transmog', { slot: el.dataset.tmog, id: el.value || null }, { key: 'tmog' }); this.renderPanel(); };

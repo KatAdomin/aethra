@@ -19,10 +19,10 @@ export class Progression {
     this.level = d.level ?? 1; this.xp = d.xp ?? 0; this.base = { ...this.base, ...(d.base || {}) };
     this.attrPoints = d.attrPoints ?? 0; this.skillPoints = d.skillPoints ?? 1;
     this.skills = d.skills || {}; this.skillBar = d.skillBar || [null, null, null, null];
-    this.race = d.race; this.spec = d.spec || {}; this.specBonus = d.specBonus || 0; this.bonusAttr = d.bonusAttr || 0; this.bonusSkill = d.bonusSkill || 0;
+    this.race = d.race; this.racePicked = !!d.racePicked; this.spec = d.spec || {}; this.specBonus = d.specBonus || 0; this.bonusAttr = d.bonusAttr || 0; this.bonusSkill = d.bonusSkill || 0;
     this.recompute();
   }
-  serialize() { return { race: this.race, level: this.level, xp: this.xp, base: this.base, attrPoints: this.attrPoints, skillPoints: this.skillPoints, skills: this.skills, skillBar: this.skillBar, spec: this.spec, specBonus: this.specBonus, bonusAttr: this.bonusAttr || 0, bonusSkill: this.bonusSkill || 0 }; }
+  serialize() { return { race: this.race, racePicked: !!this.racePicked, level: this.level, xp: this.xp, base: this.base, attrPoints: this.attrPoints, skillPoints: this.skillPoints, skills: this.skills, skillBar: this.skillBar, spec: this.spec, specBonus: this.specBonus, bonusAttr: this.bonusAttr || 0, bonusSkill: this.bonusSkill || 0 }; }
   // ---- Especializações (pontos ganhos por nível; gasto confirmado pela operação 'spec')
   specPoints() { return specEarned(this) - specSpent(this); }
   canSpec(id) { return canSpec(this, id); }

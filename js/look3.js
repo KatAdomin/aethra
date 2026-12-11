@@ -13,7 +13,8 @@ export const HAIR_COLORS = COSMETICS.hairColor.map(([c]) => hx(c));
 export const OUTFIT_COLORS = COSMETICS.outfit.map(([c]) => hx(c));
 export const HAIR_STYLES = COSMETICS.hairStyle.map(([n]) => n);
 // penteado 3.0 → penteado base do modelo (0 curto, 1 longo, 2 espetado, 3 rabo)
-const BASE_STYLE = [0, 1, 3, 1, 0, 0, 0, 1, 2, 1];
+// 4.13: penteados novos (10–21) também no boneco antigo
+const BASE_STYLE = [0, 1, 3, 1, 0, 0, 0, 1, 2, 1, 0, 1, 1, 0, 0, 1, 0, 0, 2, 0, 0, 3];
 
 // Saves 2.0 usavam paletas menores: converte os índices antigos para os de 3.0 (feito uma única vez na migração)
 export { remapOldAppearance } from './eco.js';
@@ -37,6 +38,15 @@ export function applyCosmetics(P, app = {}, extra = {}) {
     case 6: addMesh(G, new THREE.SphereGeometry(0.1, 6, 5), hm, 0, 0.2, -0.17); break; // coque
     case 7: for (const s of [-1, 1]) for (let i = 0; i < 4; i++) addMesh(G, new THREE.SphereGeometry(0.045, 5, 4), hm, s * 0.15, -0.05 - i * 0.07, -0.1); break; // tranças
     case 9: addMesh(G, new THREE.TorusGeometry(0.17, 0.02, 4, 12), glowMat(0xffd36b, 0.6), 0, 0.18, 0, Math.PI / 2); break; // real
+    // 4.13
+    case 10: if (P.hairGroup) P.hairGroup.visible = false; break; // careca
+    case 13: for (const s of [-1, 1]) for (let i = 0; i < 3; i++) addMesh(G, new THREE.SphereGeometry(0.06 - i * 0.01, 5, 4), hm, s * (0.2 + i * 0.02), 0.2 - i * 0.08, -0.06); break; // maria-chiquinha
+    case 14: if (P.hairGroup) P.hairGroup.visible = false; addMesh(G, new THREE.IcosahedronGeometry(0.3, 1), hm, 0, 0.24, -0.04); break; // black power
+    case 15: for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.475; addMesh(G, new THREE.CylinderGeometry(0.022, 0.018, 0.3, 4), hm, Math.sin(a) * 0.19, -0.02, Math.cos(a) * 0.19 - 0.02); } break; // dreads
+    case 16: addMesh(G, new THREE.SphereGeometry(0.075, 6, 5), hm, 0, 0.42, -0.06); break; // samurai
+    case 17: addMesh(G, new THREE.ConeGeometry(0.12, 0.2, 5), hm, 0, 0.36, 0.1, 0.9, 0, 0); break; // topete
+    case 19: for (let i = 0; i < 18; i++) { const a = i * 2.4, y = 0.36 - (i / 18) * 0.3; addMesh(G, new THREE.IcosahedronGeometry(0.06, 0), hm, Math.sin(a) * 0.19, y, Math.cos(a) * 0.19 - 0.02); } break; // cacheado
+    case 21: for (let i = 0; i < 5; i++) addMesh(G, new THREE.SphereGeometry(0.05 - i * 0.005, 5, 4), hm, 0, -0.02 - i * 0.09, -0.24 - i * 0.02); break; // trança única
   }
   // rosto
   if (app.face === 1) addMesh(G, new THREE.BoxGeometry(0.16, 0.02, 0.02), mat(0x2b1d14), 0, 0.08, 0.19);

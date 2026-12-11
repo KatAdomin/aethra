@@ -30,6 +30,7 @@ export class CameraController {
 
   update(dt, player, input, settings) {
     if (this.mode === 'menu') return this.updateMenu(dt);
+    if (this.viewShift) this.menuShift(false); // saiu da criação: imagem centralizada de novo
     const sens = (settings.sensitivity ?? 1) * 0.0045;
     const lockT = this.view === 'lock' ? this.lockTarget : null, aim = this.view === 'aim';
     if (!lockT) this.yaw -= input.camDX * sens;
@@ -88,8 +89,20 @@ export class CameraController {
     }
     this.cam.lookAt(this.target);
   }
+  // 4.13: na criação a vitrine fica no meio da parte livre da tela, à direita do painel (no celular deitado o
+  // painel cobre quase metade da tela). Só desloca a imagem (sem girar a câmera); fora da criação volta ao normal.
+  menuShift(on) {
+    let px = 0;
+    if (on && typeof document !== 'undefined') {
+      const el = document.querySelector('#create:not(.hidden) .cpanel'), W = innerWidth, r = el?.getBoundingClientRect();
+      if (r && r.width > 0 && r.right > 0 && r.right < W * 0.8) px = r.right / 2;
+    }
+    if (px > 1) { this.cam.setViewOffset(innerWidth, innerHeight, -px, 0, innerWidth, innerHeight); this.viewShift = px; }
+    else if (this.viewShift) { this.cam.clearViewOffset(); this.viewShift = 0; }
+  }
   updateMenu(dt) {
     this.menuT += dt;
+    this.menuShift(!!this.menuFocus);
     if (this.menuFocus) { // vitrine do personagem na criação
       const f = this.menuFocus;
       const p = new THREE.Vector3(f.x + Math.sin(f.ry) * 4.2, f.y + 1.6, f.z + Math.cos(f.ry) * 4.2);

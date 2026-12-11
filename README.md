@@ -116,6 +116,70 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.13 — 7 raças novas e 22 penteados no modelo novo
+
+- **7 raças novas** na criação do personagem (agora são **15**). Os efeitos são calculados pelo servidor, como nas
+  outras raças (rules.js → computeStats):
+
+| Raça | Bônus | Penalidades | Visual no modelo novo |
+|---|---|---|---|
+| 🧜 Tritão das Marés | +2 ESP, +2 AGI, +1 INT, +12% regen. de energia, +25% regen. de vida | −1 FOR, +4% dano recebido | barbatanas de cristal nas orelhas e nos antebraços, guelras, escamas no rosto |
+| 🗿 Pétreo | +5 VIT, +1 FOR, +12% vida, −5% dano recebido | −2 AGI, −1 INT, −8% velocidade, esquiva 20% mais cara | pedras nos ombros e antebraços, cristais nas costas, rachaduras que brilham, olhos âmbar |
+| 🌿 Silvano | +3 ESP, +2 VIT, +1 INT, +15% cura, +15% coleta | −1 AGI, −1 FOR, −6% dano físico | galhos na cabeça com folhas e flor, placas de casca nos braços e no rosto |
+| 😇 Celestino | +2 INT, +2 ESP, +2 PRE, +8% dano mágico, +8% cura | −1 VIT, +5% dano recebido | auréola, asas de penas que batem devagar, olhos dourados |
+| 😈 Infernal | +3 INT, +2 FOR, +10% dano mágico, +10% dano crítico | −2 ESP, −15% cura | chifres curvados para trás, olhos vermelhos, cauda fina com ponta de lança |
+| 🐂 Taurino | +4 FOR, +3 VIT, +6% dano físico, +6% vida | −2 PRE, −1 AGI, esquiva 10% mais cara, −3% crítico | chifres de touro, orelhas, focinho com argola dourada, cauda com tufo |
+| 🐦 Corvino | +4 PRE, +2 AGI, +3% crítico, +5% velocidade | −2 VIT, −8% vida | cabeça de penas, crista, bico, olhos amarelos, leque de penas na cauda |
+
+- **As 15 raças aparecem no modelo novo** (feminino e masculino), no mesmo estilo low-poly das armaduras da 4.12:
+  orelhas de elfo; barba trançada, bigode e sobrancelhas do anão; presas do orc; chifres, focinho, crista, espinhos
+  e cauda grossa do dracônico; orelhas, focinho, bigodes e cauda de gato do felídeo; antenas e asas de cristal do
+  feérico; olhos de alma, rachaduras e orbes que giram do errante; e os visuais das 7 novas. Antes o modelo novo era
+  igual para todas as raças.
+- **Caudas, asas e orbes se mexem**: ganham ossos próprios presos ao esqueleto — a cauda balança mais quando a
+  personagem anda ou corre, as asas batem e os orbes giram em volta do corpo.
+- **22 penteados moldados na cabeça do modelo novo**: os 10 antigos refeitos (Curto, Longo, Rabo, Ondulado, Raspado,
+  Moicano, Coque, Tranças, Espetado e Real) e **12 novos e grátis**: Careca, Chanel, Longo com franja,
+  Maria-chiquinha, Black power, Dreads, Samurai, Topete, Desgrenhado, Cacheado, Lateral raspada e Trança única.
+  Espetado e Real continuam pedindo desbloqueio (aba **Visual**). O cabelo comprido cai por cima da armadura.
+- **Cor do cabelo** pinta o penteado; no corvino ela pinta as penas e no taurino o tufo da cauda. O dracônico e o
+  corvino não têm cabelo (a tela de criação avisa).
+- **Com capacete**: capacete fechado esconde cabelo, orelhas, chifres, galhos e penas da borda do capacete para
+  cima (o cabelo comprido que cai abaixo da borda continua aparecendo; a auréola do celestino fica por cima); viseira
+  que cobre o rosto esconde focinho, bico, presas, barba e olhos brilhando; coroas, tiaras e faixas deixam o cabelo
+  aparecer.
+- **Tela de criação com o modelo novo** agora mostra também **raça, cor do cabelo e penteado** (antes ficavam
+  escondidos e todo mundo começava humano). Penteados que pedem desbloqueio aparecem com cadeado. A aba **Visual**
+  também troca o penteado e a cor.
+- **Humanos criados antes da 4.13 escolhem a raça uma única vez** na aba **Visual** (com o modelo novo a tela de
+  criação não mostrava as raças, então todos nasciam humanos). Dá para tocar numa raça e ver como fica, virar
+  qualquer uma das 15 ou continuar humano; depois de confirmar não troca mais. Quem decide é o servidor: só vale
+  para humanos que ainda não usaram a escolha (personagens criados a partir da 4.13 já nascem com a raça escolhida),
+  e nomes de raça que não existem são recusados.
+- **Prévia da criação ao lado do painel**: o personagem aparece no meio da parte livre da tela (no celular deitado
+  ele ficava atrás do painel).
+- **Os outros jogadores veem a sua raça e o seu cabelo**. O servidor confere na criação: a raça precisa ser uma das
+  15, e penteado e cores só podem ser os grátis (qualquer outro valor volta ao padrão). Penteados bloqueados só são
+  aceitos na aba Visual depois de liberados, como antes.
+- **Leve para o celular**: em média cerca de 1,5 mil pontos por penteado (o mais pesado tem 3,1 mil) e 455 por raça
+  (o mais pesado tem 1,4 mil). Cada um é montado uma vez para cada corpo e depois reaproveitado, um pouco por quadro,
+  junto com as armaduras.
+- Com o modelo de teste desligado, o boneco antigo também ganhou as 7 raças e os penteados novos, em versão simples
+  como os antigos (no boneco antigo alguns penteados novos ficam parecidos com os antigos).
+- **Testado no navegador (Chromium)**: as 15 raças nos dois corpos (de frente, de costas e de lado), os 22
+  penteados nos dois corpos, com capacetes fechados, viseiras, coroas e peitorais; poses de andar, correr e golpear
+  com cauda, asas e orbes se mexendo; no jogo: trocar de raça e de penteado várias vezes sem deixar sobras,
+  capacetes, boneco antigo; tela de criação no tamanho de um iPhone deitado (escolher raça e penteado e começar);
+  escolha única de raça (regra conferida com nomes válidos e inválidos; na aba Visual offline: prévia, fechar sem
+  confirmar, confirmar, abrir o save de novo); online (servidor local, dois navegadores, personagens só do teste):
+  cada um vê a raça e o penteado do outro e a troca de penteado, o servidor recusa penteado bloqueado, o humano
+  antigo escolhe a raça uma vez (o outro jogador vê) e a segunda troca é recusada. As 404 peças de armadura
+  continuam montando sem erro.
+- **Limites conhecidos**: no modelo novo a raça não muda a altura nem a largura do corpo (o anão não fica mais baixo,
+  por exemplo; isso continua só no boneco antigo). Em algumas poses, cauda, asas e cabelo comprido podem atravessar
+  um pouco mantos, capas e ombreiras grandes. A primeira vez que um penteado ou raça aparece ele leva uma fração de
+  segundo para ser montado (depois fica guardado). Não testado em iPhone de verdade nem no Safari (só no Chromium).
+
 ## Novidades da 4.12 — Armaduras novas, moldadas no corpo
 
 - **Todas as 202 peças refeitas** (53 capacetes, 59 peitorais, 30 luvas, 30 perneiras e 30 botas) para os corpos

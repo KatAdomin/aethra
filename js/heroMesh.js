@@ -122,11 +122,13 @@ export class EMesh {
 // Sombreamento: 'smooth' (tecido, couro: normais suaves por grupo) ou 'flat' (metal, osso, cristal: facetado).
 // aMat = (metalicidade, aspereza, brilho próprio)
 export class ArmorGeo {
-  constructor() { this.pos = []; this.nrm = []; this.col = []; this.mat = []; this.si = []; this.sw = []; this.idx = []; }
+  constructor() { this.pos = []; this.nrm = []; this.col = []; this.mat = []; this.si = []; this.sw = []; this.idx = []; this.lk = []; this.anyLook = false; }
   // tri: posições a,b,c (Vector3), normais na,nb,nc, pesos ska/b/c, cor (THREE.Color), m = [metal, rough, emi]
-  vert(p, n, sk, col, m) {
+  // lk (4.13, cabelos e raças): [peso da cor da pele, peso da cor do cabelo, some debaixo de capacete fechado]
+  vert(p, n, sk, col, m, lk) {
     const i = this.pos.length / 3;
     this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.col.push(col.r, col.g, col.b); this.mat.push(m[0], m[1], m[2]);
+    if (lk) { this.lk.push(lk[0], lk[1], lk[2]); this.anyLook = true; } else this.lk.push(0, 0, 0);
     this.si.push(sk[0], sk[1], sk[2], sk[3]); this.sw.push(sk[4], sk[5], sk[6], sk[7]);
     return i;
   }
@@ -151,10 +153,10 @@ export class ArmorGeo {
       if (fn.lengthSq() < 1e-14) continue; fn.normalize();
       const out = ids.map((i, k) => {
         const p = k === 0 ? a : k === 1 ? b : c;
-        if (lk.flat) { this.nFlat = (this.nFlat || 0) + 1; return this.vert(p, fn, M.sk[i], lk.col, lk.m); }
+        if (lk.flat) { this.nFlat = (this.nFlat || 0) + 1; return this.vert(p, fn, M.sk[i], lk.col, lk.m, lk.tint); }
         const key = keyOf(i, lk.sg || 0) + '|' + lk.id;
         let v = vmap.get(key);
-        if (v === undefined) { n.copy(acc.get(keyOf(i, lk.sg || 0)) || fn).normalize(); v = this.vert(p, n, M.sk[i], lk.col, lk.m); vmap.set(key, v); }
+        if (v === undefined) { n.copy(acc.get(keyOf(i, lk.sg || 0)) || fn).normalize(); v = this.vert(p, n, M.sk[i], lk.col, lk.m, lk.tint); vmap.set(key, v); }
         return v;
       });
       this.idx.push(out[0], out[1], out[2]);
@@ -167,6 +169,7 @@ export class ArmorGeo {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.mat, 3));
+    if (this.anyLook) g.setAttribute('aLook', new THREE.Float32BufferAttribute(this.lk, 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
     g.setIndex(this.idx);

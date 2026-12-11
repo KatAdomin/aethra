@@ -1,6 +1,7 @@
 // ui47.js — Modelo de teste (4.7).
-// 1) Criar personagem: com o modelo de teste ligado, a tela pede só o nome (raça, pele, cabelo, roupa e arma inicial
-//    ficam no padrão e as opções ficam escondidas, não apagadas: desligando o teste elas voltam).
+// 1) Criar personagem: com o modelo de teste ligado, a tela mostra nome, raça, corpo, pele, cores, cor do cabelo e
+//    penteado (4.11: corpo e cores; 4.13: raça e cabelo moldados no modelo novo). A roupa do boneco antigo e a arma
+//    inicial ficam no padrão e escondidas, não apagadas: desligando o teste elas voltam.
 // 2) Configurações → "Modelo de teste": liga/desliga o modelo e toca cada animação do arquivo para conferir.
 import { UI } from './interface.js';
 import { HERO_CLIPS, HERO_MADE, heroFailed } from './hero.js';
@@ -16,7 +17,7 @@ P.openCreate = function (slot, online = false) {
   box.classList.toggle('hero-test', on);
   let note = document.getElementById('c-hero-note');
   if (!note) { note = document.createElement('p'); note.id = 'c-hero-note'; note.className = 'muted small'; box.querySelector('.cpanel h2').after(note); }
-  note.textContent = on ? 'Personagem de teste: você começa com o modelo novo. Escolha o nome, o corpo e as cores.' : '';
+  note.textContent = on ? 'Personagem de teste: você começa com o modelo novo. Escolha o nome, a raça, o corpo, as cores e o cabelo.' : '';
   if (on) { this.app = { skin: 1, hairColor: 1, hairStyle: 0, outfit: 0, race: 'humano', body: 0, cTop: 11, cBottom: 16, cShoes: 19 }; this.startWeapon = 'espada_treino'; }
 };
 

@@ -1458,6 +1458,8 @@ async function onAuth(c, m) {
     c.user = key; return send(c, { t: 'auth', ok: true, user: db.accounts[key].user, resumed: true });
   }
 }
+// criação: só aceita visuais GRÁTIS (sem requisito de desbloqueio) que existam na tabela; o resto vira o padrão
+function freeCos(kind, v, def) { const i = Math.floor(num(v)), list = COSMETICS[kind] || []; return Number.isInteger(i) && i >= 0 && i < list.length && !list[i][1] ? i : def; }
 function onChars(c, m) {
   const acc = db.accounts[c.user];
   if (m.t === 'chars') return sendChars(c);
@@ -1467,8 +1469,8 @@ function onChars(c, m) {
     if (!okName(name)) return send(c, { t: 'charErr', msg: 'Nome inválido (3–16 caracteres).' });
     if (Object.values(db.chars).some((x) => x.name.toLowerCase() === name.toLowerCase())) return send(c, { t: 'charErr', msg: 'Esse nome já está em uso.' });
     const id = newId('c');
-    const ap = m.appearance || {}, appearance = { ...defaultLook(), skin: Math.floor(num(ap.skin)) % 8, hairColor: Math.floor(num(ap.hairColor)) % 10, hairStyle: Math.floor(num(ap.hairStyle)) % 8, outfit: Math.floor(num(ap.outfit)) % 10, ...cleanHeroLook(ap) };
-    const data = newCharacter(m.startWeapon); data.prog.race = validRace(m.race); appearance.race = data.prog.race; data.x3.look = appearance; data.created = now(); // dados iniciais criados AQUI (não pelo navegador)
+    const ap = m.appearance || {}, appearance = { ...defaultLook(), skin: ((Math.floor(num(ap.skin)) % 8) + 8) % 8, hairColor: freeCos('hairColor', ap.hairColor, 1), hairStyle: freeCos('hairStyle', ap.hairStyle, 0), outfit: freeCos('outfit', ap.outfit, 0), ...cleanHeroLook(ap) };
+    const data = newCharacter(m.startWeapon); data.prog.race = validRace(m.race); data.prog.racePicked = true; appearance.race = data.prog.race; data.x3.look = appearance; data.created = now(); // dados iniciais criados AQUI (não pelo navegador)
     db.chars[id] = { id, owner: c.user, name, appearance, startWeapon: data.inv.equipment.weapon.id, created: now(), rev: 1, data, guild: null, ops: [], fresh: true };
     acc.chars.push(id); markDirty(); saveNow(); audit('char.create', { user: c.user, name });
     return sendChars(c);
@@ -1707,4 +1709,4 @@ setInterval(() => {
 }, TICK_MS);
 
 backup();
-console.log(`Servidor Aethra 4.12 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);
+console.log(`Servidor Aethra 4.13 ouvindo na porta ${PORT} (ws:// e http://) · versão ${BUILD} · dados: ${store.kind}`);

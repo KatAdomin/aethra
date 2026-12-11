@@ -82,7 +82,9 @@ export const MOUNT_BLOCKED_REGIONS = ['dg_brumas', 'dg_vulcao', 'dg_biblioteca',
 // ---------------------------------------------------------------- COSMÉTICOS (sem vantagem em combate)
 // unlock: null (livre) | 'ach:<id>' | 'relics:<n>' | 'lore:<n>' | 'festival' | 'level:<n>'
 export const COSMETICS = {
-  hairStyle: [['Curto', null], ['Longo', null], ['Rabo', null], ['Ondulado', null], ['Raspado', null], ['Moicano', null], ['Coque', null], ['Tranças', null], ['Espetado', 'level:15'], ['Real', 'ach:lenda']],
+  hairStyle: [['Curto', null], ['Longo', null], ['Rabo', null], ['Ondulado', null], ['Raspado', null], ['Moicano', null], ['Coque', null], ['Tranças', null], ['Espetado', 'level:15'], ['Real', 'ach:lenda'],
+    // 4.13: penteados novos (sempre no fim da lista: os números dos antigos não mudam)
+    ['Careca', null], ['Chanel', null], ['Longo com franja', null], ['Maria-chiquinha', null], ['Black power', null], ['Dreads', null], ['Samurai', null], ['Topete', null], ['Desgrenhado', null], ['Cacheado', null], ['Lateral raspada', null], ['Trança única', null]],
   hairColor: [['#2b1d14', null], ['#5a3825', null], ['#b5651d', null], ['#e8c547', null], ['#dcdcdc', null], ['#b5451d', null], ['#2f2f3a', null], ['#7b4fa8', null], ['#3a7bd5', null], ['#2e9e6a', null], ['#ff6a9a', 'ach:colecionador'], ['#9bffd8', 'relics:4']],
   outfit: [['#3f7fbf', null], ['#2e9e6a', null], ['#b5451d', null], ['#7b4fa8', null], ['#6d7b8a', null], ['#d9822b', null], ['#2a2a32', null], ['#e8dcc0', null], ['#8a3a5a', null], ['#3a5a4a', null], ['#c8a040', 'ach:rico'], ['#e8f4ff', 'ach:almas']],
   face: [['Sereno', null], ['Determinado', null], ['Sorridente', null], ['Cicatriz', 'ach:combate100'], ['Pintura de guerra', 'ach:chefe5']],
