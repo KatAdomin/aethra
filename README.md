@@ -116,6 +116,35 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.10 — Cada arma com seu jeito de segurar e seus golpes
+- **Jeito de segurar único para cada uma das 77 armas** (mais as 3 antigas): parada, andando e correndo, a
+  personagem de teste segura cada arma de um jeito próprio — o montante apoiado com as duas mãos, o florete em
+  guarda de esgrima, a katana pronta para sacar, as manoplas em guarda de boxe, a harpa no colo do braço, o
+  escudo à frente do corpo, o bastão atravessado com as duas mãos, e assim por diante. Só os braços mudam; as
+  pernas continuam andando/correndo normalmente.
+- **Novos golpes por tipo de arma** (eram 26 animações, agora são 41): socos (direto, esquerdo, gancho e de baixo
+  para cima) para manoplas; cortes com as duas lâminas (direita, esquerda e em X) para adagas, garras, leques,
+  sai, tonfas e chakrams; estocada com as duas mãos para lanças e tridentes; ceifada para foices; estocada de
+  esgrima para florete e guarda-chuva; saque rápido para a katana; estalo para chicote e incensário; tocar para
+  harpa, flauta, sino, tambores e concha; empurrão de escudo; chute.
+- **Arco sem passar pela cabeça**: a pose de puxar a corda foi refeita — a mão do arco acompanha a flecha e as
+  mãos ficam afastadas do rosto (medido: mãos a pelo menos 20 cm da cabeça e flecha a pelo menos 10 cm do corpo).
+- **Corrente que não atravessa o corpo**: a corrente da kusarigama (e da âncora) agora bate no corpo da personagem
+  (tronco, cabeça, coxas, canelas, braços) e passa por fora. Medido em 156 quadros no jogo: nenhuma vez dentro.
+- **Arma não entra no corpo**: durante os golpes, se a lâmina ou a haste for entrar no corpo, o pulso gira o
+  mínimo para ela passar por fora. Vários golpes antigos também foram ajustados (arremesso, salto, rolamento,
+  espada, foice, adagas).
+- Configurações → Modelo de teste: novos grupos (Punhos, Par de lâminas, Hastes e foices, Esgrima, Katana, Chicote,
+  Instrumentos, Escudo).
+- Testado no navegador (Chromium), offline: as 78 armas com seu jeito de segurar (parada, andando, correndo, ao
+  atacar sai e depois volta), mão esquerda no cabo nas armas de duas mãos, kusarigama, arco, besta, bumerangue e
+  âncora; online (servidor local, dois navegadores, personagens só do teste) o outro jogador vê o modelo, os golpes
+  e a corrente. Medição automática de "arma dentro do corpo" em todos os 41 golpes.
+- **Limites conhecidos**: em alguns quadros rápidos ainda pode haver um raspão de poucos centímetros (por exemplo:
+  a borda do escudo perto do queixo, a flecha encostando na perna no começo do tiro, a lâmina no meio do
+  rolamento). Algumas armas ainda dividem o mesmo golpe com outras da mesma família. Não testado em iPhone de
+  verdade (só no Chromium).
+
 ## Novidades da 4.9 — Física e lógica nas armas (arco, besta, kusarigama e armas arremessadas)
 - **Arco** (Arco do Caçador, Arco Longo Élfico, do Sol Poente, do Vendaval): animação própria no modelo de teste.
   Ela fica de lado para o alvo, levanta o arco na mão esquerda, encaixa a flecha, puxa a corda até o rosto, segura

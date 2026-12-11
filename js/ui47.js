@@ -4,7 +4,7 @@
 // 2) Configurações → "Modelo de teste": liga/desliga o modelo e toca cada animação do arquivo para conferir.
 import { UI } from './interface.js';
 import { HERO_CLIPS, HERO_MADE, heroFailed } from './hero.js';
-const FAM = { espada: 'Espada', machado: 'Machado e armas pesadas', cajado: 'Cajado', arco: 'Arco', besta: 'Besta', especial: 'Ataques especiais', defesa: 'Defesa', esquiva: 'Esquiva', montaria: 'Montada' };
+const FAM = { espada: 'Espada', machado: 'Machado e armas pesadas', cajado: 'Cajado', arco: 'Arco', besta: 'Besta', punho: 'Punhos', dupla: 'Par de lâminas', haste: 'Hastes e foices', esgrima: 'Esgrima', katana: 'Katana', chicote: 'Chicote', musica: 'Instrumentos', escudo: 'Escudo', especial: 'Ataques especiais', defesa: 'Defesa', esquiva: 'Esquiva', montaria: 'Montada' };
 
 const P = UI.prototype;
 const heroOn = (g) => g.settings.heroTest !== false;

@@ -14,10 +14,14 @@ import { Chain } from './chain.js';
 import { buildWeapon2, buildHelmet2, buildArmor2, buildAccessories, HELMET_SHOWS_HAIR, gripOf } from './models2.js';
 import { SKIN_COLORS, HAIR_COLORS, OUTFIT_COLORS, HAIR_STYLES, humanoidOpts, applyCosmetics, buildMount, animateMount } from './look3.js';
 import { MOUNTS, MOUNT_BLOCKED_REGIONS } from './data.js';
-import { onHeroReady, makeHero, disposeHero, play as heroPlay } from './hero.js';
-import { warpTime, twoBoneIK } from './heroAnims.js';
+import { onHeroReady, makeHero, disposeHero, play as heroPlay, heroHold, holdDef } from './hero.js';
+import { holdName } from './content/heroHolds.js';
+import { warpTime, twoBoneIK, ikWin, bodyCaps, keepOutOfBody, weaponSpan } from './heroAnims.js';
 import { pickHeroClip, heroFamily } from './content/heroClips.js';
 const _ikT = new THREE.Vector3(), _ikP = new THREE.Vector3();
+const _cc = Array.from({ length: 6 }, () => new THREE.Vector3());
+// coxas, canelas e braços (raio em metros, já com a espessura da corrente)
+const CHAIN_LIMBS = [['LeftUpLeg', 'LeftLeg', 0.11], ['RightUpLeg', 'RightLeg', 0.11], ['LeftLeg', 'LeftFoot', 0.09], ['RightLeg', 'RightFoot', 0.09], ['LeftArm', 'LeftForeArm', 0.07], ['RightArm', 'RightForeArm', 0.07]];
 const _cA = new THREE.Vector3(), _cB = new THREE.Vector3();
 const _carryQ = new THREE.Quaternion(), _zAxis = new THREE.Vector3(0, 0, 1);
 // 4.8.2: inclinação da arma na mão ao andar/parar (graus; + ponta para baixo, - ponta para cima)
@@ -140,6 +144,19 @@ export class Player {
       clip = running ? 'Running' : 'Walking'; ts = running ? clamp(sp / 7, 0.8, 1.5) : clamp(sp / 3.4, 0.6, 1.6);
     }
     if (this.onGround && !this.swimming) this._airKey = null;
+    // 4.10: jeito próprio de segurar cada arma (parada, andando e correndo): a locomoção sem os braços da máscara
+    // + a pose de segurar só nos braços
+    let hold = null;
+    if (!h.forced && !act && !this.dead && !this.dodge && (clip === 'Idle_6' || clip === 'Walking' || clip === 'Running')) {
+      const hn = holdName(this.wmodel, this.wtype), hd = hn && holdDef(hn);
+      if (hd && h.actions[clip + '_m' + hd.mask] && heroHold(h, hn)) { clip = clip + '_m' + hd.mask; hold = hn; }
+    }
+    if (h.holdName && h.holdName !== hold) { const o = h.actions[h.holdName]; h.holdW = damp(h.holdW || 0, 0, 14, dt); o.setEffectiveWeight(h.holdW); if (h.holdW < 0.02 || hold) { o.stop(); h.holdName = null; if (!hold) h.holdW = 0; } }
+    if (hold) {
+      const u = h.actions[hold];
+      if (h.holdName !== hold) { u.reset(); u.play(); h.holdName = hold; }
+      u.enabled = true; u.paused = false; h.holdW = damp(h.holdW || 0, 1, 14, dt); u.setEffectiveWeight(h.holdW);
+    }
     const defName = clip; // animação que define a pose dos braços (para a mão esquerda no cabo)
     if (up) {
       const running = sp > this.stats.moveSpeed * 1.2;
@@ -180,19 +197,26 @@ export class Player {
       if (upT != null && h.actions[defName]) h.actions[defName].time = upT;
     }
     h.mixer.update(dt);
+    // 4.10: a arma não atravessa o corpo dela — o pulso gira o mínimo para a lâmina/haste passar por fora
+    this.keepWeaponOut(h);
     // armas de duas mãos, hastes e cajados: a mão esquerda vai ao cabo nas animações que pedem
     const def = made[defName]?.userData?.def, two = this.grip === 'two' || this.grip === 'pole' || this.grip === 'staff';
     // 4.9: lhIK = ponto da arma onde a mão esquerda apoia (besta)
     const lh = def?.lhIK && this.weaponMesh ? def.lhIK : null;
-    h.ikW = damp(h.ikW || 0, (def?.twoHand && two) || lh ? 1 : 0, 12, dt);
+    const ph = def && made[defName] ? (up ? upT : drive) : null, phase = ph != null ? ph / made[defName].duration : -1;
+    // 4.10: lhIKWin = só em parte do golpe (arco: a mão do arco acompanha a flecha enquanto puxa)
+    const lhW = lh ? ikWin(def, phase) : 0;
+    // durante um golpe de duas mãos a mão esquerda segue o golpe (não a pose de segurar que está saindo)
+    const atk = (def?.twoHand && two) || lh;
+    const hIK = !atk && h.holdName && this.weaponMesh ? holdDef(h.holdName)?.lhIK : null;
+    h.ikW = def?.lhIKWin && lh ? lhW : hIK ? (h.holdW || 0) : damp(h.ikW || 0, atk ? 1 : 0, 12, dt);
     h.holder.updateMatrixWorld(true);
     if (h.ikW > 0.02 && h.bones.LeftArm && h.bones.LeftForeArm && h.bones.LeftHand) {
       const d = this.grip === 'pole' ? 0.42 : this.grip === 'staff' ? 0.32 : 0.17;
-      const tgt = lh ? this.weaponMesh.localToWorld(_ikT.set(lh[0], lh[1], lh[2])) : h.handR.localToWorld(_ikT.set(0, -d, 0));
+      const ik = lh || hIK; const tgt = ik ? this.weaponMesh.localToWorld(_ikT.set(ik[0], ik[1], ik[2])) : h.handR.localToWorld(_ikT.set(0, -d, 0));
       twoBoneIK(h.bones.LeftArm, h.bones.LeftForeArm, h.bones.LeftHand, tgt, h.holder.localToWorld(_ikP.set(0.7, 0.5, -0.4)), h.ikW);
     }
     // 4.9: arco — a mão direita puxa a corda; ao soltar, a flecha sai da mão e só volta quando ela pega outra
-    const ph = def && made[defName] ? (up ? upT : drive) : null, phase = ph != null ? ph / made[defName].duration : -1;
     const bow = this.offMesh?.userData?.bow ? this.offMesh : null;
     if (bow) {
       const pulling = def?.family === 'arco' && phase > 0.2 && phase < def.s && this.weaponMesh;
@@ -203,7 +227,7 @@ export class Player {
     // 4.8.2: jeito de carregar cada arma quando nenhum golpe feito à mão está tocando
     // (cajado e lança em pé, montante inclinado, lanterna pendurada...); some suavemente ao golpear
     const handMade = !!made[defName];
-    h.carryW = damp(h.carryW ?? 1, handMade || h.forced && made[h.forced] ? 0 : 1, 10, dt);
+    h.carryW = damp(h.carryW ?? 1, handMade || h.holdName || h.forced && made[h.forced] ? 0 : 1, 10, dt);
     const ang = (this.carryDeg || 0) * h.carryW * PI / 180;
     for (const hand of [h.handR, h.handL]) {
       const b = hand.userData.base; if (!b) continue;
@@ -212,6 +236,16 @@ export class Player {
     h.holder.rotation.x = damp(h.holder.rotation.x, lie ? -PI / 2 : tilt, 8, dt);
     h.holder.position.y = damp(h.holder.position.y, lie ? 0.25 : tilt ? 0.55 : 0, 8, dt);
     h.holder.position.z = damp(h.holder.position.z, tilt ? -0.5 : 0, 8, dt);
+  }
+  keepWeaponOut(h) {
+    if (!h.bones || h.forced) return;
+    const n = bodyCaps(h.bones); if (!n) return;
+    h.holder.updateMatrixWorld(true);
+    for (const [mesh, holder, hand] of [[this.weaponMesh, h.handR, h.bones.RightHand], [this.offMesh, h.handL, h.bones.LeftHand]]) {
+      if (!mesh || !mesh.visible || mesh.parent !== holder || !hand) continue;
+      const sp = weaponSpan(holder, mesh); if (!sp || sp[3] < 0.3) continue; // peças pequenas (orbe, luva) não precisam
+      keepOutOfBody(h.bones, n, holder, hand, sp[0], sp[1], sp[2]);
+    }
   }
   refreshEquipment(eq) {
     this.equipment = eq;
@@ -622,7 +656,25 @@ export class Player {
     else bp = L ? L.localToWorld(_cB.set(0, 0.1, 0)) : a;
     if (L) { const hide = !!b || twirl || (L.userData.away || 0) > 0; if (L.visible === hide) L.visible = !hide; }
     if (!twirl && this.twirlW?.visible) this.twirlW.visible = false;
+    this.chainBody(C);
     C.update(dt, a, bp, len);
+  }
+  // 4.10: cápsulas do corpo para a corrente não atravessar (ossos do modelo de teste; senão um tronco simples)
+  chainBody(C) {
+    const B = this.hero?.bones;
+    C.nCaps = 0;
+    if (B?.Hips && B.Neck && B.Head) {
+      const w = (bn, v) => bn.getWorldPosition(v);
+      const hips = w(B.Hips, _cc[0]), neck = w(B.Neck, _cc[1]), head = w(B.Head, _cc[2]);
+      const k = hips.distanceTo(neck) / 0.33; // tamanho do modelo (0.33 = quadril até o pescoço no visualizador)
+      C.setCap(0, hips, neck, 0.17 * k);
+      _cc[3].copy(head).sub(neck).normalize().multiplyScalar(0.12 * k).add(head);
+      C.setCap(1, _cc[3], _cc[3], 0.2 * k);
+      let i = 2;
+      for (const [u, l, r] of CHAIN_LIMBS) if (B[u] && B[l]) C.setCap(i++, w(B[u], _cc[4]), w(B[l], _cc[5]), r * k);
+    } else if (this.root) {
+      const p = this.root.position; C.setCap(0, _cc[0].set(p.x, p.y + 0.45, p.z), _cc[1].set(p.x, p.y + 1.45, p.z), 0.24);
+    }
   }
   disposeChain() { this.chain?.dispose(); this.chain = null; if (this.twirlW) { this.game.scene.remove(this.twirlW); this.twirlW.geometry.dispose(); this.twirlW = null; } }
 

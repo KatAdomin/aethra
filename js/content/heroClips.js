@@ -8,7 +8,7 @@ const D2R = Math.PI / 180;
 // Base: pernas com o pé plano no chão (coxas são "absolutas": não giram junto com o quadril).
 // lf/rf = quanto o pé vai à frente (graus, negativo = atrás), lc/rc = joelho dobrado, a = abrir as pernas,
 // hy/hx/hz = giro do quadril (virar / inclinar à frente / de lado), x/z = deslocar o quadril (m), up = subir (m)
-function stance(lf, lc, rf, rc, o = {}) {
+export function stance(lf, lc, rf, rc, o = {}) {
   const a = o.a ?? 5;
   const sinkY = -(1 - Math.cos(Math.min(lc, rc) * D2R)) * 0.9 - Math.abs(lc - rc) * 0.0012;
   return {
@@ -18,9 +18,9 @@ function stance(lf, lc, rf, rc, o = {}) {
   };
 }
 // direção da lâmina na mão direita (mão "absoluta"): desce (graus, negativo = sobe), vira para a esquerda dela, gira o fio
-const blade = (down, left, roll = 0) => ({ rhand: [down, left, roll] });
-const bladeL = (down, left, roll = 0) => ({ lhand: [down, left, roll] });
-const ABS_R = ['lthigh', 'rthigh', 'rhand'];
+export const blade = (down, left, roll = 0) => ({ rhand: [down, left, roll] });
+export const bladeL = (down, left, roll = 0) => ({ lhand: [down, left, roll] });
+export const ABS_R = ['lthigh', 'rthigh', 'rhand'];
 
 // ---------------------------------------------------------------- ESPADA (uma mão)
 const swReady = pose(stance(14, 14, -12, 14, { hy: -14, z: 0.02 }), blade(-32, 2, 0), {
@@ -39,7 +39,7 @@ export const HERO_CLIPS_DEF = {
       spine: [10, 16, -4], chest: [6, 12, 0], head: [-8, -26, 0],
       rarm: [-72, 44, 0], rfore: [-10, 0, 0],
       larm: [-10, -26, 30], lfore: [-74, 0, 0] }), 'snap'],
-    [0.62, pose(stance(26, 24, -20, 10, { hy: 32, z: 0.13, hx: 10 }), blade(40, 112, -40), {
+    [0.62, pose(stance(26, 24, -20, 10, { hy: 32, z: 0.13, hx: 10 }), blade(16, 104, -40), {
       spine: [14, 24, -6], chest: [8, 14, 0], head: [-10, -44, 0],
       rarm: [-44, 86, 10], rfore: [-32, 0, 0],
       larm: [0, -36, 26], lfore: [-70, 0, 0] }), 'out'],
@@ -51,9 +51,9 @@ export const HERO_CLIPS_DEF = {
   ] },
   espada_2: { label: 'Espada 2 (revés)', family: 'espada', dur: 0.8, w: 0.3, s: 0.46, twoHand: 1, abs: ABS_R, keys: [
     [0, swReady],
-    [0.3, pose(stance(16, 14, -14, 18, { hy: 24, z: -0.02 }), blade(-14, 150, 90), {
+    [0.3, pose(stance(16, 14, -14, 18, { hy: 24, z: -0.02 }), blade(24, 150, 90), {
       spine: [4, 14, 0], chest: [2, 12, 0], head: [-6, -32, 0],
-      rarm: [-82, 70, 10], rfore: [-74, 0, 0],
+      rarm: [-82, 70, -6], rfore: [-74, 0, 0],
       larm: [12, -12, 22], lfore: [-62, 0, 0] }), 'out'],
     [0.46, pose(stance(22, 20, -18, 10, { hy: -16, z: 0.11, hx: 6 }), blade(2, -52, 90), {
       spine: [8, -14, 0], chest: [4, -12, 0], head: [-6, 18, 0],
@@ -71,9 +71,9 @@ export const HERO_CLIPS_DEF = {
   ] },
   espada_3: { label: 'Espada 3 (estocada)', family: 'espada', dur: 0.85, w: 0.32, s: 0.45, twoHand: 1, abs: ABS_R, keys: [
     [0, swReady],
-    [0.32, pose(stance(8, 16, -18, 26, { hy: -34, z: -0.08, hx: -2 }), blade(-6, 6, 90), {
+    [0.32, pose(stance(8, 16, -18, 26, { hy: -34, z: -0.08, hx: -2 }), blade(-6, -32, 90), {
       spine: [2, -6, 0], chest: [0, -6, 0], head: [-4, 40, 0],
-      rarm: [20, -16, -20], rfore: [-100, 0, 0],
+      rarm: [20, -16, -36], rfore: [-100, 0, 0],
       larm: [-70, 40, 4], lfore: [-14, 0, 0], lhand: [-20, 0, 0] }), 'out'],
     [0.45, pose(stance(36, 32, -30, 4, { hy: 8, z: 0.32, hx: 14 }), blade(2, 0, 90), {
       spine: [10, 0, 0], chest: [6, 0, 0], head: [-18, -6, 0],
@@ -171,8 +171,8 @@ Object.assign(HERO_CLIPS_DEF, {
       larm: [-30, 24, 6], lfore: [-66, 0, 0] })],
     [0.42, pose(stance(12, 8, -14, 12, { up: 0.04, hx: -12, hy: -6 }), blade(40, 178, 0), {
       spine: [-12, 0, 0], chest: [-10, 0, 0], head: [-6, 0, 0],
-      rarm: [-128, 0, -4], rfore: [-14, 0, 0],
-      larm: [-126, -6, 6], lfore: [-16, 0, 0] }), 'out'],
+      rarm: [-128, 0, -16], rfore: [-14, 0, 0],
+      larm: [-126, -6, 18], lfore: [-16, 0, 0] }), 'out'],
     [0.53, pose(stance(32, 38, -26, 14, { z: 0.22, hx: 24 }), blade(30, 0, 0), {
       spine: [20, 0, 0], chest: [14, 0, 0], head: [-28, 0, 0],
       rarm: [-80, 6, -4], rfore: [-4, 0, 0],
@@ -301,13 +301,17 @@ Object.assign(HERO_CLIPS_DEF, {
   ] },
   arremesso: { label: 'Arremesso', family: 'especial', dur: 0.8, w: 0.35, s: 0.5, abs: ABS_R, keys: [
     [0, swReady],
-    [0.35, pose(stance(18, 14, -18, 22, { hy: -40, z: -0.06, hx: -6 }), blade(-30, 180, 0), {
+    [0.18, pose(stance(16, 14, -16, 20, { hy: -24, z: -0.03, hx: -3 }), blade(-40, -90, 0), {
+      spine: [-3, -10, 4], chest: [-2, -8, 2], head: [-4, 30, 0],
+      rarm: [-30, -40, -80], rfore: [-60, 0, 0],
+      larm: [-60, 30, 4], lfore: [-12, 0, 0] }), 'out'],
+    [0.35, pose(stance(18, 14, -18, 22, { hy: -40, z: -0.06, hx: -6 }), blade(-30, -178, 0), {
       spine: [-6, -18, 6], chest: [-4, -14, 4], head: [-4, 52, 0],
-      rarm: [-80, -150, -40], rfore: [-90, 0, 0],
+      rarm: [-20, -50, -85], rfore: [-100, 0, 0],
       larm: [-90, 40, 0], lfore: [-10, 0, 0], lhand: [-20, 0, 0] }), 'out'],
-    [0.5, pose(stance(28, 22, -22, 6, { hy: 20, z: 0.16, hx: 14 }), blade(20, 10, 0), {
+    [0.5, pose(stance(28, 22, -22, 6, { hy: 20, z: 0.16, hx: 14 }), blade(6, 14, 0), {
       spine: [12, 14, -4], chest: [8, 10, 0], head: [-14, -30, 0],
-      rarm: [-140, 30, 0], rfore: [-4, 0, 0],
+      rarm: [-104, 30, -22], rfore: [-4, 0, 0],
       larm: [10, -30, 20], lfore: [-60, 0, 0] }), 'snap'],
     [0.7, pose(stance(28, 24, -22, 8, { hy: 30, z: 0.16, hx: 18 }), blade(60, 40, 0), {
       spine: [16, 20, -6], chest: [10, 12, 0], head: [-18, -40, 0],
@@ -323,21 +327,21 @@ Object.assign(HERO_CLIPS_DEF, {
       larm: [40, 10, 20], lfore: [-20, 0, 0] }), 'out'],
     [0.3, pose(stance(10, 0, -24, 0, { up: 0.1, hx: -6 }), blade(-70, 0, 0), {
       spine: [-8, 0, 0], chest: [-6, 0, 0], head: [-10, 0, 0],
-      rarm: [-150, -6, -10], rfore: [-20, 0, 0],
-      larm: [-140, 6, 10], lfore: [-20, 0, 0],
+      rarm: [-150, -6, -22], rfore: [-20, 0, 0],
+      larm: [-140, 6, 22], lfore: [-20, 0, 0],
       lfoot: [30, 0, 0], rfoot: [40, 0, 0] }), 'out'],
     [0.5, pose({ hips: [-4, 0, 0], root: [0, 0.12, 0],
-      lthigh: [-80, 0, 6], lshin: [110, 0, 0], lfoot: [20, 0, 0], rthigh: [-40, 0, -6], rshin: [100, 0, 0], rfoot: [30, 0, 0] }, blade(60, 178, 0), {
+      lthigh: [-80, 0, 6], lshin: [110, 0, 0], lfoot: [20, 0, 0], rthigh: [-40, 0, -6], rshin: [100, 0, 0], rfoot: [30, 0, 0] }, blade(-150, 0, 0), {
       spine: [-10, 0, 0], chest: [-8, 0, 0], head: [-14, 0, 0],
       rarm: [-160, 0, -6], rfore: [-30, 0, 0],
       larm: [-150, 0, 8], lfore: [-30, 0, 0] }), 'out'],
-    [0.7, pose(stance(30, 70, -20, 64, { hx: 34, a: 14 }), blade(50, 0, 0), {
+    [0.7, pose(stance(30, 70, -20, 64, { hx: 34, a: 14 }), blade(50, -14, 0), {
       spine: [20, 0, 0], chest: [14, 0, 0], head: [-34, 0, 0],
-      rarm: [-60, 4, -6], rfore: [-4, 0, 0],
+      rarm: [-60, 4, -24], rfore: [-4, 0, 0],
       larm: [-40, -20, 30], lfore: [-30, 0, 0] }), 'in'],
-    [0.84, pose(stance(28, 60, -20, 56, { hx: 30, a: 14 }), blade(56, 0, 0), {
+    [0.84, pose(stance(28, 60, -20, 56, { hx: 30, a: 14 }), blade(56, -14, 0), {
       spine: [18, 0, 0], chest: [12, 0, 0], head: [-30, 0, 0],
-      rarm: [-56, 4, -6], rfore: [-8, 0, 0],
+      rarm: [-56, 4, -24], rfore: [-8, 0, 0],
       larm: [-30, -20, 30], lfore: [-34, 0, 0] })],
     [1, swReady],
   ] },
@@ -377,10 +381,10 @@ Object.assign(HERO_CLIPS_DEF, {
       rarm: [-90, 10, -10], rfore: [-30, 0, 0], larm: [-90, -10, 10], lfore: [-30, 0, 0] }), 'in'],
     [0.36, pose({ hips: [180, 0, 0], root: [0, -0.52, 0.12], lthigh: [-120, 0, 8], lshin: [140, 0, 0], lfoot: [20, 0, 0], rthigh: [-120, 0, -8], rshin: [140, 0, 0], rfoot: [20, 0, 0],
       spine: [30, 0, 0], chest: [24, 0, 0], neck: [24, 0, 0], head: [16, 0, 0],
-      rarm: [-40, 20, -10], rfore: [-110, 0, 0], larm: [-40, -20, 10], lfore: [-110, 0, 0] }), 'lin'],
+      rarm: [-40, 20, -40], rfore: [-110, 0, 0], larm: [-40, -20, 10], lfore: [-110, 0, 0] }), 'lin'],
     [0.6, pose({ hips: [300, 0, 0], root: [0, -0.46, 0.1], lthigh: [-120, 0, 8], lshin: [140, 0, 0], lfoot: [10, 0, 0], rthigh: [-110, 0, -8], rshin: [140, 0, 0], rfoot: [10, 0, 0],
       spine: [26, 0, 0], chest: [20, 0, 0], neck: [20, 0, 0], head: [10, 0, 0],
-      rarm: [-60, 20, -10], rfore: [-90, 0, 0], larm: [-60, -20, 10], lfore: [-90, 0, 0] }), 'lin'],
+      rarm: [-60, 20, -40], rfore: [-90, 0, 0], larm: [-60, -20, 10], lfore: [-90, 0, 0] }), 'lin'],
     [0.8, pose({ hips: [376, 0, 0], root: [0, -0.34, 0.05], lthigh: [-80, 0, 8], lshin: [110, 0, 0], lfoot: [-10, 0, 0], rthigh: [-40, 0, -8], rshin: [100, 0, 0], rfoot: [10, 0, 0],
       spine: [14, 0, 0], chest: [10, 0, 0], neck: [6, 0, 0], head: [-10, 0, 0],
       rarm: [-50, 10, -20], rfore: [-50, 0, 0], larm: [-50, -10, 20], lfore: [-50, 0, 0] }), 'out'],
@@ -420,10 +424,10 @@ Object.assign(HERO_CLIPS_DEF, {
 // o = ajustes: hy giro do quadril, la braço do arco (- sobe), up inclina arco e flecha (- aponta para cima),
 // rx/ry/rz/rf braço direito (a mão que puxa), hd cabeça, sx/cx tronco
 const ABS_B = ['lthigh', 'rthigh', 'rhand', 'lhand'];
-const bowAim = (o = {}) => pose(stance(10, 8, -10, 8, { a: 14, hy: -62 + (o.hy ?? 0), hx: o.hx ?? 0 }), {
-  spine: [o.sx ?? 0, -10, 0], chest: [o.cx ?? 0, -8, 0], neck: [0, 30, 0], head: [o.hd ?? 0, 42, 0],
-  larm: [-84 + (o.la ?? 0), 74 + (o.ly ?? 0), 0], lfore: [o.lf ?? -4, 0, 0],
-  rsh: [0, 0, 0], rarm: [o.rx ?? -84, o.ry ?? -40, o.rz ?? -70], rfore: [o.rf ?? -130, 0, 0],
+export const bowAim = (o = {}) => pose(stance(10, 8, -10, 8, { a: 14, hy: -48 + (o.hy ?? 0), hx: o.hx ?? 0 }), {
+  spine: [o.sx ?? 0, -10, 0], chest: [o.cx ?? 0, -8, 0], neck: [0, 30, 4], head: [o.hd ?? -4, 38, 4],
+  larm: [-76 + (o.la ?? 0), -12 + (o.ly ?? 0), 0], lfore: [o.lf ?? -11, 0, 0],
+  rsh: [0, 0, 0], rarm: [o.rx ?? -40, o.ry ?? -15, o.rz ?? -29], rfore: [o.rf ?? -82, 0, 0],
   lhand: [-90 + (o.up ?? 0) + (o.bt ?? 0), o.bl ?? 0, -90], rhand: [(o.up ?? 0) + (o.at ?? 0), o.al ?? 0, 0] });
 // em guarda: arco baixo à frente, flecha pronta na mão direita
 const bowReady = pose(stance(12, 12, -10, 12, { a: 10, hy: -30 }), {
@@ -437,30 +441,30 @@ const bowShot = (aim) => [
   // puxa a corda até o rosto (cotovelo alto, para trás)
   [0.5, bowAim({ ...aim }), 'io'],
   // segura a mira um instante
-  [0.58, bowAim({ ...aim, rz: -73, rf: -134 }), 'lin'],
+  [0.58, bowAim({ ...aim, rz: -31, rf: -85 }), 'lin'],
   // solta: a mão direita escapa para trás e o arco dá um tranco para frente
-  [0.64, bowAim({ ...aim, rx: -70, ry: -86, rz: -84, rf: -96, bt: -8, la: -3, at: 40 }), 'snap'],
-  [0.8, bowAim({ ...aim, rx: -60, ry: -80, rz: -76, rf: -90, at: 50, hd: 4 }), 'out'],
+  [0.64, bowAim({ ...aim, rx: -44, ry: -46, rz: -46, rf: -60, bt: -8, la: -3, at: 40 }), 'snap'],
+  [0.8, bowAim({ ...aim, rx: -40, ry: -50, rz: -44, rf: -56, at: 50, hd: 0 }), 'out'],
   [1, bowReady],
 ];
 Object.assign(HERO_CLIPS_DEF, {
-  arco_tiro: { label: 'Arco: puxar e soltar', family: 'arco', dur: 1.0, w: 0.5, s: 0.62, abs: ABS_B, arrowOff: [0.62, 0.86], keys: bowShot({}) },
-  arco_chuva: { label: 'Arco: tiro para o alto', family: 'arco', dur: 1.05, w: 0.5, s: 0.62, abs: ABS_B, arrowOff: [0.62, 0.86],
-    keys: bowShot({ la: -16, up: -42, hd: -12, sx: -16, cx: -14, rx: -98 }) },
+  arco_tiro: { label: 'Arco: puxar e soltar', family: 'arco', dur: 1.0, w: 0.5, s: 0.62, abs: ABS_B, arrowOff: [0.62, 0.86], lhIK: [0, 0.6, 0], lhIKWin: [0.3, 0.58], keys: bowShot({}) },
+  arco_chuva: { label: 'Arco: tiro para o alto', family: 'arco', dur: 1.05, w: 0.5, s: 0.62, abs: ABS_B, arrowOff: [0.62, 0.86], lhIK: [0, 0.6, 0], lhIKWin: [0.3, 0.58],
+    keys: bowShot({ la: -24, up: -32, hd: -10, sx: -20, cx: -16, rx: -52 }) },
 });
 
 // ---------------------------------------------------------------- BESTA (4.9): encostada no ombro, a mão esquerda
 // apoia a frente (lhIK = ponto da arma onde a mão esquerda segura), mira e dá o coice no disparo
 const xbAim = (o = {}) => pose(stance(14, 12, -14, 14, { a: 10, hy: -18 + (o.hy ?? 0), z: o.z ?? 0 }), {
-  spine: [(o.sx ?? 4), -6, 0], chest: [(o.cx ?? 2), -6, 0], neck: [0, 8, 0], head: [o.hd ?? 8, 14, 10],
-  rarm: [o.rx ?? -70, o.ry ?? 30, o.rz ?? -40], rfore: [o.rf ?? -96, 0, 0],
+  spine: [(o.sx ?? 4), -6, 0], chest: [(o.cx ?? 2), -6, 0], neck: [0, 10, 0], head: [o.hd ?? -6, 18, 4],
+  rarm: [o.rx ?? -56, o.ry ?? 24, o.rz ?? -40], rfore: [o.rf ?? -90, 0, 0],
   larm: [-60, 30, 10], lfore: [-60, 0, 0] }, blade(o.d ?? 0, o.l ?? 0, o.roll ?? 90));
 const xbReady = xbAim({ rx: -24, ry: 10, rz: -14, rf: -70, d: 34, hd: -2, sx: 6, cx: 4 });
 Object.assign(HERO_CLIPS_DEF, {
   besta: { label: 'Besta: mirar e disparar', family: 'besta', dur: 0.85, w: 0.36, s: 0.46, abs: ABS_R, lhIK: [0, 0.3, -0.02], keys: [
     [0, xbReady],
     [0.36, xbAim(), 'io'],
-    [0.46, xbAim({ d: -16, rx: -76, rf: -104, sx: -2, cx: -4, z: -0.04, hd: 4 }), 'snap'],
+    [0.46, xbAim({ d: -16, rx: -62, rf: -98, sx: -2, cx: -4, z: -0.04, hd: -2 }), 'snap'],
     [0.66, xbAim({ d: -2 }), 'io'],
     [0.8, xbAim()],
     [1, xbReady],
@@ -490,11 +494,234 @@ Object.assign(HERO_CLIPS_DEF, {
 // Kusarigama: o peso está na mão ESQUERDA — o arremesso é o espelho do arremesso normal, com a foice em guarda
 HERO_CLIPS_DEF.kusari_arremesso = { ...HERO_CLIPS_DEF.arremesso, label: 'Kusarigama: lançar o peso', family: 'especial',
   abs: ['lthigh', 'rthigh', 'lhand', 'rhand'],
-  keys: HERO_CLIPS_DEF.arremesso.keys.map(([t, p, e]) => [t, { ...mirror(p), rhand: [-36, -14, 0], rarm: [-20, -24, -26], rfore: [-86, 0, 0] }, e]) };
+  keys: HERO_CLIPS_DEF.arremesso.keys.map(([t, p, e]) => [t, { ...mirror(p), rhand: [-36, -14, 0], rarm: [-20, -24, -40], rfore: [-86, 0, 0] }, e]) };
 
 // ---------------------------------------------------------------- QUAL ANIMAÇÃO TOCA EM CADA GOLPE
 // Os golpes do jogo têm um nome de animação (anim) — ver js/content/kits.js. Aqui cada nome aponta para uma das
 // animações acima, conforme a arma: família 'espada' (espadas, adagas, lanças), 'machado' (machados e armas de
+// ================================================================ 4.10: golpes próprios de cada tipo de arma
+// ---- PUNHOS (manoplas, luvas, garras): guarda alta, jab, gancho e gancho por baixo
+const fistGuard = pose(stance(14, 16, -14, 16, { hy: -20, a: 10 }), {
+  spine: [8, 6, 0], chest: [6, 4, 0], neck: [0, 4, 0], head: [-8, 10, 0],
+  rarm: [-28, 0, -32], rfore: [-98, 0, 0], larm: [-32, 0, 30], lfore: [-104, 0, 0] });
+const jab = (side) => {
+  const hit = pose(stance(26, 22, -18, 12, { hy: 14, z: 0.14, hx: 8, a: 10 }), {
+    spine: [10, 14, 0], chest: [6, 10, 0], head: [-10, -18, 0],
+    rarm: [-86, 4, -2], rfore: [-6, 0, 0], larm: [-32, 0, 30], lfore: [-104, 0, 0] });
+  const wind = pose(stance(14, 18, -16, 20, { hy: -30, a: 10, hx: 4 }), {
+    spine: [8, -10, 0], chest: [6, -6, 0], head: [-8, 24, 0],
+    rarm: [-20, -14, -34], rfore: [-110, 0, 0], larm: [-32, 0, 30], lfore: [-104, 0, 0] });
+  const k = [[0, fistGuard], [0.28, wind, 'out'], [0.4, hit, 'snap'], [0.55, hit], [1, fistGuard]];
+  return side === 'L' ? k.map(([t, p, e]) => [t, mirror(p), e]) : k;
+};
+Object.assign(HERO_CLIPS_DEF, {
+  soco_jab: { label: 'Punho: soco direto (direita)', family: 'punho', dur: 0.55, w: 0.28, s: 0.4, lagMul: 0.6, keys: jab('R') },
+  soco_jab_e: { label: 'Punho: soco direto (esquerda)', family: 'punho', dur: 0.55, w: 0.28, s: 0.4, lagMul: 0.6, keys: jab('L') },
+  soco_gancho: { label: 'Punho: gancho', family: 'punho', dur: 0.7, w: 0.32, s: 0.46, keys: [
+    [0, fistGuard],
+    [0.32, pose(stance(14, 22, -16, 24, { hy: -44, a: 12, hx: 6 }), {
+      spine: [10, -18, 4], chest: [6, -14, 2], head: [-8, 36, 0],
+      rarm: [-40, -40, -64], rfore: [-84, 0, 0], larm: [-32, 0, 30], lfore: [-104, 0, 0] }), 'out'],
+    [0.46, pose(stance(24, 24, -18, 14, { hy: 34, z: 0.1, hx: 10, a: 12 }), {
+      spine: [12, 26, -4], chest: [8, 18, 0], head: [-10, -30, 0],
+      rarm: [-84, 52, -30], rfore: [-66, 0, 0], larm: [-32, 0, 30], lfore: [-104, 0, 0] }), 'snap'],
+    [0.62, pose(stance(24, 24, -18, 14, { hy: 40, z: 0.1, hx: 10, a: 12 }), {
+      spine: [12, 30, -4], chest: [8, 20, 0], head: [-10, -34, 0],
+      rarm: [-80, 56, -30], rfore: [-70, 0, 0], larm: [-32, 0, 30], lfore: [-104, 0, 0] })],
+    [1, fistGuard]] },
+  soco_cima: { label: 'Punho: gancho por baixo (para cima)', family: 'punho', dur: 0.8, w: 0.36, s: 0.5, keys: [
+    [0, fistGuard],
+    [0.36, pose(stance(16, 36, -16, 38, { hy: -24, a: 14, hx: 14 }), {
+      spine: [16, -12, 6], chest: [10, -8, 4], head: [-14, 20, 0],
+      rarm: [6, -6, -26], rfore: [-110, 0, 0], larm: [-32, 0, 30], lfore: [-104, 0, 0] }), 'out'],
+    [0.5, pose(stance(22, 6, -16, 6, { hy: 18, z: 0.1, up: 0.06, a: 10 }), {
+      spine: [-8, 12, -4], chest: [-6, 8, 0], head: [-4, -14, 0],
+      rarm: [-112, 10, -26], rfore: [-70, 0, 0], larm: [-30, 0, 30], lfore: [-104, 0, 0] }), 'snap'],
+    [0.66, pose(stance(22, 8, -16, 8, { hy: 18, z: 0.1, up: 0.04, a: 10 }), {
+      spine: [-6, 12, -4], chest: [-4, 8, 0], head: [-4, -14, 0],
+      rarm: [-108, 10, -26], rfore: [-74, 0, 0], larm: [-30, 0, 30], lfore: [-104, 0, 0] })],
+    [1, fistGuard]] },
+});
+
+// ---- ADAGAS EM PAR: corte de uma mão (a outra guarda), corte em X com as duas
+const dualReady = pose(stance(16, 22, -14, 22, { hy: -16, a: 12, hx: 6 }), blade(30, -14, 0), bladeL(30, 14, 0), {
+  spine: [10, 4, 0], chest: [6, 4, 0], head: [-10, 8, 0],
+  rarm: [-30, 0, -24], rfore: [-70, 0, 0], larm: [-30, 0, 24], lfore: [-70, 0, 0] });
+const ABS_D = ['lthigh', 'rthigh', 'rhand', 'lhand'];
+const dualCut = (side) => {
+  const k = [
+    [0, dualReady],
+    [0.26, pose(stance(14, 24, -16, 26, { hy: -36, a: 12, hx: 6 }), blade(-30, -120, 0), bladeL(30, 30, 0), {
+      spine: [10, -16, 4], chest: [6, -12, 2], head: [-10, 30, 0],
+      rarm: [-90, -70, -10], rfore: [-40, 0, 0], larm: [-40, 10, 26], lfore: [-90, 0, 0] }), 'out'],
+    [0.4, pose(stance(26, 26, -18, 14, { hy: 26, z: 0.14, hx: 10, a: 12 }), blade(20, 70, 0), bladeL(30, 30, 0), {
+      spine: [12, 20, -4], chest: [8, 14, 0], head: [-12, -26, 0],
+      rarm: [-80, 50, 0], rfore: [-14, 0, 0], larm: [-36, 10, 28], lfore: [-96, 0, 0] }), 'snap'],
+    [0.56, pose(stance(26, 26, -18, 14, { hy: 32, z: 0.14, hx: 10, a: 12 }), blade(40, 100, 0), bladeL(30, 30, 0), {
+      spine: [12, 24, -4], chest: [8, 16, 0], head: [-12, -30, 0],
+      rarm: [-62, 70, 6], rfore: [-24, 0, 0], larm: [-36, 10, 28], lfore: [-96, 0, 0] })],
+    [1, dualReady]];
+  return side === 'L' ? k.map(([t, p, e]) => [t, mirror(p), e]) : k;
+};
+Object.assign(HERO_CLIPS_DEF, {
+  dupla_d: { label: 'Par de lâminas: corte da direita', family: 'dupla', dur: 0.6, w: 0.26, s: 0.4, abs: ABS_D, keys: dualCut('R') },
+  dupla_e: { label: 'Par de lâminas: corte da esquerda', family: 'dupla', dur: 0.6, w: 0.26, s: 0.4, abs: ABS_D, keys: dualCut('L') },
+  dupla_x: { label: 'Par de lâminas: corte em X', family: 'dupla', dur: 0.8, w: 0.34, s: 0.48, abs: ABS_D, keys: [
+    [0, dualReady],
+    [0.34, pose(stance(14, 26, -14, 26, { hy: -6, a: 14, hx: 2 }), blade(-60, -50, 0), bladeL(-60, 50, 0), {
+      spine: [0, 0, 0], chest: [-6, 0, 0], head: [-4, 4, 0],
+      rarm: [-130, -30, -30], rfore: [-50, 0, 0], larm: [-130, 30, 30], lfore: [-50, 0, 0] }), 'out'],
+    [0.48, pose(stance(28, 32, -18, 16, { hy: 6, z: 0.16, hx: 18, a: 14 }), blade(34, -40, 0), bladeL(34, 40, 0), {
+      spine: [16, 0, 0], chest: [10, 0, 0], head: [-16, 0, 0],
+      rarm: [-50, -16, -34], rfore: [-20, 0, 0], larm: [-50, 16, 34], lfore: [-20, 0, 0] }), 'snap'],
+    [0.66, pose(stance(28, 32, -18, 16, { hy: 6, z: 0.16, hx: 18, a: 14 }), blade(40, -50, 0), bladeL(40, 50, 0), {
+      spine: [18, 0, 0], chest: [10, 0, 0], head: [-16, 0, 0],
+      rarm: [-40, -20, -40], rfore: [-24, 0, 0], larm: [-40, 20, 40], lfore: [-24, 0, 0] })],
+    [1, dualReady]] },
+});
+
+// ---- HASTES (lança, tridente, bastão...): estocada com as duas mãos e giro da haste
+const poleReady = pose(stance(18, 16, -16, 18, { hy: -40, a: 14 }), blade(-8, 40, 0), {
+  spine: [6, -6, 0], chest: [4, -6, 0], head: [-6, 40, 0],
+  rarm: [-10, -10, -16], rfore: [-80, 0, 0], larm: [-50, 40, 10], lfore: [-40, 0, 0] });
+Object.assign(HERO_CLIPS_DEF, {
+  haste_estocada: { label: 'Haste: estocada com as duas mãos', family: 'haste', dur: 0.8, w: 0.32, s: 0.46, abs: ABS_R, lhIK: [0, 0.55, 0], keys: [
+    [0, poleReady],
+    [0.32, pose(stance(14, 20, -18, 26, { hy: -50, z: -0.08, a: 14 }), blade(-4, 46, 0), {
+      spine: [4, -10, 0], chest: [2, -8, 0], head: [-6, 50, 0],
+      rarm: [16, -16, -20], rfore: [-90, 0, 0], larm: [-30, 40, 10], lfore: [-60, 0, 0] }), 'out'],
+    [0.46, pose(stance(38, 30, -30, 4, { hy: -30, z: 0.34, hx: 12, a: 14 }), blade(0, 24, 0), {
+      spine: [10, -4, 0], chest: [6, -4, 0], head: [-16, 30, 0],
+      rarm: [-60, 6, -10], rfore: [-30, 0, 0], larm: [-70, 30, 10], lfore: [-10, 0, 0] }), 'snap'],
+    [0.62, pose(stance(38, 30, -30, 6, { hy: -30, z: 0.32, hx: 12, a: 14 }), blade(2, 24, 0), {
+      spine: [10, -4, 0], chest: [6, -4, 0], head: [-16, 30, 0],
+      rarm: [-58, 6, -10], rfore: [-34, 0, 0], larm: [-68, 30, 10], lfore: [-14, 0, 0] })],
+    [1, poleReady]] },
+  // foice: puxa a lâmina de trás para frente, ceifando rente ao chão, com o corpo baixando
+  foice_ceifa: { label: 'Foice: ceifar', family: 'haste', dur: 1.0, w: 0.38, s: 0.52, abs: ABS_R, lhIK: [0, 0.45, 0], keys: [
+    [0, poleReady],
+    [0.38, pose(stance(14, 22, -18, 26, { hy: -60, a: 14, hx: 4 }), blade(-40, -150, 0), {
+      spine: [6, -24, 4], chest: [4, -18, 2], head: [-8, 60, 0],
+      rarm: [-60, -90, -20], rfore: [-50, 0, 0], larm: [-70, -40, 10], lfore: [-40, 0, 0] }), 'out'],
+    [0.46, pose(stance(22, 30, -20, 26, { hy: -20, z: 0.05, hx: 10, a: 15 }), blade(-6, -40, 0), {
+      spine: [12, -4, 0], chest: [6, -2, 0], head: [-14, 20, 0],
+      rarm: [-74, -24, -36], rfore: [-30, 0, 0], larm: [-72, 14, 12], lfore: [-36, 0, 0] }), 'in'],
+    [0.52, pose(stance(30, 40, -22, 24, { hy: 20, z: 0.12, hx: 18, a: 16 }), blade(26, 40, 0), {
+      spine: [18, 18, -4], chest: [10, 12, 0], head: [-20, -20, 0],
+      rarm: [-66, 30, -14], rfore: [-20, 0, 0], larm: [-50, 50, 10], lfore: [-30, 0, 0] }), 'snap'],
+    [0.7, pose(stance(30, 40, -22, 24, { hy: 34, z: 0.12, hx: 18, a: 16 }), blade(22, 74, 0), {
+      spine: [18, 26, -4], chest: [10, 16, 0], head: [-20, -30, 0],
+      rarm: [-58, 44, -8], rfore: [-30, 0, 0], larm: [-58, 62, 10], lfore: [-40, 0, 0] })],
+    [1, poleReady]] },
+});
+
+// ---- FLORETE / GUARDA-CHUVA: estocada longa de esgrima (avança, braço de trás para cima)
+const fenceReady = pose(stance(10, 14, -10, 16, { hy: -60, a: 16 }), blade(-6, 60, 0), {
+  spine: [4, -8, 0], chest: [2, -6, 0], head: [-4, 60, 0],
+  rarm: [-40, 10, -10], rfore: [-40, 0, 0], larm: [16, 0, 46], lfore: [-104, 0, 0] });
+Object.assign(HERO_CLIPS_DEF, {
+  florete_estocada: { label: 'Florete: estocada de esgrima', family: 'esgrima', dur: 0.7, w: 0.28, s: 0.42, abs: ABS_R, keys: [
+    [0, fenceReady],
+    [0.28, pose(stance(8, 22, -12, 26, { hy: -62, z: -0.06, a: 16 }), blade(-10, 62, 0), {
+      spine: [2, -8, 0], chest: [0, -6, 0], head: [-4, 62, 0],
+      rarm: [-30, 16, -10], rfore: [-70, 0, 0], larm: [20, 0, 50], lfore: [-110, 0, 0] }), 'out'],
+    [0.42, pose(stance(46, 38, -36, 2, { hy: -56, z: 0.42, hx: 10, a: 16 }), blade(2, 58, 0), {
+      spine: [6, -6, 0], chest: [4, -6, 0], head: [-12, 56, 0],
+      rarm: [-88, 54, 0], rfore: [-2, 0, 0], larm: [40, 0, 40], lfore: [-20, 0, 0] }), 'snap'],
+    [0.6, pose(stance(46, 38, -36, 4, { hy: -56, z: 0.4, hx: 10, a: 16 }), blade(4, 58, 0), {
+      spine: [6, -6, 0], chest: [4, -6, 0], head: [-12, 56, 0],
+      rarm: [-86, 54, 0], rfore: [-6, 0, 0], larm: [40, 0, 40], lfore: [-24, 0, 0] })],
+    [1, fenceReady]] },
+});
+
+// ---- KATANA: saque rápido (iai) — mão na bainha à esquerda e corte horizontal num golpe só
+const iaiReady = pose(stance(18, 26, -16, 26, { hy: -20, a: 14, hx: 8 }), blade(70, 160, 0), {
+  spine: [10, -6, 0], chest: [6, -4, 0], head: [-10, 20, 0],
+  rarm: [-30, 50, 20], rfore: [-80, 0, 0], larm: [-10, 20, 10], lfore: [-80, 0, 0] });
+Object.assign(HERO_CLIPS_DEF, {
+  katana_iai: { label: 'Katana: saque (iai)', family: 'katana', dur: 0.9, w: 0.42, s: 0.5, abs: ABS_R, keys: [
+    [0, swReady],
+    [0.3, iaiReady, 'io'],
+    [0.42, iaiReady],
+    [0.5, pose(stance(40, 34, -26, 8, { hy: 30, z: 0.3, hx: 12, a: 14 }), blade(4, -70, 0), {
+      spine: [12, 26, -4], chest: [8, 16, 0], head: [-14, -30, 0],
+      rarm: [-82, -60, -10], rfore: [-4, 0, 0], larm: [10, -10, 20], lfore: [-60, 0, 0] }), 'snap'],
+    [0.72, pose(stance(40, 34, -26, 8, { hy: 32, z: 0.3, hx: 12, a: 14 }), blade(10, -90, 0), {
+      spine: [12, 28, -4], chest: [8, 18, 0], head: [-14, -32, 0],
+      rarm: [-76, -76, -10], rfore: [-8, 0, 0], larm: [10, -10, 20], lfore: [-60, 0, 0] })],
+    [1, swReady]] },
+});
+
+// ---- CHICOTE / INCENSÁRIO: braço sobe por trás da cabeça e estala à frente
+const whipReady = pose(stance(14, 14, -12, 14, { hy: -18 }), blade(30, -20, 0), {
+  spine: [6, 4, 0], chest: [4, 4, 0], head: [-4, 10, 0],
+  rarm: [-10, 0, -20], rfore: [-50, 0, 0], larm: [-20, 0, 20], lfore: [-50, 0, 0] });
+Object.assign(HERO_CLIPS_DEF, {
+  chicote_estalo: { label: 'Chicote: estalo', family: 'chicote', dur: 0.75, w: 0.36, s: 0.48, abs: ABS_R, keys: [
+    [0, whipReady],
+    [0.36, pose(stance(12, 18, -18, 24, { hy: -30, z: -0.06 }), blade(-150, -20, 0), {
+      spine: [-6, -10, 6], chest: [-6, -8, 4], head: [0, 24, 0],
+      rarm: [-140, -30, -60], rfore: [-60, 0, 0], larm: [-40, 10, 30], lfore: [-40, 0, 0] }), 'out'],
+    [0.48, pose(stance(30, 26, -22, 10, { hy: 14, z: 0.16, hx: 12 }), blade(20, 6, 0), {
+      spine: [14, 12, -2], chest: [8, 8, 0], head: [-12, -14, 0],
+      rarm: [-80, 10, -10], rfore: [-4, 0, 0], larm: [-10, -10, 30], lfore: [-50, 0, 0] }), 'snap'],
+    [0.66, pose(stance(30, 26, -22, 10, { hy: 16, z: 0.16, hx: 12 }), blade(40, 6, 0), {
+      spine: [14, 12, -2], chest: [8, 8, 0], head: [-12, -14, 0],
+      rarm: [-60, 10, -10], rfore: [-10, 0, 0], larm: [-10, -10, 30], lfore: [-50, 0, 0] })],
+    [1, whipReady]] },
+});
+
+// ---- INSTRUMENTOS (harpa, flauta, sino, tambores, concha): toca com o corpo no ritmo
+const musReady = pose(stance(12, 10, -10, 10, { hy: -10 }), {
+  spine: [2, 4, 0], chest: [0, 2, 0], head: [-6, 6, 0],
+  rarm: [-14, 10, -16], rfore: [-70, 0, 0], larm: [-34, 30, 4], lfore: [-74, 0, 0] });
+const musBeat = (k) => pose(stance(14, 18 + k * 8, -12, 14, { hy: -10 + k * 14, up: k * 0.02 }), {
+  spine: [4 - k * 8, 4 + k * 8, 0], chest: [2 - k * 6, 2 + k * 6, 0], head: [-10 + k * 16, 6 - k * 10, k * 8],
+  rarm: [-10 - k * 6, 10, -18], rfore: [-66 - k * 6, 0, 0], larm: [-34 - k * 8, 30 - k * 20, 8], lfore: [-80 + k * 20, 0, 0] });
+Object.assign(HERO_CLIPS_DEF, {
+  tocar: { label: 'Instrumento: tocar (a magia sai da música)', family: 'musica', dur: 0.9, w: 0.3, s: 0.5, keys: [
+    [0, musReady], [0.18, musBeat(0.6)], [0.3, musBeat(-0.3)], [0.5, musBeat(1), 'snap'], [0.7, musBeat(0.2)], [1, musReady]] },
+});
+
+// ---- ESCUDO: empurrão com o escudo à frente (o corpo inteiro vai junto)
+const shieldReady = pose(stance(16, 18, -14, 18, { hy: 20, a: 12, hx: 4 }), blade(38, 8, 0), bladeL(10, 20, -90), {
+  spine: [8, 6, 0], chest: [4, 4, 0], head: [-8, -16, 0],
+  rarm: [-12, 0, -12], rfore: [-46, 0, 0], larm: [-34, 8, 34], lfore: [-80, 0, 0] });
+Object.assign(HERO_CLIPS_DEF, {
+  escudo_empurrao: { label: 'Escudo: empurrão', family: 'escudo', dur: 0.8, w: 0.34, s: 0.46, abs: ABS_D, keys: [
+    [0, shieldReady],
+    [0.34, pose(stance(12, 26, -18, 30, { hy: 34, z: -0.08, a: 12, hx: 8 }), blade(40, 8, 0), bladeL(34, 30, -90), {
+      spine: [10, 10, 0], chest: [6, 8, 0], head: [-10, -26, 0],
+      rarm: [-10, 0, -14], rfore: [-50, 0, 0], larm: [-4, 20, 40], lfore: [-66, 0, 0] }), 'out'],
+    [0.46, pose(stance(40, 34, -30, 6, { hy: 30, z: 0.4, hx: 16, a: 12 }), blade(40, 8, 0), bladeL(16, 10, -90), {
+      spine: [16, 8, 0], chest: [10, 6, 0], head: [-18, -20, 0],
+      rarm: [10, 0, -14], rfore: [-40, 0, 0], larm: [-54, 6, 20], lfore: [-40, 0, 0] }), 'snap'],
+    [0.62, pose(stance(40, 34, -30, 8, { hy: 30, z: 0.38, hx: 16, a: 12 }), blade(40, 8, 0), bladeL(16, 10, -90), {
+      spine: [16, 8, 0], chest: [10, 6, 0], head: [-18, -20, 0],
+      rarm: [10, 0, -14], rfore: [-40, 0, 0], larm: [-52, 6, 20], lfore: [-44, 0, 0] })],
+    [1, shieldReady]] },
+});
+
+// ---- CHUTE (sabre, bastão): equilíbrio numa perna e chute frontal
+Object.assign(HERO_CLIPS_DEF, {
+  chute: { label: 'Chute frontal', family: 'especial', dur: 0.8, w: 0.34, s: 0.46, abs: ['lthigh', 'rthigh', 'rhand'], walk: false, keys: [
+    [0, swReady],
+    [0.34, pose(stance(4, 10, -4, 10, { hy: -10, z: -0.04 }), blade(-20, 10, 0), {
+      spine: [-4, 0, 0], chest: [-2, 0, 0], head: [-2, 6, 0],
+      rthigh: [-70, 0, -6], rshin: [100, 0, 0], rfoot: [30, 0, 0],
+      rarm: [-20, -10, -40], rfore: [-60, 0, 0], larm: [-20, 10, 40], lfore: [-60, 0, 0] }), 'out'],
+    [0.46, pose(stance(4, 8, -4, 8, { hy: -6, z: 0.04 }), blade(-20, 10, 0), {
+      spine: [-12, 0, 0], chest: [-6, 0, 0], head: [6, 4, 0],
+      rthigh: [-86, 0, -6], rshin: [6, 0, 0], rfoot: [-10, 0, 0],
+      rarm: [-10, -10, -50], rfore: [-50, 0, 0], larm: [-10, 10, 50], lfore: [-50, 0, 0] }), 'snap'],
+    [0.62, pose(stance(4, 8, -4, 8, { hy: -6, z: 0.04 }), blade(-20, 10, 0), {
+      spine: [-10, 0, 0], chest: [-6, 0, 0], head: [4, 4, 0],
+      rthigh: [-60, 0, -6], rshin: [70, 0, 0], rfoot: [20, 0, 0],
+      rarm: [-10, -10, -46], rfore: [-50, 0, 0], larm: [-10, 10, 46], lfore: [-50, 0, 0] })],
+    [1, swReady]] },
+});
+
+
 // duas mãos) ou 'cajado' (cajados e orbes).
 const BY_ANIM = {
   slashR: 'espada_1', sweepR: 'espada_1', whipR: 'espada_1', fanR: 'espada_1', twinR: 'espada_1', hook: 'espada_1', reapR: 'espada_1',
@@ -519,10 +746,32 @@ const BY_FAMILY = {
   cajado: { magia: 'cajado_1', canalizar: 'cajado_2', espada_4: 'cajado_3', espada_1: 'machado_1', espada_2: 'machado_1' },
 };
 const BOWS = new Set(['bow', 'longbow', 'sunbow', 'windbow']);
+// 4.10: famílias com golpes próprios
+const FAM_MODEL = {
+  punho: ['gauntlets', 'skygauntlets', 'firegloves'],
+  dupla: ['twinfangs', 'twindaggers', 'icedaggers', 'coraldaggers', 'khopesh', 'sai', 'tonfa', 'claws', 'jackalclaws', 'fans', 'chakram'],
+  esgrima: ['rapier', 'umbrella'], katana: ['katana'], chicote: ['whip', 'censer'],
+  musica: ['harp', 'flute', 'bell', 'drums', 'conch'], escudo: ['swordshield', 'stormshield'],
+};
+const MODEL_FAM = {}; for (const [f, ms] of Object.entries(FAM_MODEL)) for (const m of ms) MODEL_FAM[m] = f;
+const SCYTHES = new Set(['scythe', 'eclipsescythe']);
+// golpe do jogo → animação própria da família
+const SPECIAL = {
+  punho: { jabR: 'soco_jab', jabL: 'soco_jab_e', thrust: 'soco_jab', flurry: 'soco_jab_e', dash: 'soco_jab', hook: 'soco_gancho', uppercut: 'soco_cima' },
+  dupla: { twinR: 'dupla_d', twinL: 'dupla_e', twinX: 'dupla_x', fanR: 'dupla_d', fanL: 'dupla_e', stab: 'dupla_d', stab2: 'dupla_e', cross: 'dupla_x', flurry: 'dupla_x', slashR: 'dupla_d', slashL: 'dupla_e' },
+  haste: { spear: 'haste_estocada', thrust: 'haste_estocada', dash: 'haste_estocada', reap: 'foice_ceifa', reapL: 'foice_ceifa' },
+  esgrima: { stab: 'florete_estocada', stab2: 'florete_estocada', thrust: 'florete_estocada', flurry: 'florete_estocada' },
+  katana: { iai: 'katana_iai', iaiheavy: 'katana_iai' },
+  chicote: { whipR: 'chicote_estalo', whipL: 'chicote_estalo' },
+  musica: { strum: 'tocar', ring: 'tocar', cast: 'tocar', stomp: 'tocar', slam: 'tocar' },
+  escudo: { bash: 'escudo_empurrao' },
+};
 export function heroFamily(wtype, grip, model) {
   if (BOWS.has(model)) return 'arco';
   if (model === 'crossbow') return 'besta';
   if (model === 'kusarigama') return 'kusari';
+  if (MODEL_FAM[model]) return MODEL_FAM[model];
+  if (grip === 'pole') return SCYTHES.has(model) ? 'foice' : 'haste';
   if (wtype === 'staff' || grip === 'staff' || grip === 'orb') return 'cajado';
   if (wtype === 'axe' || grip === 'two') return 'machado';
   return 'espada';
@@ -532,6 +781,9 @@ export function pickHeroClip(anim, family, kind) {
   // 4.9: arco e besta têm animações próprias de tiro (antes usavam a de arremesso, como quem joga uma pedra)
   if (family === 'arco' && SHOOT[anim]) return anim === 'volley' ? 'arco_chuva' : 'arco_tiro';
   if (family === 'besta' && SHOOT[anim]) return 'besta';
+  // 4.10: cada tipo de arma com o seu golpe (soco, par de lâminas, haste, esgrima, iai, chicote, música, escudo)
+  const sp = SPECIAL[family === 'foice' ? 'haste' : family]?.[anim]; if (sp) return sp;
+  if (anim === 'kick') return 'chute';
   let c = BY_ANIM[anim];
   if (!c) c = kind === 'heavy' ? 'espada_4' : kind === 'skill' ? 'magia' : 'espada_1';
   if (anim === 'bigcast' && family === 'cajado') return 'cajado_2';

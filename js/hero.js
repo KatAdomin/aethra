@@ -6,6 +6,7 @@ import * as THREE from './lib/three.module.min.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { clone as cloneSkinned } from './lib/SkeletonUtils.js';
 import { bakeClip, restInfo } from './heroAnims.js';
+import { HOLD_DEFS, maskBones } from './content/heroHolds.js';
 import { HERO_CLIPS_DEF } from './content/heroClips.js';
 
 export const HERO_URL = 'assets/models/heroina.glb';
@@ -38,6 +39,7 @@ async function fetchGlb() {
   return u.buffer;
 }
 const listeners = new Set();
+let restRef = null; const holdCache = {};
 
 // Carrega uma vez só (o arquivo tem ~2 MB). Quem pedir antes de terminar recebe o aviso quando ficar pronto.
 export function loadHero() {
@@ -67,6 +69,15 @@ export function loadHero() {
           const c = clips.find((x) => x.name === n); if (!c) continue;
           const l = c.clone(); l.name = n + '_legs'; l.tracks = l.tracks.filter((t) => /(Hips|UpLeg|Leg|Foot|ToeBase|Toe_End)\.quaternion$/.test(t.name)); clips.push(l);
         }
+        // 4.10: respiração/caminhada/corrida sem os braços que seguram a arma (a pose de segurar entra no lugar)
+        for (const n of ['Idle_6', 'Walking', 'Running']) {
+          const c = clips.find((x) => x.name === n); if (!c) continue;
+          for (const m of ['R', 'L', 'RL']) {
+            const re = new RegExp('(' + maskBones(m).join('|') + ')\\.'); const k = c.clone(); k.name = n + '_m' + m;
+            k.tracks = k.tracks.filter((t) => !re.test(t.name)); clips.push(k);
+          }
+        }
+        restRef = rest;
       } catch (e) { console.error('Animações feitas à mão não foram montadas', e); }
       base = { scene, clips, scale, minY: box.min.y };
       for (const f of listeners) f(base); listeners.clear();
@@ -127,6 +138,24 @@ export function play(hero, name, fade = 0.2, restart = false) {
   hero.cur = name;
   return a;
 }
+
+// 4.10: pose de segurar a arma (só os braços da máscara). Montada na primeira vez que alguém equipa essa arma.
+export function heroHold(hero, name) {
+  if (!hero || !name) return null;
+  if (hero.actions[name]) return hero.actions[name];
+  const d = HOLD_DEFS[name]; if (!d || !restRef || !base) return null;
+  let c = holdCache[name];
+  if (!c) {
+    try {
+      c = bakeClip(name, d, restRef, 1 / base.scale, true);
+      const re = new RegExp('(' + maskBones(d.mask).join('|') + ')\\.'); c.tracks = c.tracks.filter((t) => re.test(t.name));
+      holdCache[name] = c;
+    } catch (e) { console.error('Pose de segurar não montada', name, e); return null; }
+  }
+  const a = hero.mixer.clipAction(c); a.setLoop(THREE.LoopRepeat, Infinity); hero.actions[name] = a;
+  return a;
+}
+export const holdDef = (name) => HOLD_DEFS[name] || null;
 
 export function disposeHero(hero) {
   if (!hero) return;

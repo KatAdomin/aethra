@@ -185,3 +185,92 @@ export function twoBoneIK(upper, lower, end, target, pole, weight = 1) {
   _v1.copy(_c).sub(_a).normalize(); _v2.copy(target).sub(_a).normalize();
   rotateBoneWorld(upper, _qb.setFromUnitVectors(_v1, _v1.clone().lerp(_v2, weight).normalize()));
 }
+// 4.10: peso do apoio da mão esquerda (lhIK) ao longo do golpe; lhIKWin = [começa, termina] (sobe/desce em 0.08)
+export function ikWin(def, phase) {
+  const w = def?.lhIKWin; if (!w) return 1; if (phase == null || phase < 0) return 0;
+  const f = 0.08; return Math.max(0, Math.min(1, (phase - w[0]) / f + 1, (w[1] - phase) / f + 1));
+}
+
+// ---------------------------------------------------------------- 4.10: a arma não atravessa o corpo
+// Corpo em cápsulas (tronco, cabeça, coxas, canelas) a partir dos ossos. Depois da animação, se o eixo da arma
+// (do cabo à ponta) entra numa cápsula, o pulso gira o mínimo para tirar a arma de dentro (3 passadas).
+const _A = new THREE.Vector3(), _B = new THREE.Vector3(), _H = new THREE.Vector3(), _P = new THREE.Vector3(), _Q = new THREE.Vector3(),
+  _n = new THREE.Vector3(), _ax = new THREE.Vector3(), _qr = new THREE.Quaternion(), _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3();
+const CAPS = Array.from({ length: 10 }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0 }));
+// menor distância entre os segmentos p1-q1 e p2-q2; devolve [d, ponto no 1º, ponto no 2º]
+function segSeg(p1, q1, p2, q2, o1, o2) {
+  const d1 = _t1.copy(q1).sub(p1), d2 = _t2.copy(q2).sub(p2), r = _P.copy(p1).sub(p2);
+  const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r); let s, t;
+  if (a < 1e-9 && e < 1e-9) { s = t = 0; } else if (a < 1e-9) { s = 0; t = Math.min(1, Math.max(0, f / e)); } else {
+    const c = d1.dot(r); if (e < 1e-9) { t = 0; s = Math.min(1, Math.max(0, -c / a)); } else {
+      const b = d1.dot(d2), den = a * e - b * b; s = den > 1e-9 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0;
+      t = (b * s + f) / e; if (t < 0) { t = 0; s = Math.min(1, Math.max(0, -c / a)); } else if (t > 1) { t = 1; s = Math.min(1, Math.max(0, (b - c) / a)); }
+    }
+  }
+  o1.copy(p1).addScaledVector(d1, s); o2.copy(p2).addScaledVector(d2, t); return o1.distanceTo(o2);
+}
+export function bodyCaps(B) {
+  if (!B?.Hips || !B.Neck || !B.Head) return 0;
+  const w = (bn, v) => bn.getWorldPosition(v);
+  const hips = w(B.Hips, CAPS[0].a), neck = w(B.Neck, CAPS[0].b), k = hips.distanceTo(neck) / 0.33; CAPS[0].r = 0.105 * k;
+  const head = w(B.Head, CAPS[1].a); _n.copy(head).sub(neck).normalize(); head.addScaledVector(_n, 0.12 * k); CAPS[1].b.copy(head); CAPS[1].r = 0.165 * k;
+  let i = 2;
+  // lados do peito/quadril (o tronco é mais largo do que fundo)
+  if (B.Spine2 && B.LeftArm && B.RightArm && B.LeftUpLeg && B.RightUpLeg) {
+    for (const [ul, ar] of [[B.LeftUpLeg, B.LeftArm], [B.RightUpLeg, B.RightArm]]) {
+      w(ul, _P); CAPS[i].a.copy(hips).lerp(_P, 0.55); w(ar, _Q); w(B.Spine2, CAPS[i].b).lerp(_Q, 0.4); CAPS[i].r = 0.085 * k; i++;
+    }
+  }
+  for (const [u, l, r] of [['LeftUpLeg', 'LeftLeg', 0.09], ['RightUpLeg', 'RightLeg', 0.09], ['LeftLeg', 'LeftFoot', 0.065], ['RightLeg', 'RightFoot', 0.065]]) {
+    if (!B[u] || !B[l]) continue; w(B[u], CAPS[i].a); w(B[l], CAPS[i].b); CAPS[i].r = r * k; i++;
+  }
+  return i;
+}
+// holder = suporte da arma na mão (eixo Y da arma); y0/y1 = de onde até onde a arma vai nesse eixo; hand = osso da mão
+export function keepOutOfBody(B, nCaps, holder, hand, y0, y1, thick = 0.03, weight = 1) {
+  if (!nCaps || !holder || !hand || weight <= 0) return 0;
+  let moved = 0;
+  for (let it = 0; it < 4; it++) {
+    hand.updateMatrixWorld(true);
+    holder.localToWorld(_A.set(0, y0, 0)); holder.localToWorld(_B.set(0, y1, 0)); hand.getWorldPosition(_H);
+    let worst = 0, wc = null;
+    for (let c = 0; c < nCaps; c++) {
+      const C = CAPS[c];
+      // a mão já está dentro da cápsula (mão na cintura, no peito): não força
+      if (segSeg(_H, _H, C.a, C.b, _P, _Q) < C.r) continue;
+      const d = segSeg(_A, _B, C.a, C.b, _P, _Q), pen = C.r + thick - d;
+      if (pen > worst) { worst = pen; wc = c; _n.copy(_P).sub(_Q); if (_n.lengthSq() < 1e-10) _n.set(0, 1, 0); _n.normalize(); _ax.copy(_P); }
+    }
+    if (!wc && wc !== 0) break;
+    // gira em volta da mão: o ponto que entrou sai pela normal
+    const arm = _P.copy(_ax).sub(_H), L = arm.length(); if (L < 0.05) break;
+    const axis = _Q.copy(arm).cross(_n); if (axis.lengthSq() < 1e-10) break; axis.normalize();
+    const ang = Math.min(0.9, (worst / L) * 1.15) * weight;
+    _qr.setFromAxisAngle(axis, ang);
+    const parentQ = hand.parent.getWorldQuaternion(new THREE.Quaternion());
+    const worldQ = parentQ.clone().multiply(hand.quaternion).premultiply(_qr);
+    hand.quaternion.copy(parentQ.invert().multiply(worldQ));
+    moved += ang;
+  }
+  if (moved) hand.updateMatrixWorld(true);
+  return moved;
+}
+// extensão da arma no eixo Y do suporte da mão: [de, até, espessura] (calculada uma vez por arma)
+export function weaponSpan(holder, mesh) {
+  if (!mesh) return null;
+  if (mesh.userData.span) return mesh.userData.span;
+  holder.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(holder.matrixWorld).invert(), box = new THREE.Box3(), v = new THREE.Vector3();
+  mesh.updateMatrixWorld(true);
+  mesh.traverse((o) => {
+    if (!o.isMesh || !o.geometry?.attributes?.position) return;
+    const p = o.geometry.attributes.position, m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < p.count; i++) box.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(m));
+  });
+  if (box.isEmpty()) return null;
+  const sx = box.max.x - box.min.x, sz = box.max.z - box.min.z;
+  // escala do suporte (a mão desfaz a escala do arquivo): converte para metros do mundo
+  const k = new THREE.Vector3().setFromMatrixScale(holder.matrixWorld).y;
+  const span = [box.min.y, box.max.y, Math.min(0.08, Math.max(0.02, Math.min(sx, sz) * 0.5 * k)), (box.max.y - box.min.y) * k];
+  mesh.userData.span = span; return span;
+}
