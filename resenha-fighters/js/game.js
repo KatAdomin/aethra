@@ -899,7 +899,7 @@ const jogo = {
     vis.grupo.position.copy(mao);
     vis.aviso.position.set(dono.alvoX, 0.02, 0); vis.sombra.position.set(dono.alvoX, 0.015, 0);
     vis.sombra.scale.setScalar(0.01);
-    this.latas.push({ vis, dono, x: mao.x, y: mao.y, alvoX: dono.alvoX, fase: 'sobe', t: 0, vy: 9, acertou: false });
+    this.latas.push({ vis, dono, x: mao.x, y: mao.y, alvoX: dono.alvoX, fase: 'sobe', t: 0, vy: 18, acertou: false });
     Som.arremesso();
   },
 
@@ -908,14 +908,14 @@ const jogo = {
       l.t += dt;
       const v = l.vis;
       if (l.fase === 'sobe') {
-        l.vy -= 4 * dt; l.y += l.vy * dt; l.x += (l.alvoX - l.x) * Math.min(1, dt * 0.8);
+        l.vy -= 8 * dt; l.y += l.vy * dt; l.x += (l.alvoX - l.x) * Math.min(1, dt * 2.5);
         v.grupo.rotation.z += dt * 14; v.grupo.rotation.x += dt * 5;
         if (l.y > 11) { l.fase = 'espera'; l.t = 0; }
       } else if (l.fase === 'espera') {
-        if (l.t > 0.3) { l.fase = 'cai'; l.x = l.alvoX; l.y = 11; l.vy = -4; }
+        if (l.t > 0.12) { l.fase = 'cai'; l.x = l.alvoX; l.y = 11; l.vy = -10; }
       } else if (l.fase === 'cai') {
-        l.vy -= 26 * dt; l.y += l.vy * dt;
-        v.grupo.rotation.z += dt * 10;
+        l.vy -= 40 * dt; l.y += l.vy * dt;
+        v.grupo.rotation.z += dt * 14;
         const alvo = l.dono === this.p1 ? this.p2 : this.p1;
         if (!l.acertou && l.y < alvo.y + 1.85 && l.y > alvo.y + 0.2 && Math.abs(alvo.x - l.x) < 0.5 && !alvo.invulneravel()) {
           l.acertou = true;
@@ -943,13 +943,13 @@ const jogo = {
     this.latas = this.latas.filter((x) => x.fase !== 'fim');
   },
 
-  // O patinete vem por trás do Gustavo, pula por cima dele e atravessa o mapa até sumir do outro lado.
+  // O patinete vem pelo lado das costas do Gustavo, passa por trás dele (mais ao fundo) e atravessa o mapa.
   chamarPatinete(dono) {
     const dir = dono.lado;
     const vis = criarPatinete();
     vis.rotation.y = dir > 0 ? Math.PI : 0; // a frente do modelo aponta para -x
     const x = dono.x - dir * 13;
-    vis.position.set(x, 0, 0.15);
+    vis.position.set(x, 0, -0.75);
     this.patinetes.push({ vis, dono, dir, x, t: 0, acertou: false });
     Som.patinete();
   },
@@ -957,11 +957,8 @@ const jogo = {
   atualizarPatinetes(dt) {
     for (const p of this.patinetes) {
       p.t += dt; p.x += p.dir * 15 * dt;
-      // pulinho por cima do dono
-      const d = (p.x - p.dono.x) / 1.7;
-      const y = Math.abs(d) < 1 ? 1.5 * (1 - d * d) : 0;
-      p.vis.position.set(p.x, y + Math.abs(Math.sin(p.t * 30)) * 0.03, 0.15);
-      p.vis.rotation.z = Math.abs(d) < 1 ? p.dir * d * 0.35 : 0;
+      // passa por trás do dono, ao fundo, tremendo um pouco no chão
+      p.vis.position.set(p.x, Math.abs(Math.sin(p.t * 30)) * 0.03, -0.75);
       const alvo = p.dono === this.p1 ? this.p2 : this.p1;
       if (!p.acertou && alvo && Math.abs(alvo.x - p.x) < 0.6 && alvo.y < 0.7 && !alvo.invulneravel() && alvo !== p.dono) {
         p.acertou = true;
