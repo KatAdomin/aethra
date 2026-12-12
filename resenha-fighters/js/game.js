@@ -996,7 +996,7 @@ function quadro() {
 // ---------------------------------------------------------------- Início
 criarArena();
 quadro();
-new GLTFLoader().load('assets/midnight.glb', (g) => {
+new GLTFLoader().load(document.querySelector('meta[name=modelo]')?.content || 'assets/midnight.glb', (g) => {
   gltf = g;
   $('textoCarga').textContent = 'Preparando a arena…';
   setTimeout(() => {
