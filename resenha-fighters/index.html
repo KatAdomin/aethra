@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0614">
 <title>Resenha Fighters</title>
-<meta name="claude:search" content="Resenha Fighters is a 3D side-view fighting game demo played in the browser with touch buttons or the keyboard. Brush-painted menus, a fighter select grid with large portraits and a versus screen lead into the match. Pick a fighter, then fight a bot over best-of-three rounds or practice combos on a training dummy in a neon city test arena. Punch combo of left jab, right cross and uppercut, double-tap to run, hold back to block.">
+<meta name="claude:search" content="Resenha Fighters is a 3D side-view fighting game demo played in the browser with touch buttons or the keyboard. Brush-painted menus, a fighter select grid with large portraits and a versus screen lead into the match, with a stage select between four arenas: a neon test arena, a rooftop at dusk, a sunset beach and a school court at night. Pick a fighter, then fight a bot over best-of-three rounds or practice combos on a training dummy in a neon city test arena. Punch combo of left jab, right cross and uppercut, double-tap to run, hold back to block.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -74,12 +74,25 @@
     <div class="sel-misterio" id="misterioP2">?</div>
   </div>
   <div class="grade" id="grade"></div>
+  <div class="sel-dica" id="selDica"></div>
   <div class="sel-placa p1" id="selNomeP1">GUSTAVO</div>
   <div class="sel-placa p2" id="selNomeP2">???</div>
   <div class="faixa nomes p2"><div class="rola" id="faixaP2"></div></div>
   <div class="faixa grande baixo"><div class="rola" id="faixaJogo"></div></div>
   <button class="voltar" id="selVoltar">◀ VOLTAR</button>
   <span id="selModo" class="tag">CONTRA BOT</span>
+</div>
+
+<!-- Escolha do mapa -->
+<div id="mapas" class="tela">
+  <h2 class="mapa-titulo">ESCOLHA O MAPA</h2>
+  <div class="mapa-grande">
+    <img id="mapaPrevia" alt="">
+    <div class="mapa-legenda"><b id="mapaNome"></b><p id="mapaDesc"></p></div>
+  </div>
+  <div class="mapa-lista" id="mapaLista"></div>
+  <button class="voltar" id="mapaVoltar">◀ VOLTAR</button>
+  <button class="mapa-ok" id="mapaOk">LUTAR!</button>
 </div>
 
 <!-- Tela de VS -->
@@ -92,7 +105,7 @@
   <div class="vs-letras">VS</div>
   <div class="vs-nome p1" id="vsNomeP1">Gustavo</div>
   <div class="vs-nome p2" id="vsNomeP2">Gustavo</div>
-  <div class="vs-selo"><span>RESENHA</span><b>FIGHTERS</b><small>versão de teste</small></div>
+  <div class="vs-selo"><span>RESENHA</span><b>FIGHTERS</b><small id="vsMapa">Arena de Teste</small></div>
 </div>
 
 <!-- HUD da luta -->
