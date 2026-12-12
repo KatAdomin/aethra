@@ -37,11 +37,15 @@
   <div class="caixa">
     <h2>COMO JOGAR</h2>
     <ul>
-      <li><b>◀ ▶</b> andar. Para trás também <b>defende</b>.</li>
-      <li><b>Toque duas vezes rápido para frente</b> e segure: corre. Soltou, para.</li>
-      <li><b>SOCO</b> 3 vezes seguidas: jab de esquerda → direto de direita → gancho para cima.</li>
-      <li>O gancho joga o adversário para longe.</li>
-      <li>Teclado: <b>A/D</b> ou <b>← →</b> andar, <b>J</b>, <b>K</b> ou <b>Espaço</b> soco, <b>Esc</b> pausa.</li>
+      <li><b>◀ ▶</b> andar. Para trás também <b>defende</b> (agachado e para trás defende o chute varrido).</li>
+      <li><b>▲</b> pula · <b>▼</b> agacha.</li>
+      <li><b>Dois toques rápidos para frente</b> e segure: corrida rápida. Soltou, para.</li>
+      <li><b>SOCO</b> 3×: jab de esquerda → direto de direita → soco para cima.</li>
+      <li><b>SOCO, SOCO, CHUTE</b>: chute giratório no avanço.</li>
+      <li><b>CHUTE</b> parado ou andando: chute espartano · agachado: chute varrido · correndo: chute voador ascendente.</li>
+      <li><b>MAGIA</b>: arremessa uma lata de energético que cai onde o oponente estava · agachado: laser roxo e verde.</li>
+      <li>A magia recarrega: veja a barrinha roxa embaixo da vida.</li>
+      <li>Teclado: <b>A/D</b> ou <b>← →</b> andar, <b>W/↑</b> pular, <b>S/↓</b> agachar, <b>J</b> soco, <b>K</b> chute, <b>L</b> magia, <b>Esc</b> pausa.</li>
     </ul>
     <button class="btn-menu" id="btnFecharAjuda">VOLTAR</button>
   </div>
@@ -68,11 +72,13 @@
   <div class="barras">
     <div class="lado p1">
       <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
+      <div class="especial"><i></i></div>
       <div class="info"><b class="nome">MIDNIGHT</b><span class="vitorias"></span></div>
     </div>
     <div class="relogio" id="relogio">60</div>
     <div class="lado p2">
       <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
+      <div class="especial"><i></i></div>
       <div class="info"><span class="vitorias"></span><b class="nome">CPU</b></div>
     </div>
   </div>
@@ -88,11 +94,12 @@
 
 <!-- Controles de toque -->
 <div id="controles" class="controles">
-  <div class="dpad">
-    <button class="tecla" data-dir="-1" aria-label="esquerda">◀</button>
-    <button class="tecla" data-dir="1" aria-label="direita">▶</button>
+  <div class="dpad" aria-label="direcional">
+    <i class="seta s-cima">▲</i><i class="seta s-esq">◀</i><i class="seta s-dir">▶</i><i class="seta s-baixo">▼</i>
   </div>
   <div class="acoes">
+    <button class="tecla magia" id="btnMagia">MAGIA</button>
+    <button class="tecla chute" id="btnChute">CHUTE</button>
     <button class="tecla soco" id="btnSoco">SOCO</button>
   </div>
 </div>
