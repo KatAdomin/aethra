@@ -22,6 +22,7 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 | Tapa (o outro reage com a mão no rosto) | para trás + SOCO bem rápido | A/← + J |
 | Chute espartano (parado/andando) · varrido (agachado) · voador ascendente (correndo) | CHUTE | K |
 | Lata de energético (cai onde o oponente estava) · laser (agachado) | MAGIA | L |
+| Patinete elétrico que vem por trás e atravessa o mapa | ▼ ▼ ◀ + MAGIA (rápido) | S S A + L |
 | Pausa | botão II | Esc |
 
 Na abertura cada lutador entra caminhando ou dançando (sorteado), e quem vence a luta dança no final.
@@ -56,6 +57,14 @@ com `id`, `nome`, `desc` e `criar(grupo)` (que pode devolver um objeto com `atua
 
 As imagens dos lutadores nessas telas são geradas na hora a partir do próprio modelo 3D (`gerarArtes` em `js/game.js`),
 então um lutador novo ganha retrato automaticamente.
+
+## Lata e patinete
+`assets/lata.glb` (lata da magia) e `assets/patinete.glb` (patinete elétrico do golpe ▼ ▼ ◀ + MAGIA) são modelos à parte,
+carregados depois do lutador. Se não carregarem, o jogo usa uma lata e um patinete simples feitos em código.
+Eles vieram com texturas de 2048 px; para ficarem leves no celular foram reduzidos com
+```
+python3 tools/encolher-glb.py original.glb assets/patinete.glb 512
+```
 
 ## Modelo e animações
 `assets/midnight.glb` é o modelo do Gustavo com todas as animações juntas. As animações novas que chegarem em outro

@@ -298,6 +298,17 @@ const Som = {
   confirma() { this.tom(440, 1320, 0.25, 0.25, 'sawtooth'); },
   arremesso() { this.tom(300, 1400, 0.35, 0.18, 'triangle'); this.ruidoF(0.3, 1200, 1, 0.2); },
   lata() { this.tom(1500, 900, 0.12, 0.25, 'square'); this.tom(2300, 1700, 0.18, 0.12, 'triangle'); this.ruidoF(0.15, 5000, 2, 0.4); },
+  patinete() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    // buzina "bi-bi" e depois o zumbido do motor elétrico passando (sobe e desce)
+    this.tom(880, 880, 0.09, 0.18, 'square'); setTimeout(() => this.tom(880, 880, 0.12, 0.18, 'square'), 140);
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(260, t + 0.2); o.frequency.linearRampToValueAtTime(720, t + 0.95); o.frequency.linearRampToValueAtTime(380, t + 1.8);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
+    const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.9); g.gain.exponentialRampToValueAtTime(0.001, t + 1.9);
+    o.connect(f); f.connect(g); g.connect(this.mestre); o.start(t + 0.2); o.stop(t + 1.95);
+  },
   laser(dur) {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;
@@ -329,6 +340,7 @@ const controleJogador = new Controle();
 
 // ---------------------------------------------------------------- Modelo e golpes
 let gltf = null;
+const props = { lata: null, patinete: null }; // modelos 3D da lata e do patinete (carregam à parte)
 const vTmp = new THREE.Vector3();
 const suave = (k) => k * k * (3 - 2 * k);
 
@@ -347,9 +359,16 @@ const ATAQUES = {
 const MAGIAS = {
   lata:  { clipe: 'mage_soell_cast_6', vel: 1.35, solta: 1.02, fim: 1.95, recarga: 3.5 },
   laser: { clipe: 'mage_soell_cast_3', vel: 1.25, inicio: 0.15, liga: 0.95, desliga: 2.6, fim: 3.25, recarga: 6 },
+  // ▼ ▼ ◀ + MAGIA: aponta e o patinete elétrico vem por trás e atravessa o mapa
+  patinete: { clipe: 'Jojo_pointing', vel: 1.2, chama: 0.5, fim: 2.3, recarga: 7 },
 };
 const GOLPE_LATA = { dano: 13, stun: 0.75, empurra: 0.3, forte: true };
-const GOLPE_LASER = { dano: 3, stun: 0.32, empurra: 0.05 };
+const GOLPE_LASER = { dano: 2, stun: 0.3, empurra: 0.04 };
+const GOLPE_PATINETE = { dano: 16, stun: 0.8, empurra: 0.4, derruba: true };
+// Todos os golpes e magias um pouco mais rápidos.
+const RAPIDEZ = 1.15;
+for (const a of Object.values(ATAQUES)) a.vel *= RAPIDEZ;
+for (const m of Object.values(MAGIAS)) m.vel *= RAPIDEZ;
 
 // Entradas na arena (caminhadas e dança). vel: metros por segundo da caminhada; raiz: a própria animação anda.
 const ENTRADAS = [
@@ -561,6 +580,7 @@ class Lutador {
         const m = MAGIAS[this.magia];
         const ct = this.atual.time;
         if (this.magia === 'lata' && !this.solto && ct >= m.solta) { this.solto = true; jogo.lancarLata(this); }
+        if (this.magia === 'patinete' && !this.solto && ct >= m.chama) { this.solto = true; jogo.chamarPatinete(this); }
         if (this.magia === 'laser') {
           const ligado = ct >= m.liga && ct < m.desliga;
           if (ligado && !this.somLaser) { this.somLaser = true; Som.laser((m.desliga - m.liga) / m.vel); }
@@ -636,7 +656,12 @@ class Lutador {
     }
     if (!pode) { this.vx = 0; if (this.estado !== 'idle') { this.mudar('idle'); this.tocar('Idle_10', { fade: 0.25 }); } return; }
     const agachado = c.baixo;
-    if (magia && this.recarga <= 0) { this.lancarMagia(agachado ? 'laser' : 'lata', oponente); return; }
+    if (magia && this.recarga <= 0) {
+      // ▼ ▼ e depois ◀ (para trás) rápido + magia = patinete
+      const patinete = this.t - this.duploBaixo < 0.9 && this.ultimaTras >= this.duploBaixo - 0.1 && this.t - this.ultimaTras < 0.45;
+      this.lancarMagia(patinete ? 'patinete' : agachado ? 'laser' : 'lata', oponente);
+      return;
+    }
     if (chute) { this.atacar(agachado ? 'varrido' : this.estado === 'correr' ? 'voador' : 'espartano'); return; }
     if (soco) {
       if (this.t - this.duploBaixo < 0.55) this.atacar('gancho');
@@ -712,13 +737,38 @@ function criarLata() {
     new THREE.MeshStandardMaterial({ color: 0xd8dbe2, roughness: 0.25, metalness: 0.9 }),
   ]);
   corpo.castShadow = true;
-  grupo.add(corpo);
+  if (props.lata) {
+    const m = props.lata.clone(); m.scale.setScalar(0.24); // modelo tem 1,9 de altura → lata de 45 cm (exagerada para aparecer)
+    m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    grupo.add(m);
+  } else grupo.add(corpo);
   const aviso = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
   aviso.rotation.x = -Math.PI / 2;
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.3, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
   sombra.rotation.x = -Math.PI / 2;
   cena.add(grupo, aviso, sombra);
   return { grupo, aviso, sombra };
+}
+
+function criarPatinete() {
+  const g = new THREE.Group();
+  if (props.patinete) {
+    const m = props.patinete.clone();
+    m.scale.setScalar(0.62); m.position.y = 0.95 * 0.62; // modelo centrado com 1,9 de altura → patinete de 1,2 m
+    m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    g.add(m);
+  } else {
+    // reserva simples enquanto o modelo não carrega
+    const mat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.6, roughness: 0.4 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.2), mat); base.position.y = 0.15;
+    const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1), mat); haste.position.set(-0.45, 0.7, 0);
+    g.add(base, haste);
+  }
+  // rastro elétrico
+  const rastro = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, color: 0x66ccff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }));
+  rastro.scale.set(1.2, 0.5, 1); rastro.position.set(0.55, 0.3, 0); g.add(rastro);
+  cena.add(g);
+  return g;
 }
 
 function criarLaser() {
@@ -751,7 +801,8 @@ class Bot {
     this.t -= dt; this.segurar -= dt;
     const dx = alvo.x - eu.x, dist = Math.abs(dx), frente = Math.sign(dx) || eu.lado;
     const pressionar = (d, baixo = false) => { c.esq = d < 0; c.dir = d > 0; c.baixo = baixo; };
-    const ameaca = (alvo.estado === 'ataque' && dist < 2.2) || (alvo.estado === 'magia' && alvo.magia === 'laser');
+    const ameaca = (alvo.estado === 'ataque' && dist < 2.2) || (alvo.estado === 'magia' && alvo.magia === 'laser')
+      || jogo.patinetes.some((p) => p.dono === alvo && !p.acertou && (eu.x - p.x) * p.dir > 0 && (eu.x - p.x) * p.dir < 5);
 
     if (eu.estado === 'ataque') {
       if (!eu.fila && Math.random() < dt * 9 * (0.3 + this.nivel * 0.2)) { if (Math.random() < 0.25) c.chute = true; else c.soco = true; }
@@ -764,11 +815,13 @@ class Bot {
 
     if (ameaca && Math.random() < 0.3 + this.nivel * 0.15) {
       const baixo = alvo.golpe === 'varrido';
-      if (alvo.estado === 'magia' && Math.random() < 0.5) { c.pulo = true; return; }
+      if ((alvo.estado === 'magia' || jogo.patinetes.length) && Math.random() < 0.5) { c.pulo = true; return; }
       pressionar(-frente, baixo); this.segurar = 0.45; return;
     }
     if (dist > 3 && eu.recarga <= 0 && Math.random() < 0.35) {
-      const laser = Math.random() < 0.4; pressionar(0, laser); c.magia = true; this.segurar = 0.3; return;
+      const r2 = Math.random();
+      if (r2 < 0.3) { pressionar(0); eu.duploBaixo = eu.t; eu.ultimaTras = eu.t; c.magia = true; this.segurar = 0.3; return; }
+      const laser = r2 < 0.6; pressionar(0, laser); c.magia = true; this.segurar = 0.3; return;
     }
     if (dist > 4 && Math.random() < 0.5) {
       pressionar(frente); eu.ultimaFrente = eu.t; c.toques.push(frente); this.segurar = 0.5; return;
@@ -805,7 +858,7 @@ const jogo = {
   p1: null, p2: null, bot: null,
   escolhaP1: 0, escolhaP2: 1, cursor: 1, selConfirmado: false,
   round: 1, vitorias: [0, 0], tempo: 60, faseT: 0, podeLutar: false, pausado: false,
-  congelar: 0, lento: 1, latas: [], latasLivres: [], combo: { n: 0, dano: 0, t: 0, alvo: null }, modoBoneco: 'parado',
+  congelar: 0, lento: 1, latas: [], latasLivres: [], patinetes: [], combo: { n: 0, dano: 0, t: 0, alvo: null }, modoBoneco: 'parado',
 
   golpear(at, alvo, a) {
     const dx = (alvo.x - at.x) * at.lado;
@@ -890,9 +943,43 @@ const jogo = {
     this.latas = this.latas.filter((x) => x.fase !== 'fim');
   },
 
+  // O patinete vem por trás do Gustavo, pula por cima dele e atravessa o mapa até sumir do outro lado.
+  chamarPatinete(dono) {
+    const dir = dono.lado;
+    const vis = criarPatinete();
+    vis.rotation.y = dir > 0 ? Math.PI : 0; // a frente do modelo aponta para -x
+    const x = dono.x - dir * 13;
+    vis.position.set(x, 0, 0.15);
+    this.patinetes.push({ vis, dono, dir, x, t: 0, acertou: false });
+    Som.patinete();
+  },
+
+  atualizarPatinetes(dt) {
+    for (const p of this.patinetes) {
+      p.t += dt; p.x += p.dir * 15 * dt;
+      // pulinho por cima do dono
+      const d = (p.x - p.dono.x) / 1.7;
+      const y = Math.abs(d) < 1 ? 1.5 * (1 - d * d) : 0;
+      p.vis.position.set(p.x, y + Math.abs(Math.sin(p.t * 30)) * 0.03, 0.15);
+      p.vis.rotation.z = Math.abs(d) < 1 ? p.dir * d * 0.35 : 0;
+      const alvo = p.dono === this.p1 ? this.p2 : this.p1;
+      if (!p.acertou && alvo && Math.abs(alvo.x - p.x) < 0.6 && alvo.y < 0.7 && !alvo.invulneravel() && alvo !== p.dono) {
+        p.acertou = true;
+        const antigo = p.dono.lado; p.dono.lado = p.dir;
+        this.aplicarGolpe(p.dono, alvo, GOLPE_PATINETE, new THREE.Vector3(alvo.x - p.dir * 0.2, 0.7, 0.35));
+        p.dono.lado = antigo;
+      }
+      if ((p.x - p.dono.x) * p.dir > 18) p.fim = true;
+    }
+    for (const p of this.patinetes.filter((x) => x.fim)) cena.remove(p.vis);
+    this.patinetes = this.patinetes.filter((x) => !x.fim);
+  },
+
   limparMagias() {
     for (const l of this.latas) { l.vis.grupo.visible = l.vis.aviso.visible = l.vis.sombra.visible = false; this.latasLivres.push(l.vis); }
     this.latas = [];
+    for (const p of this.patinetes) cena.remove(p.vis);
+    this.patinetes = [];
   },
 
   atualizarLaser(dono, alvo, ligado, dt) {
@@ -906,24 +993,24 @@ const jogo = {
     L.visible = true;
     L.position.copy(origem);
     L.rotation.y = dono.lado > 0 ? 0 : Math.PI;
-    const comp = Math.min(16, dono.laserT * 90);
+    const comp = Math.min(11, dono.laserT * 70);
     const pulso = 1 + Math.sin(dono.laserT * 40) * 0.12;
     const abre = Math.min(1, dono.laserT * 8);
-    u.fora.scale.set(comp, 0.48 * pulso * abre, 0.48 * pulso * abre);
-    u.meio.scale.set(comp, 0.26 * abre, 0.26 * abre);
-    u.nucleo.scale.set(comp, 0.07 * abre, 0.07 * abre);
-    u.espiral.scale.set(1, 0.4 * abre, 0.4 * abre);
+    u.fora.scale.set(comp, 0.26 * pulso * abre, 0.26 * pulso * abre);
+    u.meio.scale.set(comp, 0.15 * abre, 0.15 * abre);
+    u.nucleo.scale.set(comp, 0.045 * abre, 0.045 * abre);
+    u.espiral.scale.set(1, 0.16 * abre, 0.16 * abre);
     u.espiral.children.forEach((r, i) => { r.visible = r.position.x < comp; r.scale.setScalar(1 + Math.sin(dono.laserT * 30 + i) * 0.2); });
     u.espiral.rotation.x += dt * 12;
-    u.boca.scale.setScalar(1.3 * pulso * abre);
-    u.luz.intensity = 25 * abre; u.luz.position.set(1.5, 0, 0.5);
-    tremor = Math.max(tremor, 0.06);
+    u.boca.scale.setScalar(0.8 * pulso * abre);
+    u.luz.intensity = 14 * abre; u.luz.position.set(1.5, 0, 0.5);
+    tremor = Math.max(tremor, 0.04);
     // dano em pulsos enquanto o oponente estiver na frente e não tiver pulado por cima
     dono.proxTick -= dt;
     const dx = (alvo.x - dono.x) * dono.lado;
     if (dono.proxTick <= 0 && dx > 0 && alvo.y < 0.75 && !alvo.invulneravel()) {
       dono.proxTick = 0.2; dono.ticks++;
-      const g = dono.ticks >= 6 ? { ...GOLPE_LASER, dano: 5, derruba: true } : GOLPE_LASER;
+      const g = dono.ticks >= 6 ? { ...GOLPE_LASER, dano: 3, derruba: true } : GOLPE_LASER;
       this.aplicarGolpe(dono, alvo, g, new THREE.Vector3(alvo.x - dono.lado * 0.25, origem.y, 0.3));
     }
   },
@@ -1312,6 +1399,7 @@ const jogo = {
 
     p1.atualizar(dt, p2, this); p2.atualizar(dt, p1, this);
     this.atualizarLatas(dt);
+    this.atualizarPatinetes(dt);
 
     // colisão de corpos e limites
     for (const f of [p1, p2]) f.x = THREE.MathUtils.clamp(f.x, -LIMITE, LIMITE);
@@ -1599,6 +1687,10 @@ new GLTFLoader().load(document.querySelector('meta[name=modelo]')?.content || 'a
   setTimeout(() => {
     try { gerarArtes(); } catch (e) { console.warn('artes', e); }
     try { gerarPrevias(); } catch (e) { console.warn('previas', e); }
+    for (const nome of ['lata', 'patinete']) {
+      new GLTFLoader().load(document.querySelector(`meta[name=${nome}]`)?.content || `assets/${nome}.glb`,
+        (m) => { props[nome] = m.scene; if (nome === 'lata') jogo.latasLivres.length = 0; }, undefined, (e) => console.warn(nome, e));
+    }
     jogo.irMenu();
     camPos.set(3, 2, 6);
     window.__jogo = jogo; // ajuda a testar pelo console
