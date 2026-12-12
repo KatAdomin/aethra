@@ -18,10 +18,13 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 | Correr (corrida rápida) | dois toques rápidos para frente e segure; soltou, para | idem |
 | Combo de socos: jab esquerdo → direto de direita → soco para cima | SOCO 3× | J ou Espaço |
 | Chute giratório no avanço | SOCO, SOCO, CHUTE | J, J, K |
+| Soco para cima carregado | ▼ ▼ rápido + SOCO | S, S, J |
+| Tapa (o outro reage com a mão no rosto) | para trás + SOCO bem rápido | A/← + J |
 | Chute espartano (parado/andando) · varrido (agachado) · voador ascendente (correndo) | CHUTE | K |
 | Lata de energético (cai onde o oponente estava) · laser (agachado) | MAGIA | L |
 | Pausa | botão II | Esc |
 
+Na abertura cada lutador entra caminhando ou dançando (sorteado), e quem vence a luta dança no final.
 Defender usa a animação de defesa; o chute varrido só é defendido agachado. A magia tem recarga (barra roxa
 embaixo da vida). No nocaute o perdedor voa para trás e cai, e o vencedor esfrega as mãos.
 
@@ -44,3 +47,11 @@ modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GR
 
 As imagens dos lutadores nessas telas são geradas na hora a partir do próprio modelo 3D (`gerarArtes` em `js/game.js`),
 então um lutador novo ganha retrato automaticamente.
+
+## Modelo e animações
+`assets/midnight.glb` é o modelo do Gustavo com todas as animações juntas. As animações novas que chegarem em outro
+arquivo com o mesmo esqueleto podem ser copiadas para ele com `tools/juntar-animacoes.py`:
+```
+python3 tools/juntar-animacoes.py assets/midnight.glb novo.glb assets/midnight-junto.glb
+```
+(só as animações com nome que ainda não existe são copiadas).

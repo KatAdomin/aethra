@@ -227,3 +227,9 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 .girar div { font-size: 54px; }
 .girar button { margin-top: 10px; background: rgba(255,255,255,.12); padding: 10px 16px; border-radius: 6px; font-weight: 700; font-family: system-ui; }
 @media (orientation: portrait) and (max-width: 820px) { body:not(.retrato-ok) .girar { display: flex; } }
+
+/* ---------- Fim de luta: painel ao lado para ver a dança ---------- */
+#fim { justify-content: flex-start; align-items: center; background: linear-gradient(90deg, rgba(5,2,10,.8), rgba(5,2,10,.2) 55%, transparent); backdrop-filter: none;
+  padding-left: max(4vw, env(safe-area-inset-left)); }
+#fim .caixa { width: min(320px, 42vw); }
+@media (orientation: portrait) { #fim { align-items: flex-end; justify-content: center; padding: 0 0 6vh; background: linear-gradient(0deg, rgba(5,2,10,.8), transparent 60%); } #fim .caixa { width: 86vw; } }
