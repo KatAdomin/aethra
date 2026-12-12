@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0614">
+<title>Resenha Fighters</title>
+<meta name="claude:search" content="Resenha Fighters is a 3D side-view fighting game demo played in the browser with touch buttons or the keyboard. Pick a fighter on a Street Fighter style select screen, then fight a bot over best-of-three rounds or practice combos on a training dummy in a neon city test arena. Punch combo of left jab, right cross and uppercut, double-tap to run, hold back to block.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cena"></canvas>
+
+<!-- Carregando -->
+<div id="carregando" class="tela ativa">
+  <div class="logo pequeno"><span>RESENHA</span><b>FIGHTERS</b></div>
+  <div class="barra"><i id="barraCarga"></i></div>
+  <p id="textoCarga">Carregando lutador…</p>
+</div>
+
+<!-- Menu principal -->
+<div id="menu" class="tela">
+  <div class="logo"><span>RESENHA</span><b>FIGHTERS</b></div>
+  <div class="botoes-menu">
+    <button class="btn-menu" data-modo="bot">CONTRA BOT</button>
+    <button class="btn-menu" data-modo="treino">TREINO</button>
+    <button class="btn-menu fraco" id="btnComoJogar">COMO JOGAR</button>
+  </div>
+  <button id="btnTelaCheia" class="canto">⛶ Tela cheia</button>
+  <p class="rodape">versão de teste · Arena de Teste</p>
+</div>
+
+<!-- Como jogar -->
+<div id="ajuda" class="tela painel-escuro">
+  <div class="caixa">
+    <h2>COMO JOGAR</h2>
+    <ul>
+      <li><b>◀ ▶</b> andar. Para trás também <b>defende</b>.</li>
+      <li><b>Toque duas vezes rápido para frente</b> e segure: corre. Soltou, para.</li>
+      <li><b>SOCO</b> 3 vezes seguidas: jab de esquerda → direto de direita → gancho para cima.</li>
+      <li>O gancho joga o adversário para longe.</li>
+      <li>Teclado: <b>A/D</b> ou <b>← →</b> andar, <b>J</b>, <b>K</b> ou <b>Espaço</b> soco, <b>Esc</b> pausa.</li>
+    </ul>
+    <button class="btn-menu" id="btnFecharAjuda">VOLTAR</button>
+  </div>
+</div>
+
+<!-- Seleção de personagem -->
+<div id="selecao" class="tela">
+  <div class="sel-topo">
+    <button class="voltar" id="selVoltar">◀ VOLTAR</button>
+    <h2>ESCOLHA SEU LUTADOR</h2>
+    <span id="selModo" class="tag">CONTRA BOT</span>
+  </div>
+  <div class="sel-nomes">
+    <div class="sel-nome p1"><small>1P</small><b id="selNomeP1">MIDNIGHT</b><em id="selEstiloP1"></em></div>
+    <div class="sel-vs">VS</div>
+    <div class="sel-nome p2"><small id="selRotP2">CPU</small><b id="selNomeP2">???</b><em id="selEstiloP2"></em></div>
+  </div>
+  <div class="grade" id="grade"></div>
+  <div class="sel-dica">Toque para ver de perto · toque de novo para escolher</div>
+</div>
+
+<!-- HUD da luta -->
+<div id="hud" class="tela">
+  <div class="barras">
+    <div class="lado p1">
+      <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
+      <div class="info"><b class="nome">MIDNIGHT</b><span class="vitorias"></span></div>
+    </div>
+    <div class="relogio" id="relogio">60</div>
+    <div class="lado p2">
+      <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
+      <div class="info"><span class="vitorias"></span><b class="nome">CPU</b></div>
+    </div>
+  </div>
+  <button id="btnPausa" class="btn-pausa">II</button>
+  <div id="combo" class="combo"></div>
+  <div id="treinoPainel" class="treino-painel">
+    <div><small>Último combo</small><b id="tUltimo">0 golpes · 0 dano</b></div>
+    <button id="tModo">Boneco: PARADO</button>
+    <button id="tReset">Reposicionar</button>
+  </div>
+  <div id="anuncio" class="anuncio"></div>
+</div>
+
+<!-- Controles de toque -->
+<div id="controles" class="controles">
+  <div class="dpad">
+    <button class="tecla" data-dir="-1" aria-label="esquerda">◀</button>
+    <button class="tecla" data-dir="1" aria-label="direita">▶</button>
+  </div>
+  <div class="acoes">
+    <button class="tecla soco" id="btnSoco">SOCO</button>
+  </div>
+</div>
+
+<!-- Pausa -->
+<div id="pausa" class="tela painel-escuro">
+  <div class="caixa">
+    <h2>PAUSA</h2>
+    <button class="btn-menu" id="pContinuar">CONTINUAR</button>
+    <button class="btn-menu" id="pReiniciar">REINICIAR</button>
+    <button class="btn-menu" id="pPersonagem">TROCAR LUTADOR</button>
+    <button class="btn-menu fraco" id="pMenu">MENU PRINCIPAL</button>
+  </div>
+</div>
+
+<!-- Fim de luta -->
+<div id="fim" class="tela painel-escuro">
+  <div class="caixa">
+    <h2 id="fimTitulo">VOCÊ VENCEU!</h2>
+    <button class="btn-menu" id="fRevanche">REVANCHE</button>
+    <button class="btn-menu" id="fPersonagem">TROCAR LUTADOR</button>
+    <button class="btn-menu fraco" id="fMenu">MENU PRINCIPAL</button>
+  </div>
+</div>
+
+<div id="girar" class="girar">
+  <div>📱↻</div>
+  <p>Gire o celular para jogar deitado</p>
+  <button id="girarOk">Jogar assim mesmo</button>
+</div>
+
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
