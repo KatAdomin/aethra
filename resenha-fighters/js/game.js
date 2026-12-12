@@ -11,10 +11,12 @@ const GRAVIDADE = 16;
 
 // ---------------------------------------------------------------- Elenco
 const ELENCO = [
-  { nome: 'MIDNIGHT', estilo: 'Boxeador da madrugada', cor: null },
-  { nome: 'MIDNIGHT BRASA', estilo: 'Cor alternativa', cor: 0xff8a66 },
-  { nome: 'MIDNIGHT GELO', estilo: 'Cor alternativa', cor: 0x86b8ff },
-  null, null, null, // vagas para novos lutadores
+  { nome: 'GUSTAVO', curto: 'GUSTAVO', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null },
+  { nome: 'GUSTAVO BRASA', curto: 'BRASA', assinatura: 'Gustavo Brasa', estilo: 'Cor alternativa', magia: 'Lata Energética', cor: 0xff8a66 },
+  { nome: 'GUSTAVO GELO', curto: 'GELO', assinatura: 'Gustavo Gelo', estilo: 'Cor alternativa', magia: 'Lata Energética', cor: 0x86b8ff },
+]
+// Grade da seleção (3 colunas): número = lutador do ELENCO, 'aleatorio' = sorteia, null = vaga para novos lutadores.
+const GRADE = [1, 0, 2, null, 'aleatorio', null
 ];
 
 // ---------------------------------------------------------------- Renderizador e cena
@@ -697,7 +699,7 @@ class Bot {
 }
 
 // ---------------------------------------------------------------- Interface
-const telas = ['carregando', 'menu', 'ajuda', 'selecao', 'hud', 'pausa', 'fim'];
+const telas = ['carregando', 'menu', 'ajuda', 'selecao', 'vs', 'hud', 'pausa', 'fim'];
 function mostrar(...ids) { for (const t of telas) $(t).classList.toggle('ativa', ids.includes(t)); }
 function anunciar(texto, sub = '', fica = false) {
   const el = $('anuncio');
@@ -710,8 +712,8 @@ function limparAnuncio() { $('anuncio').classList.remove('mostra', 'fica'); }
 // ---------------------------------------------------------------- Jogo
 const jogo = {
   fase: 'carregando', modo: 'bot', treino: false,
-  p1: null, p2: null, bot: null, vitrine: null,
-  escolhaP1: 0, escolhaP2: 1, cursor: 0, selZoom: 0, selT: 0, selConfirmado: false,
+  p1: null, p2: null, bot: null,
+  escolhaP1: 0, escolhaP2: 1, cursor: 1, selConfirmado: false,
   round: 1, vitorias: [0, 0], tempo: 60, faseT: 0, podeLutar: false, pausado: false,
   congelar: 0, lento: 1, latas: [], latasLivres: [], combo: { n: 0, dano: 0, t: 0, alvo: null }, modoBoneco: 'parado',
 
@@ -851,15 +853,14 @@ const jogo = {
   irMenu() {
     this.fase = 'menu'; this.podeLutar = false; this.pausado = false;
     this.limparLutadores();
-    this.vitrine = new Lutador(0); cena.add(this.vitrine.raiz);
-    this.vitrine.preparar(0, 1); this.vitrine.lado = 0; this.vitrine.anguloVira = 0.35;
-    this.vitrineT = 2;
     $('controles').classList.remove('on');
+    $('menuHeroi').src = artes.heroi || '';
     mostrar('menu');
+    focarMenu(menuFoco);
   },
 
   limparLutadores() {
-    for (const k of ['p1', 'p2', 'vitrine']) if (this[k]) { this[k].descartar(); this[k] = null; }
+    for (const k of ['p1', 'p2']) if (this[k]) { this[k].descartar(); this[k] = null; }
     this.bot = null;
     this.limparMagias();
   },
@@ -869,73 +870,105 @@ const jogo = {
     this.limparLutadores();
     this.fase = 'selecao'; this.selConfirmado = false; this.podeLutar = false;
     $('selModo').textContent = this.treino ? 'TREINO' : 'CONTRA BOT';
-    $('selRotP2').textContent = this.treino ? 'BONECO' : 'CPU';
-    $('selNomeP2').textContent = '???'; $('selEstiloP2').textContent = '';
+    $('faixaTitulo').textContent = 'ESCOLHA SEU LUTADOR · '.repeat(8);
+    $('faixaJogo').textContent = 'RESENHA FIGHTERS · '.repeat(8);
+    this.definirP2(null);
     this.montarGrade();
-    this.moverCursor(this.escolhaP1, true);
+    this.moverCursor(Math.max(0, GRADE.indexOf(this.escolhaP1)), true);
     $('controles').classList.remove('on');
     mostrar('selecao');
   },
 
   montarGrade() {
     const g = $('grade'); g.innerHTML = '';
-    ELENCO.forEach((f, i) => {
+    GRADE.forEach((v, i) => {
       const s = document.createElement('button');
-      s.className = 'slot' + (f ? '' : ' bloqueado');
-      if (f) { s.style.backgroundImage = `url(${retratos[i]})`; s.innerHTML = `<span>${f.nome.replace('MIDNIGHT ', '')}</span>`; }
-      else s.innerHTML = '<b>?</b><span>EM BREVE</span>';
+      if (typeof v === 'number') {
+        s.className = 'slot';
+        const img = document.createElement('img'); img.src = artes.rosto[v] || ''; img.alt = '';
+        const t = document.createElement('span'); t.textContent = ELENCO[v].curto;
+        s.append(img, t);
+      } else if (v === 'aleatorio') { s.className = 'slot aleatorio'; s.innerHTML = '<b>?</b><span>SORTEAR</span>'; }
+      else { s.className = 'slot bloqueado'; s.innerHTML = '<b>?</b><span>EM BREVE</span>'; }
       s.addEventListener('click', () => {
         Som.ligar();
-        if (this.selConfirmado || !f) { if (!f) Som.defesa(); return; }
+        if (this.selConfirmado) return;
+        if (v === null) { Som.defesa(); return; }
         if (this.cursor === i) this.confirmarSelecao(); else this.moverCursor(i);
       });
       g.appendChild(s);
     });
   },
 
+  // Retrato grande (busto) e corpo inteiro de um lado da seleção
+  mostrarLado(lado, indice) {
+    const busto = $('busto' + lado), corpo = $('corpo' + lado);
+    if (indice === null) { busto.style.visibility = corpo.style.visibility = 'hidden'; return; }
+    busto.style.visibility = corpo.style.visibility = 'visible';
+    busto.src = artes.busto[indice]; corpo.src = artes.corpo[indice];
+    busto.classList.remove('entra'); void busto.offsetWidth; busto.classList.add('entra');
+  },
+
+  definirP2(indice) {
+    $('misterioP2').style.display = indice === null ? '' : 'none';
+    this.mostrarLado('P2', indice);
+    const nome = indice === null ? '???' : this.treino ? 'BONECO' : ELENCO[indice].nome;
+    $('selNomeP2').textContent = nome;
+    $('faixaP2').textContent = `${this.treino ? 'BONECO' : 'CPU'} ${nome} · `.repeat(10);
+  },
+
   moverCursor(i, silencioso) {
-    if (!ELENCO[i]) return;
+    if (GRADE[i] === null || GRADE[i] === undefined) return;
     this.cursor = i;
     [...$('grade').children].forEach((s, k) => s.classList.toggle('cursor', k === i));
-    $('selNomeP1').textContent = ELENCO[i].nome; $('selEstiloP1').textContent = ELENCO[i].estilo;
-    if (this.p1) this.p1.descartar();
-    this.p1 = new Lutador(i); cena.add(this.p1.raiz);
-    this.p1.preparar(-1.15, 0); this.p1.anguloVira = 0.5;
-    this.p1.atacar('jab'); this.p1.estado = 'pose';
-    this.selZoom = 0; this.selT = 0;
+    const v = GRADE[i];
+    const nome = v === 'aleatorio' ? 'SORTEAR' : ELENCO[v].nome;
+    $('selNomeP1').textContent = nome;
+    $('faixaP1').textContent = `1P ${nome} · `.repeat(10);
+    this.mostrarLado('P1', v === 'aleatorio' ? null : v);
     if (!silencioso) Som.cursor();
   },
 
   confirmarSelecao() {
-    this.selConfirmado = true; this.escolhaP1 = this.cursor;
+    if (this.selConfirmado) return;
+    const validos = ELENCO.map((_, i) => i);
+    let v = GRADE[this.cursor];
+    if (v === 'aleatorio') { v = validos[Math.floor(Math.random() * validos.length)]; this.moverCursor(GRADE.indexOf(v), true); }
+    this.selConfirmado = true; this.escolhaP1 = v;
     Som.confirma();
-    this.p1.tocar('Right_Uppercut_from_Guard', { loop: false, fade: 0.08, vel: 1.1 }); this.p1.estado = 'pose';
-    faisca(new THREE.Vector3(-1.1, 1.7, 0.4), 'forte');
-    // CPU sorteia
-    const validos = ELENCO.map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
-    let sorteio = 0;
+    const b = $('bustoP1'); b.classList.remove('entra', 'flash'); void b.offsetWidth; b.classList.add('flash');
+    // CPU sorteia passando pelos lutadores
     const slots = [...$('grade').children];
+    let sorteio = 0;
     const giro = setInterval(() => {
+      if (this.fase !== 'selecao') { clearInterval(giro); return; }
       sorteio++;
       const i = validos[sorteio % validos.length];
-      slots.forEach((s, k) => s.classList.toggle('cpu', k === i));
+      slots.forEach((s, k) => { s.classList.toggle('cpu', GRADE[k] === i); s.dataset.cpu = this.treino ? 'BONECO' : 'CPU'; });
       Som.cursor();
       if (sorteio > 9) {
         clearInterval(giro);
-        let esc = this.treino ? (this.escolhaP1 === 2 ? 1 : 2) : validos[Math.floor(Math.random() * validos.length)];
-        slots.forEach((s, k) => s.classList.toggle('cpu', k === esc));
+        const esc = this.treino ? (this.escolhaP1 === 2 ? 1 : 2) : validos[Math.floor(Math.random() * validos.length)];
+        slots.forEach((s, k) => s.classList.toggle('cpu', GRADE[k] === esc));
         this.escolhaP2 = esc;
-        $('selNomeP2').textContent = this.treino ? 'BONECO DE TREINO' : ELENCO[esc].nome;
-        $('selEstiloP2').textContent = this.treino ? 'Saco de pancada' : ELENCO[esc].estilo;
-        this.p2 = new Lutador(esc); cena.add(this.p2.raiz);
-        this.p2.preparar(1.15, 0); this.p2.anguloVira = -0.5;
-        this.p2.atacar('espartano'); this.p2.estado = 'pose';
+        this.definirP2(esc);
+        const b2 = $('bustoP2'); b2.classList.remove('entra'); void b2.offsetWidth; b2.classList.add('flash');
         Som.confirma();
-        this.selT = 0; this.selRevelado = true;
-        setTimeout(() => { if (this.fase === 'selecao') this.iniciarPartida(); }, 1700);
+        setTimeout(() => { if (this.fase === 'selecao') this.irVS(); }, 1100);
       }
     }, 90);
-    this.selRevelado = false; this.selT = 0;
+  },
+
+  irVS() {
+    this.fase = 'vs'; this.faseT = 0;
+    const p1 = ELENCO[this.escolhaP1], p2 = ELENCO[this.escolhaP2];
+    $('vsBustoP1').src = artes.busto[this.escolhaP1]; $('vsBustoP2').src = artes.busto[this.escolhaP2];
+    $('vsNomeP1').textContent = p1.assinatura;
+    $('vsNomeP2').textContent = this.treino ? 'Boneco' : p2.assinatura;
+    $('vsGolpeP1').textContent = p1.magia;
+    $('vsGolpeP2').textContent = this.treino ? 'Saco de pancada' : p2.magia;
+    mostrar('vs');
+    Som.queda(); setTimeout(() => this.fase === 'vs' && Som.anuncio(true), 450);
   },
 
   iniciarPartida() {
@@ -1035,51 +1068,11 @@ const jogo = {
     const dt = dtReal * this.lento;
     this.faseT += dtReal;
     switch (this.fase) {
-      case 'menu': this.quadroMenu(dt); break;
-      case 'selecao': this.quadroSelecao(dt); break;
+      case 'vs': if (this.faseT > 3.2) this.iniciarPartida(); break;
       case 'intro': this.quadroIntro(dt); break;
       case 'anuncio': case 'luta': case 'ko': case 'fimRound': case 'fim': this.quadroLuta(dt, dtReal); break;
     }
     atualizarFaiscas(dtReal);
-  },
-
-  quadroMenu(dt) {
-    const v = this.vitrine;
-    this.vitrineT -= dt;
-    if (v.estado === 'pose' && v.tEstado > 1.1) { v.mudar('idle'); v.tocar('Idle_10', { fade: 0.3 }); }
-    if (this.vitrineT <= 0) {
-      this.vitrineT = 3.5 + Math.random() * 2;
-      v.atacar(['jab', 'direto', 'upper', 'espartano'][Math.floor(Math.random() * 4)]); v.estado = 'pose';
-    }
-    v.tEstado += dt; v.mixer.update(dt); v.sincronizar(dt);
-    v.vira.rotation.y = -0.45;
-    const a = performance.now() * 0.00012;
-    const retrato = camera.aspect < 1;
-    camPosDesejada.set(Math.sin(a) * 0.8 + (retrato ? 0.4 : -0.9), 1.3, (retrato ? 5.2 : 3.4) + Math.cos(a) * 0.3);
-    camAlvoDesejado.set(retrato ? 0 : -0.9, retrato ? 0.75 : 1.0, 0);
-  },
-
-  quadroSelecao(dt) {
-    this.selT += dt;
-    for (const f of [this.p1, this.p2]) {
-      if (!f) continue;
-      f.tEstado += dt;
-      if (f.estado === 'pose' && f.atual && f.atual.time >= (f.atual === f.acoes.Right_Uppercut_from_Guard ? 0.98 : f.atual.getClip().duration * 0.85)) { f.estado = 'parado'; f.tocar('Idle_10', { fade: 0.35 }); }
-      f.mixer.update(dt); f.raiz.position.set(f.x, 0, 0); f.vira.rotation.y = f.anguloVira;
-    }
-    if (this.selRevelado) {
-      // mostra os dois lado a lado
-      const k = suave(Math.min(1, this.selT / 0.7));
-      camPosDesejada.set(0, 1.3 + 0.2 * (1 - k), 5.2 * Math.max(1, 1.6 / camera.aspect));
-      camAlvoDesejado.set(0, 0.95, 0);
-    } else {
-      // aproxima a câmera do lutador escolhido
-      const k = suave(Math.min(1, this.selT / 0.75));
-      const ar = Math.max(1, 1.6 / camera.aspect);
-      camPosDesejada.set(-0.25 - 0.45 * k, 1.2 + 0.4 * k, (4.6 - 2.5 * k) * ar);
-      camAlvoDesejado.set(-0.35 - 0.3 * k, 0.95 + 0.42 * k, 0);
-      if (this.selT < 0.05) { camPos.copy(camPosDesejada); camAlvo.copy(camAlvoDesejado); camPos.z += 0.6; }
-    }
   },
 
   quadroIntro(dt) {
@@ -1177,30 +1170,91 @@ const jogo = {
 };
 
 // ---------------------------------------------------------------- Retratos da grade
-const retratos = [];
-function gerarRetratos() {
+// Artes desenhadas a partir do próprio modelo 3D: rosto (grade), busto (seleção e VS),
+// corpo inteiro (seleção) e o herói do menu principal.
+const artes = { rosto: [], busto: [], corpo: [], heroi: null };
+function gerarArtes() {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  r.setSize(192, 192, false); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1;
+  r.setClearColor(0x000000, 0);
   const c = new THREE.Scene();
-  c.add(new THREE.HemisphereLight(0xd8ccff, 0x40203a, 1.6));
-  const l = new THREE.DirectionalLight(0xffffff, 2.2); l.position.set(1, 2, 2); c.add(l);
-  const l2 = new THREE.DirectionalLight(0xff3d8b, 1.5); l2.position.set(-2, 1, -1); c.add(l2);
-  const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 10);
-  cam.position.set(0.22, 1.62, 1.05); cam.lookAt(0, 1.56, 0);
-  ELENCO.forEach((f, i) => {
-    if (!f) return;
-    const luta = new Lutador(i);
-    luta.vira.rotation.y = 0.3;
-    luta.mixer.update(0.6);
-    c.add(luta.raiz);
-    const bg = new THREE.Color(['#5a1747', '#6b2a12', '#123a5a'][i % 3]);
-    r.setClearColor(bg, 1);
+  c.add(new THREE.HemisphereLight(0xffe2c8, 0x2a0c08, 0.9));
+  const chave = new THREE.DirectionalLight(0xffe0c0, 3.2); chave.position.set(1.5, 2.5, 3); c.add(chave);
+  const contra = new THREE.DirectionalLight(0xff4a1c, 4.5); contra.position.set(-2.5, 1.5, -2); c.add(contra);
+  const contra2 = new THREE.DirectionalLight(0xffb070, 2.5); contra2.position.set(2.5, 1, -2.5); c.add(contra2);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
+  const foto = (w, h, pos, alvo, fov = 30) => {
+    r.setSize(w, h, false); cam.aspect = w / h; cam.fov = fov; cam.updateProjectionMatrix();
+    cam.position.set(...pos); cam.lookAt(...alvo);
     r.render(c, cam);
-    retratos[i] = r.domElement.toDataURL('image/png');
+    return r.domElement.toDataURL('image/png');
+  };
+  const posar = (luta, clipe, t, giro) => {
+    luta.mixer.stopAllAction();
+    const a = luta.acoes[clipe]; a.reset().play(); luta.mixer.setTime(t);
+    luta.vira.rotation.y = giro; luta.raiz.updateMatrixWorld(true);
+  };
+  ELENCO.forEach((f, i) => {
+    const luta = new Lutador(i);
+    c.add(luta.raiz);
+    // a câmera mira a cabeça de verdade (na guarda ela fica mais baixa e para o lado)
+    const cabeca = () => luta.ossos.C.getWorldPosition(new THREE.Vector3());
+    posar(luta, 'Idle_10', 0.6, 0.3);
+    let h = cabeca();
+    artes.rosto[i] = foto(192, 192, [h.x + 0.16, h.y + 0.14, h.z + 0.95], [h.x, h.y + 0.1, h.z]);
+    posar(luta, 'Idle_10', 0.6, 0.55);
+    h = cabeca();
+    artes.busto[i] = foto(560, 720, [h.x + 0.2, h.y - 0.1, h.z + 1.75], [h.x + 0.04, h.y - 0.28, h.z], 34);
+    artes.corpo[i] = foto(220, 400, [h.x + 0.2, 1.0, 4.4], [h.x, 0.9, 0], 28);
+    if (i === 0) {
+      posar(luta, 'mage_soell_cast_3', 1.3, -0.55);
+      artes.heroi = foto(820, 900, [-0.6, 1.05, 2.5], [-0.15, 1.2, 0], 36);
+    }
     c.remove(luta.raiz); luta.descartar();
   });
   r.dispose(); r.forceContextLoss();
 }
+
+// Pinceladas de tinta em SVG (fundo do menu e da tela de VS).
+function pinceladas(tipo) {
+  let semente = tipo === 'menu' ? 7 : 13;
+  const rnd = () => ((semente = (semente * 16807) % 2147483647) / 2147483647);
+  const id = 'pincel-' + tipo;
+  const tracos = tipo === 'menu' ? [
+    ['M 700 820 C 900 640 1150 520 1650 300', 170, '#8f0d07', 0.95],
+    ['M 820 980 C 1050 760 1300 640 1700 560', 110, '#c41a0c', 0.85],
+    ['M 600 120 C 900 200 1250 120 1650 40', 60, '#5a0704', 0.9],
+    ['M 950 700 C 1150 600 1350 560 1650 520', 26, '#ff6a2a', 0.8],
+    ['M -50 860 C 250 800 500 860 760 820', 90, '#000', 0.85],
+  ] : [
+    ['M 560 -40 C 760 300 840 600 1040 960', 210, '#0a0303', 0.95],
+    ['M 200 980 C 500 760 900 700 1650 520', 90, '#7a0d05', 0.75],
+    ['M -60 120 C 300 220 600 140 820 60', 120, '#1a0402', 0.85],
+    ['M 980 900 C 1200 760 1420 760 1680 640', 140, '#1a0402', 0.85],
+    ['M 700 480 C 900 420 1050 470 1200 380', 22, '#ffd27a', 0.6],
+  ];
+  let corpo = '';
+  for (const [d, w, cor, op] of tracos) corpo += `<path d="${d}" stroke="${cor}" stroke-width="${w}" stroke-opacity="${op}" fill="none" stroke-linecap="round" filter="url(#${id})"/>`;
+  for (let k = 0; k < 70; k++) {
+    const [d] = tracos[k % tracos.length];
+    const nums = d.match(/-?\d+/g).map(Number);
+    const x = nums[nums.length - 2] * rnd() + nums[0] * (1 - rnd()) * 0.6, y = nums[nums.length - 1] * rnd() + nums[1] * (1 - rnd()) * 0.6;
+    corpo += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2 + rnd() * rnd() * 22).toFixed(1)}" fill="${tipo === 'menu' && rnd() > 0.4 ? '#a10f08' : '#000'}" opacity="${(0.5 + rnd() * 0.5).toFixed(2)}"/>`;
+  }
+  return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><filter id="${id}" x="-20%" y="-20%" width="140%" height="140%">
+<feTurbulence type="fractalNoise" baseFrequency="0.022 0.06" numOctaves="3" seed="${semente}"/><feDisplacementMap in="SourceGraphic" scale="55"/></filter></defs>${corpo}</svg>`;
+}
+document.querySelectorAll('[data-tinta]').forEach((el) => { el.innerHTML = pinceladas(el.dataset.tinta); });
+
+// Menu principal: foco por toque, mouse ou teclado
+const itensMenu = [...document.querySelectorAll('#menuLista button')];
+let menuFoco = 0;
+function focarMenu(i) {
+  menuFoco = (i + itensMenu.length) % itensMenu.length;
+  itensMenu.forEach((b, k) => b.classList.toggle('foco', k === menuFoco));
+  $('menuDesc').textContent = itensMenu[menuFoco].dataset.desc;
+}
+itensMenu.forEach((b, i) => b.addEventListener('pointerenter', () => { if (menuFoco !== i) { focarMenu(i); Som.cursor(); } }));
 
 // ---------------------------------------------------------------- Entradas
 const teclas = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
@@ -1209,12 +1263,26 @@ const acoes = { KeyJ: 'soco', Space: 'soco', KeyK: 'chute', KeyL: 'magia' };
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   Som.ligar();
+  const ok = e.code === 'Enter' || e.code === 'KeyJ' || e.code === 'Space';
+  if (jogo.fase === 'menu') {
+    if ($('ajuda').classList.contains('ativa')) { if (ok || e.code === 'Escape') mostrar('menu'); return; }
+    if (cima.has(e.code)) { focarMenu(menuFoco - 1); Som.cursor(); }
+    if (baixo.has(e.code)) { focarMenu(menuFoco + 1); Som.cursor(); }
+    if (ok) { e.preventDefault(); itensMenu[menuFoco].click(); }
+    return;
+  }
   if (jogo.fase === 'selecao' && !jogo.selConfirmado) {
-    if (e.code in teclas) { let i = jogo.cursor; do { i = (i + teclas[e.code] + ELENCO.length) % ELENCO.length; } while (!ELENCO[i]); jogo.moverCursor(i); }
-    if (e.code === 'Enter' || e.code === 'KeyJ' || e.code === 'Space') jogo.confirmarSelecao();
+    const passo = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -3, KeyW: -3, ArrowDown: 3, KeyS: 3 }[e.code];
+    if (passo) {
+      let i = jogo.cursor;
+      for (let n = 0; n < GRADE.length; n++) { i = (i + passo + GRADE.length) % GRADE.length; if (GRADE[i] !== null) break; }
+      jogo.moverCursor(i);
+    }
+    if (ok) jogo.confirmarSelecao();
     if (e.code === 'Escape') jogo.irMenu();
     return;
   }
+  if (jogo.fase === 'vs') { if (ok || e.code === 'Escape') jogo.iniciarPartida(); return; }
   const c = controleJogador;
   if (e.code in teclas) c.apertar(teclas[e.code]);
   if (cima.has(e.code)) { c.definirCima(true); e.preventDefault(); }
@@ -1261,6 +1329,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+$('vs').addEventListener('pointerdown', () => { if (jogo.fase === 'vs' && jogo.faseT > 0.6) jogo.iniciarPartida(); });
 // Pular a intro tocando na tela
 canvas.addEventListener('pointerdown', () => { if (jogo.fase === 'intro' && jogo.faseT > 0.4) { jogo.faseT = 3.0; } });
 
@@ -1276,6 +1345,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) alter
 document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { Som.ligar(); Som.confirma(); jogo.irSelecao(b.dataset.modo); }));
 $('btnComoJogar').onclick = () => { Som.ligar(); mostrar('menu', 'ajuda'); };
 $('btnFecharAjuda').onclick = () => mostrar('menu');
+$('ajuda').addEventListener('click', (e) => { if (e.target.id === 'ajuda') mostrar('menu'); });
 $('btnTelaCheia').onclick = () => {
   const el = document.documentElement;
   if (!document.fullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch?.(() => {});
@@ -1300,6 +1370,7 @@ $('tReset').onclick = () => { jogo.p1.preparar(-1.7, 1); jogo.p2.preparar(1.7, -
 
 // ---------------------------------------------------------------- Laço principal
 const relogio = new THREE.Clock();
+const TELAS_OPACAS = new Set(['menu', 'selecao', 'vs']);
 function quadro() {
   requestAnimationFrame(quadro);
   const dt = Math.min(relogio.getDelta(), 1 / 20);
@@ -1314,7 +1385,7 @@ function quadro() {
     camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s;
   }
   camera.lookAt(camAlvo);
-  renderer.render(cena, camera);
+  if (!TELAS_OPACAS.has(jogo.fase)) renderer.render(cena, camera);
 }
 
 // ---------------------------------------------------------------- Início
@@ -1325,7 +1396,7 @@ new GLTFLoader().load(document.querySelector('meta[name=modelo]')?.content || 'a
   prepararClipes(g.animations);
   $('textoCarga').textContent = 'Preparando a arena…';
   setTimeout(() => {
-    try { gerarRetratos(); } catch (e) { console.warn('retratos', e); }
+    try { gerarArtes(); } catch (e) { console.warn('artes', e); }
     jogo.irMenu();
     camPos.set(3, 2, 6);
     window.__jogo = jogo; // ajuda a testar pelo console

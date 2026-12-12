@@ -7,7 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0614">
 <title>Resenha Fighters</title>
-<meta name="claude:search" content="Resenha Fighters is a 3D side-view fighting game demo played in the browser with touch buttons or the keyboard. Pick a fighter on a Street Fighter style select screen, then fight a bot over best-of-three rounds or practice combos on a training dummy in a neon city test arena. Punch combo of left jab, right cross and uppercut, double-tap to run, hold back to block.">
+<meta name="claude:search" content="Resenha Fighters is a 3D side-view fighting game demo played in the browser with touch buttons or the keyboard. Brush-painted menus, a fighter select grid with large portraits and a versus screen lead into the match. Pick a fighter, then fight a bot over best-of-three rounds or practice combos on a training dummy in a neon city test arena. Punch combo of left jab, right cross and uppercut, double-tap to run, hold back to block.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,14 +24,18 @@
 
 <!-- Menu principal -->
 <div id="menu" class="tela">
-  <div class="logo"><span>RESENHA</span><b>FIGHTERS</b></div>
-  <div class="botoes-menu">
-    <button class="btn-menu" data-modo="bot">CONTRA BOT</button>
-    <button class="btn-menu" data-modo="treino">TREINO</button>
-    <button class="btn-menu fraco" id="btnComoJogar">COMO JOGAR</button>
-  </div>
-  <button id="btnTelaCheia" class="canto">⛶ Tela cheia</button>
-  <p class="rodape">versão de teste · Arena de Teste</p>
+  <div class="tinta" data-tinta="menu"></div>
+  <img id="menuHeroi" class="menu-heroi" alt="">
+  <h1 class="menu-titulo">MENU<br>PRINCIPAL</h1>
+  <nav class="menu-lista" id="menuLista">
+    <button data-modo="bot" data-desc="Escolha seu lutador e enfrente o CPU em uma melhor de 3 rounds.">CONTRA BOT</button>
+    <button data-modo="treino" data-desc="Treine combos, chutes e magias contra um boneco que não cansa.">TREINO</button>
+    <button id="btnComoJogar" data-desc="Veja os controles, os combos e as magias do Gustavo.">COMO JOGAR</button>
+    <button id="btnTelaCheia" data-desc="Joga em tela cheia. No celular, deite o aparelho.">TELA CHEIA</button>
+  </nav>
+  <p class="menu-desc" id="menuDesc">Escolha seu lutador e enfrente o CPU em uma melhor de 3 rounds.</p>
+  <div class="menu-selo"><span>RESENHA</span><b>FIGHTERS</b></div>
+  <div class="dicas"><span><kbd>ENTER</kbd> CONFIRMAR</span><span><kbd>ESC</kbd> VOLTAR</span><span><kbd>↑↓</kbd> ESCOLHER</span></div>
 </div>
 
 <!-- Como jogar -->
@@ -53,18 +59,38 @@
 
 <!-- Seleção de personagem -->
 <div id="selecao" class="tela">
-  <div class="sel-topo">
-    <button class="voltar" id="selVoltar">◀ VOLTAR</button>
-    <h2>ESCOLHA SEU LUTADOR</h2>
-    <span id="selModo" class="tag">CONTRA BOT</span>
+  <div class="sel-fundo"></div>
+  <div class="faixa grande topo"><div class="rola" id="faixaTitulo"></div></div>
+  <div class="faixa nomes p1"><div class="rola" id="faixaP1"></div></div>
+  <div class="sel-lado p1">
+    <img class="sel-busto" id="bustoP1" alt="">
+    <img class="sel-corpo" id="corpoP1" alt="">
   </div>
-  <div class="sel-nomes">
-    <div class="sel-nome p1"><small>1P</small><b id="selNomeP1">MIDNIGHT</b><em id="selEstiloP1"></em></div>
-    <div class="sel-vs">VS</div>
-    <div class="sel-nome p2"><small id="selRotP2">CPU</small><b id="selNomeP2">???</b><em id="selEstiloP2"></em></div>
+  <div class="sel-lado p2">
+    <img class="sel-busto" id="bustoP2" alt="">
+    <img class="sel-corpo" id="corpoP2" alt="">
+    <div class="sel-misterio" id="misterioP2">?</div>
   </div>
   <div class="grade" id="grade"></div>
-  <div class="sel-dica">Toque para ver de perto · toque de novo para escolher</div>
+  <div class="sel-placa p1" id="selNomeP1">GUSTAVO</div>
+  <div class="sel-placa p2" id="selNomeP2">???</div>
+  <div class="faixa nomes p2"><div class="rola" id="faixaP2"></div></div>
+  <div class="faixa grande baixo"><div class="rola" id="faixaJogo"></div></div>
+  <button class="voltar" id="selVoltar">◀ VOLTAR</button>
+  <span id="selModo" class="tag">CONTRA BOT</span>
+</div>
+
+<!-- Tela de VS -->
+<div id="vs" class="tela">
+  <div class="tinta" data-tinta="vs"></div>
+  <img class="vs-busto p1" id="vsBustoP1" alt="">
+  <img class="vs-busto p2" id="vsBustoP2" alt="">
+  <div class="vs-golpe p1"><i></i><span id="vsGolpeP1"></span></div>
+  <div class="vs-golpe p2"><i></i><span id="vsGolpeP2"></span></div>
+  <div class="vs-letras">VS</div>
+  <div class="vs-nome p1" id="vsNomeP1">Gustavo</div>
+  <div class="vs-nome p2" id="vsNomeP2">Gustavo</div>
+  <div class="vs-selo"><span>RESENHA</span><b>FIGHTERS</b><small>versão de teste</small></div>
 </div>
 
 <!-- HUD da luta -->
@@ -73,7 +99,7 @@
     <div class="lado p1">
       <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
       <div class="especial"><i></i></div>
-      <div class="info"><b class="nome">MIDNIGHT</b><span class="vitorias"></span></div>
+      <div class="info"><b class="nome">GUSTAVO</b><span class="vitorias"></span></div>
     </div>
     <div class="relogio" id="relogio">60</div>
     <div class="lado p2">

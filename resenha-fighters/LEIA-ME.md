@@ -1,6 +1,6 @@
 # Resenha Fighters (teste)
 
-Jogo de luta 2.5D em Three.js com o lutador **Midnight** (`assets/midnight.glb`). Independente do Aethra:
+Jogo de luta 2.5D em Three.js com o lutador **Gustavo** (modelo em `assets/midnight.glb`). Independente do Aethra:
 tudo fica nesta pasta.
 
 ## Rodar
@@ -33,6 +33,14 @@ e o agachado parado é um quadro congelado dessa mesma animação.
 - **Treino**: vida volta sozinha, contador de combo e dano; o boneco pode ficar PARADO, DEFENDER ou LUTAR.
 
 ## Elenco
-Midnight + duas cores alternativas (Brasa e Gelo). As três vagas "EM BREVE" estão prontas para novos
-modelos: basta adicionar uma entrada em `ELENCO` (`js/game.js`). O modelo precisa ter as mesmas animações
+Gustavo + duas cores alternativas (Brasa e Gelo), mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
+modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GRADE` (`js/game.js`). O modelo precisa ter as mesmas animações
 (veja os nomes usados em `ATAQUES`, `MAGIAS` e na classe `Lutador` em `js/game.js`).
+
+## Telas
+- **Menu principal**: lista à esquerda, descrição do item embaixo e o Gustavo grande à direita sobre pinceladas de tinta.
+- **Seleção**: grade no centro, retrato grande de cada lado, nome em placa e faixas de texto correndo em cima e embaixo.
+- **VS**: os dois lutadores frente a frente, "VS" pintado no meio, nome e magia de cada um. Toque para pular.
+
+As imagens dos lutadores nessas telas são geradas na hora a partir do próprio modelo 3D (`gerarArtes` em `js/game.js`),
+então um lutador novo ganha retrato automaticamente.
