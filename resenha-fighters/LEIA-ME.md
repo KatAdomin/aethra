@@ -46,7 +46,7 @@ e o agachado parado é um quadro congelado dessa mesma animação.
 - **Treino**: vida volta sozinha, contador de combo e dano; o boneco pode ficar PARADO, DEFENDER ou LUTAR.
 
 ## Elenco
-Gustavo + duas cores alternativas (Brasa e Gelo), mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
+Gustavo e Marcos, mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
 modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GRADE` (`js/game.js`). O modelo precisa ter as mesmas animações
 (veja os nomes usados em `ATAQUES`, `MAGIAS` e na classe `Lutador` em `js/game.js`).
 
@@ -66,6 +66,10 @@ com `id`, `nome`, `desc` e `criar(grupo)` (que pode devolver um objeto com `atua
 
 As imagens dos lutadores nessas telas são geradas na hora a partir do próprio modelo 3D (`gerarArtes` em `js/game.js`),
 então um lutador novo ganha retrato automaticamente.
+
+## Arquivo único para baixar
+`python3 tools/arquivo-unico.py ResenhaFighters.html` gera um HTML só (~19 MB) com tudo dentro: abre direto
+no navegador do computador ou do celular, sem servidor e sem internet (só a fonte do título vem de fora).
 
 ## Personagens
 `assets/midnight.glb` é o Gustavo (com todas as animações) e `assets/marcos.glb` é o Marcos, que traz só as animações

@@ -13,12 +13,10 @@ const GRAVIDADE = 16;
 // ---------------------------------------------------------------- Elenco
 const ELENCO = [
   { nome: 'GUSTAVO', curto: 'GUSTAVO', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null },
-  { nome: 'GUSTAVO BRASA', curto: 'BRASA', assinatura: 'Gustavo Brasa', estilo: 'Cor alternativa', magia: 'Lata Energética', cor: 0xff8a66 },
-  { nome: 'GUSTAVO GELO', curto: 'GELO', assinatura: 'Gustavo Gelo', estilo: 'Cor alternativa', magia: 'Lata Energética', cor: 0x86b8ff },
   { nome: 'MARCOS', curto: 'MARCOS', assinatura: 'Marcos', estilo: 'Velocista da resenha', magia: 'Perna de Cachorrinho de Bloco', cor: null, modelo: 'marcos' },
 ]
 // Grade da seleção (3 colunas): número = lutador do ELENCO, 'aleatorio' = sorteia, null = vaga para novos lutadores.
-const GRADE = [1, 0, 2, 3, 'aleatorio', null
+const GRADE = [0, 'aleatorio', 1, null, null, null
 ];
 
 // ---------------------------------------------------------------- Renderizador e cena
@@ -1708,9 +1706,9 @@ const artes = { rosto: [], busto: [], corpo: [], heroi: null, herois: [] };
 const POSES_MENU = [
   { modelo: 'gustavo', indice: 0, clipe: 'mage_soell_cast_3', t: 1.3, giro: -0.55, matiz: 0, luz: 0xff4a1c },
   { modelo: 'marcos', clipe: 'Archery_Shot_2', t: 1.0, giro: -2.3, matiz: 205, luz: 0x2a8bff },
-  { modelo: 'gustavo', indice: 1, clipe: 'Charged_Upward_Slash', t: 1.15, giro: -0.7, matiz: 28, luz: 0xff9a1a },
+  { modelo: 'gustavo', indice: 0, clipe: 'Charged_Upward_Slash', t: 1.15, giro: -0.7, matiz: 28, luz: 0xff9a1a },
   { modelo: 'marcos', clipe: 'Rising_Flying_Kick', t: 0.45, giro: -1.0, matiz: 115, luz: 0x3cff6a },
-  { modelo: 'gustavo', indice: 2, clipe: 'Jojo_pointing', t: 1.9, giro: -0.9, matiz: 270, luz: 0xb04aff },
+  { modelo: 'gustavo', indice: 0, clipe: 'Jojo_pointing', t: 1.9, giro: -0.9, matiz: 270, luz: 0xb04aff },
 ];
 function gerarArtes() {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
