@@ -345,6 +345,8 @@ const Som = {
   confirma() { this.tom(440, 1320, 0.25, 0.25, 'sawtooth'); },
   arremesso() { this.tom(300, 1400, 0.35, 0.18, 'triangle'); this.ruidoF(0.3, 1200, 1, 0.2); },
   lata() { this.tom(1500, 900, 0.12, 0.25, 'square'); this.tom(2300, 1700, 0.18, 0.12, 'triangle'); this.ruidoF(0.15, 5000, 2, 0.4); },
+  negado() { this.tom(160, 120, 0.12, 0.12, 'square'); },
+  nivel(n) { [660, 880, 1320].slice(0, n).forEach((f, i) => setTimeout(() => this.tom(f, f * 1.5, 0.12, 0.15, 'triangle'), i * 90)); },
   elastico() { this.tom(180, 520, 0.35, 0.12, 'sawtooth'); },
   disparo() { this.tom(900, 160, 0.22, 0.22, 'triangle'); this.ruidoF(0.12, 2500, 1, 0.25); },
   latido() { this.tom(620, 340, 0.09, 0.25, 'square'); setTimeout(() => this.tom(680, 360, 0.1, 0.22, 'square'), 120); },
@@ -410,24 +412,30 @@ const ATAQUES = {
   voador:    { clipe: 'Rising_Flying_Kick', vel: 1.25, impacto: 0.42, fim: 1.45, dano: 15, alcance: 1.7, derruba: true, osso: 'PE', avanco: 0 },
 };
 const MAGIAS = {
-  lata:  { clipe: 'mage_soell_cast_6', vel: 1.35, solta: 1.02, fim: 1.95, recarga: 3.5 },
-  laser: { clipe: 'mage_soell_cast_3', vel: 1.25, inicio: 0.15, liga: 0.95, desliga: 2.6, fim: 3.25, recarga: 6 },
+  lata:  { clipe: 'mage_soell_cast_6', vel: 1.35, solta: 1.02, fim: 1.95 },
+  laser: { clipe: 'mage_soell_cast_3', vel: 1.25, inicio: 0.15, liga: 0.95, desliga: 2.6, fim: 3.25 },
   // ▼ ▼ ◀ + MAGIA: aponta e o patinete elétrico vem por trás e atravessa o mapa
-  patinete: { clipe: 'Jojo_pointing', vel: 1.2, chama: 0.5, fim: 2.3, recarga: 7 },
+  patinete: { clipe: 'Jojo_pointing', vel: 1.2, chama: 0.5, fim: 2.3 },
   // Marcos: MAGIA = puxa a perna do cachorrinho de bloco das costas, estica como um arco e atira
-  perna:      { clipe: 'Archery_Shot_1', vel: 1.35, pega: 0.3, troca: 0.6, mira: 0.95, fim: Infinity, recarga: 3.5 },
+  perna:      { clipe: 'Archery_Shot_1', vel: 1.35, pega: 0.3, troca: 0.6, mira: 0.95, fim: Infinity },
   // Marcos: ▼ ▼ + MAGIA = corre para frente e para trás feito um raio, numa área curta em volta dele
-  flash:      { clipe: 'RunFast', vel: 2.4, loop: true, dur: 1.9, fim: Infinity, recarga: 6 },
+  flash:      { clipe: 'RunFast', vel: 2.4, loop: true, dur: 1.9, fim: Infinity },
   // Marcos: correndo + MAGIA = voadora pegando fogo, mais rápida, mais longa e mais forte
-  voadorFogo: { clipe: 'Rising_Flying_Kick', vel: 1.15, fim: Infinity, recarga: 5 },
+  voadorFogo: { clipe: 'Rising_Flying_Kick', vel: 1.15, fim: Infinity },
 };
 const GOLPE_LATA = { dano: 13, stun: 0.75, empurra: 0.3, forte: true };
-const GOLPE_LASER = { dano: 2, stun: 0.3, empurra: 0.04 };
+const GOLPE_LASER = { dano: 3, stun: 0.3, empurra: 0.04 };
+// Barra de magia: cada golpe que acerta enche um pouco. 5 golpes = nível 1, +7 = nível 2, +7 = nível 3.
+const NIVEIS = [5, 12, 19];
+const ENERGIA_MAX = NIVEIS[2];
+const CUSTO_NIVEL = { 1: 5, 2: 7, 3: 7 }; // usar um especial gasta o pedaço da barra do nível dele
+// nível que cada especial pede
+const NIVEL_MAGIA = { lata: 1, perna: 1, patinete: 2, flash: 2, laser: 3, voadorFogo: 3 };
 const GOLPE_PATINETE = { dano: 16, stun: 0.8, empurra: 0.4, derruba: true };
 const GOLPE_PERNA = { dano: 11, stun: 0.65, empurra: 0.35 };
 const GOLPE_FLASH = { dano: 3, stun: 0.4, empurra: 0.02 };
 const GOLPE_FLASH_FINAL = { dano: 5, empurra: 0.3, derruba: true };
-const GOLPE_VOADOR_FOGO = { dano: 24, derruba: true, forte: true, empurra: 0.6 };
+const GOLPE_VOADOR_FOGO = { dano: 30, derruba: true, forte: true, empurra: 0.7 };
 // Todos os golpes e magias um pouco mais rápidos.
 const RAPIDEZ = 1.15;
 for (const a of Object.values(ATAQUES)) a.vel *= RAPIDEZ;
@@ -490,6 +498,7 @@ class Lutador {
     this.ossos = { E: osso('LeftHand'), D: osso('RightHand'), PE: osso('LeftToeBase'), PD: osso('RightToeBase'), C: osso('Head'),
       JE: osso('LeftLeg'), JD: osso('RightLeg'), Q: osso('Hips') };
     this.ctrl = new Controle();
+    this.energia = 0; // golpes acertados (vale a partida inteira, não zera entre rounds)
     this.atual = null;
     this.laserVis = null;
     this.preparar(0, 1);
@@ -501,7 +510,7 @@ class Lutador {
     if (this.pernaVis) { cena.remove(this.pernaVis); this.pernaVis = null; }
     this.vida = 100; this.estado = 'idle'; this.tEstado = 0; this.t = 0;
     this.golpe = null; this.magia = null; this.fila = null; this.acertou = false; this.ventou = false; this.aereo = false;
-    this.correndo = false; this.ultimaFrente = -9; this.ultimaTras = -9; this.ultimoBaixo = -9; this.duploBaixo = -9; this.ko = false; this.recarga = 0;
+    this.correndo = false; this.ultimaFrente = -9; this.ultimaTras = -9; this.ultimoBaixo = -9; this.duploBaixo = -9; this.ko = false;
     this.rm = null;
     this.ctrl.limpar();
     this.mixer.stopAllAction(); this.atual = null;
@@ -532,6 +541,15 @@ class Lutador {
   }
 
   mudar(estado) { this.estado = estado; this.tEstado = 0; }
+  nivel() { return NIVEIS.filter((n) => this.energia >= n).length; }
+  ganharEnergia(n = 1) { this.energia = Math.min(ENERGIA_MAX, this.energia + n); }
+  // magia que o comando pede, conforme o lutador
+  magiaPedida(agachado) {
+    if (this.ficha.modelo === 'marcos') return this.estado === 'correr' ? 'voadorFogo' : this.t - this.duploBaixo < 0.6 ? 'flash' : 'perna';
+    // ▼ ▼ e depois ◀ (para trás) rápido + magia = patinete
+    const patinete = this.t - this.duploBaixo < 0.9 && this.ultimaTras >= this.duploBaixo - 0.1 && this.t - this.ultimaTras < 0.45;
+    return patinete ? 'patinete' : agachado ? 'laser' : 'lata';
+  }
   posOsso(o) { return this.ossos[o].getWorldPosition(vTmp).clone(); }
   invulneravel() { return this.estado === 'derrubado' || this.estado === 'levantando' || this.ko; }
   defendendo(g) {
@@ -552,7 +570,6 @@ class Lutador {
   lancarMagia(nome, oponente) {
     const m = MAGIAS[nome];
     this.magia = nome; this.golpe = null; this.correndo = false; this.vx = 0;
-    this.recarga = m.recarga; this.recargaMax = m.recarga;
     this.alvoX = oponente.x; // a lata cai onde o oponente estava agora
     this.solto = false; this.ticks = 0; this.proxTick = 0; this.somLaser = false;
     this.mudar('magia');
@@ -564,7 +581,7 @@ class Lutador {
       this.atravessa = true; Som.flash();
     }
     if (nome === 'voadorFogo') {
-      this.noAr = true; this.vy = 4.2; this.vx = this.lado * 6.4; this.grav = 0.42; this.acertou = false;
+      this.noAr = true; this.vy = 6; this.vx = this.lado * 10; this.grav = 1; this.acertou = false;
       Som.fogo(); Som.pulo();
     }
   }
@@ -642,7 +659,6 @@ class Lutador {
 
   atualizar(dt, oponente, jogo) {
     this.t += dt; this.tEstado += dt;
-    if (this.recarga > 0) this.recarga = Math.max(0, this.recarga - dt);
     const c = this.ctrl;
     const pode = jogo.podeLutar;
 
@@ -776,15 +792,14 @@ class Lutador {
     }
     if (!pode) { this.vx = 0; if (this.estado !== 'idle') { this.mudar('idle'); this.tocar('Idle_10', { fade: 0.25 }); } return; }
     const agachado = c.baixo;
-    if (magia && this.recarga <= 0 && this.ficha.modelo === 'marcos') {
-      this.lancarMagia(this.estado === 'correr' ? 'voadorFogo' : this.t - this.duploBaixo < 0.6 ? 'flash' : 'perna', oponente);
-      return;
-    }
-    if (magia && this.recarga <= 0) {
-      // ▼ ▼ e depois ◀ (para trás) rápido + magia = patinete
-      const patinete = this.t - this.duploBaixo < 0.9 && this.ultimaTras >= this.duploBaixo - 0.1 && this.t - this.ultimaTras < 0.45;
-      this.lancarMagia(patinete ? 'patinete' : agachado ? 'laser' : 'lata', oponente);
-      return;
+    if (magia) {
+      const nome = this.magiaPedida(agachado), precisa = NIVEL_MAGIA[nome];
+      if (this.nivel() >= precisa) {
+        this.energia -= CUSTO_NIVEL[precisa];
+        this.lancarMagia(nome, oponente);
+        return;
+      }
+      if (!this.bot) Som.negado(); // barra ainda não chegou no nível desse especial
     }
     if (chute) { this.atacar(agachado ? 'varrido' : this.estado === 'correr' ? 'voador' : 'espartano'); return; }
     if (soco) {
@@ -940,7 +955,7 @@ function criarLaser() {
 
 // ---------------------------------------------------------------- Bot
 class Bot {
-  constructor(eu, alvo, nivel = 1) { this.eu = eu; this.alvo = alvo; this.nivel = nivel; this.t = 0; this.segurar = 0; }
+  constructor(eu, alvo, nivel = 1) { this.eu = eu; this.alvo = alvo; this.nivel = nivel; this.t = 0; this.segurar = 0; eu.bot = true; }
   atualizar(dt, jogo) {
     const c = this.eu.ctrl, eu = this.eu, alvo = this.alvo;
     if (!jogo.podeLutar) { c.esq = c.dir = c.baixo = false; return; }
@@ -957,7 +972,7 @@ class Bot {
       pressionar(0); return;
     }
     const marcos = eu.ficha.modelo === 'marcos';
-    if (marcos && eu.estado === 'correr' && dist < 4.5 && dist > 2 && eu.recarga <= 0) { c.magia = true; return; } // voadora de fogo
+    if (marcos && eu.estado === 'correr' && dist < 4.5 && dist > 2 && eu.nivel() >= 3) { c.magia = true; return; } // voadora de fogo
     if (eu.estado === 'correr' && dist < 2.2) { c.chute = true; return; } // chute voador no fim da corrida
     if (this.segurar > 0) return;
     if (this.t > 0 && !ameaca) return;
@@ -968,12 +983,12 @@ class Bot {
       if ((alvo.estado === 'magia' || jogo.patinetes.length) && Math.random() < 0.5) { c.pulo = true; return; }
       pressionar(-frente, baixo); this.segurar = 0.45; return;
     }
-    if (marcos && dist < 1.8 && eu.recarga <= 0 && Math.random() < 0.12) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; }
-    if (marcos && dist > 3 && eu.recarga <= 0 && Math.random() < 0.35) { pressionar(0); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; }
-    if (dist > 3 && eu.recarga <= 0 && Math.random() < 0.35) {
-      const r2 = Math.random();
-      if (r2 < 0.3) { pressionar(0); eu.duploBaixo = eu.t; eu.ultimaTras = eu.t; c.magia = true; this.segurar = 0.3; return; }
-      const laser = r2 < 0.6; pressionar(0, laser); c.magia = true; this.segurar = 0.3; return;
+    if (marcos && dist < 2.8 && eu.nivel() >= 2 && Math.random() < 0.12) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; }
+    if (marcos && dist > 3 && eu.nivel() >= 1 && Math.random() < 0.35) { pressionar(0); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; }
+    if (!marcos && dist > 3 && eu.nivel() >= 1 && Math.random() < 0.35) {
+      const nv = eu.nivel(), r2 = Math.random();
+      if (nv >= 2 && r2 < 0.4) { pressionar(0); eu.duploBaixo = eu.t; eu.ultimaTras = eu.t; c.magia = true; this.segurar = 0.3; return; }
+      const laser = nv >= 3 && r2 < 0.8; pressionar(0, laser); c.magia = true; this.segurar = 0.3; return;
     }
     if (dist > 4 && Math.random() < 0.5) {
       pressionar(frente); eu.ultimaFrente = eu.t; c.toques.push(frente); this.segurar = 0.5; return;
@@ -1018,7 +1033,11 @@ const jogo = {
     if (a.baixo && alvo.y > 0.25) return; // pulou o chute varrido
     const ponto = at.posOsso(a.osso);
     ponto.x = alvo.x - at.lado * 0.22; ponto.z = 0.25;
-    this.aplicarGolpe(at, alvo, a, ponto);
+    if (this.aplicarGolpe(at, alvo, a, ponto)) {
+      const antes = at.nivel();
+      at.ganharEnergia(1);
+      if (at.nivel() > antes && at === this.p1) Som.nivel(at.nivel());
+    }
   },
 
   aplicarGolpe(at, alvo, g, ponto) {
@@ -1197,6 +1216,12 @@ const jogo = {
 
   atualizarVoadorFogo(f, alvo, dt) {
     const a = f.atual;
+    f.tEtapa += dt;
+    // vai reto: sobe só até a altura do peito, voa na horizontal por um tempo e depois cai
+    if (!f.pousou) {
+      if (f.tEtapa < 0.6) { if (f.y >= 0.55) { f.vy = 0; f.grav = 0; f.y = 0.55; } }
+      else f.grav = 1.4;
+    }
     // segura a pose do chute esticado enquanto voa
     if (!f.pousou && a.time >= 0.48) a.paused = true;
     if (f.pousou && a.paused) { a.paused = false; a.time = Math.max(a.time, 1.0); }
@@ -1240,24 +1265,24 @@ const jogo = {
     L.visible = true;
     L.position.copy(origem);
     L.rotation.y = dono.lado > 0 ? 0 : Math.PI;
-    const comp = Math.min(11, dono.laserT * 70);
+    const comp = Math.min(15, dono.laserT * 90);
     const pulso = 1 + Math.sin(dono.laserT * 40) * 0.12;
     const abre = Math.min(1, dono.laserT * 8);
-    u.fora.scale.set(comp, 0.26 * pulso * abre, 0.26 * pulso * abre);
-    u.meio.scale.set(comp, 0.15 * abre, 0.15 * abre);
-    u.nucleo.scale.set(comp, 0.045 * abre, 0.045 * abre);
-    u.espiral.scale.set(1, 0.16 * abre, 0.16 * abre);
+    u.fora.scale.set(comp, 0.42 * pulso * abre, 0.42 * pulso * abre);
+    u.meio.scale.set(comp, 0.24 * abre, 0.24 * abre);
+    u.nucleo.scale.set(comp, 0.07 * abre, 0.07 * abre);
+    u.espiral.scale.set(1, 0.26 * abre, 0.26 * abre);
     u.espiral.children.forEach((r, i) => { r.visible = r.position.x < comp; r.scale.setScalar(1 + Math.sin(dono.laserT * 30 + i) * 0.2); });
     u.espiral.rotation.x += dt * 12;
-    u.boca.scale.setScalar(0.8 * pulso * abre);
-    u.luz.intensity = 14 * abre; u.luz.position.set(1.5, 0, 0.5);
-    tremor = Math.max(tremor, 0.04);
+    u.boca.scale.setScalar(1.2 * pulso * abre);
+    u.luz.intensity = 22 * abre; u.luz.position.set(1.5, 0, 0.5);
+    tremor = Math.max(tremor, 0.06);
     // dano em pulsos enquanto o oponente estiver na frente e não tiver pulado por cima
     dono.proxTick -= dt;
     const dx = (alvo.x - dono.x) * dono.lado;
     if (dono.proxTick <= 0 && dx > 0 && alvo.y < 0.75 && !alvo.invulneravel()) {
       dono.proxTick = 0.2; dono.ticks++;
-      const g = dono.ticks >= 6 ? { ...GOLPE_LASER, dano: 3, derruba: true } : GOLPE_LASER;
+      const g = dono.ticks >= 6 ? { ...GOLPE_LASER, dano: 7, derruba: true } : GOLPE_LASER;
       this.aplicarGolpe(dono, alvo, g, new THREE.Vector3(alvo.x - dono.lado * 0.25, origem.y, 0.3));
     }
   },
@@ -1561,12 +1586,18 @@ const jogo = {
       if (tudo) el.querySelector('.vitorias').innerHTML = this.treino ? '' : `<i class="${this.vitorias[i] > 0 ? 'on' : ''}"></i><i class="${this.vitorias[i] > 1 ? 'on' : ''}"></i>`;
     });
     $('relogio').textContent = this.treino ? '∞' : Math.ceil(this.tempo);
-    document.querySelectorAll('.especial i').forEach((el, i) => {
-      const f = lados[i], k = f.recarga > 0 ? 1 - f.recarga / f.recargaMax : 1;
-      el.style.width = (k * 100) + '%'; el.parentNode.classList.toggle('pronto', k >= 1);
+    document.querySelectorAll('.especial').forEach((el, i) => {
+      const f = lados[i], n = f.nivel();
+      const base = n ? NIVEIS[n - 1] : 0, prox = NIVEIS[n];
+      const k = n >= 3 ? 1 : (f.energia - base) / (prox - base);
+      el.dataset.nivel = n;
+      el.querySelector('b').textContent = n;
+      el.querySelector('i').style.width = (k * 100) + '%';
     });
-    const kp = this.p1.recarga > 0 ? 1 - this.p1.recarga / this.p1.recargaMax : 1;
-    $('btnMagia').style.setProperty('--carga', kp); $('btnMagia').classList.toggle('pronto', kp >= 1);
+    const n1 = this.p1.nivel(), b1 = n1 ? NIVEIS[n1 - 1] : 0;
+    const k1 = n1 >= 3 ? 1 : (this.p1.energia - b1) / (NIVEIS[n1] - b1);
+    $('btnMagia').style.setProperty('--carga', k1); $('btnMagia').dataset.nivel = n1;
+    $('btnMagia').classList.toggle('pronto', n1 > 0);
   },
 
   // ----- quadro a quadro
@@ -1673,6 +1704,7 @@ const jogo = {
     if (this.treino && this.podeLutar) {
       for (const f of [p1, p2]) {
         if (f.vida < 100 && (cb.t <= 0 || cb.alvo !== f) && LIVRES.has(f.estado)) f.vida = Math.min(100, f.vida + dt * 120);
+        if (LIVRES.has(f.estado)) f.energia = ENERGIA_MAX; // no treino a barra de magia fica sempre cheia
       }
     }
     // relógio

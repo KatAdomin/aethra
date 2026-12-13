@@ -58,7 +58,9 @@
       <li><b>MAGIA</b>: puxa a perna de um cachorrinho de bloco, estica como um arco e atira. Agache para desviar!</li>
       <li><b>▼ ▼ + MAGIA</b>: corre para frente e para trás rápido feito um raio, acertando quem estiver perto.</li>
       <li><b>Correndo + MAGIA</b>: voadora pegando fogo, mais rápida, mais longa e mais forte.</li>
-      <li>A magia recarrega: veja a barrinha roxa embaixo da vida.</li>
+      <li><b>Barra de magia</b> (embaixo da vida): cada golpe que acerta enche um pouco. 5 golpes = <b>nível 1</b> (roxa),
+        mais 7 = <b>nível 2</b> (azul), mais 7 = <b>nível 3</b> (verde com raios). Cada especial pede um nível e gasta aquele pedaço da barra:</li>
+      <li>Nível 1: lata (Gustavo) · perna de cachorrinho (Marcos) — Nível 2: patinete · corrida-raio — Nível 3: laser · voadora de fogo.</li>
       <li>Teclado: <b>A/D</b> ou <b>← →</b> andar, <b>W/↑</b> pular, <b>S/↓</b> agachar, <b>J</b> soco, <b>K</b> chute, <b>L</b> magia, <b>Esc</b> pausa.</li>
     </ul>
     <button class="btn-menu" id="btnFecharAjuda">VOLTAR</button>
@@ -119,13 +121,13 @@
   <div class="barras">
     <div class="lado p1">
       <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
-      <div class="especial"><i></i></div>
+      <div class="especial" data-nivel="0"><b>0</b><span><i></i></span></div>
       <div class="info"><b class="nome">GUSTAVO</b><span class="vitorias"></span></div>
     </div>
     <div class="relogio" id="relogio">60</div>
     <div class="lado p2">
       <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
-      <div class="especial"><i></i></div>
+      <div class="especial" data-nivel="0"><b>0</b><span><i></i></span></div>
       <div class="info"><span class="vitorias"></span><b class="nome">CPU</b></div>
     </div>
   </div>
@@ -145,7 +147,7 @@
     <i class="seta s-cima">▲</i><i class="seta s-esq">◀</i><i class="seta s-dir">▶</i><i class="seta s-baixo">▼</i>
   </div>
   <div class="acoes">
-    <button class="tecla magia" id="btnMagia">MAGIA</button>
+    <button class="tecla magia" id="btnMagia" data-nivel="0">MAGIA</button>
     <button class="tecla chute" id="btnChute">CHUTE</button>
     <button class="tecla soco" id="btnSoco">SOCO</button>
   </div>

@@ -24,6 +24,16 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 | Lata de energético (cai onde o oponente estava) · laser (agachado) | MAGIA | L |
 | Patinete elétrico que vem por trás e atravessa o mapa | ▼ ▼ ◀ + MAGIA (rápido) | S S A + L |
 
+**Barra de magia em níveis.** Cada golpe normal que acerta enche um pouco a barra embaixo da vida. 5 golpes = nível 1
+(barra roxa, "1" na frente), mais 7 = nível 2 (azul), mais 7 = nível 3 (verde com raios). Cada especial pede um nível e,
+ao ser usado, gasta o pedaço da barra daquele nível (5, 7 ou 7 golpes). A barra vale a partida inteira e no treino fica sempre cheia.
+
+| Nível | Gustavo | Marcos |
+|---|---|---|
+| 1 | Lata de energético (MAGIA) | Perna de cachorrinho (MAGIA) |
+| 2 | Patinete (▼ ▼ ◀ + MAGIA) | Corrida-raio (▼ ▼ + MAGIA) |
+| 3 | Laser (agachado + MAGIA) | Voadora de fogo (correndo + MAGIA) |
+
 **Marcos** usa todos os movimentos básicos e golpes do Gustavo (as animações são compartilhadas, o esqueleto é o mesmo),
 mas tem especiais próprios:
 
@@ -35,8 +45,8 @@ mas tem especiais próprios:
 | Pausa | botão II | Esc |
 
 Na abertura cada lutador entra caminhando ou dançando (sorteado), e quem vence a luta dança no final.
-Defender usa a animação de defesa; o chute varrido só é defendido agachado. A magia tem recarga (barra roxa
-embaixo da vida). No nocaute o perdedor voa para trás e cai, e o vencedor esfrega as mãos.
+Defender usa a animação de defesa; o chute varrido só é defendido agachado. Os especiais usam a barra de magia
+em níveis (veja abaixo). No nocaute o perdedor voa para trás e cai, e o vencedor esfrega as mãos.
 
 O modelo não tem animação de pulo nem de agachado parado: o pulo é feito por física com a pose do andar agachado,
 e o agachado parado é um quadro congelado dessa mesma animação.
