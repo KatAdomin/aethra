@@ -562,7 +562,7 @@ class Lutador {
     this.etapa = 0; this.tEtapa = 0; this.ticks = 0; this.pousou = false;
     if (nome === 'perna') this.giro = -Math.PI / 2; // de lado, braço esquerdo para o oponente
     if (nome === 'flash') {
-      this.centroFlash = this.x; this.dirFlash = this.lado; this.ladoAlvo = Math.sign(oponente.x - this.x) || this.lado;
+      this.centroFlash = this.x + this.lado * 1.4; this.dirFlash = this.lado; // área de ~3 corpos, puxada para a frente this.ladoAlvo = Math.sign(oponente.x - this.x) || this.lado;
       this.atravessa = true; Som.flash();
     }
     if (nome === 'voadorFogo') {
@@ -597,10 +597,16 @@ class Lutador {
     const v = this.pernaVis; if (!v) return;
     const naEsquerda = this.etapa > 0 || this.atual.time >= MAGIAS.perna.troca;
     v.position.copy(this.posOsso(naEsquerda ? 'E' : 'D'));
-    if (!naEsquerda) { v.rotation.set(0.4, 0, 0.6); v.userData.giro.scale.y = 1; return; }
-    v.rotation.set(0, 0, 0);
+    if (!naEsquerda) { v.rotation.set(0.4, 0, 0.6); v.userData.giro.scale.set(1, 1, 1); return; }
+    // presa entre as duas mãos como uma flecha: patinha na mão da frente (esquerda), quadril na mão que puxa
+    const frente = this.posOsso('E'), tras = this.posOsso('D');
+    const dir = frente.clone().sub(tras), dist = Math.max(0.25, dir.length());
+    v.position.copy(frente).add(tras).multiplyScalar(0.5);
+    v.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
     const k = this.etapa === 1 ? Math.min(1, this.tEtapa / 0.3) : 0;
-    v.userData.giro.scale.set(1 - k * 0.25, 1 + k * 0.8 + Math.sin(this.t * 60) * 0.04 * k, 1 - k * 0.25);
+    const comp = (dist / 0.55) * (1 + k * 0.25); // estica além da distância das mãos enquanto mira
+    const fino = 1 / Math.sqrt(Math.max(1, comp)); // fica mais fina quanto mais estica
+    v.userData.giro.scale.set(fino, comp * (1 + Math.sin(this.t * 60) * 0.03 * k), fino);
   }
 
   pular(rel) {
@@ -1124,8 +1130,10 @@ const jogo = {
   atirarPerna(dono) {
     const vis = dono.pernaVis; if (!vis) return;
     const dir = dono.lado;
+    vis.quaternion.identity();
     vis.rotation.set(0, 0, dir > 0 ? Math.PI / 2 : -Math.PI / 2); // a patinha aponta para o oponente
-    this.pernas.push({ vis, dono, dir, x: vis.position.x, y: Math.max(1.0, vis.position.y), t: 0, fase: 'voa', estica: 1.8 });
+    const estica = Math.max(1, vis.userData.giro.scale.y);
+    this.pernas.push({ vis, dono, dir, x: vis.position.x, y: Math.max(1.0, vis.position.y), t: 0, fase: 'voa', estica });
     Som.disparo();
   },
 
@@ -1136,7 +1144,8 @@ const jogo = {
       if (p.fase === 'voa') {
         p.x += p.dir * 15 * dt;
         p.estica += (1 - p.estica) * Math.min(1, dt * 6);
-        g.scale.set(1, p.estica, 1); g.rotation.y += dt * 18;
+        const fino = 1 / Math.sqrt(p.estica);
+        g.scale.set(fino, p.estica, fino); g.rotation.y += dt * 18;
         const alvo = p.dono === this.p1 ? this.p2 : this.p1;
         const abaixou = alvo.estado === 'agachado'; // agachar desvia da perna
         if (alvo && Math.abs(alvo.x - p.x) < 0.45 && alvo.y < 0.9 && !abaixou && !alvo.invulneravel()) {
@@ -1162,7 +1171,7 @@ const jogo = {
     const m = MAGIAS.flash;
     f.tEtapa += dt;
     f.x += f.dirFlash * 14 * dt;
-    const raio = 1.6;
+    const raio = 1.8;
     if ((f.x - f.centroFlash) * f.dirFlash > raio || Math.abs(f.x) > LIMITE) {
       f.x = THREE.MathUtils.clamp(f.x, f.centroFlash - raio, f.centroFlash + raio);
       f.x = THREE.MathUtils.clamp(f.x, -LIMITE, LIMITE);
@@ -1176,15 +1185,13 @@ const jogo = {
       emitir(q, { cor: r < 0.45 ? 0xffe14a : r < 0.8 ? 0xff3b2b : 0xffffff, vida: 0.35, vx: -f.dirFlash * 1.5, vy: 0, tam: 0.3, largura: 5 });
     }
     if (Math.random() < 0.5) zigueZague(f.posOsso('Q'));
-    // dano toda vez que passa pelo oponente
-    const lado = Math.sign(alvo.x - f.x) || f.ladoAlvo;
-    if (lado !== f.ladoAlvo) {
-      f.ladoAlvo = lado;
-      if (f.ticks < 6 && f.t - (f.ultimoTick || -9) > 0.18 && Math.abs(alvo.x - f.centroFlash) < raio + 0.6 && alvo.y < 0.9 && !alvo.invulneravel()) {
-        f.ultimoTick = f.t;
-        f.ticks++;
-        this.aplicarGolpe(f, alvo, f.ticks >= 6 ? GOLPE_FLASH_FINAL : GOLPE_FLASH, new THREE.Vector3(alvo.x, 1.2, 0.3));
-      }
+    // dano toda vez que encosta/passa pelo oponente (no máximo um golpe a cada 0,18 s, até 6)
+    if (f.ticks < 6 && f.t - (f.ultimoTick || -9) > 0.18 && Math.abs(alvo.x - f.x) < 0.75 && alvo.y < 0.9 && !alvo.invulneravel()) {
+      f.ultimoTick = f.t;
+      f.ticks++;
+      const antigo = f.lado; f.lado = Math.sign(alvo.x - f.x) || f.lado; // empurra para longe de onde ele veio
+      this.aplicarGolpe(f, alvo, f.ticks >= 6 ? GOLPE_FLASH_FINAL : GOLPE_FLASH, new THREE.Vector3(alvo.x, 1.2, 0.3));
+      f.lado = antigo;
     }
     tremor = Math.max(tremor, 0.03);
     if (f.tEtapa >= m.dur) f.encerrarMagia();
