@@ -23,6 +23,15 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 | Chute espartano (parado/andando) · varrido (agachado) · voador ascendente (correndo) | CHUTE | K |
 | Lata de energético (cai onde o oponente estava) · laser (agachado) | MAGIA | L |
 | Patinete elétrico que vem por trás e atravessa o mapa | ▼ ▼ ◀ + MAGIA (rápido) | S S A + L |
+
+**Marcos** usa todos os movimentos básicos e golpes do Gustavo (as animações são compartilhadas, o esqueleto é o mesmo),
+mas tem especiais próprios:
+
+| Especial do Marcos | Celular | Teclado |
+|---|---|---|
+| Puxa a perna de um cachorrinho de bloco, estica como um arco e atira (agachar desvia) | MAGIA | L |
+| Corre para frente e para trás feito um raio numa área curta, acertando várias vezes | ▼ ▼ + MAGIA | S S + L |
+| Voadora pegando fogo: mais rápida, mais longa e mais forte | correndo + MAGIA | D D (segura) + L |
 | Pausa | botão II | Esc |
 
 Na abertura cada lutador entra caminhando ou dançando (sorteado), e quem vence a luta dança no final.
@@ -57,6 +66,12 @@ com `id`, `nome`, `desc` e `criar(grupo)` (que pode devolver um objeto com `atua
 
 As imagens dos lutadores nessas telas são geradas na hora a partir do próprio modelo 3D (`gerarArtes` em `js/game.js`),
 então um lutador novo ganha retrato automaticamente.
+
+## Personagens
+`assets/midnight.glb` é o Gustavo (com todas as animações) e `assets/marcos.glb` é o Marcos, que traz só as animações
+de arco (`Archery_Shot_1/2/3`). Na hora de carregar, o Marcos recebe também todas as animações do Gustavo, que funcionam
+nele porque os ossos têm os mesmos nomes. Para outro lutador com o mesmo esqueleto: coloque o `.glb` em `assets/`,
+carregue-o junto no fim de `js/game.js` e adicione uma entrada em `ELENCO` com `modelo: 'nome'`.
 
 ## Lata e patinete
 `assets/lata.glb` (lata da magia) e `assets/patinete.glb` (patinete elétrico do golpe ▼ ▼ ◀ + MAGIA) são modelos à parte,
