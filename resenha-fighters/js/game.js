@@ -1280,8 +1280,8 @@ const jogo = {
     this.fase = 'menu'; this.podeLutar = false; this.pausado = false;
     this.limparLutadores();
     $('controles').classList.remove('on');
-    $('menuHeroi').src = artes.heroi || '';
     mostrar('menu');
+    iniciarHerois();
     focarMenu(menuFoco);
   },
 
@@ -1703,7 +1703,15 @@ const jogo = {
 // ---------------------------------------------------------------- Retratos da grade
 // Artes desenhadas a partir do próprio modelo 3D: rosto (grade), busto (seleção e VS),
 // corpo inteiro (seleção) e o herói do menu principal.
-const artes = { rosto: [], busto: [], corpo: [], heroi: null };
+const artes = { rosto: [], busto: [], corpo: [], heroi: null, herois: [] };
+// Poses que se revezam no menu principal: lutador, animação, instante, giro do corpo, matiz do fundo (graus) e cor da luz de contorno.
+const POSES_MENU = [
+  { modelo: 'gustavo', indice: 0, clipe: 'mage_soell_cast_3', t: 1.3, giro: -0.55, matiz: 0, luz: 0xff4a1c },
+  { modelo: 'marcos', clipe: 'Archery_Shot_2', t: 1.0, giro: -2.3, matiz: 205, luz: 0x2a8bff },
+  { modelo: 'gustavo', indice: 1, clipe: 'Charged_Upward_Slash', t: 1.15, giro: -0.7, matiz: 28, luz: 0xff9a1a },
+  { modelo: 'marcos', clipe: 'Rising_Flying_Kick', t: 0.45, giro: -1.0, matiz: 115, luz: 0x3cff6a },
+  { modelo: 'gustavo', indice: 2, clipe: 'Jojo_pointing', t: 1.9, giro: -0.9, matiz: 270, luz: 0xb04aff },
+];
 function gerarArtes() {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1;
@@ -1737,13 +1745,45 @@ function gerarArtes() {
     h = cabeca();
     artes.busto[i] = foto(560, 720, [h.x + 0.2, h.y - 0.1, h.z + 1.75], [h.x + 0.04, h.y - 0.28, h.z], 34);
     artes.corpo[i] = foto(220, 400, [h.x + 0.2, 1.0, 4.4], [h.x, 0.9, 0], 28);
-    if (i === 0) {
-      posar(luta, 'mage_soell_cast_3', 1.3, -0.55);
-      artes.heroi = foto(820, 900, [-0.6, 1.05, 2.5], [-0.15, 1.2, 0], 36);
-    }
     c.remove(luta.raiz); luta.descartar();
   });
+  // heróis do menu: enquadra o corpo inteiro de cada pose
+  const caixa = new THREE.Box3(), centro = new THREE.Vector3(), tam = new THREE.Vector3();
+  const luzContra = contra.color.getHex();
+  for (const pose of POSES_MENU) {
+    const i = pose.indice ?? ELENCO.findIndex((f) => (f.modelo || 'gustavo') === pose.modelo);
+    if (i < 0) continue;
+    const luta = new Lutador(i);
+    c.add(luta.raiz);
+    posar(luta, pose.clipe, pose.t, pose.giro);
+    caixa.setFromObject(luta.modelo, true); caixa.getCenter(centro); caixa.getSize(tam);
+    const fov = 34, dist = (Math.max(tam.y, tam.x * 900 / 820) / 2) / Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 1.16;
+    contra.color.setHex(pose.luz);
+    artes.herois.push({ img: foto(820, 900, [centro.x - 0.25, centro.y + 0.1, centro.z + dist], [centro.x, centro.y, centro.z], fov), matiz: pose.matiz });
+    c.remove(luta.raiz); luta.descartar();
+  }
+  contra.color.setHex(luzContra);
+  artes.heroi = artes.herois[0]?.img || null;
   r.dispose(); r.forceContextLoss();
+}
+
+// Menu: o lutador desliza devagar para a esquerda e troca por outro, com outra pose e outra cor no fundo.
+let heroiAtual = -1, heroiCamada = 0, heroiTimer = null;
+function trocarHeroi() {
+  if (jogo.fase !== 'menu') { clearInterval(heroiTimer); heroiTimer = null; return; }
+  const lista = artes.herois; if (!lista.length) return;
+  heroiAtual = (heroiAtual + 1) % lista.length;
+  const h = lista[heroiAtual];
+  const sai = $(heroiCamada ? 'menuHeroi2' : 'menuHeroi'), entra = $(heroiCamada ? 'menuHeroi' : 'menuHeroi2');
+  heroiCamada = 1 - heroiCamada;
+  sai.classList.remove('entra'); sai.classList.add('sai');
+  entra.src = h.img; entra.classList.remove('sai', 'entra'); void entra.offsetWidth; entra.classList.add('entra');
+  $('menu').style.setProperty('--matiz', h.matiz + 'deg');
+}
+function iniciarHerois() {
+  if (heroiTimer) return;
+  trocarHeroi();
+  heroiTimer = setInterval(trocarHeroi, 5200);
 }
 
 // Pinceladas de tinta em SVG (fundo do menu e da tela de VS).
