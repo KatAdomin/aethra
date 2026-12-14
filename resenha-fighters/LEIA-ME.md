@@ -32,7 +32,7 @@ ao ser usado, gasta o pedaço da barra daquele nível (5, 7 ou 7 golpes). A barr
 |---|---|---|---|
 | 1 | Lata de energético (MAGIA) | Perna de cachorrinho (MAGIA) | Faixa de judô que amarra e puxa (MAGIA) |
 | 2 | Patinete (▼ ▼ ◀ + MAGIA) | Corrida-raio (▼ ▼ + MAGIA) | Espinha gigante que estoura (▼ ▼ + MAGIA) |
-| 3 | Laser (agachado + MAGIA) | Voadora de fogo (correndo + MAGIA) | Onda do mar que deixa lento (agachado + MAGIA) |
+| 3 | Laser (agachado + MAGIA) | Voadora de fogo (correndo + MAGIA) | Laser branco da mão, que deixa lento (agachado + MAGIA) |
 
 **Marcos** usa todos os movimentos básicos e golpes do Gustavo (as animações são compartilhadas, o esqueleto é o mesmo),
 mas tem especiais próprios:
