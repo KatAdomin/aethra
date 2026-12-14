@@ -14,9 +14,10 @@ const GRAVIDADE = 16;
 const ELENCO = [
   { nome: 'GUSTAVO', curto: 'GUSTAVO', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null },
   { nome: 'MARCOS', curto: 'MARCOS', assinatura: 'Marcos', estilo: 'Velocista da resenha', magia: 'Perna de Cachorrinho de Bloco', cor: null, modelo: 'marcos' },
+  { nome: 'PIETRO', curto: 'PIETRO', assinatura: 'Pietro', estilo: 'Feiticeiro da praia', magia: 'Faixa de Judô', cor: null, modelo: 'pietro' },
 ]
 // Grade da seleção (3 colunas): número = lutador do ELENCO, 'aleatorio' = sorteia, null = vaga para novos lutadores.
-const GRADE = [0, 'aleatorio', 1, null, null, null
+const GRADE = [0, 1, 2, null, 'aleatorio', null
 ];
 
 // ---------------------------------------------------------------- Renderizador e cena
@@ -345,6 +346,12 @@ const Som = {
   confirma() { this.tom(440, 1320, 0.25, 0.25, 'sawtooth'); },
   arremesso() { this.tom(300, 1400, 0.35, 0.18, 'triangle'); this.ruidoF(0.3, 1200, 1, 0.2); },
   lata() { this.tom(1500, 900, 0.12, 0.25, 'square'); this.tom(2300, 1700, 0.18, 0.12, 'triangle'); this.ruidoF(0.15, 5000, 2, 0.4); },
+  chicote() { this.ruidoF(0.18, 3000, 2, 0.3); this.tom(1200, 300, 0.15, 0.12, 'sawtooth'); },
+  puxao() { this.tom(220, 120, 0.25, 0.25, 'square'); },
+  borbulha() { for (let i = 0; i < 5; i++) setTimeout(() => this.tom(200 + Math.random() * 200, 500, 0.06, 0.12, 'sine'), i * 100); },
+  estouro() { this.ruidoF(0.4, 400, 0.7, 0.5, 'lowpass'); this.tom(180, 50, 0.4, 0.35, 'square'); },
+  onda() { this.ruidoF(1.2, 700, 0.5, 0.35, 'lowpass'); },
+  splash() { this.ruidoF(0.35, 2500, 0.8, 0.4); },
   negado() { this.tom(160, 120, 0.12, 0.12, 'square'); },
   nivel(n) { [660, 880, 1320].slice(0, n).forEach((f, i) => setTimeout(() => this.tom(f, f * 1.5, 0.12, 0.15, 'triangle'), i * 90)); },
   elastico() { this.tom(180, 520, 0.35, 0.12, 'sawtooth'); },
@@ -422,6 +429,12 @@ const MAGIAS = {
   flash:      { clipe: 'RunFast', vel: 2.4, loop: true, dur: 1.9, fim: Infinity },
   // Marcos: correndo + MAGIA = voadora pegando fogo, mais rápida, mais longa e mais forte
   voadorFogo: { clipe: 'Rising_Flying_Kick', vel: 1.15, fim: Infinity },
+  // Pietro: nível 1 = lança a faixa de judô; se pega, amarra na cintura e puxa o oponente
+  faixa:   { clipe: 'Charged_Spell_Cast_1', vel: 1.9, lanca: 2.3, fim: Infinity },
+  // Pietro: nível 2 = conjura de baixo para cima e uma espinha gigante estoura embaixo do oponente
+  espinha: { clipe: 'Charged_Spell_Cast', vel: 1.45, surge: 1.45, fim: 2.6 },
+  // Pietro: nível 3 = no fim do movimento com a mão, solta uma onda do mar que deixa o oponente lento
+  onda:    { clipe: 'Resenha_teste', vel: 1.25, solta: 2.5, fim: 3.2 },
 };
 const GOLPE_LATA = { dano: 13, stun: 0.75, empurra: 0.3, forte: true };
 const GOLPE_LASER = { dano: 3, stun: 0.3, empurra: 0.04 };
@@ -430,12 +443,15 @@ const NIVEIS = [5, 12, 19];
 const ENERGIA_MAX = NIVEIS[2];
 const CUSTO_NIVEL = { 1: 5, 2: 7, 3: 7 }; // usar um especial gasta o pedaço da barra do nível dele
 // nível que cada especial pede
-const NIVEL_MAGIA = { lata: 1, perna: 1, patinete: 2, flash: 2, laser: 3, voadorFogo: 3 };
+const NIVEL_MAGIA = { lata: 1, perna: 1, faixa: 1, patinete: 2, flash: 2, espinha: 2, laser: 3, voadorFogo: 3, onda: 3 };
 const GOLPE_PATINETE = { dano: 16, stun: 0.8, empurra: 0.4, derruba: true };
 const GOLPE_PERNA = { dano: 11, stun: 0.65, empurra: 0.35 };
 const GOLPE_FLASH = { dano: 3, stun: 0.4, empurra: 0.02 };
 const GOLPE_FLASH_FINAL = { dano: 5, empurra: 0.3, derruba: true };
 const GOLPE_VOADOR_FOGO = { dano: 30, derruba: true, forte: true, empurra: 0.7 };
+const GOLPE_FAIXA = { dano: 8, stun: 1.25, empurra: 0 };
+const GOLPE_ESPINHA = { dano: 17, derruba: true, forte: true, empurra: 0.3 };
+const GOLPE_ONDA = { dano: 22, derruba: true, forte: true, empurra: 0.6 };
 // Todos os golpes e magias um pouco mais rápidos.
 const RAPIDEZ = 1.15;
 for (const a of Object.values(ATAQUES)) a.vel *= RAPIDEZ;
@@ -506,7 +522,7 @@ class Lutador {
 
   preparar(x, lado) {
     this.x = x; this.y = 0; this.vx = 0; this.vy = 0; this.noAr = false;
-    this.lado = lado; this.anguloVira = lado * Math.PI / 2; this.giro = 0; this.grav = 1; this.atravessa = false;
+    this.lado = lado; this.anguloVira = lado * Math.PI / 2; this.giro = 0; this.grav = 1; this.atravessa = false; this.lentidao = 0; this.preso = null;
     if (this.pernaVis) { cena.remove(this.pernaVis); this.pernaVis = null; }
     this.vida = 100; this.estado = 'idle'; this.tEstado = 0; this.t = 0;
     this.golpe = null; this.magia = null; this.fila = null; this.acertou = false; this.ventou = false; this.aereo = false;
@@ -545,6 +561,7 @@ class Lutador {
   ganharEnergia(n = 1) { this.energia = Math.min(ENERGIA_MAX, this.energia + n); }
   // magia que o comando pede, conforme o lutador
   magiaPedida(agachado) {
+    if (this.ficha.modelo === 'pietro') return this.t - this.duploBaixo < 0.6 ? 'espinha' : agachado ? 'onda' : 'faixa';
     if (this.ficha.modelo === 'marcos') return this.estado === 'correr' ? 'voadorFogo' : this.t - this.duploBaixo < 0.6 ? 'flash' : 'perna';
     // ▼ ▼ e depois ◀ (para trás) rápido + magia = patinete
     const patinete = this.t - this.duploBaixo < 0.9 && this.ultimaTras >= this.duploBaixo - 0.1 && this.t - this.ultimaTras < 0.45;
@@ -658,6 +675,11 @@ class Lutador {
   }
 
   atualizar(dt, oponente, jogo) {
+    // lentidão (onda do Pietro): o lutador inteiro anda e se mexe pela metade
+    if (this.lentidao > 0) {
+      this.lentidao -= dt; dt *= 0.5;
+      if (Math.random() < 0.25) { const q = this.posOsso('Q'); q.y = 0.2 + Math.random() * 1.4; q.x += (Math.random() - 0.5) * 0.5; emitir(q, { cor: 0x7fd4ff, vida: 0.5, vy: -1.2, tam: 0.14 }); }
+    }
     this.t += dt; this.tEstado += dt;
     const c = this.ctrl;
     const pode = jogo.podeLutar;
@@ -713,6 +735,13 @@ class Lutador {
         if (this.magia === 'perna') { this.quadroPerna(dt, jogo); break; }
         if (this.magia === 'flash') { jogo.atualizarFlash(this, oponente, dt); break; }
         if (this.magia === 'voadorFogo') { jogo.atualizarVoadorFogo(this, oponente, dt); break; }
+        if (this.magia === 'faixa') {
+          if (!this.solto && ct >= m.lanca) { this.solto = true; jogo.lancarFaixa(this); this.atual.paused = true; } // segura o braço esticado
+          if (this.solto && !jogo.faixas.some((f) => f.dono === this)) { this.encerrarMagia(); }
+          break;
+        }
+        if (this.magia === 'espinha' && !this.solto && ct >= m.surge) { this.solto = true; jogo.criarEspinha(this, oponente); }
+        if (this.magia === 'onda' && !this.solto && ct >= m.solta) { this.solto = true; jogo.soltarOnda(this); }
         if (this.magia === 'lata' && !this.solto && ct >= m.solta) { this.solto = true; jogo.lancarLata(this); }
         if (this.magia === 'patinete' && !this.solto && ct >= m.chama) { this.solto = true; jogo.chamarPatinete(this); }
         if (this.magia === 'laser') {
@@ -911,6 +940,73 @@ function criarPerna() {
   return fora;
 }
 
+// Faixa branca de judô (tira chata) com o nó na ponta e o laço que amarra na cintura
+function criarFaixa() {
+  const g = new THREE.Group();
+  const branco = new THREE.MeshStandardMaterial({ color: 0xf7f4ec, roughness: 0.85, side: THREE.DoubleSide });
+  const geo = new THREE.PlaneGeometry(1, 0.09); // comprimento 1 (esticado com scale.x), largura 9 cm
+  const tira = new THREE.Mesh(geo, branco); tira.castShadow = true;
+  const ponta = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.1), branco);
+  const no = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 24), branco); no.rotation.x = Math.PI / 2; no.visible = false;
+  g.add(tira, ponta, no); g.userData = { tira, ponta, no };
+  cena.add(g);
+  return g;
+}
+
+// Espinha gigante: morro de pele avermelhada com a ponta amarelada
+function criarEspinha() {
+  const g = new THREE.Group(), corpo = new THREE.Group();
+  const pele = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe0705e, roughness: 0.55 }));
+  pele.scale.y = 0.75;
+  const ponta = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 10), new THREE.MeshStandardMaterial({ color: 0xfff2a8, roughness: 0.3, emissive: 0x332200 }));
+  ponta.position.y = 0.43;
+  const vermelhidao = new THREE.Mesh(new THREE.CircleGeometry(0.95, 28), new THREE.MeshBasicMaterial({ color: 0xc8302a, transparent: true, opacity: 0.45, depthWrite: false }));
+  vermelhidao.rotation.x = -Math.PI / 2; vermelhidao.position.y = 0.01;
+  corpo.add(pele, ponta, vermelhidao); corpo.scale.setScalar(0.3);
+  const cratera = new THREE.Mesh(new THREE.CircleGeometry(1.1, 28), new THREE.MeshBasicMaterial({ color: 0x55d42a, transparent: true, opacity: 0.85, depthWrite: false }));
+  cratera.rotation.x = -Math.PI / 2; cratera.position.y = 0.015; cratera.visible = false;
+  g.add(corpo, cratera); g.userData = { corpo, cratera };
+  cena.add(g);
+  return g;
+}
+const matGosma = new THREE.MeshStandardMaterial({ color: 0x5fe02a, roughness: 0.2, emissive: 0x123a00 });
+const geoGosma = new THREE.SphereGeometry(0.09, 10, 8);
+function criarGosma(x, y, vx, vy) {
+  const m = new THREE.Mesh(geoGosma, matGosma); m.position.set(x, y, 0.1 + (Math.random() - 0.5) * 0.6); m.scale.setScalar(0.6 + Math.random() * 1.2);
+  cena.add(m);
+  return { m, vx, vy };
+}
+
+// Onda do mar: perfil de onda quebrando (crista curvada para a frente), extrudado em profundidade
+const geoOnda = (() => {
+  const f = new THREE.Shape();
+  f.moveTo(-1.3, 0); f.lineTo(0.45, 0);
+  f.quadraticCurveTo(0.62, 0.7, 0.42, 1.25);   // frente subindo
+  f.quadraticCurveTo(0.25, 1.62, -0.12, 1.55);  // topo
+  f.quadraticCurveTo(0.12, 1.32, 0.02, 1.12);   // lábio caindo para a frente
+  f.quadraticCurveTo(-0.35, 1.25, -0.55, 0.9);  // dentro do tubo
+  f.quadraticCurveTo(-0.9, 0.35, -1.3, 0.12);   // costas baixando
+  f.lineTo(-1.3, 0);
+  const g = new THREE.ExtrudeGeometry(f, { depth: 1.5, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, -0.75);
+  return g;
+})();
+const matOnda = new THREE.MeshStandardMaterial({ color: 0x1f9fe0, transparent: true, opacity: 0.82, roughness: 0.08, metalness: 0.15, emissive: 0x0b3f66 });
+const matEspumaOnda = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+function criarOnda(dir) {
+  const g = new THREE.Group();
+  const agua = new THREE.Mesh(geoOnda, matOnda); agua.scale.x = dir;
+  // espuma: bolinhas brancas na crista
+  const espuma = new THREE.Group();
+  for (let i = 0; i < 9; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.1 + Math.random() * 0.06, 8, 6), matEspumaOnda);
+    b.position.set(dir * (0.05 + Math.random() * 0.3), 1.45 + Math.random() * 0.15, -0.7 + i * 0.17); espuma.add(b);
+  }
+  g.add(agua, espuma); g.userData = { agua, espuma };
+  cena.add(g);
+  return g;
+}
+
 function criarPatinete() {
   const g = new THREE.Group();
   if (props.patinete) {
@@ -962,16 +1058,25 @@ class Bot {
     this.t -= dt; this.segurar -= dt;
     const dx = alvo.x - eu.x, dist = Math.abs(dx), frente = Math.sign(dx) || eu.lado;
     const pressionar = (d, baixo = false) => { c.esq = d < 0; c.dir = d > 0; c.baixo = baixo; };
-    const pernaVindo = jogo.pernas.some((p) => p.dono === alvo && p.fase === 'voa' && (eu.x - p.x) * p.dir > 0 && (eu.x - p.x) * p.dir < 4);
+    const pernaVindo = jogo.pernas.some((p) => p.dono === alvo && p.fase === 'voa' && (eu.x - p.x) * p.dir > 0 && (eu.x - p.x) * p.dir < 4)
+      || jogo.faixas.some((f) => f.dono === alvo && f.fase === 'vai');
     if (pernaVindo && Math.random() < 0.3 + this.nivel * 0.2) { pressionar(0, true); this.segurar = 0.35; return; } // abaixa para desviar
-    const ameaca = (alvo.estado === 'ataque' && dist < 2.2) || (alvo.estado === 'magia' && ['laser', 'flash', 'voadorFogo'].includes(alvo.magia))
+    const espinha = jogo.espinhas.find((e) => e.dono === alvo && e.fase === 'cresce' && Math.abs(e.x - eu.x) < 1.2);
+    if (espinha && Math.random() < 0.4 + this.nivel * 0.15) { pressionar(Math.sign(eu.x - espinha.x) || 1); this.segurar = 0.4; return; }
+    const ameaca = (alvo.estado === 'ataque' && dist < 2.2) || (alvo.estado === 'magia' && ['laser', 'flash', 'voadorFogo', 'onda'].includes(alvo.magia))
       || jogo.patinetes.some((p) => p.dono === alvo && !p.acertou && (eu.x - p.x) * p.dir > 0 && (eu.x - p.x) * p.dir < 5);
 
     if (eu.estado === 'ataque') {
       if (!eu.fila && Math.random() < dt * 9 * (0.3 + this.nivel * 0.2)) { if (Math.random() < 0.25) c.chute = true; else c.soco = true; }
       pressionar(0); return;
     }
-    const marcos = eu.ficha.modelo === 'marcos';
+    const marcos = eu.ficha.modelo === 'marcos', pietro = eu.ficha.modelo === 'pietro';
+    if (pietro && eu.nivel() >= 1 && dist > 2 && Math.random() < dt * 1.5) {
+      const nv = eu.nivel(), r2 = Math.random();
+      if (nv >= 3 && r2 < 0.35) { pressionar(0, true); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; }
+      if (nv >= 2 && r2 < 0.7) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; }
+      pressionar(0); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return;
+    }
     if (marcos && eu.estado === 'correr' && dist < 4.5 && dist > 2 && eu.nivel() >= 3) { c.magia = true; return; } // voadora de fogo
     if (eu.estado === 'correr' && dist < 2.2) { c.chute = true; return; } // chute voador no fim da corrida
     if (this.segurar > 0) return;
@@ -985,7 +1090,7 @@ class Bot {
     }
     if (marcos && dist < 2.8 && eu.nivel() >= 2 && Math.random() < 0.12) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; }
     if (marcos && dist > 3 && eu.nivel() >= 1 && Math.random() < 0.35) { pressionar(0); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; }
-    if (!marcos && dist > 3 && eu.nivel() >= 1 && Math.random() < 0.35) {
+    if (!marcos && !pietro && dist > 3 && eu.nivel() >= 1 && Math.random() < 0.35) {
       const nv = eu.nivel(), r2 = Math.random();
       if (nv >= 2 && r2 < 0.4) { pressionar(0); eu.duploBaixo = eu.t; eu.ultimaTras = eu.t; c.magia = true; this.segurar = 0.3; return; }
       const laser = nv >= 3 && r2 < 0.8; pressionar(0, laser); c.magia = true; this.segurar = 0.3; return;
@@ -1025,7 +1130,7 @@ const jogo = {
   p1: null, p2: null, bot: null,
   escolhaP1: 0, escolhaP2: 1, cursor: 1, selConfirmado: false,
   round: 1, vitorias: [0, 0], tempo: 60, faseT: 0, podeLutar: false, pausado: false,
-  congelar: 0, lento: 1, latas: [], latasLivres: [], patinetes: [], pernas: [], combo: { n: 0, dano: 0, t: 0, alvo: null }, modoBoneco: 'parado',
+  congelar: 0, lento: 1, latas: [], latasLivres: [], patinetes: [], pernas: [], faixas: [], espinhas: [], gosmas: [], ondas: [], combo: { n: 0, dano: 0, t: 0, alvo: null }, modoBoneco: 'parado',
 
   golpear(at, alvo, a) {
     const dx = (alvo.x - at.x) * at.lado;
@@ -1244,7 +1349,141 @@ const jogo = {
     if (f.pousou && a.time >= 1.4) { f.pousou = false; f.encerrarMagia(); }
   },
 
+  // ----- especiais do Pietro
+  // Faixa de judô: sai da mão da frente, se pega amarra na cintura e puxa; se erra, volta.
+  lancarFaixa(dono) {
+    const mE = dono.posOsso('E'), mD = dono.posOsso('D');
+    const mao = (mE.x - mD.x) * dono.lado > 0 ? 'E' : 'D';
+    const vis = criarFaixa();
+    this.faixas.push({ vis, dono, mao, dir: dono.lado, comp: 0, fase: 'vai', t: 0 });
+    Som.chicote();
+  },
+
+  atualizarFaixas(dt) {
+    for (const f of this.faixas) {
+      f.t += dt;
+      const alvo = f.dono === this.p1 ? this.p2 : this.p1;
+      const mao = f.dono.posOsso(f.mao);
+      let ponta;
+      if (f.fase === 'vai') {
+        f.comp += 20 * dt;
+        ponta = new THREE.Vector3(mao.x + f.dir * f.comp, mao.y, 0.15);
+        const abaixou = alvo.estado === 'agachado';
+        if (alvo && Math.abs(alvo.x - ponta.x) < 0.4 && alvo.y < 1.1 && !abaixou && !alvo.invulneravel()) {
+          const antigo = f.dono.lado; f.dono.lado = f.dir;
+          const pegou = this.aplicarGolpe(f.dono, alvo, GOLPE_FAIXA, ponta.clone());
+          f.dono.lado = antigo;
+          if (pegou) { f.fase = 'puxa'; f.t = 0; alvo.preso = f; Som.puxao(); } else f.fase = 'volta';
+        } else if (f.comp > 7.5 || Math.abs(ponta.x) > LIMITE + 1) f.fase = 'volta';
+      }
+      if (f.fase === 'puxa') {
+        // amarra na cintura e arrasta até ficar colado na frente do Pietro
+        const destino = f.dono.x + f.dir * 0.95;
+        alvo.x += (destino - alvo.x) * Math.min(1, dt * 9);
+        alvo.stun = Math.max(alvo.stun || 0, alvo.tEstado + 0.5);
+        const q = alvo.posOsso('Q');
+        ponta = new THREE.Vector3(q.x - f.dir * 0.05, q.y + 0.05, 0.15);
+        f.vis.userData.no.visible = true; f.vis.userData.no.position.copy(q).setZ(0);
+        if (Math.abs(alvo.x - destino) < 0.08 || f.t > 0.8 || alvo.estado !== 'atordoado') { f.fase = 'volta'; f.comp = Math.abs(ponta.x - mao.x); alvo.preso = null; f.vis.userData.no.visible = false; }
+      }
+      if (f.fase === 'volta') {
+        f.comp -= 22 * dt;
+        ponta = new THREE.Vector3(mao.x + f.dir * Math.max(0, f.comp), mao.y, 0.15);
+        if (f.comp <= 0) f.fim = true;
+      }
+      // a faixa é um retângulo branco esticado da mão até a ponta, com uma ondinha
+      const u = f.vis.userData, dx = ponta.x - mao.x, dy = ponta.y - mao.y, len = Math.max(0.01, Math.hypot(dx, dy));
+      u.tira.position.set((mao.x + ponta.x) / 2, (mao.y + ponta.y) / 2, 0.15);
+      u.tira.scale.set(len, 1, 1);
+      u.tira.rotation.set(Math.sin(f.t * 30) * 0.4, 0, Math.atan2(dy, dx));
+      u.ponta.position.copy(ponta); u.ponta.rotation.z = f.t * 12;
+      u.ponta.visible = f.fase !== 'puxa';
+    }
+    for (const f of this.faixas.filter((x) => x.fim)) cena.remove(f.vis);
+    this.faixas = this.faixas.filter((x) => !x.fim);
+  },
+
+  // Espinha: cresce embaixo do oponente (dá tempo de sair) e estoura feito vulcão de gosma verde.
+  criarEspinha(dono, alvo) {
+    const vis = criarEspinha();
+    vis.position.set(alvo.x, 0, 0.05);
+    this.espinhas.push({ vis, dono, x: alvo.x, t: 0, fase: 'cresce' });
+    Som.borbulha();
+  },
+
+  atualizarEspinhas(dt) {
+    for (const e of this.espinhas) {
+      e.t += dt;
+      const u = e.vis.userData;
+      if (e.fase === 'cresce') {
+        const k = Math.min(1, e.t / 0.6);
+        u.corpo.scale.set(0.3 + k * 0.7, (0.2 + k * 0.8) * (1 + Math.sin(e.t * 40) * 0.04 * k), 0.3 + k * 0.7);
+        if (e.t >= 0.6) {
+          e.fase = 'estoura'; e.t = 0; u.corpo.visible = false; u.cratera.visible = true;
+          Som.estouro(); tremor = Math.max(tremor, 0.3);
+          const alvo = e.dono === this.p1 ? this.p2 : this.p1;
+          if (Math.abs(alvo.x - e.x) < 0.85 && alvo.y < 1.6 && !alvo.invulneravel()) {
+            const antigo = e.dono.lado; e.dono.lado = Math.sign(alvo.x - e.dono.x) || antigo;
+            this.aplicarGolpe(e.dono, alvo, GOLPE_ESPINHA, new THREE.Vector3(alvo.x, 0.9, 0.3));
+            e.dono.lado = antigo;
+          }
+          for (let i = 0; i < 18; i++) this.gosmas.push(criarGosma(e.x, 0.3, (Math.random() - 0.5) * 3, 6 + Math.random() * 6));
+        }
+      } else {
+        // jato de gosma subindo por um tempinho
+        if (e.t < 0.6) for (let i = 0; i < 4; i++) emitir(new THREE.Vector3(e.x + (Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 0.5, 0.1),
+          { cor: Math.random() < 0.6 ? 0x6bff3a : 0xc8ff4a, vida: 0.6, vx: (Math.random() - 0.5) * 1.5, vy: 5 + Math.random() * 5, tam: 0.35 + Math.random() * 0.3 });
+        u.cratera.material.opacity = Math.max(0, 0.85 - e.t / 3);
+        if (e.t > 3) e.fim = true;
+      }
+    }
+    for (const e of this.espinhas.filter((x) => x.fim)) cena.remove(e.vis);
+    this.espinhas = this.espinhas.filter((x) => !x.fim);
+    // bolotas de gosma caindo
+    for (const g of this.gosmas) {
+      g.vy -= 16 * dt; g.m.position.x += g.vx * dt; g.m.position.y += g.vy * dt;
+      if (g.m.position.y < 0.05) { g.m.position.y = 0.03; g.vx = 0; g.vy = 0; g.m.scale.y = 0.25; g.chao = (g.chao || 0) + dt; }
+      if (g.chao > 1.5) g.fim = true;
+    }
+    for (const g of this.gosmas.filter((x) => x.fim)) cena.remove(g.m);
+    this.gosmas = this.gosmas.filter((x) => !x.fim);
+  },
+
+  // Onda: uma onda do mar sai das mãos e corre pelo chão até o oponente; quem leva fica lento.
+  soltarOnda(dono) {
+    const vis = criarOnda(dono.lado);
+    const x = dono.x + dono.lado * 0.7;
+    vis.position.set(x, 0, 0.1);
+    this.ondas.push({ vis, dono, dir: dono.lado, x, t: 0, acertou: false });
+    Som.onda();
+  },
+
+  atualizarOndas(dt) {
+    for (const o of this.ondas) {
+      o.t += dt; o.x += o.dir * 8.5 * dt;
+      const cresce = Math.min(1, o.t / 0.25);
+      o.vis.position.x = o.x; o.vis.scale.set(1, cresce * (1 + Math.sin(o.t * 14) * 0.06), 1);
+      o.vis.userData.espuma.position.y = Math.sin(o.t * 20) * 0.04;
+      for (let i = 0; i < 3; i++) emitir(new THREE.Vector3(o.x + o.dir * (0.1 + Math.random() * 0.4), (1.2 + Math.random() * 0.4) * cresce, 0.4 + Math.random() * 0.4),
+        { cor: Math.random() < 0.6 ? 0xffffff : 0x8fe0ff, vida: 0.4, vx: o.dir * 4, vy: Math.random() * 2, tam: 0.28 });
+      const alvo = o.dono === this.p1 ? this.p2 : this.p1;
+      if (!o.acertou && Math.abs(alvo.x - o.x) < 0.6 && alvo.y < 1.6 && !alvo.invulneravel()) {
+        o.acertou = true;
+        const antigo = o.dono.lado; o.dono.lado = o.dir;
+        if (this.aplicarGolpe(o.dono, alvo, GOLPE_ONDA, new THREE.Vector3(alvo.x, 1.0, 0.3))) alvo.lentidao = 3.5;
+        o.dono.lado = antigo;
+        Som.splash();
+      }
+      if (Math.abs(o.x) > LIMITE + 4 || o.t > 2.2) o.fim = true;
+    }
+    for (const o of this.ondas.filter((x) => x.fim)) cena.remove(o.vis);
+    this.ondas = this.ondas.filter((x) => !x.fim);
+  },
+
   limparMagias() {
+    for (const lista of ['faixas', 'espinhas', 'ondas']) { for (const o of this[lista]) cena.remove(o.vis); this[lista] = []; }
+    for (const g of this.gosmas) cena.remove(g.m);
+    this.gosmas = [];
     for (const p of this.pernas) cena.remove(p.vis);
     this.pernas = [];
     limparParticulas();
@@ -1399,7 +1638,7 @@ const jogo = {
 
   confirmarSelecao() {
     if (this.selConfirmado) return;
-    const validos = ELENCO.map((_, i) => i);
+    const validos = ELENCO.map((_, i) => i).filter((i) => !ELENCO[i].fora);
     const sortear = () => validos[Math.floor(Math.random() * validos.length)];
     if (this.selEtapa === 'p1') {
       let v = GRADE[this.cursor];
@@ -1682,6 +1921,9 @@ const jogo = {
     this.atualizarLatas(dt);
     this.atualizarPatinetes(dt);
     this.atualizarPernas(dt);
+    this.atualizarFaixas(dt);
+    this.atualizarEspinhas(dt);
+    this.atualizarOndas(dt);
 
     // colisão de corpos e limites
     for (const f of [p1, p2]) f.x = THREE.MathUtils.clamp(f.x, -LIMITE, LIMITE);
@@ -1741,6 +1983,8 @@ const POSES_MENU = [
   { modelo: 'gustavo', indice: 0, clipe: 'Charged_Upward_Slash', t: 1.15, giro: -0.7, matiz: 28, luz: 0xff9a1a },
   { modelo: 'marcos', clipe: 'Rising_Flying_Kick', t: 0.45, giro: -1.0, matiz: 115, luz: 0x3cff6a },
   { modelo: 'gustavo', indice: 0, clipe: 'Jojo_pointing', t: 1.9, giro: -0.9, matiz: 270, luz: 0xb04aff },
+  { modelo: 'pietro', clipe: 'Charged_Spell_Cast_1', t: 2.45, giro: -1.0, matiz: 175, luz: 0x2ae0e0 },
+  { modelo: 'pietro', clipe: 'Charged_Spell_Cast', t: 1.8, giro: -0.6, matiz: 320, luz: 0xff4ad0 },
 ];
 function gerarArtes() {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -1764,6 +2008,7 @@ function gerarArtes() {
     luta.vira.rotation.y = giro; luta.raiz.updateMatrixWorld(true);
   };
   ELENCO.forEach((f, i) => {
+    if (f.fora) return;
     const luta = new Lutador(i);
     c.add(luta.raiz);
     // a câmera mira a cabeça de verdade (na guarda ela fica mais baixa e para o lado)
@@ -1782,7 +2027,7 @@ function gerarArtes() {
   const luzContra = contra.color.getHex();
   for (const pose of POSES_MENU) {
     const i = pose.indice ?? ELENCO.findIndex((f) => (f.modelo || 'gustavo') === pose.modelo);
-    if (i < 0) continue;
+    if (i < 0 || ELENCO[i].fora) continue;
     const luta = new Lutador(i);
     c.add(luta.raiz);
     posar(luta, pose.clipe, pose.t, pose.giro);
@@ -2012,20 +2257,26 @@ const atualizarBarra = () => {
 const carregar = (nome, url) => new Promise((ok, falha) => new GLTFLoader().load(url, ok,
   (p) => { carga[nome] = { loaded: p.loaded, total: p.total || 0 }; atualizarBarra(); }, falha));
 const urlDe = (meta, padrao) => document.querySelector(`meta[name=${meta}]`)?.content || padrao;
+// Lutadores extras: usam as animações do Gustavo (mesmo esqueleto) mais as próprias.
+const EXTRAS = {
+  marcos: { arquivo: 'assets/marcos.glb', proprias: (n) => n.startsWith('Archery') },
+  pietro: { arquivo: 'assets/pietro.glb', proprias: (n) => n === 'Resenha_teste' || n.startsWith('Charged_Spell_Cast') },
+};
 Promise.all([
   carregar('gustavo', urlDe('modelo', 'assets/midnight.glb')),
-  carregar('marcos', urlDe('marcos', 'assets/marcos.glb')).catch((e) => { console.warn('marcos', e); return null; }),
-]).then(([g, m]) => {
+  ...Object.entries(EXTRAS).map(([nome, e]) => carregar(nome, urlDe(nome, e.arquivo)).catch((err) => { console.warn(nome, err); return null; })),
+]).then(([g, ...extras]) => {
   gltf = g;
   prepararClipes(g.animations);
   MODELOS.gustavo = { cena: g.scene, animacoes: g.animations };
-  if (m) {
-    // o Marcos usa as animações do Gustavo (mesmo esqueleto) mais as dele de arco
-    MODELOS.marcos = { cena: m.scene, animacoes: [...g.animations, ...m.animations.filter((c) => c.name.startsWith('Archery'))] };
-  } else {
-    const i = ELENCO.findIndex((f) => f.modelo === 'marcos');
-    GRADE[GRADE.indexOf(i)] = null; ELENCO.splice(i, 1);
-  }
+  Object.entries(EXTRAS).forEach(([nome, e], k) => {
+    const m = extras[k];
+    if (m) MODELOS[nome] = { cena: m.scene, animacoes: [...g.animations, ...m.animations.filter((c) => e.proprias(c.name))] };
+    else { // não carregou: tira da grade e do sorteio
+      const i = ELENCO.findIndex((f) => f.modelo === nome);
+      ELENCO[i].fora = true; if (GRADE.includes(i)) GRADE[GRADE.indexOf(i)] = null;
+    }
+  });
   $('textoCarga').textContent = 'Preparando a arena…';
   setTimeout(() => {
     try { gerarArtes(); } catch (e) { console.warn('artes', e); }

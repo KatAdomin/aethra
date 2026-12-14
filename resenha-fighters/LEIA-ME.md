@@ -28,11 +28,11 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 (barra roxa, "1" na frente), mais 7 = nível 2 (azul), mais 7 = nível 3 (verde com raios). Cada especial pede um nível e,
 ao ser usado, gasta o pedaço da barra daquele nível (5, 7 ou 7 golpes). A barra vale a partida inteira e no treino fica sempre cheia.
 
-| Nível | Gustavo | Marcos |
-|---|---|---|
-| 1 | Lata de energético (MAGIA) | Perna de cachorrinho (MAGIA) |
-| 2 | Patinete (▼ ▼ ◀ + MAGIA) | Corrida-raio (▼ ▼ + MAGIA) |
-| 3 | Laser (agachado + MAGIA) | Voadora de fogo (correndo + MAGIA) |
+| Nível | Gustavo | Marcos | Pietro |
+|---|---|---|---|
+| 1 | Lata de energético (MAGIA) | Perna de cachorrinho (MAGIA) | Faixa de judô que amarra e puxa (MAGIA) |
+| 2 | Patinete (▼ ▼ ◀ + MAGIA) | Corrida-raio (▼ ▼ + MAGIA) | Espinha gigante que estoura (▼ ▼ + MAGIA) |
+| 3 | Laser (agachado + MAGIA) | Voadora de fogo (correndo + MAGIA) | Onda do mar que deixa lento (agachado + MAGIA) |
 
 **Marcos** usa todos os movimentos básicos e golpes do Gustavo (as animações são compartilhadas, o esqueleto é o mesmo),
 mas tem especiais próprios:
@@ -56,7 +56,7 @@ e o agachado parado é um quadro congelado dessa mesma animação.
 - **Treino**: vida volta sozinha, contador de combo e dano; o boneco pode ficar PARADO, DEFENDER ou LUTAR.
 
 ## Elenco
-Gustavo e Marcos, mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
+Gustavo, Marcos e Pietro, mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
 modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GRADE` (`js/game.js`). O modelo precisa ter as mesmas animações
 (veja os nomes usados em `ATAQUES`, `MAGIAS` e na classe `Lutador` em `js/game.js`).
 
@@ -82,10 +82,10 @@ então um lutador novo ganha retrato automaticamente.
 no navegador do computador ou do celular, sem servidor e sem internet (só a fonte do título vem de fora).
 
 ## Personagens
-`assets/midnight.glb` é o Gustavo (com todas as animações) e `assets/marcos.glb` é o Marcos, que traz só as animações
-de arco (`Archery_Shot_1/2/3`). Na hora de carregar, o Marcos recebe também todas as animações do Gustavo, que funcionam
+`assets/midnight.glb` é o Gustavo (com todas as animações); `assets/marcos.glb` (Marcos) traz só as animações
+de arco (`Archery_Shot_1/2/3`) e `assets/pietro.glb` (Pietro) só as de feitiço (`Charged_Spell_Cast`, `Charged_Spell_Cast_1`, `Resenha_teste`). Na hora de carregar, eles recebem também todas as animações do Gustavo, que funcionam
 nele porque os ossos têm os mesmos nomes. Para outro lutador com o mesmo esqueleto: coloque o `.glb` em `assets/`,
-carregue-o junto no fim de `js/game.js` e adicione uma entrada em `ELENCO` com `modelo: 'nome'`.
+registre-o em `EXTRAS` no fim de `js/game.js` e adicione uma entrada em `ELENCO` com `modelo: 'nome'`.
 
 ## Lata e patinete
 `assets/lata.glb` (lata da magia) e `assets/patinete.glb` (patinete elétrico do golpe ▼ ▼ ◀ + MAGIA) são modelos à parte,

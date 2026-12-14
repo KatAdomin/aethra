@@ -18,6 +18,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELOS = {  # nome da <meta> que o jogo lê → arquivo
     'modelo': 'assets/midnight.glb',
     'marcos': 'assets/marcos.glb',
+    'pietro': 'assets/pietro.glb',
     'lata': 'assets/lata.glb',
     'patinete': 'assets/patinete.glb',
 }
