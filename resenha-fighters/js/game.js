@@ -559,7 +559,7 @@ class Lutador {
   ganharEnergia(n = 1) { this.energia = Math.min(ENERGIA_MAX, this.energia + n); }
   // magia que o comando pede, conforme o lutador
   magiaPedida(agachado) {
-    if (this.ficha.modelo === 'pietro') return this.t - this.duploBaixo < 0.6 ? 'espinha' : agachado ? 'raioBranco' : 'faixa';
+    if (this.ficha.modelo === 'pietro') return this.t - this.duploBaixo < 0.6 ? 'raioBranco' : agachado ? 'espinha' : 'faixa';
     if (this.ficha.modelo === 'marcos') return this.estado === 'correr' ? 'voadorFogo' : this.t - this.duploBaixo < 0.6 ? 'flash' : 'perna';
     // ▼ ▼ e depois ◀ (para trás) rápido + magia = patinete
     const patinete = this.t - this.duploBaixo < 0.9 && this.ultimaTras >= this.duploBaixo - 0.1 && this.t - this.ultimaTras < 0.45;
@@ -1057,8 +1057,8 @@ class Bot {
     const marcos = eu.ficha.modelo === 'marcos', pietro = eu.ficha.modelo === 'pietro';
     if (pietro && eu.nivel() >= 1 && dist > 2 && Math.random() < dt * 1.5) {
       const nv = eu.nivel(), r2 = Math.random();
-      if (nv >= 3 && r2 < 0.35) { pressionar(0, true); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; }
-      if (nv >= 2 && r2 < 0.7) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; }
+      if (nv >= 3 && r2 < 0.35) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; } // ▼▼ = laser branco
+      if (nv >= 2 && r2 < 0.7) { pressionar(0, true); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; } // agachado = espinha
       pressionar(0); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return;
     }
     if (marcos && eu.estado === 'correr' && dist < 4.5 && dist > 2 && eu.nivel() >= 3) { c.magia = true; return; } // voadora de fogo
