@@ -17,11 +17,11 @@ const ELENCO = [
   { nome: 'PIETRO', curto: 'PIETRO', assinatura: 'Pietro', estilo: 'Feiticeiro da praia', magia: 'Faixa de Judô', cor: null, modelo: 'pietro' },
   { nome: 'DAVID', curto: 'DAVID', assinatura: 'David', estilo: 'Peso-pesado da resenha', magia: 'Ringue', cor: null, modelo: 'david' },
   // skins: lutam igual ao lutador de origem (skinDe), só muda o visual; ficam fora da grade e aparecem pelo botão SKINS
-  { nome: 'DAVID BOWSER', curto: 'BOWSER', assinatura: 'David', estilo: 'Peso-pesado da resenha', magia: 'Ringue', cor: null, modelo: 'david', visual: 'davidBowser', skinDe: 3, skin: 'BOWSER' },
-  { nome: 'GUSTAVO MAID', curto: 'MAID', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null, visual: 'gustavoMaid', skinDe: 0, skin: 'MAID' },
-  { nome: 'GUSTAVO PIKACHU', curto: 'PIKACHU', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null, visual: 'gustavoPikachu', skinDe: 0, skin: 'PIKACHU' },
-  { nome: 'MARCOS PAPA-LÉGUAS', curto: 'PAPA-LÉGUAS', assinatura: 'Marcos', estilo: 'Velocista da resenha', magia: 'Perna de Cachorrinho de Bloco', cor: null, modelo: 'marcos', visual: 'marcosPapaLeguas', skinDe: 1, skin: 'PAPA-LÉGUAS' },
-  { nome: 'PIETRO ZÉ PORRINHA', curto: 'ZÉ PORRINHA', assinatura: 'Pietro', estilo: 'Feiticeiro da praia', magia: 'Faixa de Judô', cor: null, modelo: 'pietro', visual: 'pietroZePorrinha', skinDe: 2, skin: 'ZÉ PORRINHA' },
+  { nome: 'DAVID BOWSER', curto: 'BOWSER', assinatura: 'David', estilo: 'Peso-pesado da resenha', magia: 'Ringue', cor: null, modelo: 'david', visual: 'davidBowser', skinDe: 3, skin: 'BOWSER', fx: 'bowser' },
+  { nome: 'GUSTAVO MAID', curto: 'MAID', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null, visual: 'gustavoMaid', skinDe: 0, skin: 'MAID', fx: 'maid' },
+  { nome: 'GUSTAVO PIKACHU', curto: 'PIKACHU', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null, visual: 'gustavoPikachu', skinDe: 0, skin: 'PIKACHU', fx: 'pikachu' },
+  { nome: 'MARCOS PAPA-LÉGUAS', curto: 'PAPA-LÉGUAS', assinatura: 'Marcos', estilo: 'Velocista da resenha', magia: 'Perna de Cachorrinho de Bloco', cor: null, modelo: 'marcos', visual: 'marcosPapaLeguas', skinDe: 1, skin: 'PAPA-LÉGUAS', fx: 'papaleguas' },
+  { nome: 'PIETRO ZÉ PORRINHA', curto: 'ZÉ PORRINHA', assinatura: 'Pietro', estilo: 'Feiticeiro da praia', magia: 'Faixa de Judô', cor: null, modelo: 'pietro', visual: 'pietroZePorrinha', skinDe: 2, skin: 'ZÉ PORRINHA', fx: 'zeporrinha' },
 ]
 const visualDe = (f) => f.visual || f.modelo || 'gustavo'; // modelo 3D que aparece (a skin troca só isso)
 const skinsDe = (i) => ELENCO.map((f, k) => k).filter((k) => ELENCO[k].skinDe === i && !ELENCO[k].fora);
@@ -232,6 +232,17 @@ const texBrilho = texturaCanvas(128, 128, (g, w) => {
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,240,180,0.9)'); gr.addColorStop(1, 'rgba(255,120,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, w, w);
 });
+// coração (laser e patinete da Maid) e nuvenzinha de fumaça (corrida do Papa-léguas)
+const texCoracao = texturaCanvas(128, 128, (g, w) => {
+  g.translate(w / 2, w / 2 + 6); g.scale(w / 128, w / 128);
+  const desenha = () => { g.beginPath(); g.moveTo(0, 36); g.bezierCurveTo(-60, -4, -44, -58, 0, -26); g.bezierCurveTo(44, -58, 60, -4, 0, 36); g.closePath(); };
+  g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 18; g.fillStyle = '#fff'; desenha(); g.fill();
+});
+const texFumaca = texturaCanvas(128, 128, (g, w) => {
+  const r = g.createRadialGradient(w / 2, w / 2, 4, w / 2, w / 2, w / 2);
+  r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(0.55, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, w, w);
+});
 const faiscas = [];
 function faisca(pos, tipo) {
   const cor = tipo === 'defesa' ? 0x6ad1ff : tipo === 'forte' ? 0xff5a2b : 0xffd23f;
@@ -272,14 +283,17 @@ function atualizarFaiscas(dt) {
 const particulas = [];
 let ninhoParticulas = null; // cena onde as partículas aparecem (a do ringue, durante a cinemática)
 function moverParticulas(destino) { ninhoParticulas = destino === cena ? null : destino; for (const p of particulas) destino.add(p.s); }
-function emitir(pos, { cor = 0xff7a1a, vida = 0.35, vx = 0, vy = 0.8, tam = 0.3, largura = 1 } = {}) {
+function emitir(pos, { cor = 0xff7a1a, vida = 0.35, vx = 0, vy = 0.8, tam = 0.3, largura = 1, fumaca = false, coracao = false } = {}) {
   let p = particulas.find((x) => !x.vivo);
   if (!p) {
     p = { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })) };
     (ninhoParticulas || cena).add(p.s); particulas.push(p);
   }
-  p.vivo = true; p.t = 0; p.vida = vida; p.vx = vx; p.vy = vy; p.tam = tam; p.largura = largura;
-  p.s.material.color.setHex(cor); p.s.position.copy(pos); p.s.visible = true;
+  p.vivo = true; p.t = 0; p.vida = vida; p.vx = vx; p.vy = vy; p.tam = tam; p.largura = largura; p.fumaca = fumaca;
+  const mat = p.s.material;
+  mat.map = coracao ? texCoracao : fumaca ? texFumaca : texBrilho;
+  mat.blending = fumaca ? THREE.NormalBlending : THREE.AdditiveBlending;
+  mat.color.setHex(cor); p.s.position.copy(pos); p.s.visible = true;
 }
 function atualizarParticulas(dt) {
   for (const p of particulas) {
@@ -288,9 +302,9 @@ function atualizarParticulas(dt) {
     const k = p.t / p.vida;
     if (k >= 1) { p.vivo = false; p.s.visible = false; continue; }
     p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt;
-    const t = p.tam * (1 - k * 0.6);
+    const t = p.fumaca ? p.tam * (0.6 + k * 1.3) : p.tam * (1 - k * 0.6); // fumaça cresce e some devagar
     p.s.scale.set(t * p.largura, t, 1);
-    p.s.material.opacity = 1 - k;
+    p.s.material.opacity = p.fumaca ? (1 - k) * 0.75 : 1 - k;
   }
 }
 // Raio elétrico em zigue-zague em volta do corpo (some rápido)
@@ -534,6 +548,7 @@ class Lutador {
   constructor(indice, tinta = null) {
     this.indice = indice; this.tinta = tinta; this.time = 0;
     this.ficha = ELENCO[indice];
+    this.fx = this.ficha.fx || null; // efeitos especiais da skin (cor da lata, laser, etc.)
     this.raiz = new THREE.Group();
     this.vira = new THREE.Group(); this.raiz.add(this.vira);
     const base = MODELOS[visualDe(this.ficha)];
@@ -673,7 +688,7 @@ class Lutador {
   quadroPerna(dt, jogo) {
     const ct = this.atual.time;
     if (this.etapa === 0) {
-      if (!this.pernaVis && ct >= MAGIAS.perna.pega) { this.pernaVis = criarPerna(); Som.elastico(); }
+      if (!this.pernaVis && ct >= MAGIAS.perna.pega) { this.pernaVis = criarPerna(this.fx); Som.elastico(); }
       if (ct >= MAGIAS.perna.mira) { this.etapa = 1; this.tEtapa = 0; this.tocar('Archery_Shot_2', { loop: false, fade: 0.08, inicio: 0.1 }); }
     } else if (this.etapa === 1) {
       this.tEtapa += dt;
@@ -689,6 +704,10 @@ class Lutador {
     const v = this.pernaVis; if (!v) return;
     const naEsquerda = this.etapa > 0 || this.atual.time >= MAGIAS.perna.troca;
     v.position.copy(this.posOsso(naEsquerda ? 'E' : 'D'));
+    if (v.userData.rigida) { // dinamite: o pavio solta faísca
+      v.userData.faisca.scale.setScalar(0.14 + Math.random() * 0.12);
+      if (Math.random() < 0.5) emitir(pontaPavio(v), { cor: Math.random() < 0.5 ? 0xffd040 : 0xff7a1a, vida: 0.25, vx: (Math.random() - 0.5) * 1.5, vy: 0.5 + Math.random() * 1.5, tam: 0.1 });
+    }
     if (!naEsquerda) { v.rotation.set(0.4, 0, 0.6); v.userData.giro.scale.set(1, 1, 1); return; }
     // presa entre as duas mãos como uma flecha: patinha na mão da frente (esquerda), quadril na mão que puxa
     const frente = this.posOsso('E'), tras = this.posOsso('D');
@@ -698,6 +717,7 @@ class Lutador {
     const k = this.etapa === 1 ? Math.min(1, this.tEtapa / 0.3) : 0;
     const comp = (dist / 0.55) * (1 + k * 0.25); // estica além da distância das mãos enquanto mira
     const fino = 1 / Math.sqrt(Math.max(1, comp)); // fica mais fina quanto mais estica
+    if (v.userData.rigida) return;
     v.userData.giro.scale.set(fino, comp * (1 + Math.sin(this.t * 60) * 0.03 * k), fino);
   }
 
@@ -744,7 +764,8 @@ class Lutador {
       const q = this.queima; q.t -= dt;
       if (Math.random() < 0.6) {
         const o = this.posOsso(['Q', 'C', 'E', 'D', 'JE', 'JD'][Math.floor(Math.random() * 6)]);
-        emitir(o, { cor: Math.random() < 0.5 ? 0xff5a00 : 0xffb21a, vida: 0.4, vx: (Math.random() - 0.5) * 0.6, vy: 1.4 + Math.random(), tam: 0.28 + Math.random() * 0.2 });
+        const verm = q.dono.fx === 'bowser';
+        emitir(o, { cor: verm ? (Math.random() < 0.5 ? 0xff1a00 : 0xd40a00) : Math.random() < 0.5 ? 0xff5a00 : 0xffb21a, vida: 0.4, vx: (Math.random() - 0.5) * 0.6, vy: 1.4 + Math.random(), tam: 0.28 + Math.random() * 0.2 });
       }
       if (q.t <= 0) {
         this.queima = null;
@@ -752,6 +773,10 @@ class Lutador {
       }
     }
     this.t += dt; this.tEstado += dt;
+    if (this.fx === 'papaleguas' && this.estado === 'correr' && !this.noAr && Math.random() < 0.75) {
+      const pe = this.posOsso(Math.random() < 0.5 ? 'PE' : 'PD'); pe.y = 0.06 + Math.random() * 0.15; pe.z = 0.05;
+      emitir(pe, { fumaca: true, cor: Math.random() < 0.5 ? 0xe2dccf : 0xbdb5a6, vida: 0.75, vx: -this.lado * (0.8 + Math.random()), vy: 0.25 + Math.random() * 0.5, tam: 0.35 + Math.random() * 0.3 });
+    }
     const c = this.ctrl;
     const pode = jogo.podeLutar;
 
@@ -990,6 +1015,7 @@ const texLata = texturaCanvas(256, 128, (g, w, h) => {
     g.fillStyle = '#333'; g.font = 'bold 13px Arial'; g.fillText('ENERGY', x0 + 30, 82);
   }
 });
+const COR_LATA = { maid: 0xff6fc0, pikachu: 0xffd21a }; // lata rosa (Maid) e amarela (Pikachu)
 function criarLata() {
   const grupo = new THREE.Group();
   const corpo = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 20), [
@@ -1000,9 +1026,12 @@ function criarLata() {
   corpo.castShadow = true;
   if (props.lata) {
     const m = props.lata.clone(); m.scale.setScalar(0.24); // modelo tem 1,9 de altura → lata de 45 cm (exagerada para aparecer)
-    m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); } });
     grupo.add(m);
   } else grupo.add(corpo);
+  // materiais com a cor original, para pintar a lata conforme a skin de quem joga
+  const mats = []; grupo.traverse((o) => { if (o.isMesh) for (const mt of [].concat(o.material)) mats.push({ mt, cor: mt.color.clone() }); });
+  grupo.userData.mats = mats;
   const aviso = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
   aviso.rotation.x = -Math.PI / 2;
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.3, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
@@ -1011,8 +1040,26 @@ function criarLata() {
   return { grupo, aviso, sombra };
 }
 
+// Dinamite (Papa-léguas): banana vermelha com pavio aceso; não estica como a perna
+function criarDinamite() {
+  const fora = new THREE.Group(), giro = new THREE.Group(); fora.add(giro);
+  const vermelho = new THREE.MeshStandardMaterial({ color: 0xd3241c, roughness: 0.55 });
+  const papel = new THREE.MeshStandardMaterial({ color: 0xf1e3bf, roughness: 0.8 });
+  const corpo = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.42, 18), vermelho); corpo.castShadow = true; giro.add(corpo);
+  for (const y of [-0.13, 0.13]) { const fita = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.05, 18), papel); fita.position.y = y; giro.add(fita); }
+  const pavio = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 6), new THREE.MeshStandardMaterial({ color: 0x3a2a1a })); pavio.position.y = 0.27; pavio.rotation.z = 0.3; giro.add(pavio);
+  const faisca = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, color: 0xffc040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  faisca.position.set(-0.02, 0.33, 0); faisca.scale.setScalar(0.18); giro.add(faisca);
+  fora.userData = { giro, faisca, rigida: true }; fora.scale.setScalar(1.5);
+  cena.add(fora);
+  return fora;
+}
+// ponta acesa do pavio (posição no mundo)
+function pontaPavio(v) { return v.userData.faisca.getWorldPosition(new THREE.Vector3()); }
+
 // Perna de cachorrinho de bloco (peças quadradas de plástico com pinos em cima)
-function criarPerna() {
+function criarPerna(fx) {
+  if (fx === 'papaleguas') return criarDinamite();
   const fora = new THREE.Group(), giro = new THREE.Group(); fora.add(giro);
   const plastico = (cor) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.28, metalness: 0.05 });
   const marrom = plastico(0xc9803a), escuro = plastico(0x6b3d17), branco = plastico(0xf2ead8);
@@ -1032,9 +1079,9 @@ function criarPerna() {
 }
 
 // Faixa branca de judô (tira chata) com o nó na ponta e o laço que amarra na cintura
-function criarFaixa() {
+function criarFaixa(cor = 0xf7f4ec) {
   const g = new THREE.Group();
-  const branco = new THREE.MeshStandardMaterial({ color: 0xf7f4ec, roughness: 0.85, side: THREE.DoubleSide });
+  const branco = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.85, side: THREE.DoubleSide });
   const geo = new THREE.PlaneGeometry(1, 0.09); // comprimento 1 (esticado com scale.x), largura 9 cm
   const tira = new THREE.Mesh(geo, branco); tira.castShadow = true;
   const ponta = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.1), branco);
@@ -1060,6 +1107,32 @@ function criarEspinha() {
   cena.add(g);
   return g;
 }
+// Seringa gigante (Zé Porrinha): sai do chão com a agulha para cima
+function criarSeringa() {
+  const g = new THREE.Group(), corpo = new THREE.Group();
+  const vidro = new THREE.MeshStandardMaterial({ color: 0xe8f6ff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false });
+  const plastico = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.4 });
+  const borracha = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.6 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.15, metalness: 0.95 });
+  const liquido = new THREE.MeshStandardMaterial({ color: 0x2fe0ff, emissive: 0x0a5a70, roughness: 0.2, transparent: true, opacity: 0.85 });
+  const peca = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = mat !== vidro; corpo.add(m); return m; };
+  peca(new THREE.CylinderGeometry(0.17, 0.17, 0.035, 24), plastico, 0.02);          // apoio do dedão
+  peca(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 10), plastico, 0.19);            // haste do êmbolo
+  peca(new THREE.CylinderGeometry(0.115, 0.115, 0.05, 20), borracha, 0.36);         // borracha do êmbolo
+  peca(new THREE.CylinderGeometry(0.112, 0.112, 0.62, 20), liquido, 0.7);           // remédio
+  peca(new THREE.CylinderGeometry(0.135, 0.135, 0.9, 24, 1, true), vidro, 0.72);   // tubo de vidro
+  for (let i = 0; i < 6; i++) peca(new THREE.CylinderGeometry(0.137, 0.137, 0.008, 24, 1, true), borracha, 0.4 + i * 0.12); // risquinhos de medida
+  peca(new THREE.BoxGeometry(0.46, 0.03, 0.14), plastico, 1.18);                   // aba dos dedos
+  peca(new THREE.CylinderGeometry(0.045, 0.135, 0.13, 20), vidro, 1.235);           // bico
+  peca(new THREE.CylinderGeometry(0.035, 0.04, 0.07, 12), plastico, 1.33);          // canhão da agulha
+  peca(new THREE.CylinderGeometry(0.004, 0.013, 0.5, 8), metal, 1.61);             // agulha
+  const buraco = new THREE.Mesh(new THREE.CircleGeometry(0.45, 28), new THREE.MeshBasicMaterial({ color: 0x1a1008, transparent: true, opacity: 0.8, depthWrite: false }));
+  buraco.rotation.x = -Math.PI / 2; buraco.position.y = 0.015; buraco.scale.setScalar(0.01);
+  corpo.position.y = -1.9;
+  g.add(corpo, buraco); g.userData = { corpo, buraco, seringa: true };
+  cena.add(g);
+  return g;
+}
 const matGosma = new THREE.MeshStandardMaterial({ color: 0x5fe02a, roughness: 0.2, emissive: 0x123a00 });
 const geoGosma = new THREE.SphereGeometry(0.09, 10, 8);
 function criarGosma(x, y, vx, vy) {
@@ -1068,7 +1141,23 @@ function criarGosma(x, y, vx, vy) {
   return { m, vx, vy };
 }
 
-function criarPatinete() {
+function criarCoracaoGigante() {
+  const g = new THREE.Group();
+  const f = new THREE.Shape(); // coração de 1,4 m de altura, de pé no chão
+  f.moveTo(0, 0); f.bezierCurveTo(-0.95, 0.62, -0.72, 1.45, 0, 0.98); f.bezierCurveTo(0.72, 1.45, 0.95, 0.62, 0, 0);
+  const geo = new THREE.ExtrudeGeometry(f, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.08, bevelSegments: 4, curveSegments: 24 });
+  geo.translate(0, 0.08, -0.15);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xff3d9a, emissive: 0xb0105a, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.1 }));
+  m.castShadow = true;
+  const brilho = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, color: 0xff7ac8, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
+  brilho.scale.set(2.6, 2.2, 1); brilho.position.set(0, 0.75, -0.3);
+  const coracao = new THREE.Group(); coracao.add(m); g.add(coracao, brilho);
+  g.userData.coracao = coracao;
+  cena.add(g);
+  return g;
+}
+function criarPatinete(fx) {
+  if (fx === 'maid') return criarCoracaoGigante();
   const g = new THREE.Group();
   if (props.patinete) {
     const m = props.patinete.clone();
@@ -1093,6 +1182,9 @@ function criarPatinete() {
 const CORES_LASER = {
   gustavo: { fora: 0x10e070, meio: 0x8a1fff, nucleo: 0xd9b8ff, aneis: [0x9b30ff, 0x10e070], boca: 0xd6a8ff, luz: 0xb46bff },
   pietro:  { fora: 0xa8dcff, meio: 0xffffff, nucleo: 0xffffff, aneis: [0xffffff, 0xcfeaff], boca: 0xffffff, luz: 0xffffff },
+  maid:    { fora: 0xff7ad0, meio: 0xff2a9a, nucleo: 0xffe0f2, aneis: [0xff5ab4, 0xffc4e6], boca: 0xffa8dc, luz: 0xff5ab4 },
+  pikachu: { fora: 0xffd21a, meio: 0xfff27a, nucleo: 0xffffff, aneis: [0xffe14a, 0xffffff], boca: 0xfff0a0, luz: 0xffe14a },
+  zeporrinha: { fora: 0x5aa8ff, meio: 0xe4f2ff, nucleo: 0xffffff, aneis: [0xffffff, 0x8fc8ff], boca: 0xd8ecff, luz: 0x9fd0ff },
 };
 function criarLaser(tipo = 'gustavo') {
   const k = CORES_LASER[tipo] || CORES_LASER.gustavo;
@@ -1111,6 +1203,24 @@ function criarLaser(tipo = 'gustavo') {
   const luz = new THREE.PointLight(k.luz, 0, 10);
   g.add(fora, meio, nucleo, espiral, boca, luz);
   g.userData = { fora, meio, nucleo, espiral, boca, luz };
+  if (tipo === 'maid') { // corações correndo pelo laser
+    const coracoes = [];
+    for (let i = 0; i < 14; i++) {
+      const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCoracao, color: i % 2 ? 0xffffff : 0xff6ac0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+      g.add(c); coracoes.push(c);
+    }
+    g.userData.coracoes = coracoes;
+  }
+  if (tipo === 'pikachu') { // raio: três zigue-zagues que mudam o tempo todo, no lugar do tubo
+    meio.visible = nucleo.visible = espiral.visible = false; fora.material.opacity = 0.22;
+    const seg = new THREE.BoxGeometry(1, 1, 1), raios = [];
+    for (let r = 0; r < 3; r++) {
+      const linha = [];
+      for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(seg, mat(r === 0 ? 0xffffff : 0xffe14a, r === 0 ? 1 : 0.85)); g.add(m); linha.push(m); }
+      raios.push(linha);
+    }
+    g.userData.raios = raios;
+  }
   g.visible = false;
   cena.add(g);
   return g;
@@ -1177,6 +1287,28 @@ function criarLeticia() {
   g.userData = { pernas, bracos, cabeca };
   cena.add(g);
   return g;
+}
+
+// Casco de tartaruga com espinhos (vai nas costas da Letícia do Bowser)
+function criarCasco() {
+  const c = new THREE.Group();
+  const verde = new THREE.MeshStandardMaterial({ color: 0x2f9a3a, roughness: 0.45 });
+  const creme = new THREE.MeshStandardMaterial({ color: 0xf3e6bf, roughness: 0.6 });
+  const branco = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const domo = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), verde);
+  domo.scale.set(1, 0.75, 1.15); domo.castShadow = true; c.add(domo);
+  const borda = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 24), creme); borda.rotation.x = Math.PI / 2; borda.scale.set(1, 1.15, 1); c.add(borda);
+  const espinho = new THREE.ConeGeometry(0.035, 0.09, 10);
+  for (const [x, z] of [[0, 0], [0.085, 0.07], [-0.085, 0.07], [0.085, -0.07], [-0.085, -0.07]]) {
+    const base = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.012, 6, 12), creme);
+    const e = new THREE.Mesh(espinho, branco);
+    const y = 0.13 * Math.sqrt(Math.max(0, 1 - (x * x + z * z / 1.3) / 0.03));
+    base.position.set(x, y, z); base.rotation.x = Math.PI / 2; e.position.set(x, y + 0.045, z); e.castShadow = true;
+    c.add(base, e);
+  }
+  // em pé nas costas: o domo aponta para trás
+  c.rotation.x = -Math.PI / 2; c.position.set(0, 0.68, -0.06);
+  return c;
 }
 
 // ---------------------------------------------------------------- Ringue de luta livre (cinemática do David)
@@ -1418,6 +1550,8 @@ const jogo = {
     const mao = dono.posOsso('D');
     const vis = this.latasLivres.pop() || criarLata();
     vis.grupo.visible = vis.aviso.visible = vis.sombra.visible = true;
+    const tinta = COR_LATA[dono.fx];
+    for (const { mt, cor } of vis.grupo.userData.mats) { mt.color.copy(cor); if (tinta) mt.color.multiply(new THREE.Color(tinta)); }
     vis.grupo.position.copy(mao);
     vis.aviso.position.set(dono.alvoX, 0.02, 0); vis.sombra.position.set(dono.alvoX, 0.015, 0);
     vis.sombra.scale.setScalar(0.01);
@@ -1468,8 +1602,8 @@ const jogo = {
   // O patinete vem pelo lado das costas do Gustavo, passa por trás dele (mais ao fundo) e atravessa o mapa.
   chamarPatinete(dono) {
     const dir = dono.lado;
-    const vis = criarPatinete();
-    vis.rotation.y = dir > 0 ? Math.PI : 0; // a frente do modelo aponta para -x
+    const vis = criarPatinete(dono.fx);
+    vis.rotation.y = vis.userData.coracao ? 0 : dir > 0 ? Math.PI : 0; // a frente do modelo aponta para -x
     const x = dono.x - dir * 13;
     vis.position.set(x, 0, -0.75);
     this.patinetes.push({ vis, dono, dir, x, t: 0, acertou: false });
@@ -1481,6 +1615,11 @@ const jogo = {
       p.t += dt; p.x += p.dir * 15 * dt;
       // passa por trás do dono, ao fundo, tremendo um pouco no chão
       p.vis.position.set(p.x, Math.abs(Math.sin(p.t * 30)) * 0.03, -0.75);
+      if (p.vis.userData.coracao) { // coração gigante: pulsa e solta coraçõezinhos pelo caminho
+        p.vis.position.y = Math.abs(Math.sin(p.t * 9)) * 0.18;
+        p.vis.userData.coracao.scale.setScalar(1 + Math.sin(p.t * 18) * 0.06);
+        if (Math.random() < 0.7) emitir(new THREE.Vector3(p.x - p.dir * 0.6, 0.3 + Math.random() * 1.1, -0.6), { coracao: true, cor: Math.random() < 0.6 ? 0xff5ab4 : 0xffb3dd, vida: 0.7, vx: -p.dir * 1.5, vy: 0.6 + Math.random(), tam: 0.22 + Math.random() * 0.15 });
+      }
       const alvo = this.alvoDe(p.dono);
       if (!p.acertou && alvo && Math.abs(alvo.x - p.x) < 0.6 && alvo.y < 0.7 && !alvo.invulneravel() && alvo !== p.dono) {
         p.acertou = true;
@@ -1513,15 +1652,16 @@ const jogo = {
         p.x += p.dir * 15 * dt;
         p.estica += (1 - p.estica) * Math.min(1, dt * 6);
         const fino = 1 / Math.sqrt(p.estica);
-        g.scale.set(fino, p.estica, fino); g.rotation.y += dt * 18;
+        if (p.vis.userData.rigida) { p.vis.rotation.z += dt * 14; p.vis.userData.faisca.scale.setScalar(0.14 + Math.random() * 0.12); }
+        else { g.scale.set(fino, p.estica, fino); g.rotation.y += dt * 18; }
         const alvo = this.alvoDe(p.dono);
         const abaixou = alvo.estado === 'agachado'; // agachar desvia da perna
         if (alvo && Math.abs(alvo.x - p.x) < 0.45 && alvo.y < 0.9 && !abaixou && !alvo.invulneravel()) {
           const antigo = p.dono.lado; p.dono.lado = p.dir;
           const acertou = this.aplicarGolpe(p.dono, alvo, GOLPE_PERNA, new THREE.Vector3(p.x, p.y, 0.3));
           p.dono.lado = antigo;
-          if (acertou) Som.latido();
-          p.fase = 'quica'; p.vx = -p.dir * 2.5; p.vy = 4;
+          if (p.vis.userData.rigida) { this.explodir(new THREE.Vector3(p.x, p.y, 0.3)); p.fim = true; }
+          else { if (acertou) Som.latido(); p.fase = 'quica'; p.vx = -p.dir * 2.5; p.vy = 4; }
         }
         if (Math.abs(p.x) > LIMITE + 8) p.fim = true;
       } else {
@@ -1529,10 +1669,21 @@ const jogo = {
         if (p.y < 0.1) p.fim = true;
       }
       p.vis.position.set(p.x, p.y, 0.1);
-      if (p.fase === 'voa' && p.t % 0.05 < dt) emitir(p.vis.position, { cor: 0xffd27a, vida: 0.2, vy: 0, tam: 0.22 });
+      if (p.vis.userData.rigida) { if (p.fase === 'voa' && !p.fim) emitir(pontaPavio(p.vis), { cor: Math.random() < 0.5 ? 0xffd040 : 0xff7a1a, vida: 0.3, vx: -p.dir * 2, vy: Math.random(), tam: 0.14 }); }
+      else if (p.fase === 'voa' && p.t % 0.05 < dt) emitir(p.vis.position, { cor: 0xffd27a, vida: 0.2, vy: 0, tam: 0.22 });
     }
     for (const p of this.pernas.filter((x) => x.fim)) cena.remove(p.vis);
     this.pernas = this.pernas.filter((x) => !x.fim);
+  },
+
+  // Explosão da dinamite: bola de fogo, fumaça e tremor
+  explodir(pos) {
+    Som.estouro(); tremor = Math.max(tremor, 0.55);
+    for (let i = 0; i < 34; i++) {
+      const ang = Math.random() * Math.PI * 2, v = 2 + Math.random() * 4;
+      emitir(pos, { cor: [0xfff0a0, 0xffb21a, 0xff5a00, 0xff2200][i % 4], vida: 0.45 + Math.random() * 0.3, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, tam: 0.35 + Math.random() * 0.45 });
+    }
+    for (let i = 0; i < 12; i++) emitir(pos, { fumaca: true, cor: 0x6a6460, vida: 1.1, vx: (Math.random() - 0.5) * 2.5, vy: 0.6 + Math.random() * 1.5, tam: 0.5 + Math.random() * 0.4 });
   },
 
   atualizarFlash(f, alvo, dt) {
@@ -1545,14 +1696,18 @@ const jogo = {
       f.x = THREE.MathUtils.clamp(f.x, -LIMITE, LIMITE);
       f.dirFlash = -f.dirFlash; f.lado = f.dirFlash; f.anguloVira = f.lado * Math.PI / 2;
     }
-    // rastro de raio amarelo e vermelho
+    // rastro de raio amarelo e vermelho (Papa-léguas: nuvem de fumaça)
     const q = f.posOsso('Q');
-    for (let i = 0; i < 4; i++) {
+    if (f.fx === 'papaleguas') for (let i = 0; i < 4; i++) {
+      q.y = 0.1 + Math.random() * (i < 2 ? 0.3 : 1.3); q.z = 0.05 + Math.random() * 0.2;
+      emitir(q, { fumaca: true, cor: Math.random() < 0.5 ? 0xeae4d8 : 0xb8b0a2, vida: 0.8, vx: -f.dirFlash * (1 + Math.random()), vy: 0.3 + Math.random() * 0.4, tam: 0.45 + Math.random() * 0.35 });
+    }
+    else for (let i = 0; i < 4; i++) {
       q.y = 0.3 + Math.random() * 1.4; q.z = 0.1 + Math.random() * 0.2;
       const r = Math.random();
       emitir(q, { cor: r < 0.45 ? 0xffe14a : r < 0.8 ? 0xff3b2b : 0xffffff, vida: 0.35, vx: -f.dirFlash * 1.5, vy: 0, tam: 0.3, largura: 5 });
     }
-    if (Math.random() < 0.5) zigueZague(f.posOsso('Q'));
+    if (f.fx !== 'papaleguas' && Math.random() < 0.5) zigueZague(f.posOsso('Q'));
     // dano toda vez que encosta/passa pelo oponente (no máximo um golpe a cada 0,18 s, até 6)
     if (f.ticks < 6 && f.t - (f.ultimoTick || -9) > 0.18 && Math.abs(alvo.x - f.x) < 0.75 && alvo.y < 0.9 && !alvo.invulneravel()) {
       f.ultimoTick = f.t;
@@ -1600,7 +1755,7 @@ const jogo = {
   lancarFaixa(dono) {
     const mE = dono.posOsso('E'), mD = dono.posOsso('D');
     const mao = (mE.x - mD.x) * dono.lado > 0 ? 'E' : 'D';
-    const vis = criarFaixa();
+    const vis = criarFaixa(dono.fx === 'zeporrinha' ? 0x2fcf4f : undefined); // Zé Porrinha: faixa verde
     this.faixas.push({ vis, dono, mao, dir: dono.lado, comp: 0, fase: 'vai', t: 0 });
     Som.chicote();
   },
@@ -1651,16 +1806,44 @@ const jogo = {
 
   // Espinha: cresce embaixo do oponente (dá tempo de sair) e estoura feito vulcão de gosma verde.
   criarEspinha(dono, alvo) {
-    const vis = criarEspinha();
+    const vis = dono.fx === 'zeporrinha' ? criarSeringa() : criarEspinha();
     vis.position.set(alvo.x, 0, 0.05);
     this.espinhas.push({ vis, dono, x: alvo.x, t: 0, fase: 'cresce' });
     Som.borbulha();
+  },
+
+  // Seringa: a ponta da agulha aparece (dá tempo de sair), depois sobe de uma vez e esguicha remédio
+  atualizarSeringa(e, u) {
+    if (e.fase === 'cresce') {
+      const k = Math.min(1, e.t / 0.6);
+      u.buraco.scale.setScalar(0.2 + k * 0.8);
+      u.corpo.position.y = -1.9 + k * 0.32 + Math.sin(e.t * 50) * 0.015;
+      if (e.t >= 0.6) {
+        e.fase = 'estoura'; e.t = 0;
+        Som.estouro(); tremor = Math.max(tremor, 0.3);
+        const alvo = this.alvoDe(e.dono);
+        if (Math.abs(alvo.x - e.x) < 0.85 && alvo.y < 1.6 && !alvo.invulneravel()) {
+          const antigo = e.dono.lado; e.dono.lado = Math.sign(alvo.x - e.dono.x) || antigo;
+          this.aplicarGolpe(e.dono, alvo, GOLPE_ESPINHA, new THREE.Vector3(alvo.x, 0.9, 0.3));
+          e.dono.lado = antigo;
+        }
+      }
+    } else {
+      const sobe = Math.min(1, e.t / 0.12), desce = Math.max(0, (e.t - 0.9) / 0.5);
+      u.corpo.position.y = -1.9 + 0.32 + (1.58 * sobe) - 1.9 * desce;
+      if (e.t > 0.1 && e.t < 0.75) for (let i = 0; i < 3; i++) // esguicho de remédio na ponta da agulha
+        emitir(new THREE.Vector3(e.x + (Math.random() - 0.5) * 0.1, u.corpo.position.y + 1.86, 0.1),
+          { cor: Math.random() < 0.6 ? 0x2fe0ff : 0xbff6ff, vida: 0.55, vx: (Math.random() - 0.5) * 2, vy: 4 + Math.random() * 4, tam: 0.18 + Math.random() * 0.18 });
+      u.buraco.material.opacity = Math.max(0, 0.8 - Math.max(0, e.t - 1.2) * 2);
+      if (e.t > 1.6) e.fim = true;
+    }
   },
 
   atualizarEspinhas(dt) {
     for (const e of this.espinhas) {
       e.t += dt;
       const u = e.vis.userData;
+      if (u.seringa) { this.atualizarSeringa(e, u); continue; }
       if (e.fase === 'cresce') {
         const k = Math.min(1, e.t / 0.6);
         u.corpo.scale.set(0.3 + k * 0.7, (0.2 + k * 0.8) * (1 + Math.sin(e.t * 40) * 0.04 * k), 0.3 + k * 0.7);
@@ -1699,9 +1882,10 @@ const jogo = {
   // Fim da barrigada: curvado, vomita fogo para a frente; se pega, queima de novo 1 segundo depois.
   vomitarFogo(dono, alvo, k) {
     const boca = dono.posOsso('C'); boca.x += dono.lado * 0.16; boca.y -= 0.12; boca.z = 0.2;
+    const vermelho = dono.fx === 'bowser'; // Bowser: fogo bem mais avermelhado
     for (let i = 0; i < 5; i++) {
       const r = Math.random();
-      emitir(boca, { cor: r < 0.4 ? 0xff5a00 : r < 0.75 ? 0xffb21a : r < 0.9 ? 0xff2200 : 0xfff0a0, vida: 0.42, vx: dono.lado * (6.5 + Math.random() * 3.5), vy: (Math.random() - 0.65) * 1.6, tam: 0.3 + Math.random() * 0.4 });
+      emitir(boca, { cor: vermelho ? (r < 0.45 ? 0xff1a00 : r < 0.8 ? 0xd40a00 : r < 0.93 ? 0xff4a1a : 0xff9a6a) : r < 0.4 ? 0xff5a00 : r < 0.75 ? 0xffb21a : r < 0.9 ? 0xff2200 : 0xfff0a0, vida: 0.42, vx: dono.lado * (6.5 + Math.random() * 3.5), vy: (Math.random() - 0.65) * 1.6, tam: 0.3 + Math.random() * 0.4 });
     }
     tremor = Math.max(tremor, 0.06);
     if (!dono.somVomito) { dono.somVomito = true; Som.vomito(); }
@@ -1719,6 +1903,7 @@ const jogo = {
   chamarLeticia(dono, alvo) {
     for (const l of this.leticias) if (l.dono === dono && l.fase !== 'foge') { l.fase = 'sai'; l.dirFuga = Math.sign(l.x - alvo.x) || -dono.lado; }
     const vis = criarLeticia();
+    if (dono.fx === 'bowser') vis.add(criarCasco()); // a Letícia do Bowser usa casco de tartaruga igual ao dele
     const x = THREE.MathUtils.clamp(dono.x + dono.lado * 0.7, -LIMITE, LIMITE);
     vis.scale.setScalar(0.01);
     this.leticias.push({ vis, dono, x, olha: dono.lado, fase: 'surge', t: 0, anim: 0, tapas: 0, proxTapa: 0.25, golpeT: 9 });
@@ -1857,11 +2042,15 @@ const jogo = {
     if (t >= 6.0 && t < 6.7) {
       const s = (t - 6.0) / 0.7;
       d.raiz.position.lerpVectors(RINGUE_CANTO, fim, s); d.raiz.position.y += Math.sin(Math.PI * s) * 1.5;
-      d.modelo.rotation.x = suave(Math.min(1, s * 1.3)) * Math.PI / 2; // deita de barriga no ar
+      if (d.fx === 'bowser') { // Bowser: vira de costas no ar e cai com o casco de espinhos
+        d.vira.rotation.y = -Math.PI / 4 + suave(Math.min(1, s * 2.2)) * Math.PI;
+        d.modelo.rotation.x = -suave(Math.min(1, s * 1.3)) * Math.PI / 2;
+      } else d.modelo.rotation.x = suave(Math.min(1, s * 1.3)) * Math.PI / 2; // deita de barriga no ar
     } else if (t >= 6.7) {
       const k = t - 6.7;
       d.raiz.position.copy(fim); d.raiz.position.y += Math.abs(Math.sin(k * 11)) * 0.22 * Math.exp(-k * 5);
-      d.modelo.rotation.x = Math.PI / 2;
+      if (d.fx === 'bowser') { d.vira.rotation.y = 3 * Math.PI / 4; d.modelo.rotation.x = -Math.PI / 2; }
+      else d.modelo.rotation.x = Math.PI / 2;
       a.modelo.scale.copy(C.escalaAlvo); a.modelo.scale.y *= 1 - 0.4 * Math.exp(-k * 5); // amassa
     }
     d.mixer.update(0); a.mixer.update(0);
@@ -1942,7 +2131,7 @@ const jogo = {
   },
 
   atualizarLaser(dono, alvo, ligado, dt) {
-    if (!dono.laserVis) dono.laserVis = criarLaser(dono.ficha.modelo || 'gustavo');
+    if (!dono.laserVis) dono.laserVis = criarLaser(CORES_LASER[dono.fx] ? dono.fx : dono.ficha.modelo || 'gustavo');
     const L = dono.laserVis, u = L.userData;
     if (!ligado) { L.visible = false; u.luz.intensity = 0; dono.laserT = 0; return; }
     dono.laserT = (dono.laserT || 0) + dt;
@@ -1964,6 +2153,29 @@ const jogo = {
     u.espiral.rotation.x += dt * 12;
     u.boca.scale.setScalar(1.2 * pulso * abre);
     u.luz.intensity = 22 * abre; u.luz.position.set(1.5, 0, 0.5);
+    if (u.coracoes) u.coracoes.forEach((c, i) => {
+      const x = (dono.laserT * 7 + i * 1.1) % 15.4;
+      c.visible = x < comp;
+      c.position.set(x, Math.sin(dono.laserT * 9 + i * 1.7) * 0.32 * abre, Math.cos(dono.laserT * 7 + i) * 0.25 + 0.1);
+      c.scale.setScalar((0.32 + Math.sin(dono.laserT * 20 + i) * 0.06) * abre);
+    });
+    if (u.raios && (dono.laserT - (u.ultimoRaio || 0) > 0.045 || !u.ultimoRaio)) { // redesenha o raio
+      u.ultimoRaio = dono.laserT;
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), d = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+      u.raios.forEach((linha, r) => {
+        const n = linha.length, amp = (r === 0 ? 0.16 : 0.32) * abre, grossura = r === 0 ? 0.06 : 0.035;
+        let ant = new THREE.Vector3(0, 0, 0);
+        for (let i = 0; i < n; i++) {
+          const x = comp * (i + 1) / n, fim = i === n - 1;
+          const prox = new THREE.Vector3(x, fim ? 0 : (Math.random() - 0.5) * 2 * amp, fim ? 0 : (Math.random() - 0.5) * 2 * amp);
+          A.copy(ant); B.copy(prox); d.subVectors(B, A); const len = d.length();
+          const m = linha[i]; m.position.addVectors(A, B).multiplyScalar(0.5);
+          m.quaternion.setFromUnitVectors(X, d.normalize()); m.scale.set(len, grossura, grossura);
+          ant = prox;
+        }
+      });
+      if (Math.random() < 0.6) zigueZague(origem.clone().add(new THREE.Vector3(dono.lado * Math.random() * comp, (Math.random() - 0.5) * 0.4, 0)));
+    }
     tremor = Math.max(tremor, 0.06);
     // dano em pulsos enquanto o oponente estiver na frente e não tiver pulado por cima
     dono.proxTick -= dt;
