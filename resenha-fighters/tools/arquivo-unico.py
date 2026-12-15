@@ -20,6 +20,7 @@ MODELOS = {  # nome da <meta> que o jogo lê → arquivo
     'marcos': 'assets/marcos.glb',
     'pietro': 'assets/pietro.glb',
     'david': 'assets/david.glb',
+    'davidBowser': 'assets/david_bowser.glb',
     'lata': 'assets/lata.glb',
     'patinete': 'assets/patinete.glb',
 }
