@@ -79,7 +79,7 @@ modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GR
 Quando o lutador no cursor tem skins, aparece o botão **★ SKINS** embaixo da grade (teclado: **L** ou **E**). Os quadradinhos
 viram as skins dele: a primeira é a padrão. Escolher uma skin confirma o lutador e a grade volta ao normal; **◀ LUTADORES** volta sem escolher.
 Lutador sem skin: o botão não aparece. A skin luta igual ao lutador de origem (mesmos golpes, especiais e helper); só muda o modelo.
-Skins atuais: **David Bowser** (`assets/david_bowser.glb`). Para adicionar outra: coloque o `.glb` (mesmo esqueleto) em `assets/`,
+Skins atuais: **Gustavo Maid** (`assets/gustavo_maid.glb`), **Gustavo Pikachu** (`assets/gustavo_pikachu.glb`), **Marcos Papa-léguas** (`assets/marcos_papaleguas.glb`), **Pietro Zé Porrinha** (`assets/pietro_zeporrinha.glb`) e **David Bowser** (`assets/david_bowser.glb`). Para adicionar outra: coloque o `.glb` (mesmo esqueleto) em `assets/`,
 registre em `EXTRAS` com `usa: 'lutador_de_origem'` e crie uma entrada em `ELENCO` com `modelo` do lutador de origem,
 `visual` (o nome em `EXTRAS`), `skinDe` (o número do lutador de origem) e `skin` (o nome no quadradinho).
 

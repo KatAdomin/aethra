@@ -18,6 +18,10 @@ const ELENCO = [
   { nome: 'DAVID', curto: 'DAVID', assinatura: 'David', estilo: 'Peso-pesado da resenha', magia: 'Ringue', cor: null, modelo: 'david' },
   // skins: lutam igual ao lutador de origem (skinDe), só muda o visual; ficam fora da grade e aparecem pelo botão SKINS
   { nome: 'DAVID BOWSER', curto: 'BOWSER', assinatura: 'David', estilo: 'Peso-pesado da resenha', magia: 'Ringue', cor: null, modelo: 'david', visual: 'davidBowser', skinDe: 3, skin: 'BOWSER' },
+  { nome: 'GUSTAVO MAID', curto: 'MAID', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null, visual: 'gustavoMaid', skinDe: 0, skin: 'MAID' },
+  { nome: 'GUSTAVO PIKACHU', curto: 'PIKACHU', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null, visual: 'gustavoPikachu', skinDe: 0, skin: 'PIKACHU' },
+  { nome: 'MARCOS PAPA-LÉGUAS', curto: 'PAPA-LÉGUAS', assinatura: 'Marcos', estilo: 'Velocista da resenha', magia: 'Perna de Cachorrinho de Bloco', cor: null, modelo: 'marcos', visual: 'marcosPapaLeguas', skinDe: 1, skin: 'PAPA-LÉGUAS' },
+  { nome: 'PIETRO ZÉ PORRINHA', curto: 'ZÉ PORRINHA', assinatura: 'Pietro', estilo: 'Feiticeiro da praia', magia: 'Faixa de Judô', cor: null, modelo: 'pietro', visual: 'pietroZePorrinha', skinDe: 2, skin: 'ZÉ PORRINHA' },
 ]
 const visualDe = (f) => f.visual || f.modelo || 'gustavo'; // modelo 3D que aparece (a skin troca só isso)
 const skinsDe = (i) => ELENCO.map((f, k) => k).filter((k) => ELENCO[k].skinDe === i && !ELENCO[k].fora);
@@ -3381,6 +3385,10 @@ const EXTRAS = {
   david: { arquivo: 'assets/david.glb', proprias: (n) => n.includes('_D_') || n === 'mage_soell_cast_6' },
   // skins: só o modelo; as animações são as do lutador de origem
   davidBowser: { arquivo: 'assets/david_bowser.glb', usa: 'david' },
+  gustavoMaid: { arquivo: 'assets/gustavo_maid.glb', usa: 'gustavo' },
+  gustavoPikachu: { arquivo: 'assets/gustavo_pikachu.glb', usa: 'gustavo' },
+  marcosPapaLeguas: { arquivo: 'assets/marcos_papaleguas.glb', usa: 'marcos' },
+  pietroZePorrinha: { arquivo: 'assets/pietro_zeporrinha.glb', usa: 'pietro' },
 };
 Promise.all([
   carregar('gustavo', urlDe('modelo', 'assets/midnight.glb')),
