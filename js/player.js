@@ -297,7 +297,13 @@ export class Player {
     if (this.hero) this.heroSync();
   }
   // Extras 3.0: especialização (aura), título
-  setExtras(extra = {}) { this.extra3 = extra; if (this.P) this.cosFx = applyCosmetics(this.P, this.appearance || {}, extra); }
+  setExtras(extra = {}) {
+    this.extra3 = extra; if (!this.P) return;
+    this.cosFx = applyCosmetics(this.P, this.appearance || {}, extra);
+    // 4.16.1: com o modelo novo, os enfeites refeitos do boneco antigo (penteado extra, aura...) ficam escondidos
+    // (antes apareciam bolas do penteado antigo por cima do cabelo novo)
+    if (this.hero && this.P.cos3) this.P.cos3.traverse((o) => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) o.visible = false; });
+  }
   // ---- Montarias: só visual + velocidade; bloqueadas em masmorras, na água e em combate
   canMount() {
     const g = this.game;

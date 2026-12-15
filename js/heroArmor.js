@@ -777,6 +777,12 @@ function hairPhysics(hero, bones, dt) {
         _hv.copy(S.p).sub(S.q).sub(_hw).multiplyScalar(0.9); const vm = 3 * sc * h; if (_hv.length() > vm) _hv.setLength(vm);
         _hv.add(_hw); S.q.copy(S.p); S.p.add(_hv); S.p.y -= 0.9 * h * h * sc;
         _hd.copy(T0).sub(S.p).multiplyScalar(1 - Math.exp(-stiff * h)); S.p.add(_hd); S.q.add(_hd);
+        // 4.16.1: folga máxima em volta da pose de descanso (no pulo o rabo não sobe por cima da cabeça nem enrola);
+        // para cima a folga é menor que para os lados e para trás
+        const md = (0.05 + 0.045 * r.i) * sc; _hd.copy(S.p).sub(T0);
+        if (_hd.y > md * 0.45) _hd.y = md * 0.45;
+        const dl0 = _hd.length(); if (dl0 > md) _hd.multiplyScalar(md / dl0);
+        S.p.copy(T0).add(_hd);
         if (r.i >= 2) for (const [cb, cr, up] of col) { // fora da cabeça e do tronco (sem empurrar a pose de descanso)
           _hc.setFromMatrixPosition(cb.matrixWorld); _hc.y += up * sc;
           const R = Math.min((cr + 0.03) * sc, T0.distanceTo(_hc) - 0.004 * sc), d = S.p.distanceTo(_hc);

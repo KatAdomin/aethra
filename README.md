@@ -116,6 +116,11 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## 4.16.1 — Correção do cabelo "Rabos gigantes"
+- **Bolas em volta da cabeça:** em personagens novos, as bolinhas do penteado do boneco antigo apareciam por cima do cabelo novo. Agora ficam escondidas. A correção vale para todos os penteados que tinham enfeites extras no boneco antigo.
+- **Rabo apontando para cima:** no pulo e na corrida, os rabos podiam subir acima da cabeça. Agora cada parte do rabo tem um limite de quanto pode se afastar da posição natural, e para cima esse limite é menor. Eles ainda balançam e voam para trás e para os lados.
+- Limites: testado só no Chromium (Playwright, desenho por software e quadros mais lentos que no celular), não em iPhone/Safari de verdade.
+
 ## Novidades da 4.16 — Rabos gigantes (cabelo com física)
 - Novo estilo de cabelo **"Rabos gigantes"**: dois rabos de cavalo, um de cada lado da cabeça, bem grandões (descem até abaixo do quadril), com laço rosa e uma joia brilhante em cada um.
 - **Física de verdade**: os rabos balançam com o movimento. Ao correr eles voam para trás e para os lados; ao parar, caem de volta e se acomodam. Eles batem na cabeça, nas costas e no quadril em vez de atravessar.
