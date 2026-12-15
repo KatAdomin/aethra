@@ -83,6 +83,13 @@ Skins atuais: **Gustavo Maid** (`assets/gustavo_maid.glb`), **Gustavo Pikachu** 
 registre em `EXTRAS` com `usa: 'lutador_de_origem'` e crie uma entrada em `ELENCO` com `modelo` do lutador de origem,
 `visual` (o nome em `EXTRAS`), `skinDe` (o número do lutador de origem) e `skin` (o nome no quadradinho).
 
+Efeitos próprios de cada skin (campo `fx` em `ELENCO`):
+- **Gustavo Maid**: lata rosa, coração gigante no lugar do patinete, laser rosa com corações.
+- **Gustavo Pikachu**: lata amarela, laser vira um raio em zigue-zague.
+- **Marcos Papa-léguas**: atira uma dinamite (explode no oponente) no lugar da perna; fumaça quando corre e no Flash.
+- **Pietro Zé Porrinha**: faixa verde, seringa gigante sai do chão no lugar da espinha, laser branco azulado.
+- **David Bowser**: fogo mais vermelho, a Letícia vem com casco de tartaruga e, no ringue, ele vira no ar e cai de costas com o casco de espinhos.
+
 ## Telas
 - **Menu principal**: JOGAR, COMO JOGAR e TELA CHEIA à esquerda, descrição embaixo e um lutador grande à direita sobre pinceladas de tinta.
 - **Galeria**: toque no selo RESENHA FIGHTERS no canto inferior direito do menu. Escolha um lutador e ele cai numa plataforma
