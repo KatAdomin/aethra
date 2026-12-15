@@ -734,7 +734,76 @@ function dropLook(hero, slot) {
 }
 // balanço da cauda, bater das asas e giro das órbitas (a cada quadro). speed: velocidade no chão (m/s)
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion();
+// 4.16: física dos rabos de cabelo (ossos 'hairp'): cada osso aponta para uma partícula (Verlet) que tem inércia,
+// gravidade e uma mola fraca de volta à pose; a partícula fica na distância do osso e fora da cabeça e do tronco.
+const _hI = new THREE.Quaternion(), _hw = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3(), _hv = new THREE.Vector3(), _hd = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hc = new THREE.Vector3(), _hn = new THREE.Vector3();
+function hairBodyBones(hero, b0) {
+  if (hero.hairCol && hero.hairCol.root === b0) return hero.hairCol.list;
+  let top = b0; while (top.parent && top.parent.isBone) top = top.parent;
+  const find = (nm) => { let f = null; top.traverse((o) => { if (!f && o.isBone && o.name.replace(/^mixamorig:?/, '') === nm) f = o; }); return f; };
+  // [osso, raio em metros do corpo, deslocamento para cima]
+  const list = [[find('Head'), 0.11, 0.08], [find('Spine2'), 0.17, 0], [find('Spine1'), 0.16, 0], [find('Spine'), 0.16, -0.02], [find('Hips'), 0.17, 0]].filter((x) => x[0]);
+  hero.hairCol = { root: b0, list };
+  return list;
+}
+function hairPhysics(hero, bones, dt) {
+  if (!bones.length) return;
+  const st = hero.hairPhys || (hero.hairPhys = { acc: 0 });
+  bones[0].parent.updateWorldMatrix(true, false);
+  const sc = _hv.setFromMatrixScale(bones[0].parent.matrixWorld).x || 1, col = hairBodyBones(hero, bones[0]);
+  st.acc = Math.min(0.1, st.acc + dt);
+  const steps = Math.max(1, Math.min(4, Math.round(st.acc / (1 / 60)))), h = st.acc / steps; st.acc = 0;
+  // correntes: ossos seguidos de um mesmo rabo (i = 0, 1, 2...)
+  for (let c0 = 0; c0 < bones.length;) {
+    let c1 = c0 + 1; while (c1 < bones.length && bones[c1].userData.r.i > 0) c1++;
+    const chain = bones.slice(c0, c1); c0 = c1;
+    // 1) pose de descanso (presa à cabeça): ponta de cada osso = alvo da partícula
+    for (const b of chain) {
+      b.quaternion.copy(b.userData.q0); b.updateWorldMatrix(false, false);
+      const nx = b.userData.nx || (b.userData.nx = new THREE.Vector3(...(b.userData.r.nx || [0, -0.05, 0])));
+      (b.userData.T0 || (b.userData.T0 = new THREE.Vector3())).copy(nx).applyMatrix4(b.matrixWorld);
+    }
+    const root = _hp.setFromMatrixPosition(chain[0].matrixWorld);
+    const A = chain[0].userData.anchor, reset = !A || A.distanceTo(root) > 2;
+    _hw.copy(root).sub(A || root).divideScalar(steps); // movimento da raiz (andar, correr): sem arrasto
+    chain[0].userData.anchor = (A || new THREE.Vector3()).copy(root);
+    for (const b of chain) { const T0 = b.userData.T0; if (reset || !b.userData.phys) b.userData.phys = { p: T0.clone(), q: T0.clone(), L: 0 }; }
+    // 2) partículas: inércia, peso leve, mola até a pose de descanso, colisão, comprimento
+    for (let k = 0; k < steps; k++) {
+      let prev = root;
+      for (const b of chain) {
+        const r = b.userData.r, S = b.userData.phys, T0 = b.userData.T0;
+        const stiff = r.i === 0 ? 80 : r.i === 1 ? 30 : (r.stiff ?? 4.5);
+        _hv.copy(S.p).sub(S.q).sub(_hw).multiplyScalar(0.9); const vm = 3 * sc * h; if (_hv.length() > vm) _hv.setLength(vm);
+        _hv.add(_hw); S.q.copy(S.p); S.p.add(_hv); S.p.y -= 0.9 * h * h * sc;
+        _hd.copy(T0).sub(S.p).multiplyScalar(1 - Math.exp(-stiff * h)); S.p.add(_hd); S.q.add(_hd);
+        if (r.i >= 2) for (const [cb, cr, up] of col) { // fora da cabeça e do tronco (sem empurrar a pose de descanso)
+          _hc.setFromMatrixPosition(cb.matrixWorld); _hc.y += up * sc;
+          const R = Math.min((cr + 0.03) * sc, T0.distanceTo(_hc) - 0.004 * sc), d = S.p.distanceTo(_hc);
+          if (d < R) { _hn.copy(S.p).sub(_hc); if (d < 1e-5) _hn.set(r.side || 1, 0, 0); S.p.copy(_hc).addScaledVector(_hn.normalize(), R); }
+        }
+        // comprimento: a partícula fica a L da anterior (L = comprimento do osso nesta escala)
+        const L = b.userData.nx.length() * sc;
+        _hd.copy(S.p).sub(prev); const dl = _hd.length() || 1; S.p.copy(prev).addScaledVector(_hd, L / dl);
+        prev = S.p;
+      }
+    }
+    // 3) cada osso aponta para a sua partícula (dobra máxima por junta)
+    for (const b of chain) {
+      const r = b.userData.r, S = b.userData.phys;
+      b.updateWorldMatrix(false, false);
+      const P = _hp.setFromMatrixPosition(b.matrixWorld);
+      _hd.copy(S.p).sub(P).normalize();
+      b.matrixWorld.decompose(_hc, _hq, _hn); _hd.applyQuaternion(_hq.invert());
+      _hq.setFromUnitVectors(_hv.copy(b.userData.nx).normalize(), _hd);
+      const ang = 2 * Math.acos(Math.min(1, Math.abs(_hq.w))), maxA = r.i === 0 ? 0.3 : r.i === 1 ? 0.45 : 0.7;
+      if (ang > maxA) _hq.slerp(_hI, 1 - maxA / ang);
+      b.quaternion.copy(b.userData.q0).multiply(_hq); b.updateWorldMatrix(false, false);
+    }
+  }
+}
 export function animateHeroLook(hero, dt, speed = 0) {
+  const hb = hero?.look?.hair?.bones; if (hb?.length) hairPhysics(hero, hb, Math.min(dt || 0, 0.1));
   const bones = hero?.look?.race?.bones; if (!bones?.length) return;
   const A = hero.lookAnim || (hero.lookAnim = { t: Math.random() * 10, v: speed, tph: 0, wph: 0 });
   dt = Math.min(dt || 0, 0.1); A.t += dt; A.v += (speed - A.v) * (1 - Math.exp(-5 * dt));

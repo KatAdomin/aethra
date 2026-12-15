@@ -14,7 +14,7 @@ export const OUTFIT_COLORS = COSMETICS.outfit.map(([c]) => hx(c));
 export const HAIR_STYLES = COSMETICS.hairStyle.map(([n]) => n);
 // penteado 3.0 → penteado base do modelo (0 curto, 1 longo, 2 espetado, 3 rabo)
 // 4.13: penteados novos (10–21) também no boneco antigo
-const BASE_STYLE = [0, 1, 3, 1, 0, 0, 0, 1, 2, 1, 0, 1, 1, 0, 0, 1, 0, 0, 2, 0, 0, 3];
+const BASE_STYLE = [0, 1, 3, 1, 0, 0, 0, 1, 2, 1, 0, 1, 1, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0];
 
 // Saves 2.0 usavam paletas menores: converte os índices antigos para os de 3.0 (feito uma única vez na migração)
 export { remapOldAppearance } from './eco.js';
@@ -41,6 +41,7 @@ export function applyCosmetics(P, app = {}, extra = {}) {
     // 4.13
     case 10: if (P.hairGroup) P.hairGroup.visible = false; break; // careca
     case 13: for (const s of [-1, 1]) for (let i = 0; i < 3; i++) addMesh(G, new THREE.SphereGeometry(0.06 - i * 0.01, 5, 4), hm, s * (0.2 + i * 0.02), 0.2 - i * 0.08, -0.06); break; // maria-chiquinha
+    case 22: for (const s of [-1, 1]) for (let i = 0; i < 6; i++) addMesh(G, new THREE.SphereGeometry(0.085 - i * 0.01, 6, 5), hm, s * (0.22 + i * 0.035), 0.2 - i * 0.13, -0.1); break; // rabos gigantes
     case 14: if (P.hairGroup) P.hairGroup.visible = false; addMesh(G, new THREE.IcosahedronGeometry(0.3, 1), hm, 0, 0.24, -0.04); break; // black power
     case 15: for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.475; addMesh(G, new THREE.CylinderGeometry(0.022, 0.018, 0.3, 4), hm, Math.sin(a) * 0.19, -0.02, Math.cos(a) * 0.19 - 0.02); } break; // dreads
     case 16: addMesh(G, new THREE.SphereGeometry(0.075, 6, 5), hm, 0, 0.42, -0.06); break; // samurai

@@ -116,6 +116,19 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.16 — Rabos gigantes (cabelo com física)
+- Novo estilo de cabelo **"Rabos gigantes"**: dois rabos de cavalo, um de cada lado da cabeça, bem grandões (descem até abaixo do quadril), com laço rosa e uma joia brilhante em cada um.
+- **Física de verdade**: os rabos balançam com o movimento. Ao correr eles voam para trás e para os lados; ao parar, caem de volta e se acomodam. Eles batem na cabeça, nas costas e no quadril em vez de atravessar.
+- Funciona no corpo feminino e no masculino. Os outros jogadores usam o mesmo código de desenho, então também devem ver a física no seu personagem.
+- Escolha na Criação de personagem ou na aba Visual → Penteado (é grátis, como os outros estilos).
+- Os outros estilos de cabelo não mudaram.
+
+**Limites conhecidos**
+- A física é uma versão simplificada (uma corrente de pontos com colisão em esferas no corpo). Os braços e as armas podem atravessar os rabos em alguns golpes.
+- Testado só no Chromium (Playwright, com desenho por software), não em iPhone nem Safari de verdade.
+- Com o "Modelo de teste" desligado (boneco antigo, em Configurações), o estilo aparece numa versão simples, sem física.
+- Não testei com dois jogadores online ao mesmo tempo nesta versão.
+
 ## Novidades da 4.15 — Presságios, chefes e masmorras repaginados
 
 - **Os eventos não começam mais sozinhos.** Primeiro aparece um **Presságio** no lugar do evento (com um feixe de luz

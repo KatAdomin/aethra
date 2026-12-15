@@ -382,6 +382,37 @@ def(21, 0.025, (K) => {
   lock(K, end.clone().add(V3(0, -0.02, 0)), V3(0, -1, -0.05), 0.07, 0.026, t, sk, 0.5);
 });
 
+// 22 Rabos gigantes: dois rabos de cavalo enormes, um de cada lado, presos no alto da cabeça e caindo até o quadril.
+// Cada rabo tem uma corrente de ossos próprios (filhos da cabeça) com física: balançam com o passo, ficam para trás na
+// corrida, caem com a gravidade e não entram na cabeça nem no tronco (animateHeroLook, tipo 'hairp').
+def(22, 0.03, (K) => {
+  const H = hinfo(K), t = hairTag(K, 0.96), tieC = fixTag(K, 0xff4f8a, K.MATS.cloth, 1), gem0 = fixTag(K, 0xffe08a, K.MATS.glow, 1);
+  scalp(K, { line: L_SHORT(H).map((v, i) => (i === 0 ? v - 0.028 : i === 4 ? v + 0.01 : v)), zig: [0.02, 20], ridge: [0.005, 20], off: 0.016 });
+  fringe(K, { n: 6, th0: -0.7, th1: 0.7, sweep: 0.25, tipY: H.brow - 0.005 });
+  const yEnd = K.L.hips - 0.3, sw = H.skull;
+  for (const s of [1, -1]) {
+    const { p, d } = surf(K, s * 1.95, 0.62, 0.012);
+    // caminho: sai para o lado e um pouco para trás, faz a curva e desce longe do corpo até o quadril
+    const pts = [p.clone(), p.clone().addScaledVector(d, 0.07).add(V3(s * 0.035, 0.02, -0.025))];
+    const a = pts[1], n = 9;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n, y = a.y + 0.02 * Math.sin(k * PI) - (a.y - yEnd) * Math.pow(k, 1.15);
+      pts.push(V3(a.x + s * (sw * 0.55 + 0.05) * Math.sin(Math.min(1, k * 1.6) * PI / 2), y, a.z - 0.05 - 0.05 * k));
+    }
+    const ids = rigChain(K, 'twin' + (s > 0 ? 'R' : 'L'), 'Head', pts, { kind: 'hairp', side: s, len: pts.length - 1 });
+    const sk = chainSkin(pts, ids, H.bone);
+    const N = pts.length, R = pts.map((_, i) => { const k = i / (N - 1); return 0.05 + 0.075 * Math.sin(Math.min(1, k * 1.5) * PI * 0.85) * (1 - k * 0.5) - (k > 0.85 ? (k - 0.85) * 0.3 : 0); });
+    R[N - 1] = 0.012;
+    tube(K, pts, R, t, sk, 10, 0.35);
+    // mechas soltas em volta do rabo (volume) e laço grande com uma joia
+    for (let j = 0; j < 3; j++) { const q = pts[3 + j * 2] || pts[N - 2], q2 = pts[4 + j * 2] || pts[N - 1]; lock(K, q.clone().add(V3(s * 0.03 * (j % 2 ? -1 : 1), 0, -0.02)), q2.clone().sub(q), q2.distanceTo(q) * 1.3, 0.03, t, sk, 0.45, j); }
+    tie(K, pts[1].clone().addScaledVector(d, -0.02), d, 0.05, tieC, H.bone);
+    const bow = ball(1, 6, 4); bow.scale(0.05, 0.03, 0.02);
+    for (const u of [-1, 1]) K.deco(bow.clone(), K.aim(pts[1].clone().add(V3(0, u * 0.045, 0)).addScaledVector(d, -0.015), d), H.bone, tieC);
+    const gm = ball(1, 5, 4); gm.scale(0.014, 0.014, 0.014); K.deco(gm, K.aim(pts[1].clone().addScaledVector(d, 0.015), d), H.bone, gem0);
+  }
+});
+
 export function buildLook(K, slot, id) {
   if (slot === 'hair') { const d = HAIR[id] || HAIR[0]; d.build(K); return; }
   if (slot === 'race') { const d = RACE[id]; if (d) d.build(K); }
@@ -428,7 +459,7 @@ const mixSkin = (a, b, w) => mixMaps([[rigidSkin(a), 1 - w], [rigidSkin(b), w]])
 // corrente de ossos extras (cauda): um osso em cada junta do caminho; devolve os índices de pele
 function rigChain(K, name, parent, pts, info = {}) {
   const ids = []; let par = parent;
-  for (let i = 0; i < pts.length - 1; i++) { ids.push(K.rig(name + i, par, pts[i], { ...info, i, n: pts.length - 1 })); par = K.meta.rig.length - 1; }
+  for (let i = 0; i < pts.length - 1; i++) { const d = pts[i + 1].clone().sub(pts[i]); ids.push(K.rig(name + i, par, pts[i], { ...info, i, n: pts.length - 1, nx: [d.x, d.y, d.z] })); par = K.meta.rig.length - 1; }
   return ids;
 }
 // pesos ao longo da corrente: cada trecho no osso da sua junta, misturando com o anterior perto da junta
