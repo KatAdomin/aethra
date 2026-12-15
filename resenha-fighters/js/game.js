@@ -1339,7 +1339,7 @@ class Bot {
 }
 
 // ---------------------------------------------------------------- Interface
-const telas = ['carregando', 'menu', 'modos', 'ajuda', 'selecao', 'mapas', 'vs', 'hud', 'pausa', 'fim'];
+const telas = ['carregando', 'menu', 'modos', 'galeria', 'ajuda', 'selecao', 'mapas', 'vs', 'hud', 'pausa', 'fim'];
 function mostrar(...ids) { for (const t of telas) $(t).classList.toggle('ativa', ids.includes(t)); }
 function anunciar(texto, sub = '', fica = false) {
   const el = $('anuncio');
@@ -1998,6 +1998,16 @@ const jogo = {
   },
 
   // Tela de modos (depois do JOGAR): lista arrastável à esquerda, logo e um lutador à direita.
+  irGaleria() {
+    piscarBranco(() => {
+      this.limparLutadores();
+      this.fase = 'galeria'; this.podeLutar = false; this.pausado = false;
+      $('controles').classList.remove('on');
+      mostrar('galeria');
+      Galeria.abrir();
+    });
+  },
+
   irModos(comFlash, livre = false) {
     const abrir = () => {
       this.limparLutadores();
@@ -2947,6 +2957,187 @@ const Modos = {
   },
 };
 
+// ---------------------------------------------------------------- Galeria (toque no selo do menu)
+// Escolha um lutador: ele cai numa plataforma à esquerda; escolha qualquer animação, a velocidade e se ele fica girando.
+const NOMES_ANIM = {
+  Agarr_o_D_: 'Agarrão D', Agarrao_D__Erro: 'Agarrão D (erro)', Barriga_D_: 'Barrigada D', Caminhada_D_: 'Caminhada D',
+  Caminhada_D__Tr_s: 'Caminhada D (trás)', Pulo_D_: 'Pulo D', Idle_10: 'Posição de luta',
+  Block2: 'Defesa', Cautious_Crouch_Walk_Backward_inplace: 'Agachado para trás', Cautious_Crouch_Walk_Forward_inplace: 'Agachado para frente',
+  Face_Punch_Reaction: 'Reação ao tapa', Hit_Reaction_1: 'Reação a golpe', Knock_Down: 'Derrubado', Left_Jab_from_Guard: 'Jab de esquerda',
+  Right_Jab_from_Guard: 'Direto de direita', Right_Uppercut_from_Guard: 'Soco para cima', Left_Hook_from_Guard: 'Gancho de esquerda',
+  Lunge_Spin_Kick: 'Chute giratório', Spartan_Kick: 'Chute espartano', Sweeping_Kick: 'Chute varrido', Rising_Flying_Kick: 'Chute voador',
+  RunFast: 'Corrida rápida', Running: 'Correndo', Walking: 'Andando', Walk_Backward_inplace: 'Andando para trás',
+  Scheming_Hand_Rub: 'Esfregando as mãos', Jojo_pointing: 'Apontando', Proud_Strut: 'Andar se achando', Skip_Forward: 'Pulinhos para frente',
+  Texting_Walk: 'Andando no celular', FunnyDancing_01: 'Dança engraçada 1', FunnyDancing_02: 'Dança engraçada 2', Hip_Hop_Dance_1: 'Hip hop 1',
+  Hip_Hop_Dance_2: 'Hip hop 2', Step_Hip_Hop_Dance: 'Hip hop de passinho', Superlove_Pop_Dance: 'Dança pop', Charged_Upward_Slash: 'Golpe carregado para cima',
+  mage_soell_cast_3: 'Lançar magia', mage_soell_cast_6: 'Lançar magia 2', Charged_Spell_Cast: 'Magia carregada', Charged_Spell_Cast_1: 'Magia carregada 2',
+  Archery_Shot_1: 'Arco: puxar', Archery_Shot_2: 'Arco: mirar', Archery_Shot_3: 'Arco: atirar', Resenha_teste: 'Resenha (teste)',
+};
+const nomeAnim = (n) => NOMES_ANIM[n] || n.replace(/_+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase());
+const LUZ_LUTADOR = { gustavo: 0xff4a1c, marcos: 0x2a8bff, pietro: 0x2ae0e0, david: 0xff2a4a };
+
+const Galeria = {
+  montado: false, figuras: {}, atual: null, anim: 'Idle_10', girar: false, vel: 1, angulo: 0.5, arrasto: null,
+
+  montar() {
+    this.montado = true;
+    const c = this.cena = new THREE.Scene();
+    c.background = texturaCanvas(512, 256, (g, w, h) => {
+      const f = g.createLinearGradient(0, 0, 0, h);
+      f.addColorStop(0, '#0b0712'); f.addColorStop(0.6, '#150b1c'); f.addColorStop(1, '#07050a');
+      g.fillStyle = f; g.fillRect(0, 0, w, h);
+      const r = g.createRadialGradient(w * 0.3, h * 0.5, 5, w * 0.3, h * 0.5, w * 0.36);
+      r.addColorStop(0, 'rgba(255,255,255,.13)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,.05)';
+      for (let i = 0; i < 90; i++) g.fillRect((i * 97) % w, (i * 53) % (h * 0.7), 1.5, 1.5);
+    });
+    this.cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 60);
+    c.add(new THREE.HemisphereLight(0xfff2e0, 0x1a1020, 1.25));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(-2, 3.5, 5); c.add(key);
+    key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1, near: 0.5, far: 15 });
+    this.rim = new THREE.DirectionalLight(0xff2a4a, 4.5); this.rim.position.set(2.5, 2.5, -3); c.add(this.rim);
+    const rim2 = new THREE.DirectionalLight(0xbfd8ff, 1.4); rim2.position.set(-3, 1.5, -2.5); c.add(rim2);
+    // plataforma: base metálica, tampa clara e anel que brilha na cor do lutador
+    const plat = this.plat = new THREE.Group(); c.add(plat);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.12, 0.22, 64), new THREE.MeshStandardMaterial({ color: 0x24202c, metalness: 0.75, roughness: 0.35 }));
+    base.position.y = -0.11; base.receiveShadow = true; plat.add(base);
+    const tampa = new THREE.Mesh(new THREE.CylinderGeometry(0.94, 0.94, 0.02, 64), new THREE.MeshStandardMaterial({ color: 0x3a3442, metalness: 0.4, roughness: 0.55 }));
+    tampa.position.y = 0.0; tampa.receiveShadow = true; plat.add(tampa);
+    this.anel = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.025, 12, 96), new THREE.MeshBasicMaterial({ color: 0xff2a4a }));
+    this.anel.rotation.x = Math.PI / 2; this.anel.position.y = 0.012; plat.add(this.anel);
+    this.anel2 = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.02, 12, 96), new THREE.MeshBasicMaterial({ color: 0xff2a4a }));
+    this.anel2.rotation.x = Math.PI / 2; this.anel2.position.y = -0.2; plat.add(this.anel2);
+    const tex = texturaCanvas(128, 128, (g, w) => {
+      const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+      r.addColorStop(0, 'rgba(255,255,255,.8)'); r.addColorStop(0.5, 'rgba(255,255,255,.25)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r; g.fillRect(0, 0, w, w);
+    });
+    this.brilho = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: 0xff2a4a, blending: THREE.AdditiveBlending, opacity: 0.6 }));
+    this.brilho.rotation.x = -Math.PI / 2; this.brilho.position.y = -0.21; plat.add(this.brilho);
+    // feixe de luz quando o lutador cai na plataforma
+    this.feixe = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 6, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2a4a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.feixe.position.y = 3; plat.add(this.feixe);
+
+    // lista de lutadores
+    const lista = $('galLutadores');
+    ELENCO.forEach((f, i) => {
+      if (f.fora || !MODELOS[f.modelo || 'gustavo']) return;
+      const b = document.createElement('button'); b.className = 'gal-lutador'; b.dataset.i = i;
+      const img = document.createElement('img'); img.src = artes.rosto[i] || ''; img.alt = '';
+      const s = document.createElement('span'); s.textContent = f.curto;
+      b.append(img, s);
+      b.onclick = () => { Som.ligar(); this.escolher(i); };
+      lista.appendChild(b);
+    });
+    $('galGirar').onclick = () => { Som.ligar(); this.girar = !this.girar; this.atualizarBotoes(); Som.cursor(); };
+    document.querySelectorAll('#galVel button').forEach((b) => b.onclick = () => { Som.ligar(); this.vel = +b.dataset.vel; if (this.atual?.acao) this.atual.acao.timeScale = this.vel; this.atualizarBotoes(); Som.cursor(); });
+    $('galVoltar').onclick = () => { Som.ligar(); Som.cursor(); jogo.irMenu(); };
+    // arrastar na área do lutador gira ele na mão
+    const area = $('galArea');
+    area.addEventListener('pointerdown', (e) => { this.arrasto = { x: e.clientX, a: this.angulo, id: e.pointerId }; area.setPointerCapture(e.pointerId); });
+    area.addEventListener('pointermove', (e) => { const a = this.arrasto; if (a && a.id === e.pointerId) this.angulo = a.a + (e.clientX - a.x) * 0.012; });
+    const fim = (e) => { if (this.arrasto?.id === e.pointerId) this.arrasto = null; };
+    area.addEventListener('pointerup', fim); area.addEventListener('pointercancel', fim);
+  },
+
+  abrir() {
+    if (!this.montado) this.montar();
+    this.atualizarBotoes();
+    if (!this.atual) { $('galNome').textContent = 'ESCOLHA UM LUTADOR'; $('galAnims').innerHTML = '<p class="gal-vazio">Toque em um lutador para ele subir na plataforma.</p>'; }
+  },
+
+  figura(modelo) {
+    if (this.figuras[modelo]) return this.figuras[modelo];
+    const base = MODELOS[modelo]; if (!base) return null;
+    const m = SkeletonUtils.clone(base.cena);
+    m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+    const raiz = new THREE.Group(); raiz.add(m);
+    const quadril = m.getObjectByName('mixamorigHips');
+    // animações que andam para longe (quadril se mexe muito na horizontal) ficam presas no lugar
+    const presas = new Set();
+    const altura = quadril ? quadril.position.y : 1;
+    for (const c of base.animacoes) {
+      const tr = c.tracks.find((t) => t.name.endsWith('Hips.position')); if (!tr) continue;
+      let mx = Infinity, Mx = -Infinity, mz = Infinity, Mz = -Infinity;
+      for (let i = 0; i < tr.values.length; i += 3) { mx = Math.min(mx, tr.values[i]); Mx = Math.max(Mx, tr.values[i]); mz = Math.min(mz, tr.values[i + 2]); Mz = Math.max(Mz, tr.values[i + 2]); }
+      if (Mx - mx > altura * 0.45 || Mz - mz > altura * 0.45) presas.add(c.name);
+    }
+    return (this.figuras[modelo] = { raiz, modelo: m, mixer: new THREE.AnimationMixer(m), base, quadril, q0: quadril?.position.clone(), presas, t: 0 });
+  },
+
+  escolher(i) {
+    const ficha = ELENCO[i], modelo = ficha.modelo || 'gustavo';
+    const fig = this.figura(modelo); if (!fig) return;
+    if (this.atual && this.atual !== fig) this.atual.raiz.removeFromParent();
+    this.atual = fig; fig.indice = i; fig.t = 0;
+    this.cena.add(fig.raiz);
+    const cor = LUZ_LUTADOR[modelo] ?? 0xffd23f;
+    for (const o of [this.anel, this.anel2, this.brilho, this.feixe]) o.material.color.setHex(cor);
+    this.rim.color.setHex(cor);
+    $('galeria').style.setProperty('--cor', corCss(cor));
+    [...$('galLutadores').children].forEach((b) => b.classList.toggle('foco', +b.dataset.i === i));
+    $('galNome').textContent = ficha.nome;
+    // lista de animações desse lutador (a posição de luta primeiro)
+    const nomes = fig.base.animacoes.map((c) => c.name).sort((a, b) => (a === 'Idle_10' ? -1 : b === 'Idle_10' ? 1 : nomeAnim(a).localeCompare(nomeAnim(b), 'pt')));
+    const box = $('galAnims'); box.innerHTML = '';
+    for (const n of nomes) {
+      const b = document.createElement('button'); b.className = 'gal-anim'; b.dataset.nome = n; b.textContent = nomeAnim(n);
+      b.onclick = () => { Som.ligar(); Som.cursor(); this.tocar(n); };
+      box.appendChild(b);
+    }
+    $('galConta').textContent = nomes.length + ' animações';
+    this.tocar(fig.base.animacoes.some((c) => c.name === this.anim) ? this.anim : 'Idle_10', true);
+    Som.queda();
+  },
+
+  tocar(nome, semFade) {
+    const fig = this.atual; if (!fig) return;
+    const clipe = fig.base.animacoes.find((c) => c.name === nome); if (!clipe) return;
+    this.anim = nome;
+    const a = fig.mixer.clipAction(clipe);
+    if (fig.acao !== a) {
+      a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.timeScale = this.vel; a.setEffectiveWeight(1); a.play();
+      if (fig.acao && !semFade) fig.acao.crossFadeTo(a, 0.25, false); else if (fig.acao) fig.acao.stop();
+      fig.acao = a;
+    }
+    fig.presa = fig.presas.has(nome);
+    [...$('galAnims').children].forEach((b) => b.classList.toggle('foco', b.dataset.nome === nome));
+    $('galAnimNome').textContent = nomeAnim(nome);
+  },
+
+  atualizarBotoes() {
+    $('galGirar').classList.toggle('on', this.girar);
+    $('galGirar').textContent = this.girar ? '⟳ GIRANDO' : '⟳ GIRAR';
+    document.querySelectorAll('#galVel button').forEach((b) => b.classList.toggle('on', +b.dataset.vel === this.vel));
+  },
+
+  quadro(dt) {
+    const cam = this.cam, asp = innerWidth / innerHeight;
+    cam.aspect = asp; cam.updateProjectionMatrix();
+    const dist = 5.6, meiaAlt = Math.tan(THREE.MathUtils.degToRad(15)) * dist;
+    // o lutador fica no lado esquerdo da tela (em pé no celular deitado; em cima no retrato)
+    const dx = asp >= 1 ? meiaAlt * asp * 0.47 : 0, dy = asp >= 1 ? 0 : -meiaAlt * 0.45;
+    cam.position.set(dx, 1.15 + dy, dist); cam.lookAt(dx, 0.78 + dy, 0);
+    const t = performance.now() / 1000;
+    this.anel.material.opacity = 1; this.brilho.material.opacity = 0.5 + Math.sin(t * 2.2) * 0.12;
+    const f = this.atual;
+    if (f) {
+      f.t += dt;
+      if (this.girar && !this.arrasto) this.angulo += dt * 0.9;
+      // cai do alto na plataforma
+      const k = Math.min(1, f.t / 0.38);
+      f.raiz.position.y = (1 - k * k) * 3;
+      f.raiz.rotation.y = this.angulo;
+      this.feixe.material.opacity = f.t < 0.9 ? Math.max(0, 0.35 * (1 - Math.abs(f.t - 0.38) / 0.5)) : 0;
+      f.mixer.update(dt);
+      if (f.presa && f.quadril) { f.quadril.position.x = f.q0.x; f.quadril.position.z = f.q0.z; }
+    } else this.feixe.material.opacity = 0;
+    renderer.render(this.cena, cam);
+  },
+};
+
 // Pisca a tela em branco (troca de tela no estilo dos jogos de luta de anime)
 function piscarBranco(depois) {
   const f = $('flashBranco');
@@ -2970,6 +3161,7 @@ addEventListener('keydown', (e) => {
     if (ok) { e.preventDefault(); itensMenu[menuFoco].click(); }
     return;
   }
+  if (jogo.fase === 'galeria') { if (e.code === 'Escape') jogo.irMenu(); return; }
   if (jogo.fase === 'modos') {
     const d = cima.has(e.code) ? -1 : baixo.has(e.code) ? 1 : 0;
     if (Modos.livreAberto) {
@@ -3064,6 +3256,7 @@ function alternarPausa(forcar) {
 document.addEventListener('visibilitychange', () => { if (document.hidden) alternarPausa(true); });
 
 // Botões das telas
+$('btnGaleria').onclick = () => { Som.ligar(); Som.confirma(); jogo.irGaleria(); };
 $('btnJogar').onclick = () => { Som.ligar(); Som.confirma(); jogo.irModos(true); };
 $('btnComoJogar').onclick = () => { Som.ligar(); mostrar('menu', 'ajuda'); };
 $('btnFecharAjuda').onclick = () => mostrar('menu');
@@ -3096,7 +3289,7 @@ $('tReset').onclick = () => { jogo.p1.preparar(-1.7, 1); jogo.p2.preparar(1.7, -
 
 // ---------------------------------------------------------------- Laço principal
 const relogio = new THREE.Clock();
-const TELAS_OPACAS = new Set(['menu', 'modos', 'selecao', 'mapas', 'vs']);
+const TELAS_OPACAS = new Set(['menu', 'modos', 'galeria', 'selecao', 'mapas', 'vs']);
 function quadro() {
   requestAnimationFrame(quadro);
   const dt = Math.min(relogio.getDelta(), 1 / 20);
@@ -3113,6 +3306,7 @@ function quadro() {
   }
   camera.lookAt(camAlvo);
   if (jogo.fase === 'modos' && Modos.montado) Modos.quadro(dt);
+  else if (jogo.fase === 'galeria' && Galeria.montado) Galeria.quadro(dt);
   else if (!TELAS_OPACAS.has(jogo.fase)) renderer.render(jogo.cinema?.naRingue ? ringue.cena : cena, camera);
 }
 
@@ -3165,7 +3359,7 @@ Promise.all([
     }
     jogo.irMenu();
     camPos.set(3, 2, 6);
-    window.__jogo = jogo; window.__modos = Modos; // ajuda a testar pelo console
+    window.__jogo = jogo; window.__modos = Modos; window.__galeria = Galeria; // ajuda a testar pelo console
   }, 30);
 }).catch((e) => {
   $('textoCarga').textContent = 'Não foi possível carregar o lutador. Abra por um servidor (veja o LEIA-ME).';

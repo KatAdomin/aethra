@@ -34,7 +34,7 @@
     <button id="btnTelaCheia" data-desc="Joga em tela cheia. No celular, deite o aparelho.">TELA CHEIA</button>
   </nav>
   <p class="menu-desc" id="menuDesc">Escolha o modo: treino ou batalha livre (1v1, 2v2 e 1v1 com Helper).</p>
-  <div class="menu-selo"><span>RESENHA</span><b>FIGHTERS</b></div>
+  <button class="menu-selo" id="btnGaleria" title="Galeria dos lutadores"><span>RESENHA</span><b>FIGHTERS</b></button>
   <div class="dicas"><span><kbd>ENTER</kbd> CONFIRMAR</span><span><kbd>ESC</kbd> VOLTAR</span><span><kbd>↑↓</kbd> ESCOLHER</span></div>
 </div>
 
@@ -52,6 +52,24 @@
   </div>
   <button class="voltar" id="modosVoltar">◀ VOLTAR</button>
   <div class="dicas"><span><kbd>ENTER</kbd> CONFIRMAR</span><span><kbd>ESC</kbd> VOLTAR</span><span><kbd>↑↓</kbd> / ARRASTE PARA ESCOLHER</span></div>
+</div>
+
+<!-- Galeria (toque no selo do menu) -->
+<div id="galeria" class="tela">
+  <div class="gal-area" id="galArea"></div>
+  <button class="voltar" id="galVoltar">◀ VOLTAR</button>
+  <div class="gal-titulo"><small>GALERIA</small><b id="galNome">ESCOLHA UM LUTADOR</b><span id="galAnimNome"></span></div>
+  <div class="gal-painel">
+    <h3>LUTADORES</h3>
+    <div class="gal-lutadores" id="galLutadores"></div>
+    <h3>ANIMAÇÕES <small id="galConta"></small></h3>
+    <div class="gal-anims" id="galAnims"></div>
+    <div class="gal-controles">
+      <button id="galGirar">⟳ GIRAR</button>
+      <div class="gal-vel" id="galVel"><button data-vel="0.5">0.5×</button><button data-vel="1">1×</button><button data-vel="1.5">1.5×</button><button data-vel="2">2×</button></div>
+    </div>
+  </div>
+  <p class="gal-dica">arraste o lutador para girar</p>
 </div>
 
 <!-- Como jogar -->

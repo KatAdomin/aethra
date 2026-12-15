@@ -77,6 +77,9 @@ modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GR
 
 ## Telas
 - **Menu principal**: JOGAR, COMO JOGAR e TELA CHEIA à esquerda, descrição embaixo e um lutador grande à direita sobre pinceladas de tinta.
+- **Galeria**: toque no selo RESENHA FIGHTERS no canto inferior direito do menu. Escolha um lutador e ele cai numa plataforma
+  à esquerda; à direita ficam todas as animações dele (toque para trocar), o botão GIRAR (fica girando enquanto anima) e a
+  velocidade (0.5× a 2×). Arrastar o lutador gira ele na mão. Animações que andam para longe ficam presas no lugar.
 - **Modos**: veja acima. O lutador da direita é 3D de verdade (cena própria em `Modos` dentro de `js/game.js`).
 - **Seleção**: grade no centro, retrato grande de cada lado, nome em placa e faixas de texto correndo em cima e embaixo.
   As etapas dependem do modo (`PASSOS`): seu lutador (cursor laranja 1P), o parceiro ou o Helper, e o oponente (cursor azul CPU)

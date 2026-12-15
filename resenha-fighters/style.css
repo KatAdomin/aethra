@@ -422,3 +422,48 @@ body.modo-helper .tecla.helper { display: block; }
 .tecla.helper.pronto { border-color: #ffd23f; box-shadow: 0 0 12px rgba(255,210,63,.7); }
 .tecla.helper::after { content: attr(data-cargas); position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 50%;
   background: #ffd23f; color: #000; font: 900 12px/18px "Arial Black", sans-serif; text-align: center; }
+
+/* ---------- Galeria (toque no selo do menu) ---------- */
+button.menu-selo { color: inherit; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+button.menu-selo:hover, button.menu-selo:focus-visible { transform: skewX(-8deg) scale(1.08); box-shadow: 0 0 18px rgba(255,210,63,.6); outline: none; }
+button.menu-selo:active { transform: skewX(-8deg) scale(.96); }
+#galeria { --cor: #ff2a4a; overflow: hidden; }
+.gal-area { position: absolute; left: 0; top: 0; bottom: 0; width: 54vw; touch-action: none; cursor: grab; }
+.gal-area:active { cursor: grabbing; }
+#galeria .voltar { position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); }
+.gal-titulo { position: absolute; z-index: 2; top: max(10px, env(safe-area-inset-top)); left: calc(max(10px, env(safe-area-inset-left)) + 96px);
+  display: flex; flex-direction: column; pointer-events: none; transform: skewX(-8deg); }
+.gal-titulo small { font: 800 clamp(9px, 2.2vh, 13px) system-ui, sans-serif; letter-spacing: .3em; color: var(--cor); }
+.gal-titulo b { font: italic 900 clamp(20px, 7vh, 48px)/1 "Arial Black", Impact, sans-serif; color: #fff; text-shadow: 3px 3px 0 #000, 0 0 20px color-mix(in srgb, var(--cor) 60%, transparent); }
+.gal-titulo span { margin-top: .5vh; font: 700 clamp(10px, 2.6vh, 16px) system-ui, sans-serif; color: #ffd23f; text-shadow: 0 1px 0 #000; }
+.gal-dica { position: absolute; left: 0; width: 54vw; bottom: max(1.5vh, env(safe-area-inset-bottom)); text-align: center; pointer-events: none;
+  font: 600 clamp(9px, 2vh, 12px) system-ui, sans-serif; color: rgba(255,255,255,.45); }
+.gal-painel { position: absolute; right: 0; top: 0; bottom: 0; width: 46vw; display: flex; flex-direction: column; gap: 1vh;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 3vw;
+  background: linear-gradient(100deg, transparent 0, rgba(0,0,0,.72) 6%, rgba(0,0,0,.86)); }
+.gal-painel h3 { font: italic 900 clamp(11px, 3vh, 17px) "Arial Black", sans-serif; letter-spacing: .08em; color: #ffd23f; }
+.gal-painel h3 small { font: 600 .75em system-ui, sans-serif; color: #aaa; letter-spacing: 0; }
+.gal-lutadores { display: flex; gap: 1vh; flex-wrap: wrap; }
+.gal-lutador { display: flex; flex-direction: column; align-items: center; width: clamp(48px, 13vh, 78px); background: rgba(255,255,255,.06);
+  border: 2px solid rgba(255,255,255,.25); padding: 0 0 2px; transition: transform .1s; }
+.gal-lutador img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.gal-lutador span { font: 800 clamp(8px, 1.9vh, 11px) system-ui, sans-serif; letter-spacing: .05em; }
+.gal-lutador.foco { border-color: var(--cor); box-shadow: 0 0 12px var(--cor); transform: translateY(-2px); }
+.gal-anims { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(110px, 30vh, 170px), 1fr)); gap: .6vh; align-content: start; padding-right: 4px; }
+.gal-anim { text-align: left; padding: .9vh 1.2vh; min-height: 32px; font: 700 clamp(10px, 2.3vh, 13px)/1.15 system-ui, sans-serif; color: #ddd;
+  background: rgba(255,255,255,.07); border-left: 3px solid rgba(255,255,255,.2); }
+.gal-anim:hover { background: rgba(255,255,255,.14); }
+.gal-anim.foco { color: #fff; background: linear-gradient(90deg, color-mix(in srgb, var(--cor) 75%, #000), rgba(255,255,255,.06)); border-left-color: #ffd23f; }
+.gal-vazio { grid-column: 1 / -1; font: 600 clamp(11px, 2.6vh, 14px) system-ui, sans-serif; color: #aaa; padding: 2vh 0; }
+.gal-controles { display: flex; gap: 1vh; align-items: center; flex-wrap: wrap; }
+#galGirar { padding: 1vh 2vh; min-height: 36px; font: italic 900 clamp(11px, 2.8vh, 15px) "Arial Black", sans-serif; background: rgba(255,255,255,.1);
+  border: 2px solid rgba(255,255,255,.35); transform: skewX(-10deg); }
+#galGirar.on { background: var(--cor); border-color: #ffd23f; box-shadow: 0 0 12px var(--cor); }
+.gal-vel { display: flex; gap: 4px; }
+.gal-vel button { min-width: 40px; min-height: 36px; padding: 0 8px; font: 800 clamp(10px, 2.4vh, 13px) system-ui, sans-serif; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); }
+.gal-vel button.on { background: #ffd23f; color: #000; }
+@media (orientation: portrait) {
+  .gal-area { width: 100vw; bottom: 50vh; } .gal-dica { width: 100vw; bottom: 51vh; }
+  .gal-painel { top: 50vh; width: 100vw; padding-left: 14px; background: rgba(0,0,0,.85); }
+}
