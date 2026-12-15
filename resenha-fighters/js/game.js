@@ -2111,8 +2111,8 @@ const jogo = {
       b.addEventListener('click', () => { Som.ligar(); if (this.mapaCursor === i) this.confirmarMapa(); else this.moverMapa(i); });
       lista.appendChild(b);
     });
-    this.moverMapa(this.mapaCursor ?? 0, true);
     mostrar('mapas');
+    this.moverMapa(this.mapaCursor ?? 0, true); // depois de mostrar, para a fila de baixo centralizar o escolhido
   },
 
   moverMapa(i, silencioso) {
@@ -2120,7 +2120,8 @@ const jogo = {
     const itens = [...$('mapaLista').children];
     const pos = i === 'aleatorio' ? MAPAS.length : i;
     itens.forEach((b, k) => b.classList.toggle('foco', k === pos));
-    itens[pos].scrollIntoView({ block: 'nearest' });
+    itens[pos].scrollIntoView({ block: 'nearest', inline: 'center', behavior: silencioso ? 'auto' : 'smooth' });
+    $('mapaConta').textContent = i === 'aleatorio' ? '?' : `${i + 1} / ${MAPAS.length}`;
     const prev = $('mapaPrevia');
     if (i === 'aleatorio') { prev.removeAttribute('src'); prev.classList.add('vazia'); $('mapaNome').textContent = 'Sortear mapa'; $('mapaDesc').textContent = 'Deixa a sorte escolher onde vai ser a resenha.'; }
     else {
@@ -2640,6 +2641,8 @@ $('btnTelaCheia').onclick = () => {
 $('selVoltar').onclick = () => jogo.voltarSelecao();
 $('mapaVoltar').onclick = () => jogo.irSelecao();
 $('mapaOk').onclick = () => { Som.ligar(); jogo.confirmarMapa(); };
+$('mapaAnt').onclick = () => { Som.ligar(); jogo.passoMapa(-1); };
+$('mapaProx').onclick = () => { Som.ligar(); jogo.passoMapa(1); };
 $('btnPausa').onclick = () => alternarPausa();
 $('pContinuar').onclick = () => alternarPausa(false);
 $('pReiniciar').onclick = () => { alternarPausa(false); jogo.iniciarPartida(); };

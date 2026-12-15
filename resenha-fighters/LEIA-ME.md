@@ -65,13 +65,15 @@ modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GR
 - **Seleção**: grade no centro, retrato grande de cada lado, nome em placa e faixas de texto correndo em cima e embaixo.
   Primeiro você escolhe o seu lutador (cursor laranja 1P), depois escolhe o oponente (cursor azul CPU, ou BONECO no treino).
   O "?" sorteia. VOLTAR/Esc no passo do oponente volta para a sua escolha.
-- **Mapas**: prévia grande do cenário, nome e descrição, lista de miniaturas à direita e a opção de sortear.
-  Toque para ver, toque de novo (ou LUTAR!) para confirmar. A revanche usa o mesmo mapa.
+- **Mapas**: prévia grande do cenário no meio da tela (com nome, descrição e setas ◀ ▶) e a fila de miniaturas na horizontal embaixo,
+  com a opção de sortear no fim. Toque para ver, toque de novo (ou LUTAR!) para confirmar. A revanche usa o mesmo mapa.
 - **VS**: os dois lutadores frente a frente, "VS" pintado no meio, nome e magia de cada um. Toque para pular.
 
 Mapas disponíveis: **Arena de Teste** (neon, com régua no chão), **Laje da Resenha** (fim de tarde com churrasqueira e
-varal de lâmpadas), **Praia ao Pôr do Sol** (mar animado, coqueiros e quiosque) e **Quadra da Escola** (futsal à noite,
-alambrado e grafite). Os três últimos ficam em `js/mapas.js`; para criar outro, adicione uma entrada em `MAPAS_EXTRAS`
+varal de lâmpadas), **Praia ao Pôr do Sol** (mar animado, coqueiros e quiosque) **Quadra da Escola** (futsal à noite,
+alambrado e grafite), **Feira de Domingo** (barracas de lona e caixotes de fruta), **Posto 24 Horas** (madrugada, bombas,
+conveniência e carros passando), **Estação do Metrô** (plataforma de azulejo e trem passando direto), **Campo de Várzea**
+(terrão no fim da tarde com pipas no céu) e **Arraial da Resenha** (festa junina com bandeirinhas e fogueira). Todos, menos a Arena de Teste, ficam em `js/mapas.js`; para criar outro, adicione uma entrada em `MAPAS_EXTRAS`
 com `id`, `nome`, `desc` e `criar(grupo)` (que pode devolver um objeto com `atualizar(dt, tempo)` para animar o cenário).
 
 As imagens dos lutadores nessas telas são geradas na hora a partir do próprio modelo 3D (`gerarArtes` em `js/game.js`),

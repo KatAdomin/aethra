@@ -98,14 +98,21 @@
 
 <!-- Escolha do mapa -->
 <div id="mapas" class="tela">
-  <h2 class="mapa-titulo">ESCOLHA O MAPA</h2>
-  <div class="mapa-grande">
-    <img id="mapaPrevia" alt="">
-    <div class="mapa-legenda"><b id="mapaNome"></b><p id="mapaDesc"></p></div>
+  <div class="mapa-topo">
+    <button class="voltar" id="mapaVoltar">◀ VOLTAR</button>
+    <h2 class="mapa-titulo">ESCOLHA O MAPA</h2>
+    <button class="mapa-ok" id="mapaOk">LUTAR!</button>
+  </div>
+  <div class="mapa-palco">
+    <button class="mapa-seta" id="mapaAnt" aria-label="Mapa anterior">◀</button>
+    <div class="mapa-grande">
+      <img id="mapaPrevia" alt="">
+      <span class="mapa-conta" id="mapaConta"></span>
+      <div class="mapa-legenda"><b id="mapaNome"></b><p id="mapaDesc"></p></div>
+    </div>
+    <button class="mapa-seta" id="mapaProx" aria-label="Próximo mapa">▶</button>
   </div>
   <div class="mapa-lista" id="mapaLista"></div>
-  <button class="voltar" id="mapaVoltar">◀ VOLTAR</button>
-  <button class="mapa-ok" id="mapaOk">LUTAR!</button>
 </div>
 
 <!-- Tela de VS -->
