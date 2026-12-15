@@ -23,6 +23,7 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 | Chute espartano (parado/andando) · varrido (agachado) · voador ascendente (correndo) | CHUTE | K |
 | Lata de energético (cai onde o oponente estava) · laser (agachado) | MAGIA | L |
 | Patinete elétrico que vem por trás e atravessa o mapa | ▼ ▼ ◀ + MAGIA (rápido) | S S A + L |
+| Chamar o Helper (só no modo 1v1 c/ Helper) | HELPER | I |
 
 **Barra de magia em níveis.** Cada golpe normal que acerta enche um pouco a barra embaixo da vida. 3 golpes = nível 1
 (barra roxa, "1" na frente), mais 4 = nível 2 (azul), mais 4 = nível 3 (verde com raios). Cada especial pede um nível e,
@@ -52,8 +53,22 @@ O modelo não tem animação de pulo nem de agachado parado: o pulo é feito por
 e o agachado parado é um quadro congelado dessa mesma animação.
 
 ## Modos
-- **Contra bot**: melhor de 3 rounds, 60 s cada.
-- **Treino**: vida volta sozinha, contador de combo e dano; o boneco pode ficar PARADO, DEFENDER ou LUTAR.
+No menu, **JOGAR** pisca a tela em branco e abre a tela de modos: a lista fica à esquerda (arraste para cima e para baixo,
+use a rodinha ou ↑ ↓; toque no modo em foco para entrar) e à direita fica o logo e um lutador que entra, faz um movimento e para,
+diferente para cada modo.
+- **História** e **Multiplayer**: em breve (aparecem bloqueados).
+- **Treino**: escolha só o seu lutador; o boneco é ele mesmo com outra cor, na Arena de Teste. Vida volta sozinha,
+  contador de combo e dano; o boneco pode ficar PARADO, DEFENDER ou LUTAR.
+- **Batalha livre** abre três opções no meio da tela:
+  - **1v1**: a luta padrão contra o CPU, melhor de 3 rounds de 60 s.
+  - **2v2**: você escolhe dois lutadores e o CPU também (pode repetir o mesmo; o repetido vem com outra cor). Quando um cai,
+    o parceiro entra pulando pelo canto e a luta continua; o round acaba quando os dois de uma dupla caem. No tempo esgotado
+    ganha a dupla com mais vida somada. O HUD mostra o parceiro e a vida dele embaixo da barra de magia.
+  - **1v1 c/ Helper**: você escolhe seu lutador e depois o seu Helper. O botão HELPER (tecla I) gasta uma carga: o Helper cai do céu
+    onde você está, solta a magia de nível 1 dele (lata, perna de cachorrinho, faixa de judô ou barrigada de fogo) e vai embora voando.
+    São 2 cargas, e cada uma volta em 10 s (as bolinhas ao lado do nome mostram a recarga). O CPU ganha um Helper sorteado e também usa.
+
+Todos os golpes e magias ficaram mais rápidos (`RAPIDEZ` e `RAPIDEZ_MAGIA` em `js/game.js`).
 
 ## Elenco
 Gustavo, Marcos, Pietro e David, mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
@@ -61,10 +76,12 @@ modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GR
 (veja os nomes usados em `ATAQUES`, `MAGIAS` e na classe `Lutador` em `js/game.js`).
 
 ## Telas
-- **Menu principal**: lista à esquerda, descrição do item embaixo e o Gustavo grande à direita sobre pinceladas de tinta.
+- **Menu principal**: JOGAR, COMO JOGAR e TELA CHEIA à esquerda, descrição embaixo e um lutador grande à direita sobre pinceladas de tinta.
+- **Modos**: veja acima. O lutador da direita é 3D de verdade (cena própria em `Modos` dentro de `js/game.js`).
 - **Seleção**: grade no centro, retrato grande de cada lado, nome em placa e faixas de texto correndo em cima e embaixo.
-  Primeiro você escolhe o seu lutador (cursor laranja 1P), depois escolhe o oponente (cursor azul CPU, ou BONECO no treino).
-  O "?" sorteia. VOLTAR/Esc no passo do oponente volta para a sua escolha.
+  As etapas dependem do modo (`PASSOS`): seu lutador (cursor laranja 1P), o parceiro ou o Helper, e o oponente (cursor azul CPU)
+  e o parceiro dele. No 2v2 e no Helper, fichinhas embaixo do retrato mostram quem já foi escolhido.
+  O "?" sorteia. VOLTAR/Esc volta uma etapa; na primeira, volta para a tela de modos.
 - **Mapas**: prévia grande do cenário no meio da tela (com nome, descrição e setas ◀ ▶) e a fila de miniaturas na horizontal embaixo,
   com a opção de sortear no fim. Toque para ver, toque de novo (ou LUTAR!) para confirmar. A revanche usa o mesmo mapa.
 - **VS**: os dois lutadores frente a frente, "VS" pintado no meio, nome e magia de cada um. Toque para pular.

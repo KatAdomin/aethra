@@ -29,14 +29,29 @@
   <img id="menuHeroi2" class="menu-heroi" alt="">
   <h1 class="menu-titulo">MENU<br>PRINCIPAL</h1>
   <nav class="menu-lista" id="menuLista">
-    <button data-modo="bot" data-desc="Escolha seu lutador e enfrente o CPU em uma melhor de 3 rounds.">CONTRA BOT</button>
-    <button data-modo="treino" data-desc="Treine combos, chutes e magias contra um boneco que não cansa.">TREINO</button>
+    <button id="btnJogar" data-desc="Escolha o modo: treino ou batalha livre (1v1, 2v2 e 1v1 com Helper).">JOGAR</button>
     <button id="btnComoJogar" data-desc="Veja os controles, os combos e as magias do Gustavo.">COMO JOGAR</button>
     <button id="btnTelaCheia" data-desc="Joga em tela cheia. No celular, deite o aparelho.">TELA CHEIA</button>
   </nav>
-  <p class="menu-desc" id="menuDesc">Escolha seu lutador e enfrente o CPU em uma melhor de 3 rounds.</p>
+  <p class="menu-desc" id="menuDesc">Escolha o modo: treino ou batalha livre (1v1, 2v2 e 1v1 com Helper).</p>
   <div class="menu-selo"><span>RESENHA</span><b>FIGHTERS</b></div>
   <div class="dicas"><span><kbd>ENTER</kbd> CONFIRMAR</span><span><kbd>ESC</kbd> VOLTAR</span><span><kbd>↑↓</kbd> ESCOLHER</span></div>
+</div>
+
+<!-- Modos de jogo (depois do JOGAR) -->
+<div id="modos" class="tela">
+  <div class="modos-raios"></div>
+  <div class="modos-coluna"></div>
+  <div class="modos-lista" id="modosLista"></div>
+  <p class="modos-desc" id="modosDesc"></p>
+  <div class="modos-logo"><span>RESENHA</span><b>FIGHTERS</b></div>
+  <div class="livre-painel" id="livrePainel">
+    <h3>BATALHA LIVRE</h3>
+    <div class="livre-opcoes" id="livreOpcoes"></div>
+    <p id="livreDesc"></p>
+  </div>
+  <button class="voltar" id="modosVoltar">◀ VOLTAR</button>
+  <div class="dicas"><span><kbd>ENTER</kbd> CONFIRMAR</span><span><kbd>ESC</kbd> VOLTAR</span><span><kbd>↑↓</kbd> / ARRASTE PARA ESCOLHER</span></div>
 </div>
 
 <!-- Como jogar -->
@@ -66,7 +81,12 @@
       <li><b>Barra de magia</b> (embaixo da vida): cada golpe que acerta enche um pouco. 3 golpes = <b>nível 1</b> (roxa),
         mais 4 = <b>nível 2</b> (azul), mais 4 = <b>nível 3</b> (verde com raios). Cada especial pede um nível e gasta aquele pedaço da barra:</li>
       <li>Nível 1: lata (Gustavo) · perna de cachorrinho (Marcos) · faixa de judô (Pietro) · barrigada de fogo (David) — Nível 2: patinete · corrida-raio · espinha · Letícia — Nível 3: laser · voadora de fogo · laser branco · ringue.</li>
-      <li>Teclado: <b>A/D</b> ou <b>← →</b> andar, <b>W/↑</b> pular, <b>S/↓</b> agachar, <b>J</b> soco, <b>K</b> chute, <b>L</b> magia, <b>Esc</b> pausa.</li>
+      <li><b>Modos</b> (em JOGAR): <b>Treino</b> (escolha um lutador e treine contra um boneco dele mesmo) · <b>Batalha livre</b>: <b>1v1</b> contra o CPU,
+        <b>2v2</b> (escolha dois lutadores; quando um cai, o parceiro entra — pode repetir o mesmo, ele vem com outra cor) e
+        <b>1v1 c/ Helper</b> (escolha seu lutador e um Helper).</li>
+      <li><b>HELPER</b>: aperte o botão HELPER (tecla <b>I</b>) e ele cai do céu onde você está, solta a magia de nível 1 dele e vai embora voando.
+        São <b>2 cargas</b>; cada uma volta em 10 segundos. O CPU também tem um Helper.</li>
+      <li>Teclado: <b>A/D</b> ou <b>← →</b> andar, <b>W/↑</b> pular, <b>S/↓</b> agachar, <b>J</b> soco, <b>K</b> chute, <b>L</b> magia, <b>I</b> helper, <b>Esc</b> pausa.</li>
     </ul>
     <button class="btn-menu" id="btnFecharAjuda">VOLTAR</button>
   </div>
@@ -88,12 +108,14 @@
   </div>
   <div class="grade" id="grade"></div>
   <div class="sel-dica" id="selDica"></div>
+  <div class="sel-time p1" id="timeP1"></div>
+  <div class="sel-time p2" id="timeP2"></div>
   <div class="sel-placa p1" id="selNomeP1">GUSTAVO</div>
   <div class="sel-placa p2" id="selNomeP2">???</div>
   <div class="faixa nomes p2"><div class="rola" id="faixaP2"></div></div>
   <div class="faixa grande baixo"><div class="rola" id="faixaJogo"></div></div>
   <button class="voltar" id="selVoltar">◀ VOLTAR</button>
-  <span id="selModo" class="tag">CONTRA BOT</span>
+  <span id="selModo" class="tag">1V1</span>
 </div>
 
 <!-- Escolha do mapa -->
@@ -134,12 +156,16 @@
     <div class="lado p1">
       <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
       <div class="especial" data-nivel="0"><b>0</b><span><i></i></span></div>
+      <div class="reserva"><b></b><i><u></u></i></div>
+      <div class="cargas"><i></i><i></i><small>HELPER</small></div>
       <div class="info"><b class="nome">GUSTAVO</b><span class="vitorias"></span></div>
     </div>
     <div class="relogio" id="relogio">60</div>
     <div class="lado p2">
       <div class="vida"><i class="dano"></i><i class="cheia"></i></div>
       <div class="especial" data-nivel="0"><b>0</b><span><i></i></span></div>
+      <div class="reserva"><b></b><i><u></u></i></div>
+      <div class="cargas"><i></i><i></i><small>HELPER</small></div>
       <div class="info"><span class="vitorias"></span><b class="nome">CPU</b></div>
     </div>
   </div>
@@ -155,12 +181,14 @@
 
 <!-- Controles de toque -->
 <div id="cinema" aria-hidden="true"><div class="tarja cima"></div><div class="tarja baixo"></div><div class="preto"></div><div class="linhas"></div><div class="flash"></div></div>
+<div id="flashBranco" aria-hidden="true"></div>
 <div id="controles" class="controles">
   <div class="dpad" aria-label="direcional">
     <i class="seta s-cima">▲</i><i class="seta s-esq">◀</i><i class="seta s-dir">▶</i><i class="seta s-baixo">▼</i>
   </div>
   <div class="acoes">
     <button class="tecla magia" id="btnMagia" data-nivel="0">MAGIA</button>
+    <button class="tecla helper" id="btnHelper" data-cargas="2">HELPER</button>
     <button class="tecla chute" id="btnChute">CHUTE</button>
     <button class="tecla soco" id="btnSoco">SOCO</button>
   </div>
