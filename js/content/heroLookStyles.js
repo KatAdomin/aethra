@@ -738,5 +738,5 @@ race('corvino', (K) => {
 }, { noHair: true });
 export const raceNoHair = (id) => !!RACE[id]?.noHair;
 // estilos de capacete em faixa que ficam por cima do cabelo (recebem a grossura do penteado)
-export const PAD_STYLES = new Set(['circlet', 'flowers', 'bonecrown', 'flamecrown', 'antlers', 'spikes']);
+export const PAD_STYLES = new Set(['circlet', 'flowers', 'bonecrown', 'flamecrown', 'antlers', 'spikes', 'phones']);
 export { cyl, ball };

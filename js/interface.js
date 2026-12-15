@@ -971,7 +971,8 @@ export class UI {
     this.startWeapon = 'espada_treino';
     $('#c-name').value = '';
     const freeN = (cat) => { const L = COSMETICS[cat] || []; const i = L.findIndex((x) => x[1]); return i < 0 ? L.length : i; }; // cores livres na criação (as bloqueadas liberam depois)
-    const sw = (id, colors, key) => { $(id).innerHTML = colors.map((c, i) => `<button class="sw ${this.app[key] === i ? 'on' : ''}" style="background:${hex(c)}" data-k="${key}" data-v="${i}" aria-label="Cor ${i + 1}"></button>`).join(''); };
+    // 4.17: 'skip' = índices que não aparecem (cores que só liberam depois); o número de cada cor continua o da lista
+    const sw = (id, colors, key, skip) => { $(id).innerHTML = colors.map((c, i) => (skip && skip(i) ? '' : `<button class="sw ${this.app[key] === i ? 'on' : ''}" style="background:${hex(c)}" data-k="${key}" data-v="${i}" aria-label="Cor ${i + 1}"></button>`)).join(''); };
     const render = () => {
       $('#c-race').innerHTML = RACE_IDS.map((id) => `<button class="race ${this.app.race === id ? 'on' : ''}" data-race="${id}"><b>${RACES[id].icon}</b>${esc(RACES[id].name)}</button>`).join('');
       const R = RACES[this.app.race];
@@ -981,7 +982,7 @@ export class UI {
       for (const b of document.querySelectorAll('#create [data-race]')) b.onclick = () => { this.app.race = b.dataset.race; render(); g.previewCharacter(this.app, this.startWeapon); g.audio.play('click'); };
       $('#c-body').innerHTML = HERO_BODIES.map(([, n], i) => `<button class="chip ${this.app.body === i ? 'on' : ''}" data-k="body" data-v="${i}">${n}</button>`).join('');
       for (const [k] of HERO_PARTS) sw('#c-' + k, HERO_PALETTE.map((c) => parseInt(c.slice(1), 16)), k); // 4.11: cores do modelo
-      sw('#c-skin', R.skins.map((c) => parseInt(c.slice(1), 16)), 'skin'); sw('#c-hair', HAIR_COLORS.slice(0, freeN('hairColor')), 'hairColor'); sw('#c-outfit', OUTFIT_COLORS.slice(0, freeN('outfit')), 'outfit');
+      sw('#c-skin', R.skins.map((c) => parseInt(c.slice(1), 16)), 'skin'); sw('#c-hair', HAIR_COLORS, 'hairColor', (i) => !!COSMETICS.hairColor[i]?.[1]); sw('#c-outfit', OUTFIT_COLORS.slice(0, freeN('outfit')), 'outfit');
       // 4.13: penteados que pedem desbloqueio aparecem com cadeado (liberam na aba Visual)
       $('#c-style').innerHTML = HAIR_STYLES.map((n, i) => (COSMETICS.hairStyle[i]?.[1] ? `<button class="chip" disabled title="Libera depois, na aba Visual">🔒 ${esc(n)}</button>` : `<button class="chip ${this.app.hairStyle === i ? 'on' : ''}" data-k="hairStyle" data-v="${i}">${esc(n)}</button>`)).join('');
       $('#c-weapon').innerHTML = [['espada_treino', 'Espada'], ['machado_lenhador', 'Machado'], ['cajado_aprendiz', 'Cajado']].map(([id, n]) => `<button class="chip ${this.startWeapon === id ? 'on' : ''}" data-w="${id}">${n}</button>`).join('');

@@ -191,6 +191,13 @@ boot('botas_escama_fumegante', 'Botas de Escama Fumegante', 'e', 45, 'brasa', ['
 boot('botas_viajante_mares', 'Botas do Viajante das Marés', 'e', 46, 'mare', ['sandals', 0x2a8a8a, 0xd8c8a0], { agi: 2, esp: 2 }, { per: { tag: 'mare', speed: 0.01 }, heavy: -0.04 }, 'Cada peça de Maré é uma corrente a favor.');
 boot('botas_bobo_corte', 'Botas Saltitantes do Bobo da Corte', 'e', 48, 'festa', ['curled', 0xffd36b, 0x6b2a8a], { agi: 3, esp: 1 }, { perDistinct: { crit: 0.004 }, dr: -0.01 }, 'Pulam sozinhas. Quanto mais variado o visual, mais sorte nos golpes.');
 
+// ================================================================ 4.17: CONJUNTO DA DIVA (roupa de palco, nível 1, loja de Alvorecer)
+helm('fones_diva', 'Fones da Diva', 'a', 1, 'festa', ['circlet', 0x2a2d33, 0x39c5bb, 0x7af5ea], { esp: 2, pre: 1 }, { energyRegen: 0.06, dr: -0.01 }, 'Fones de palco com luz azul-piscina. A música não para, e o fôlego também não.', { set: 'diva' });
+chest('blusa_diva', 'Blusa e Saia da Diva', 'a', 1, 'festa', ['tunic', 0xa7b0b5, 0x39c5bb], { agi: 2, esp: 2 }, { speed: 0.02, dr: -0.01 }, 'Blusa cinza sem mangas com gravata azul-piscina e saia preta pregueada com barra colorida.', { set: 'diva' });
+glove('mangas_diva', 'Mangas Soltas da Diva', 'a', 1, 'festa', ['wraps', 0x1e2024, 0x39c5bb], { agi: 1, pre: 1 }, { atkSpeed: 0.02, maxHp: -0.01 }, 'Mangas longas e soltas, presas acima do cotovelo, com boca larga e faixa azul-piscina.', { set: 'diva' });
+leg('meias_diva', 'Meias Longas da Diva', 'a', 1, 'festa', ['trousers', 0x1e2024, 0x39c5bb], { agi: 2 }, { speed: 0.015, maxHp: -0.01 }, 'Meias pretas até a coxa, com faixa azul-piscina no alto.', { set: 'diva' });
+boot('botas_diva', 'Botas Altas da Diva', 'a', 1, 'festa', ['tall', 0x1e2024, 0x39c5bb], { agi: 1, vit: 1 }, { dodgeCost: -0.04, maxEnergy: -0.01 }, 'Botas pretas acima do joelho com sola e faixa azul-piscina. Feitas para dançar no palco.', { set: 'diva' });
+
 // ---------------------------------------------------------------- montagem dos itens
 export const SIG_ITEMS = {};
 for (const [slot, id, name, isl, lvl, tag, look, stats, perk, desc, o = {}] of T) {
@@ -200,7 +207,7 @@ for (const [slot, id, name, isl, lvl, tag, look, stats, perk, desc, o = {}] of T
   SIG_ITEMS[id] = {
     name, type: slot, sig: true, tag, island: ISL[isl], lvl, model: 'sig_' + model, color, color2, ...(glow ? { glowColor: glow } : {}),
     ...(weight ? { weight } : {}), def, rarity: 'epico', price: Math.round((150 + lvl * lvl * 3.5) * SLOT_PRICE[slot] / 10) * 10,
-    stats, perk, desc,
+    stats, perk, desc, ...(o.set ? { set: o.set } : {}),
   };
 }
 // Lojas: cada ilha vende as 30 peças de lá (6 de cada tipo)

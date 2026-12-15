@@ -9,6 +9,7 @@ export const SETS = {
   arcanista: { name: 'Conjunto do Arcanista', b2: { magicDmg: 0.06 }, b4: { magicDmg: 0.06, energyRegen: 0.15 }, b5: { trait: 'sobrecarga' }, desc5: 'Habilidades custam 15% menos energia.' },
   guardiao: { name: 'Conjunto do Guardião', b2: { dr: 0.04 }, b4: { dr: 0.04, heal: 0.15 }, b5: { trait: 'baluarte' }, desc5: 'Bloqueios perfeitos curam 6% da vida máxima.' },
   explorador: { name: 'Conjunto do Explorador de Lúmen', b2: { speed: 0.04 }, b4: { speed: 0.03, crit: 0.03 }, b5: { trait: 'trilha' }, desc5: '+15% de XP de profissões de coleta e coleta mais rápida.' },
+  diva: { name: 'Conjunto da Diva', b2: { speed: 0.04 }, b4: { energyRegen: 0.12, crit: 0.03 }, b5: { heal: 0.1, physDmg: 0.04, magicDmg: 0.04 }, desc5: '+10% de cura, +4% de dano físico e +4% de dano mágico.' },
   artesao: { name: 'Conjunto do Mestre Artesão', b2: { profXp: 0.1 }, b4: { profXp: 0.1, quality: 0.08 }, b5: { trait: 'mestria' }, desc5: '+10% de chance de qualidade superior e de não gastar materiais.' },
 };
 export const TRAITS = {
@@ -87,7 +88,9 @@ export const COSMETICS = {
     ['Careca', null], ['Chanel', null], ['Longo com franja', null], ['Maria-chiquinha', null], ['Black power', null], ['Dreads', null], ['Samurai', null], ['Topete', null], ['Desgrenhado', null], ['Cacheado', null], ['Lateral raspada', null], ['Trança única', null],
     // 4.16
     ['Rabos gigantes', null]],
-  hairColor: [['#2b1d14', null], ['#5a3825', null], ['#b5651d', null], ['#e8c547', null], ['#dcdcdc', null], ['#b5451d', null], ['#2f2f3a', null], ['#7b4fa8', null], ['#3a7bd5', null], ['#2e9e6a', null], ['#ff6a9a', 'ach:colecionador'], ['#9bffd8', 'relics:4']],
+  hairColor: [['#2b1d14', null], ['#5a3825', null], ['#b5651d', null], ['#e8c547', null], ['#dcdcdc', null], ['#b5451d', null], ['#2f2f3a', null], ['#7b4fa8', null], ['#3a7bd5', null], ['#2e9e6a', null], ['#ff6a9a', 'ach:colecionador'], ['#9bffd8', 'relics:4'],
+    // 4.17: mais cores livres
+    ['#39c5bb', null], ['#7af5ea', null], ['#1fa3c9', null], ['#0d5c6e', null], ['#c2f0ff', null], ['#ffffff', null], ['#b0b8c8', null], ['#111111', null], ['#7a1020', null], ['#e0182d', null], ['#ff8c1a', null], ['#ffd1dc', null], ['#ff4fb4', null], ['#c86bff', null], ['#4b2a8a', null], ['#a6e22e', null], ['#3c7a2a', null], ['#f5deb3', null], ['#8b5a2b', null], ['#2a3f8f', null]],
   outfit: [['#3f7fbf', null], ['#2e9e6a', null], ['#b5451d', null], ['#7b4fa8', null], ['#6d7b8a', null], ['#d9822b', null], ['#2a2a32', null], ['#e8dcc0', null], ['#8a3a5a', null], ['#3a5a4a', null], ['#c8a040', 'ach:rico'], ['#e8f4ff', 'ach:almas']],
   face: [['Sereno', null], ['Determinado', null], ['Sorridente', null], ['Cicatriz', 'ach:combate100'], ['Pintura de guerra', 'ach:chefe5']],
   hat: [['Nenhum', null], ['Chapéu de Explorador', null], ['Chapéu de Bruxo', 'level:10'], ['Coroa de Flores', 'ach:herbalista'], ['Chapéu-Lanterna', 'festival'], ['Tiara de Lúmen', 'relics:8'], ['Coroa de Ignarok', 'ach:dragao']],

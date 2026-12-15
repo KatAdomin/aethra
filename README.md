@@ -116,6 +116,23 @@ O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo onl
   então a defesa e o rolamento são a pé. Golpes com duas armas (adagas duplas) usam as animações de espada; a arma da
   mão esquerda acompanha o braço, sem animação própria. Armaduras e cosméticos continuam sem aparecer no modelo de teste.
 
+## Novidades da 4.17 — Conjunto da Diva e mais cores de cabelo
+- **Conjunto da Diva** (5 peças, nível 1, vendido no mercador de **Alvorecer**; as 5 juntas custam 530 de ouro):
+  - **Fones da Diva** (capacete): arco por cima da cabeça e conchas com luz azul-piscina. Não esconde o cabelo.
+  - **Blusa e Saia da Diva** (peitoral): blusa cinza sem mangas com gola e gravata azul-piscina, saia preta pregueada com barra azul-piscina.
+  - **Mangas Soltas da Diva** (luvas): mangas pretas longas, presas acima do cotovelo, com boca larga e faixas que brilham.
+  - **Meias Longas da Diva** (perneiras): meias pretas até a coxa com faixa colorida.
+  - **Botas Altas da Diva** (botas): pretas, acima do joelho, sola e faixa azul-piscina.
+  - Bônus do conjunto: 2 peças +4% de velocidade; 4 peças +12% de regeneração de energia e +3% de crítico; 5 peças +10% de cura e +4% de dano físico e mágico.
+  - Design próprio inspirado em roupa de cantora de palco (sem logotipos nem marcas de personagens reais).
+- **20 cores de cabelo novas**, todas grátis: azul-piscina, água, turquesa, azul-petróleo, gelo, branco, prata, preto, vinho, vermelho, laranja, rosa-claro, pink, lilás, roxo, verde-limão, verde-escuro, loiro-trigo, castanho e azul-marinho.
+- Na criação de personagem agora aparecem **todas** as cores livres (antes só apareciam as 10 primeiras).
+
+**Limites conhecidos**
+- O conjunto não tem mangas no ombro. Ali aparece a "Roupa de cima" do personagem; para ficar parecido com a blusa, escolha cinza em Visual → Roupa de cima.
+- No boneco antigo ("Modelo de teste" desligado), as peças aparecem numa versão simples.
+- Testado só no Chromium (Playwright, desenho por software), não em iPhone nem Safari de verdade. Compra testada no modo offline; o servidor usa a mesma regra de compra, mas não testei a compra online.
+
 ## 4.16.1 — Correção do cabelo "Rabos gigantes"
 - **Bolas em volta da cabeça:** em personagens novos, as bolinhas do penteado do boneco antigo apareciam por cima do cabelo novo. Agora ficam escondidas. A correção vale para todos os penteados que tinham enfeites extras no boneco antigo.
 - **Rabo apontando para cima:** no pulo e na corrida, os rabos podiam subir acima da cabeça. Agora cada parte do rabo tem um limite de quanto pode se afastar da posição natural, e para cima esse limite é menor. Eles ainda balançam e voam para trás e para os lados.

@@ -491,7 +491,7 @@ export function armorGeometry(bodyMesh, kind, slot, id, item, opts = {}) {
       const out = new ArmorGeo(); for (const M of K.parts) if (M.nt) out.emit(M, (t) => t);
       if (out.idx.length) {
         geo = out.build(); const U = geo.userData; U.cover = K.meta.cover ?? null; U.waist = K.meta.waist ?? null; U.openSkirt = K.meta.openSkirt ?? null;
-        if (slot === 'helmet') { U.hairCut = helmetCut(C, out.pos); U.faceCover = helmetFace(C, out.pos); } // 4.13: até onde o cabelo fica escondido debaixo dele; rosto coberto (viseira)?
+        if (slot === 'helmet') { U.hairCut = K.meta.noCut ? null : helmetCut(C, out.pos); U.faceCover = helmetFace(C, out.pos); } // 4.13: até onde o cabelo fica escondido debaixo dele; rosto coberto (viseira)?
       }
     }
   } catch (e) { console.error('Armadura não montada', id, e); }

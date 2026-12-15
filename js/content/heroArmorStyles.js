@@ -18,6 +18,8 @@ const BY_ID = {
   tunica_viajante: 'tunic', cota_malha: 'mail', manto_arcano: 'robe',
   chapeu_artesao: 'brim', avental_artesao: 'apron', veu_nyxara: 'veil',
   bandana_corsario: 'bandana', turbante_djinn: 'turban', coroa_astral: 'circlet', coroa_heroi: 'circlet',
+  // 4.17: conjunto da Diva
+  fones_diva: 'phones', blusa_diva: 'diva', mangas_diva: 'armsleeves', meias_diva: 'thighhigh', botas_diva: 'thighboots',
 };
 // detalhes próprios de alguns itens
 const OPT = {
@@ -316,6 +318,25 @@ function flower(K, p, n, r, petal, center, skin) {
 const STY = {
   // ============================================================ CAPACETES
   helmet: {
+    // 4.17: fones de palco (arco por cima da cabeça e conchas nas orelhas, com luz); não esconde o cabelo
+    phones(K, o) {
+      const { MATS: M } = K, H = head(K), pd = padAt(K), dark = K.look(K.c1, M.metal), lite = K.look(K.glow || K.c2, M.glow, true), soft = K.look(K.tone(K.c1, 1.4), M.leather);
+      K.meta.noCut = true;
+      const c = V3(H.hc.x, H.eye + 0.01, H.cz - 0.005), pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const a = -PI / 2 + (i / 12) * PI, d = V3(Math.sin(a), Math.cos(a), 0), h = K.hit(c, d, H.mask);
+        const r = (h ? h.d : H.hs.x * 0.5) + 0.022 + pd(PI / 2) * (0.6 + 0.4 * Math.abs(Math.sin(a)));
+        pts.push(c.clone().addScaledVector(d, r));
+      }
+      for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], d = b.clone().sub(a); K.deco(cyl(0.011, 0.011, d.length() * 1.08, 6), K.aim(a.clone().add(b).multiplyScalar(0.5), d), H.bone, dark); }
+      for (const s of [1, -1]) {
+        const e = pts[s > 0 ? pts.length - 1 : 0], out = V3(s, 0, 0), q = e.clone().add(V3(s * 0.012, -0.035, 0));
+        K.deco(cyl(0.05, 0.05, 0.034, 14), K.aim(q, out), H.bone, dark);
+        K.deco(cyl(0.042, 0.046, 0.012, 14), K.aim(q.clone().addScaledVector(out, -0.02), out), H.bone, soft);
+        K.deco(cyl(0.032, 0.032, 0.008, 14), K.aim(q.clone().addScaledVector(out, 0.019), out), H.bone, lite);
+        K.deco(box(0.02, 0.05, 0.016), K.m4(e.clone().add(V3(s * 0.008, -0.005, 0))), H.bone, dark);
+      }
+    },
     // capuz de tecido: cúpula macia na cabeça (rosto aberto, com barra) + capinha sobre os ombros
     hood(K, o) {
       const { L, MATS: M } = K, H = head(K);
@@ -568,6 +589,29 @@ const STY = {
 
   // ============================================================ PEITORAIS
   armor: {
+    // 4.17: blusa sem mangas com gola e gravata + saia pregueada com barra colorida (conjunto da Diva)
+    diva(K, o) {
+      const { L, F, MATS: M } = K, top = K.look(K.c1, M.cloth), acc = K.look(K.c2, M.cloth), blk = K.look(0x1e2024, M.cloth);
+      torso(K, { sleeve: 0.06, bottom: L.waist - 0.03, off: 0.012, relax: [6, 0.55], tag: top, neckR: 0.09 });
+      const [A, B] = neckAxis(K);
+      K.shell({ mask: K.mask([GR.neck, GR.torso]), cuts: [F.below(L.neck + 0.015), F.above(L.neck - 0.05), F.tube(A, B, 0.12)], off: 0.02, relax: [4, 0.5], tag: top });
+      K.shell({ mask: K.mask([GR.neck, GR.torso]), cuts: [F.below(L.neck + 0.022), F.above(L.neck + 0.008), F.tube(A, B, 0.12)], off: 0.026, relax: [4, 0.5], tag: acc });
+      // gravata: nó na gola e a lâmina deitada no peito até a cintura
+      const tieAt = (y, w, h, lift, spin = 0) => {
+        const pt = bodyPoint(K, [GR.torso, GR.neck], y, 0); if (!pt) return;
+        const n = pt.n.clone().setX(0).normalize(), up = V3(0, 1, 0).addScaledVector(n, -n.y).normalize(), x = V3().crossVectors(up, n).normalize();
+        const m = new THREE.Matrix4().makeBasis(x, up, n).multiply(new THREE.Matrix4().makeRotationZ(spin)); m.setPosition(pt.p.clone().addScaledVector(n, lift));
+        K.deco(box(w, h, 0.012), m, () => pt.sk, acc);
+      };
+      tieAt(L.neck - 0.045, 0.04, 0.035, 0.026);
+      const y0 = L.neck - 0.07, y1 = L.waist + 0.0, n = 6;
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, y = y0 + (y1 - y0) * t; tieAt(y, 0.034 + 0.018 * t, (y0 - y1) / n * 1.15, 0.02 + 0.004 * t); }
+      tieAt(y1 - 0.008, 0.036, 0.036, 0.022, PI / 4);
+      // saia: pregas (ondas) e barra colorida
+      const sk0 = L.waist - 0.04, sk1 = L.knee + 0.2;
+      skirt(K, { top: sk0, bottom: sk1, off: 0.022, flare: 0.08, N: 36, thick: 0.01, tag: blk, wave: (t, th) => 0.014 * (0.3 + t) * Math.abs(Math.sin(th * 9)), paint: (c) => (c.y < sk1 + 0.035 ? acc : blk) });
+      belt(K, sk0 + 0.005, 0.028, 0.03, blk, null);
+    },
     // couraça de placas
     plate(K, o) {
       const { L, F, MATS: M } = K;
@@ -734,6 +778,14 @@ const STY = {
 
   // ============================================================ LUVAS
   gloves: {
+    // 4.17: mangas soltas longas (presas acima do cotovelo, boca larga no pulso) com faixas coloridas
+    armsleeves(K, o) {
+      const { MATS: M } = K, blk = K.look(K.c1, M.cloth), acc = K.look(K.c2, M.cloth);
+      K.shell({ mask: K.mask([GR.uarm, GR.farm, GR.hand]), cuts: [sleeveFrom(K, 0.72), sleeveCut(K, 1.75)], off: 0.016, relax: [3, 0.5], tag: blk });
+      K.shell({ mask: K.mask([GR.uarm, GR.farm]), cuts: [sleeveFrom(K, 0.7), sleeveCut(K, 0.78)], off: 0.024, relax: [3, 0.5], tag: acc });
+      for (const s of [1, -1]) { bellSleeve(K, s, blk, { from: 0.5, to: 0.25, flare: 0.07 }); }
+      for (const s of [1, -1]) { const pt = limbPoint(K, 'fore', s, 0.55, PI / 2, [GR.farm]); onSurf(K, pt, box(0.012, 0.03, 0.1), 0.03, K.look(K.c2, M.glow, true), { m: pt ? K.aim(pt.p.clone().addScaledVector(pt.n, 0.03), pt.n, 1, 0).multiply(new THREE.Matrix4().makeRotationX(PI / 2)) : null }); }
+    },
     mitts(K, o) {
       const { MATS: M } = K, main = K.look(K.c1, M.leather), cuff = K.look(K.c2, M.leather);
       glove(K, 0.62, 0.012, main, { relax: [6, 0.55] });
@@ -783,6 +835,12 @@ const STY = {
 
   // ============================================================ PERNEIRAS
   legs: {
+    // 4.17: meias longas até a coxa com faixa colorida no alto
+    thighhigh(K, o) {
+      const { L, MATS: M } = K, top = L.knee + 0.24;
+      pants(K, top, L.ankle - 0.01, 0.006, K.look(K.c1, M.cloth));
+      legBand(K, top - 0.035, top, 0.012, K.look(K.c2, M.cloth));
+    },
     trousers(K, o) {
       const { L, MATS: M } = K;
       pants(K, L.waist + 0.005, L.ankle + 0.03, 0.009, K.look(K.c1, M.cloth));
@@ -843,6 +901,14 @@ const STY = {
 
   // ============================================================ BOTAS
   boots: {
+    // 4.17: botas altas acima do joelho, sola e faixa coloridas
+    thighboots(K, o) {
+      const { L, MATS: M } = K, top = L.knee + 0.07, blk = K.look(K.c1, M.leather), acc = K.look(K.c2, M.leather);
+      bootShell(K, top, 0.018, blk);
+      legBand(K, top - 0.035, top, 0.026, acc);
+      sole(K, 0.026, acc, 0.035);
+      for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const pt = limbPoint(K, 'shin', s, 0.25 + i * 0.22, 0, [GR.shin]); onSurf(K, pt, box(0.03, 0.006, 0.006), 0.022, acc); }
+    },
     boots(K, o) {
       const { L, MATS: M } = K, top = L.ankle + 0.13;
       bootShell(K, top, 0.018, K.look(K.c1, M.leather));
