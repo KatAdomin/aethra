@@ -465,10 +465,10 @@ const MAGIAS = {
 };
 const GOLPE_LATA = { dano: 13, stun: 0.75, empurra: 0.3, forte: true };
 const GOLPE_LASER = { dano: 3, stun: 0.3, empurra: 0.04 };
-// Barra de magia: cada golpe que acerta enche um pouco. 5 golpes = nível 1, +7 = nível 2, +7 = nível 3.
-const NIVEIS = [5, 12, 19];
+// Barra de magia: cada golpe que acerta enche um pouco. 3 golpes = nível 1, +4 = nível 2, +4 = nível 3.
+const NIVEIS = [3, 7, 11];
 const ENERGIA_MAX = NIVEIS[2];
-const CUSTO_NIVEL = { 1: 5, 2: 7, 3: 7 }; // usar um especial gasta o pedaço da barra do nível dele
+const CUSTO_NIVEL = { 1: 3, 2: 4, 3: 4 }; // usar um especial gasta o pedaço da barra do nível dele
 // nível que cada especial pede
 const NIVEL_MAGIA = { lata: 1, perna: 1, faixa: 1, barrigada: 1, patinete: 2, flash: 2, espinha: 2, leticia: 2, laser: 3, voadorFogo: 3, raioBranco: 3, ringue: 3 };
 const GOLPE_PATINETE = { dano: 16, stun: 0.8, empurra: 0.4, derruba: true };
@@ -2477,7 +2477,10 @@ let heroiAtual = -1, heroiCamada = 0, heroiTimer = null;
 function trocarHeroi() {
   if (jogo.fase !== 'menu') { clearInterval(heroiTimer); heroiTimer = null; return; }
   const lista = artes.herois; if (!lista.length) return;
-  heroiAtual = (heroiAtual + 1) % lista.length;
+  // ordem totalmente aleatória (só não repete a que já está na tela)
+  let i = Math.floor(Math.random() * lista.length);
+  if (lista.length > 1 && i === heroiAtual) i = (i + 1 + Math.floor(Math.random() * (lista.length - 1))) % lista.length;
+  heroiAtual = i;
   const h = lista[heroiAtual];
   const sai = $(heroiCamada ? 'menuHeroi2' : 'menuHeroi'), entra = $(heroiCamada ? 'menuHeroi' : 'menuHeroi2');
   heroiCamada = 1 - heroiCamada;

@@ -24,9 +24,9 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 | Lata de energético (cai onde o oponente estava) · laser (agachado) | MAGIA | L |
 | Patinete elétrico que vem por trás e atravessa o mapa | ▼ ▼ ◀ + MAGIA (rápido) | S S A + L |
 
-**Barra de magia em níveis.** Cada golpe normal que acerta enche um pouco a barra embaixo da vida. 5 golpes = nível 1
-(barra roxa, "1" na frente), mais 7 = nível 2 (azul), mais 7 = nível 3 (verde com raios). Cada especial pede um nível e,
-ao ser usado, gasta o pedaço da barra daquele nível (5, 7 ou 7 golpes). A barra vale a partida inteira e no treino fica sempre cheia.
+**Barra de magia em níveis.** Cada golpe normal que acerta enche um pouco a barra embaixo da vida. 3 golpes = nível 1
+(barra roxa, "1" na frente), mais 4 = nível 2 (azul), mais 4 = nível 3 (verde com raios). Cada especial pede um nível e,
+ao ser usado, gasta o pedaço da barra daquele nível (3, 4 ou 4 golpes). A barra vale a partida inteira e no treino fica sempre cheia.
 
 | Nível | Gustavo | Marcos | Pietro | David |
 |---|---|---|---|---|
