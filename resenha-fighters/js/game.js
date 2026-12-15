@@ -558,7 +558,7 @@ class Lutador {
     if (this.pernaVis) { cena.remove(this.pernaVis); this.pernaVis = null; }
     this.vida = 100; this.estado = 'idle'; this.tEstado = 0; this.t = 0;
     this.golpe = null; this.magia = null; this.fila = null; this.acertou = false; this.ventou = false; this.aereo = false;
-    this.correndo = false; this.ultimaFrente = -9; this.ultimaTras = -9; this.ultimoBaixo = -9; this.duploBaixo = -9; this.ko = false;
+    this.correndo = false; this.ultimaFrente = -9; this.ultimaTras = -9; this.ultimoBaixo = -9; this.duploBaixo = -9; this.duploTras = -9; this.ko = false;
     this.rm = null;
     this.ctrl.limpar();
     this.mixer.stopAllAction(); this.atual = null;
@@ -593,7 +593,7 @@ class Lutador {
   ganharEnergia(n = 1) { this.energia = Math.min(ENERGIA_MAX, this.energia + n); }
   // magia que o comando pede, conforme o lutador
   magiaPedida(agachado) {
-    if (this.ficha.modelo === 'david') return this.t - this.duploBaixo < 0.6 ? 'ringue' : agachado ? 'leticia' : 'barrigada';
+    if (this.ficha.modelo === 'david') return this.t - this.duploBaixo < 0.6 ? 'ringue' : this.t - this.duploTras < 0.6 ? 'leticia' : 'barrigada';
     if (this.ficha.modelo === 'pietro') return this.t - this.duploBaixo < 0.6 ? 'raioBranco' : agachado ? 'espinha' : 'faixa';
     if (this.ficha.modelo === 'marcos') return this.estado === 'correr' ? 'voadorFogo' : this.t - this.duploBaixo < 0.6 ? 'flash' : 'perna';
     // ▼ ▼ e depois ◀ (para trás) rápido + magia = patinete
@@ -751,7 +751,10 @@ class Lutador {
       if (d === this.lado) {
         if (this.t - this.ultimaFrente < 0.32) this.correndo = true;
         this.ultimaFrente = this.t;
-      } else this.ultimaTras = this.t; // para trás + soco rápido = tapa
+      } else {
+        if (this.t - this.ultimaTras < 0.35) this.duploTras = this.t; // dois toques para trás
+        this.ultimaTras = this.t; // para trás + soco rápido = tapa
+      }
     }
     c.toques.length = 0;
     // baixo duas vezes rápido + soco = soco para cima carregado
@@ -1285,8 +1288,8 @@ class Bot {
     if (david && eu.nivel() >= 1 && Math.random() < dt * 1.6) {
       const nv = eu.nivel();
       if (nv >= 3 && dist < 1.2 && !alvo.invulneravel()) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; } // ▼▼ = ringue
-      if (nv === 2 && dist > 1.8 && !jogo.leticias.some((l) => l.dono === eu) && Math.random() < 0.3) { pressionar(0, true); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; } // agachado = Letícia
-      if (nv === 1 && dist > 1.3 && dist < 3.2 && Math.random() < 0.2) { pressionar(0); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; } // barrigada (às vezes guarda a barra)
+      if (nv === 2 && dist > 1.8 && !jogo.leticias.some((l) => l.dono === eu) && Math.random() < 0.3) { pressionar(0); eu.duploBaixo = -9; eu.duploTras = eu.t; c.magia = true; this.segurar = 0.3; return; } // ◀◀ = Letícia
+      if (nv === 1 && dist > 1.3 && dist < 3.2 && Math.random() < 0.2) { pressionar(0); eu.duploBaixo = -9; eu.duploTras = -9; c.magia = true; this.segurar = 0.3; return; } // barrigada (às vezes guarda a barra)
     }
     if (pietro && eu.nivel() >= 1 && dist > 2 && Math.random() < dt * 1.5) {
       const nv = eu.nivel(), r2 = Math.random();

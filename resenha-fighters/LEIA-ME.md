@@ -31,7 +31,7 @@ ao ser usado, gasta o pedaço da barra daquele nível (5, 7 ou 7 golpes). A barr
 | Nível | Gustavo | Marcos | Pietro | David |
 |---|---|---|---|---|
 | 1 | Lata de energético (MAGIA) | Perna de cachorrinho (MAGIA) | Faixa de judô que amarra e puxa (MAGIA) | Barrigada: tapas na barriga e vômito de fogo, que queima de novo 1 s depois (MAGIA) |
-| 2 | Patinete (▼ ▼ ◀ + MAGIA) | Corrida-raio (▼ ▼ + MAGIA) | Espinha gigante que estoura (agachado + MAGIA) | Letícia: corre e fica batendo no oponente; se ele bate nela, ela foge (agachado + MAGIA) |
+| 2 | Patinete (▼ ▼ ◀ + MAGIA) | Corrida-raio (▼ ▼ + MAGIA) | Espinha gigante que estoura (agachado + MAGIA) | Letícia: corre e fica batendo no oponente; se ele bate nela, ela foge (◀ ◀ + MAGIA) |
 | 3 | Laser (agachado + MAGIA) | Voadora de fogo (correndo + MAGIA) | Laser branco da mão, que deixa lento (▼ ▼ + MAGIA) | Ringue: agarrão; se pega, cinemática no ringue com pulo de barriga do alto do poste (▼ ▼ + MAGIA). Se erra, gasta o nível 3 |
 
 **Marcos** usa todos os movimentos básicos e golpes do Gustavo (as animações são compartilhadas, o esqueleto é o mesmo),
