@@ -28,11 +28,11 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 (barra roxa, "1" na frente), mais 7 = nível 2 (azul), mais 7 = nível 3 (verde com raios). Cada especial pede um nível e,
 ao ser usado, gasta o pedaço da barra daquele nível (5, 7 ou 7 golpes). A barra vale a partida inteira e no treino fica sempre cheia.
 
-| Nível | Gustavo | Marcos | Pietro |
-|---|---|---|---|
-| 1 | Lata de energético (MAGIA) | Perna de cachorrinho (MAGIA) | Faixa de judô que amarra e puxa (MAGIA) |
-| 2 | Patinete (▼ ▼ ◀ + MAGIA) | Corrida-raio (▼ ▼ + MAGIA) | Espinha gigante que estoura (agachado + MAGIA) |
-| 3 | Laser (agachado + MAGIA) | Voadora de fogo (correndo + MAGIA) | Laser branco da mão, que deixa lento (▼ ▼ + MAGIA) |
+| Nível | Gustavo | Marcos | Pietro | David |
+|---|---|---|---|---|
+| 1 | Lata de energético (MAGIA) | Perna de cachorrinho (MAGIA) | Faixa de judô que amarra e puxa (MAGIA) | Barrigada: tapas na barriga e vômito de fogo, que queima de novo 1 s depois (MAGIA) |
+| 2 | Patinete (▼ ▼ ◀ + MAGIA) | Corrida-raio (▼ ▼ + MAGIA) | Espinha gigante que estoura (agachado + MAGIA) | Letícia: corre e fica batendo no oponente; se ele bate nela, ela foge (agachado + MAGIA) |
+| 3 | Laser (agachado + MAGIA) | Voadora de fogo (correndo + MAGIA) | Laser branco da mão, que deixa lento (▼ ▼ + MAGIA) | Ringue: agarrão; se pega, cinemática no ringue com pulo de barriga do alto do poste (▼ ▼ + MAGIA). Se erra, gasta o nível 3 |
 
 **Marcos** usa todos os movimentos básicos e golpes do Gustavo (as animações são compartilhadas, o esqueleto é o mesmo),
 mas tem especiais próprios:
@@ -56,7 +56,7 @@ e o agachado parado é um quadro congelado dessa mesma animação.
 - **Treino**: vida volta sozinha, contador de combo e dano; o boneco pode ficar PARADO, DEFENDER ou LUTAR.
 
 ## Elenco
-Gustavo, Marcos e Pietro, mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
+Gustavo, Marcos, Pietro e David, mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
 modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GRADE` (`js/game.js`). O modelo precisa ter as mesmas animações
 (veja os nomes usados em `ATAQUES`, `MAGIAS` e na classe `Lutador` em `js/game.js`).
 
@@ -83,7 +83,7 @@ no navegador do computador ou do celular, sem servidor e sem internet (só a fon
 
 ## Personagens
 `assets/midnight.glb` é o Gustavo (com todas as animações); `assets/marcos.glb` (Marcos) traz só as animações
-de arco (`Archery_Shot_1/2/3`) e `assets/pietro.glb` (Pietro) só as de feitiço (`Charged_Spell_Cast`, `Charged_Spell_Cast_1`, `Resenha_teste`). Na hora de carregar, eles recebem também todas as animações do Gustavo, que funcionam
+de arco (`Archery_Shot_1/2/3`) e `assets/pietro.glb` (Pietro) só as de feitiço (`Charged_Spell_Cast`, `Charged_Spell_Cast_1`, `Resenha_teste`); `assets/david.glb` (David) traz as dele (`Barriga_D_`, `Agarr_o_D_`, `Agarrao_D__Erro`, `Pulo_D_`, `Caminhada_D_` para a entrada e a própria `mage_soell_cast_6`). A Letícia e o ringue são feitos com formas simples no código (`criarLeticia`, `criarRingue`). Na hora de carregar, eles recebem também todas as animações do Gustavo, que funcionam
 nele porque os ossos têm os mesmos nomes. Para outro lutador com o mesmo esqueleto: coloque o `.glb` em `assets/`,
 registre-o em `EXTRAS` no fim de `js/game.js` e adicione uma entrada em `ELENCO` com `modelo: 'nome'`.
 

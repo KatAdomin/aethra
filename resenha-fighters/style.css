@@ -302,3 +302,23 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
   padding-left: max(4vw, env(safe-area-inset-left)); }
 #fim .caixa { width: min(320px, 42vw); }
 @media (orientation: portrait) { #fim { align-items: flex-end; justify-content: center; padding: 0 0 6vh; background: linear-gradient(0deg, rgba(5,2,10,.8), transparent 60%); } #fim .caixa { width: 86vw; } }
+
+/* Cinemática do ringue (nível 3 do David) */
+#cinema { position: fixed; inset: 0; pointer-events: none; z-index: 30; display: none; overflow: hidden; }
+body.cinema #cinema { display: block; }
+body.cinema #hud, body.cinema #controles, body.cinema #relogio, body.cinema #combo { visibility: hidden !important; }
+#cinema .tarja { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .5s ease; }
+#cinema .tarja.cima { top: 0; transform: translateY(-100%); }
+#cinema .tarja.baixo { bottom: 0; transform: translateY(100%); }
+#cinema.faixas .tarja { transform: none; }
+#cinema .preto { position: absolute; inset: 0; background: #000; opacity: 0; }
+#cinema .preto::after { content: ''; position: absolute; top: 0; bottom: 0; right: var(--corte, 0%); width: 6px; margin-right: -3px; background: #fff; box-shadow: 0 0 24px 8px rgba(255,255,255,.7); opacity: var(--risco, 0); }
+#cinema .linhas { position: absolute; inset: -40%; opacity: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, #000 0deg 2.2deg, transparent 2.2deg 7deg, #000 7deg 8deg, transparent 8deg 14deg);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 18%, #000 42%); mask: radial-gradient(circle at 50% 50%, transparent 0 18%, #000 42%); }
+#cinema .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+#cinema.impacto1 .flash { opacity: 1; }
+#cinema.impacto2 .linhas, #cinema.impacto3 .linhas { opacity: 1; }
+#cinema.impacto3 .flash { opacity: 1; background: #d40000; mix-blend-mode: multiply; }
+body.impacto2 #cena { filter: invert(1) grayscale(1) contrast(5); }
+body.impacto3 #cena { filter: grayscale(1) contrast(6) brightness(1.3); }

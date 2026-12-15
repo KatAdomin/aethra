@@ -15,9 +15,10 @@ const ELENCO = [
   { nome: 'GUSTAVO', curto: 'GUSTAVO', assinatura: 'Gustavo', estilo: 'Lutador da resenha', magia: 'Laser Roxo e Verde', cor: null },
   { nome: 'MARCOS', curto: 'MARCOS', assinatura: 'Marcos', estilo: 'Velocista da resenha', magia: 'Perna de Cachorrinho de Bloco', cor: null, modelo: 'marcos' },
   { nome: 'PIETRO', curto: 'PIETRO', assinatura: 'Pietro', estilo: 'Feiticeiro da praia', magia: 'Faixa de Judô', cor: null, modelo: 'pietro' },
+  { nome: 'DAVID', curto: 'DAVID', assinatura: 'David', estilo: 'Peso-pesado da resenha', magia: 'Ringue', cor: null, modelo: 'david' },
 ]
 // Grade da seleção (3 colunas): número = lutador do ELENCO, 'aleatorio' = sorteia, null = vaga para novos lutadores.
-const GRADE = [0, 1, 2, null, 'aleatorio', null
+const GRADE = [0, 1, 2, 3, 'aleatorio', null
 ];
 
 // ---------------------------------------------------------------- Renderizador e cena
@@ -261,11 +262,13 @@ function atualizarFaiscas(dt) {
 
 // Partículas soltas: chamas da voadora de fogo e rastro elétrico do flash.
 const particulas = [];
+let ninhoParticulas = null; // cena onde as partículas aparecem (a do ringue, durante a cinemática)
+function moverParticulas(destino) { ninhoParticulas = destino === cena ? null : destino; for (const p of particulas) destino.add(p.s); }
 function emitir(pos, { cor = 0xff7a1a, vida = 0.35, vx = 0, vy = 0.8, tam = 0.3, largura = 1 } = {}) {
   let p = particulas.find((x) => !x.vivo);
   if (!p) {
     p = { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })) };
-    cena.add(p.s); particulas.push(p);
+    (ninhoParticulas || cena).add(p.s); particulas.push(p);
   }
   p.vivo = true; p.t = 0; p.vida = vida; p.vx = vx; p.vy = vy; p.tam = tam; p.largura = largura;
   p.s.material.color.setHex(cor); p.s.position.copy(pos); p.s.visible = true;
@@ -369,6 +372,25 @@ const Som = {
     const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.9); g.gain.exponentialRampToValueAtTime(0.001, t + 1.9);
     o.connect(f); f.connect(g); g.connect(this.mestre); o.start(t + 0.2); o.stop(t + 1.95);
   },
+  // David
+  pancada() { this.tom(120, 55, 0.12, 0.5); this.ruidoF(0.08, 800, 1, 0.35, 'lowpass'); },
+  vomito() { this.tom(230, 80, 0.45, 0.2, 'sawtooth'); this.ruidoF(0.9, 650, 0.5, 0.5, 'lowpass'); },
+  queimou() { this.ruidoF(0.45, 1800, 0.6, 0.3); this.tom(300, 120, 0.3, 0.12, 'sawtooth'); },
+  magica() { [1320, 1760, 2350].forEach((f, i) => setTimeout(() => this.tom(f, f * 1.25, 0.12, 0.1, 'triangle'), i * 70)); },
+  tapinha() { this.ruidoF(0.05, 3600, 1.5, 0.35); this.tom(1100, 700, 0.05, 0.07, 'square'); },
+  grito() { this.tom(1150, 1900, 0.22, 0.12, 'triangle'); setTimeout(() => this.tom(1500, 2200, 0.35, 0.1, 'triangle'), 170); },
+  agarra() { this.ruidoF(0.15, 700, 1, 0.4); this.tom(260, 140, 0.18, 0.22, 'square'); },
+  sino() { [0, 300, 600].forEach((d) => setTimeout(() => { this.tom(1250, 1240, 0.9, 0.22); this.tom(2510, 2490, 0.6, 0.08); }, d)); },
+  impacto() { this.tom(75, 22, 1.1, 1); this.ruidoF(0.8, 280, 0.6, 0.95, 'lowpass'); this.ruidoF(0.35, 2400, 0.8, 0.55); },
+  torcida(dur) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.ruido; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.4;
+    const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.8);
+    g.gain.setValueAtTime(0.22, t + dur - 1); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.mestre); s.start(t); s.stop(t + dur);
+  },
   laser(dur) {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;
@@ -434,6 +456,12 @@ const MAGIAS = {
   espinha: { clipe: 'Charged_Spell_Cast', vel: 1.45, surge: 1.45, fim: 2.6 },
   // Pietro: nível 3 = no fim do movimento, estica a mão e solta um laser branco (como o do Gustavo) que deixa lento
   raioBranco: { clipe: 'Resenha_teste', vel: 1.25, liga: 2.45, dur: 1.4, fim: Infinity },
+  // David: nível 1 = tapas na barriga e, no fim, se curva e vomita fogo no oponente
+  barrigada: { clipe: 'Barriga_D_', vel: 1.45, tapas: [0.3, 0.87, 1.45, 2.03, 2.6, 3.17], vomita: 4.08, fim: 4.85 },
+  // David: nível 2 = lança a Letícia, que corre e fica batendo no oponente
+  leticia: { clipe: 'mage_soell_cast_6', vel: 1.35, solta: 1.02, fim: 1.95 },
+  // David: nível 3 = agarrão; se pega, cinemática do ringue
+  ringue: { clipe: 'Agarr_o_D_', vel: 1.2, pega: 1.0, fim: Infinity },
 };
 const GOLPE_LATA = { dano: 13, stun: 0.75, empurra: 0.3, forte: true };
 const GOLPE_LASER = { dano: 3, stun: 0.3, empurra: 0.04 };
@@ -442,7 +470,7 @@ const NIVEIS = [5, 12, 19];
 const ENERGIA_MAX = NIVEIS[2];
 const CUSTO_NIVEL = { 1: 5, 2: 7, 3: 7 }; // usar um especial gasta o pedaço da barra do nível dele
 // nível que cada especial pede
-const NIVEL_MAGIA = { lata: 1, perna: 1, faixa: 1, patinete: 2, flash: 2, espinha: 2, laser: 3, voadorFogo: 3, raioBranco: 3 };
+const NIVEL_MAGIA = { lata: 1, perna: 1, faixa: 1, barrigada: 1, patinete: 2, flash: 2, espinha: 2, leticia: 2, laser: 3, voadorFogo: 3, raioBranco: 3, ringue: 3 };
 const GOLPE_PATINETE = { dano: 16, stun: 0.8, empurra: 0.4, derruba: true };
 const GOLPE_PERNA = { dano: 11, stun: 0.65, empurra: 0.35 };
 const GOLPE_FLASH = { dano: 3, stun: 0.4, empurra: 0.02 };
@@ -450,6 +478,10 @@ const GOLPE_FLASH_FINAL = { dano: 5, empurra: 0.3, derruba: true };
 const GOLPE_VOADOR_FOGO = { dano: 30, derruba: true, forte: true, empurra: 0.7 };
 const GOLPE_FAIXA = { dano: 8, stun: 1.25, empurra: 0 };
 const GOLPE_ESPINHA = { dano: 17, derruba: true, forte: true, empurra: 0.3 };
+const GOLPE_BARRIGADA = { dano: 9, stun: 0.7, empurra: 0.35, forte: true };
+const GOLPE_QUEIMA = { dano: 5, stun: 0.35, empurra: 0, inevitavel: true }; // 1 tick de queimadura depois do vômito de fogo
+const GOLPE_LETICIA = { dano: 2, stun: 0.3, empurra: 0.03, reacao: 'tapa' };
+const GOLPE_RINGUE = { dano: 32, derruba: true, forte: true, empurra: 0, inevitavel: true };
 // Todos os golpes e magias um pouco mais rápidos.
 const RAPIDEZ = 1.15;
 for (const a of Object.values(ATAQUES)) a.vel *= RAPIDEZ;
@@ -462,13 +494,14 @@ const ENTRADAS = [
   { clipe: 'Texting_Walk', vel: 1.33, dur: 2.4, animVel: 1 },
   { clipe: 'Step_Hip_Hop_Dance', raiz: true, dur: 2.5, animVel: 1 },
 ];
+const ENTRADA_DAVID = { clipe: 'Caminhada_D_', raiz: true, dur: 3.1, animVel: 1 };
 const DANCAS = ['FunnyDancing_01', 'FunnyDancing_02', 'Hip_Hop_Dance_1', 'Hip_Hop_Dance_2', 'Step_Hip_Hop_Dance', 'Superlove_Pop_Dance'];
 
 // Animações que andam sozinhas: o avanço do quadril vira deslocamento do lutador.
 const RAIZ = {};
 function prepararClipes(clipes) {
   for (const c of clipes) {
-    if (!['Knock_Down', 'Lunge_Spin_Kick', 'Rising_Flying_Kick', 'Step_Hip_Hop_Dance', 'Hip_Hop_Dance_2'].includes(c.name)) continue;
+    if (!['Knock_Down', 'Lunge_Spin_Kick', 'Rising_Flying_Kick', 'Step_Hip_Hop_Dance', 'Hip_Hop_Dance_2', 'Caminhada_D_'].includes(c.name)) continue;
     const tr = c.tracks.find((t) => t.name.endsWith('Hips.position'));
     if (!tr) continue;
     const n = tr.times.length, z = new Float32Array(n), z0 = tr.values[2];
@@ -521,6 +554,7 @@ class Lutador {
   preparar(x, lado) {
     this.x = x; this.y = 0; this.vx = 0; this.vy = 0; this.noAr = false;
     this.lado = lado; this.anguloVira = lado * Math.PI / 2; this.giro = 0; this.grav = 1; this.atravessa = false; this.lentidao = 0; this.preso = null;
+    this.queima = null; this.modelo.rotation.x = 0;
     if (this.pernaVis) { cena.remove(this.pernaVis); this.pernaVis = null; }
     this.vida = 100; this.estado = 'idle'; this.tEstado = 0; this.t = 0;
     this.golpe = null; this.magia = null; this.fila = null; this.acertou = false; this.ventou = false; this.aereo = false;
@@ -559,6 +593,7 @@ class Lutador {
   ganharEnergia(n = 1) { this.energia = Math.min(ENERGIA_MAX, this.energia + n); }
   // magia que o comando pede, conforme o lutador
   magiaPedida(agachado) {
+    if (this.ficha.modelo === 'david') return this.t - this.duploBaixo < 0.6 ? 'ringue' : agachado ? 'leticia' : 'barrigada';
     if (this.ficha.modelo === 'pietro') return this.t - this.duploBaixo < 0.6 ? 'raioBranco' : agachado ? 'espinha' : 'faixa';
     if (this.ficha.modelo === 'marcos') return this.estado === 'correr' ? 'voadorFogo' : this.t - this.duploBaixo < 0.6 ? 'flash' : 'perna';
     // ▼ ▼ e depois ◀ (para trás) rápido + magia = patinete
@@ -568,6 +603,7 @@ class Lutador {
   posOsso(o) { return this.ossos[o].getWorldPosition(vTmp).clone(); }
   invulneravel() { return this.estado === 'derrubado' || this.estado === 'levantando' || this.ko; }
   defendendo(g) {
+    if (g.inevitavel) return false; // queimadura e agarrão não se defendem
     if (this.noAr || !(LIVRES.has(this.estado) || this.estado === 'defesa') || this.estado === 'correr') return false;
     if (this.ctrl.eixo() * this.lado !== -1) return false;
     return g.baixo ? this.ctrl.baixo : true; // chute varrido só se defende agachado
@@ -586,7 +622,7 @@ class Lutador {
     const m = MAGIAS[nome];
     this.magia = nome; this.golpe = null; this.correndo = false; this.vx = 0;
     this.alvoX = oponente.x; // a lata cai onde o oponente estava agora
-    this.solto = false; this.ticks = 0; this.proxTick = 0; this.somLaser = false;
+    this.solto = false; this.ticks = 0; this.proxTick = 0; this.somLaser = false; this.ultimoCt = 0; this.somVomito = false; this.acertou = false;
     this.mudar('magia');
     this.tocar(m.clipe, { loop: !!m.loop, fade: 0.12, vel: m.vel, inicio: m.inicio || 0, escalaRaiz: nome === 'voadorFogo' ? 0 : 1 });
     this.etapa = 0; this.tEtapa = 0; this.ticks = 0; this.pousou = false;
@@ -605,6 +641,19 @@ class Lutador {
     this.magia = null; this.giro = 0; this.grav = 1; this.atravessa = false;
     if (this.pernaVis) { cena.remove(this.pernaVis); this.pernaVis = null; }
     this.mudar('idle'); this.tocar('Idle_10', { fade: 0.25 });
+  }
+
+  // Agarrão do David: avança com os braços abertos; se pega, começa a cinemática do ringue. Se erra, fica sem ar.
+  quadroRingue(dt, oponente, jogo) {
+    const ct = this.atual.time;
+    if (this.etapa === 0) {
+      if (ct > 0.7 && ct < MAGIAS.ringue.pega) this.x += this.lado * 1.6 * dt;
+      if (ct >= MAGIAS.ringue.pega) {
+        const dx = (oponente.x - this.x) * this.lado;
+        if (dx > 0 && dx < 1.3 && oponente.y < 0.6 && !oponente.invulneravel() && jogo.podeLutar) { this.etapa = 9; jogo.iniciarRingue(this, oponente); }
+        else { this.etapa = 1; this.tocar('Agarrao_D__Erro', { loop: false, fade: 0.12, vel: 1.25, inicio: 1.15 }); Som.vento(true); }
+      }
+    } else if (this.etapa === 1 && ct >= 2.2) this.encerrarMagia();
   }
 
   // Perna do cachorrinho: pega nas costas → passa para a mão esquerda → estica mirando → solta.
@@ -678,6 +727,17 @@ class Lutador {
       this.lentidao -= dt; dt *= 0.5;
       if (Math.random() < 0.25) { const q = this.posOsso('Q'); q.y = 0.2 + Math.random() * 1.4; q.x += (Math.random() - 0.5) * 0.5; emitir(q, { cor: 0x7fd4ff, vida: 0.5, vy: -1.2, tam: 0.14 }); }
     }
+    if (this.queima) {
+      const q = this.queima; q.t -= dt;
+      if (Math.random() < 0.6) {
+        const o = this.posOsso(['Q', 'C', 'E', 'D', 'JE', 'JD'][Math.floor(Math.random() * 6)]);
+        emitir(o, { cor: Math.random() < 0.5 ? 0xff5a00 : 0xffb21a, vida: 0.4, vx: (Math.random() - 0.5) * 0.6, vy: 1.4 + Math.random(), tam: 0.28 + Math.random() * 0.2 });
+      }
+      if (q.t <= 0) {
+        this.queima = null;
+        if (jogo.podeLutar && !this.invulneravel()) { jogo.aplicarGolpe(q.dono, this, GOLPE_QUEIMA, this.posOsso('Q')); Som.queimou(); }
+      }
+    }
     this.t += dt; this.tEstado += dt;
     const c = this.ctrl;
     const pode = jogo.podeLutar;
@@ -750,6 +810,13 @@ class Lutador {
           }
           break;
         }
+        if (this.magia === 'ringue') { this.quadroRingue(dt, oponente, jogo); break; }
+        if (this.magia === 'barrigada') {
+          for (const tp of m.tapas) if (this.ultimoCt < tp && ct >= tp) Som.pancada(); // tapa na barriga
+          this.ultimoCt = ct;
+          if (ct >= m.vomita && ct < m.vomita + 0.62) jogo.vomitarFogo(this, oponente, ct - m.vomita);
+        }
+        if (this.magia === 'leticia' && !this.solto && ct >= m.solta) { this.solto = true; jogo.chamarLeticia(this, oponente); }
         if (this.magia === 'lata' && !this.solto && ct >= m.solta) { this.solto = true; jogo.lancarLata(this); }
         if (this.magia === 'patinete' && !this.solto && ct >= m.chama) { this.solto = true; jogo.chamarPatinete(this); }
         if (this.magia === 'laser') {
@@ -888,7 +955,7 @@ class Lutador {
   }
 
   descartar() {
-    cena.remove(this.raiz);
+    this.raiz.removeFromParent();
     if (this.pernaVis) cena.remove(this.pernaVis);
     if (this.laserVis) cena.remove(this.laserVis);
     this.mixer.stopAllAction();
@@ -1033,6 +1100,163 @@ function criarLaser(tipo = 'gustavo') {
   return g;
 }
 
+// ---------------------------------------------------------------- Letícia (nível 2 do David)
+// Criancinha bem magrinha, cabelo cacheado dourado e roupa rosinha, feita com formas simples.
+function criarLeticia() {
+  const g = new THREE.Group();
+  const pele = new THREE.MeshStandardMaterial({ color: 0xf6cfb0, roughness: 0.7 });
+  const rosa = new THREE.MeshStandardMaterial({ color: 0xff7fbf, roughness: 0.6 });
+  const rosaClaro = new THREE.MeshStandardMaterial({ color: 0xffc4e2, roughness: 0.6 });
+  const ouro = new THREE.MeshStandardMaterial({ color: 0xf2c14a, roughness: 0.45, metalness: 0.1, emissive: 0x3a2400 });
+  const preto = new THREE.MeshBasicMaterial({ color: 0x1a0d08 });
+  const malha = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; return m; };
+  const pernas = [];
+  for (const s of [-1, 1]) {
+    const p = new THREE.Group(); p.position.set(s * 0.052, 0.44, 0);
+    const perna = malha(new THREE.CylinderGeometry(0.026, 0.022, 0.42, 8), pele); perna.position.y = -0.21; p.add(perna);
+    const sapato = malha(new THREE.BoxGeometry(0.065, 0.05, 0.12), rosa); sapato.position.set(0, -0.42, 0.025); p.add(sapato);
+    g.add(p); pernas.push(p);
+  }
+  const saia = malha(new THREE.CylinderGeometry(0.08, 0.18, 0.26, 16), rosa); saia.position.y = 0.5; g.add(saia);
+  const babado = malha(new THREE.TorusGeometry(0.18, 0.018, 6, 20), rosaClaro); babado.rotation.x = Math.PI / 2; babado.position.y = 0.38; g.add(babado);
+  const blusa = malha(new THREE.CylinderGeometry(0.065, 0.08, 0.2, 12), rosaClaro); blusa.position.y = 0.72; g.add(blusa);
+  const bracos = [];
+  for (const s of [-1, 1]) {
+    const b = new THREE.Group(); b.position.set(s * 0.09, 0.8, 0);
+    b.add(new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), rosaClaro));
+    const braco = malha(new THREE.CylinderGeometry(0.019, 0.016, 0.3, 6), pele); braco.position.y = -0.16; b.add(braco);
+    const mao = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), pele); mao.position.y = -0.32; b.add(mao);
+    b.rotation.z = s * 0.15;
+    g.add(b); bracos.push(b);
+  }
+  const pescoco = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 6), pele); pescoco.position.y = 0.85; g.add(pescoco);
+  const cabeca = new THREE.Group(); cabeca.position.y = 0.97; g.add(cabeca);
+  const rosto = malha(new THREE.SphereGeometry(0.11, 18, 14), pele); rosto.scale.set(0.95, 1.05, 0.95); cabeca.add(rosto);
+  for (const s of [-1, 1]) {
+    const olho = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), preto); olho.position.set(s * 0.037, 0.012, 0.098); cabeca.add(olho);
+    const brilho = new THREE.Mesh(new THREE.SphereGeometry(0.005, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff })); brilho.position.set(s * 0.037 + 0.005, 0.018, 0.111); cabeca.add(brilho);
+    const bochecha = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9db8 })); bochecha.position.set(s * 0.062, -0.03, 0.082); cabeca.add(bochecha);
+  }
+  const boca = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 4, 10, Math.PI), new THREE.MeshBasicMaterial({ color: 0xc0405a }));
+  boca.position.set(0, -0.042, 0.1); boca.rotation.z = Math.PI; cabeca.add(boca);
+  // cachos dourados: em volta e atrás da cabeça, caindo até os ombros (a frente do rosto fica livre)
+  const bola = new THREE.SphereGeometry(1, 9, 7);
+  let sem = 5; const rnd = () => ((sem = (sem * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 70; i++) {
+    const ang = rnd() * Math.PI * 2, alt = rnd();
+    if (Math.cos(ang) > 0.35 && alt > 0.12) continue;
+    const r = 0.03 + rnd() * 0.025;
+    const m = new THREE.Mesh(bola, ouro); m.scale.setScalar(r); m.castShadow = true;
+    const raio = 0.1 + Math.max(0, alt - 0.3) * 0.08;
+    m.position.set(Math.sin(ang) * raio, 0.1 - alt * 0.27, Math.cos(ang) * raio - 0.015);
+    cabeca.add(m);
+  }
+  for (let i = 0; i < 9; i++) { // franjinha cacheada
+    const m = new THREE.Mesh(bola, ouro); m.scale.setScalar(0.03 + rnd() * 0.012);
+    m.position.set(-0.075 + i * 0.019, 0.085 + Math.sin(i) * 0.008, 0.07); cabeca.add(m);
+  }
+  const laco = new THREE.Group(); laco.position.set(0.07, 0.11, 0.02); laco.rotation.z = -0.5;
+  for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 8), rosa); c.rotation.z = s * Math.PI / 2; c.position.x = s * 0.03; laco.add(c); }
+  laco.add(new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), rosa)); cabeca.add(laco);
+  g.userData = { pernas, bracos, cabeca };
+  cena.add(g);
+  return g;
+}
+
+// ---------------------------------------------------------------- Ringue de luta livre (cinemática do David)
+let ringue = null;
+const RINGUE_CANTO = new THREE.Vector3(2.9, 1.3, -2.9); // onde o David fica, em cima do poste
+function criarRingue() {
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color(0x05030a);
+  sc.fog = new THREE.Fog(0x05030a, 14, 44);
+  sc.add(new THREE.HemisphereLight(0x9aa4ff, 0x1a0c10, 0.8));
+  const topo = new THREE.SpotLight(0xfff4e0, 300, 40, 0.48, 0.45, 1.3);
+  topo.position.set(0, 14, 1.5); topo.target.position.set(0, 0, 0);
+  topo.castShadow = true; topo.shadow.mapSize.set(1024, 1024); topo.shadow.bias = -0.0005;
+  sc.add(topo, topo.target);
+  for (const [cor, x] of [[0xff2a4a, -9], [0x2a7bff, 9]]) {
+    const s = new THREE.SpotLight(cor, 700, 32, 0.42, 0.6, 1.3); s.position.set(x, 9, 6); s.target.position.set(0, 0.5, 0); sc.add(s, s.target);
+  }
+  const frente = new THREE.PointLight(0xffd0a0, 30, 14); frente.position.set(0, 4, 6); sc.add(frente);
+  const poste = new THREE.PointLight(0xffe0b0, 18, 6); poste.position.set(2.2, 3.4, -2.0); sc.add(poste); // ilumina o David lá em cima
+
+  const lona = texturaCanvas(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#bdb7ad'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+    g.strokeStyle = '#b0122a'; g.lineWidth = 26; g.strokeRect(13, 13, w - 26, h - 26);
+    g.translate(w / 2, h / 2);
+    g.fillStyle = 'rgba(176,18,42,.88)'; g.beginPath(); g.arc(0, 0, 220, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 10; g.beginPath(); g.arc(0, 0, 200, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#fff'; g.font = '900 200px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('RF', 0, 12);
+  });
+  const lado = new THREE.MeshStandardMaterial({ color: 0x1a1220, roughness: 0.8 });
+  const tablado = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.3, 6.6), [lado, lado, new THREE.MeshStandardMaterial({ map: lona, roughness: 0.9 }), lado, lado, lado]);
+  tablado.position.y = -0.15; tablado.receiveShadow = true; sc.add(tablado);
+  const saiaTex = texturaCanvas(1024, 128, (g, w, h) => {
+    g.fillStyle = '#120a16'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b0122a'; g.fillRect(0, h - 14, w, 14);
+    g.fillStyle = '#ffd23f'; g.font = 'italic 900 72px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('RESENHA FIGHTERS', w / 2, h / 2 - 4);
+  });
+  const saia = new THREE.Mesh(new THREE.BoxGeometry(6.7, 1.25, 6.7), new THREE.MeshStandardMaterial({ map: saiaTex, roughness: 0.7 }));
+  saia.position.y = -0.925; sc.add(saia);
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x120e14, roughness: 1 }));
+  chao.rotation.x = -Math.PI / 2; chao.position.y = -1.55; chao.receiveShadow = true; sc.add(chao);
+  // postes, protetores e cordas (vermelha, branca e azul)
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb8bcc8, metalness: 0.8, roughness: 0.3 });
+  const almofada = new THREE.MeshStandardMaterial({ color: 0xb0122a, roughness: 0.6 });
+  const cantos = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+  for (const [sx, sz] of cantos) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.95, 10), metal); p.position.set(sx * 3.2, 0.42, sz * 3.2); p.castShadow = true; sc.add(p);
+    for (const hgt of [0.45, 0.85, 1.25]) {
+      const a = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.2), almofada); a.position.set(sx * 3.12, hgt, sz * 3.12); a.rotation.y = Math.PI / 4; sc.add(a);
+    }
+  }
+  const coresCorda = [0xd01030, 0xf2f2f2, 0x1f4fd0];
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = cantos[i], [bx, bz] = cantos[(i + 1) % 4];
+    [0.45, 0.85, 1.25].forEach((hgt, k) => {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 6.3, 8), new THREE.MeshStandardMaterial({ color: coresCorda[k], roughness: 0.5 }));
+      c.position.set((ax + bx) * 1.6, hgt, (az + bz) * 1.6);
+      if (ax === bx) c.rotation.x = Math.PI / 2; else c.rotation.z = Math.PI / 2;
+      c.castShadow = true; sc.add(c);
+    });
+  }
+  // plateia em arquibancadas em volta
+  const n = 900;
+  const corpos = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.75, 0.3), new THREE.MeshStandardMaterial({ roughness: 0.9 }), n);
+  const cabecas = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshStandardMaterial({ roughness: 0.8 }), n);
+  const m4 = new THREE.Matrix4(), cor = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const ang = Math.random() * Math.PI * 2, dist = 9 + Math.random() * 12;
+    const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist, y = -1.55 + (dist - 9) * 0.6;
+    m4.makeRotationY(-ang + Math.PI / 2).setPosition(x, y + 0.38, z); corpos.setMatrixAt(i, m4);
+    cor.setHSL(Math.random(), 0.5, 0.18 + Math.random() * 0.25); corpos.setColorAt(i, cor);
+    m4.makeTranslation(x, y + 0.88, z); cabecas.setMatrixAt(i, m4);
+    cor.setHSL(0.07, 0.45, 0.25 + Math.random() * 0.35); cabecas.setColorAt(i, cor);
+  }
+  sc.add(corpos, cabecas);
+  // flashes de câmera da plateia
+  const flashes = [];
+  for (let i = 0; i < 40; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    const ang = Math.random() * Math.PI * 2, dist = 9 + Math.random() * 12;
+    s.position.set(Math.cos(ang) * dist, -1.55 + (dist - 9) * 0.6 + 1.0, Math.sin(ang) * dist); s.scale.setScalar(0.6); s.visible = false;
+    sc.add(s); flashes.push(s);
+  }
+  // treliça de luzes lá em cima
+  const trelica = new THREE.MeshStandardMaterial({ color: 0x2a2a30, metalness: 0.6, roughness: 0.5 });
+  const lampada = new THREE.MeshBasicMaterial({ color: 0xfff3d0 });
+  for (const [sx, sz, rot] of [[0, 4.5, 0], [0, -4.5, 0], [4.5, 0, 1], [-4.5, 0, 1]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.25, 0.25), trelica); b.position.set(sx, 8, sz); b.rotation.y = rot * Math.PI / 2; sc.add(b);
+    for (let k = -3; k <= 3; k += 2) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.2, 0.35), lampada); l.position.set(sx + (rot ? 0 : k), 7.8, sz + (rot ? k : 0)); sc.add(l); }
+  }
+  return {
+    cena: sc,
+    atualizar() { for (const f of flashes) f.visible = Math.random() < 0.06; },
+  };
+}
+
 // ---------------------------------------------------------------- Bot
 class Bot {
   constructor(eu, alvo, nivel = 1) { this.eu = eu; this.alvo = alvo; this.nivel = nivel; this.t = 0; this.segurar = 0; eu.bot = true; }
@@ -1047,14 +1271,23 @@ class Bot {
     if (pernaVindo && Math.random() < 0.3 + this.nivel * 0.2) { pressionar(0, true); this.segurar = 0.35; return; } // abaixa para desviar
     const espinha = jogo.espinhas.find((e) => e.dono === alvo && e.fase === 'cresce' && Math.abs(e.x - eu.x) < 1.2);
     if (espinha && Math.random() < 0.4 + this.nivel * 0.15) { pressionar(Math.sign(eu.x - espinha.x) || 1); this.segurar = 0.4; return; }
-    const ameaca = (alvo.estado === 'ataque' && dist < 2.2) || (alvo.estado === 'magia' && ['laser', 'flash', 'voadorFogo', 'raioBranco'].includes(alvo.magia))
+    // a Letícia está batendo em mim: bate nela para ela ir embora
+    const pirralha = jogo.leticias.some((l) => l.dono === alvo && l.fase === 'bate' && Math.abs(l.x - eu.x) < 1.1);
+    if (pirralha && LIVRES.has(eu.estado) && Math.random() < dt * (2 + this.nivel)) { pressionar(0); c.soco = true; return; }
+    const ameaca = (alvo.estado === 'ataque' && dist < 2.2) || (alvo.estado === 'magia' && ['laser', 'flash', 'voadorFogo', 'raioBranco', 'barrigada', 'ringue'].includes(alvo.magia))
       || jogo.patinetes.some((p) => p.dono === alvo && !p.acertou && (eu.x - p.x) * p.dir > 0 && (eu.x - p.x) * p.dir < 5);
 
     if (eu.estado === 'ataque') {
       if (!eu.fila && Math.random() < dt * 9 * (0.3 + this.nivel * 0.2)) { if (Math.random() < 0.25) c.chute = true; else c.soco = true; }
       pressionar(0); return;
     }
-    const marcos = eu.ficha.modelo === 'marcos', pietro = eu.ficha.modelo === 'pietro';
+    const marcos = eu.ficha.modelo === 'marcos', pietro = eu.ficha.modelo === 'pietro', david = eu.ficha.modelo === 'david';
+    if (david && eu.nivel() >= 1 && Math.random() < dt * 1.6) {
+      const nv = eu.nivel();
+      if (nv >= 3 && dist < 1.2 && !alvo.invulneravel()) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; } // ▼▼ = ringue
+      if (nv === 2 && dist > 1.8 && !jogo.leticias.some((l) => l.dono === eu) && Math.random() < 0.3) { pressionar(0, true); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; } // agachado = Letícia
+      if (nv === 1 && dist > 1.3 && dist < 3.2 && Math.random() < 0.2) { pressionar(0); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; } // barrigada (às vezes guarda a barra)
+    }
     if (pietro && eu.nivel() >= 1 && dist > 2 && Math.random() < dt * 1.5) {
       const nv = eu.nivel(), r2 = Math.random();
       if (nv >= 3 && r2 < 0.35) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; } // ▼▼ = laser branco
@@ -1074,7 +1307,7 @@ class Bot {
     }
     if (marcos && dist < 2.8 && eu.nivel() >= 2 && Math.random() < 0.12) { pressionar(0); eu.duploBaixo = eu.t; c.magia = true; this.segurar = 0.3; return; }
     if (marcos && dist > 3 && eu.nivel() >= 1 && Math.random() < 0.35) { pressionar(0); eu.duploBaixo = -9; c.magia = true; this.segurar = 0.3; return; }
-    if (!marcos && !pietro && dist > 3 && eu.nivel() >= 1 && Math.random() < 0.35) {
+    if (!marcos && !pietro && !david && dist > 3 && eu.nivel() >= 1 && Math.random() < 0.35) {
       const nv = eu.nivel(), r2 = Math.random();
       if (nv >= 2 && r2 < 0.4) { pressionar(0); eu.duploBaixo = eu.t; eu.ultimaTras = eu.t; c.magia = true; this.segurar = 0.3; return; }
       const laser = nv >= 3 && r2 < 0.8; pressionar(0, laser); c.magia = true; this.segurar = 0.3; return;
@@ -1114,9 +1347,12 @@ const jogo = {
   p1: null, p2: null, bot: null,
   escolhaP1: 0, escolhaP2: 1, cursor: 1, selConfirmado: false,
   round: 1, vitorias: [0, 0], tempo: 60, faseT: 0, podeLutar: false, pausado: false,
-  congelar: 0, lento: 1, latas: [], latasLivres: [], patinetes: [], pernas: [], faixas: [], espinhas: [], gosmas: [], combo: { n: 0, dano: 0, t: 0, alvo: null }, modoBoneco: 'parado',
+  congelar: 0, lento: 1, latas: [], latasLivres: [], patinetes: [], pernas: [], faixas: [], espinhas: [], gosmas: [], leticias: [], cinema: null, combo: { n: 0, dano: 0, t: 0, alvo: null }, modoBoneco: 'parado',
 
   golpear(at, alvo, a) {
+    // quem bate na Letícia faz ela sair correndo
+    const l = this.leticias.find((l) => l.dono !== at && (l.fase === 'bate' || l.fase === 'corre') && (l.x - at.x) * at.lado > -0.1 && (l.x - at.x) * at.lado < a.alcance + 0.25);
+    if (l) this.espantarLeticia(l, at);
     const dx = (alvo.x - at.x) * at.lado;
     if (dx < 0.1 || dx > a.alcance || alvo.invulneravel()) return;
     if (a.baixo && alvo.y > 0.25) return; // pulou o chute varrido
@@ -1433,10 +1669,242 @@ const jogo = {
     this.gosmas = this.gosmas.filter((x) => !x.fim);
   },
 
+  // ----- especiais do David
+  // Fim da barrigada: curvado, vomita fogo para a frente; se pega, queima de novo 1 segundo depois.
+  vomitarFogo(dono, alvo, k) {
+    const boca = dono.posOsso('C'); boca.x += dono.lado * 0.16; boca.y -= 0.12; boca.z = 0.2;
+    for (let i = 0; i < 5; i++) {
+      const r = Math.random();
+      emitir(boca, { cor: r < 0.4 ? 0xff5a00 : r < 0.75 ? 0xffb21a : r < 0.9 ? 0xff2200 : 0xfff0a0, vida: 0.42, vx: dono.lado * (6.5 + Math.random() * 3.5), vy: (Math.random() - 0.65) * 1.6, tam: 0.3 + Math.random() * 0.4 });
+    }
+    tremor = Math.max(tremor, 0.06);
+    if (!dono.somVomito) { dono.somVomito = true; Som.vomito(); }
+    if (!dono.acertou && k >= 0.08) {
+      dono.acertou = true;
+      const dx = (alvo.x - dono.x) * dono.lado;
+      if (dx > 0.2 && dx < 3.4 && alvo.y < 1.4 && !alvo.invulneravel()) {
+        const pegou = this.aplicarGolpe(dono, alvo, GOLPE_BARRIGADA, new THREE.Vector3(alvo.x - dono.lado * 0.2, 1.35, 0.3));
+        if (pegou) alvo.queima = { t: 1.0, dono };
+      }
+    }
+  },
+
+  // Letícia: surge num brilho rosa na frente do David, corre até o oponente e fica batendo nele.
+  chamarLeticia(dono, alvo) {
+    for (const l of this.leticias) if (l.dono === dono && l.fase !== 'foge') { l.fase = 'sai'; l.dirFuga = Math.sign(l.x - alvo.x) || -dono.lado; }
+    const vis = criarLeticia();
+    const x = THREE.MathUtils.clamp(dono.x + dono.lado * 0.7, -LIMITE, LIMITE);
+    vis.scale.setScalar(0.01);
+    this.leticias.push({ vis, dono, x, olha: dono.lado, fase: 'surge', t: 0, anim: 0, tapas: 0, proxTapa: 0.25, golpeT: 9 });
+    for (let i = 0; i < 22; i++) emitir(new THREE.Vector3(x + (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 1.1, 0.35),
+      { cor: Math.random() < 0.6 ? 0xff7ac8 : 0xffe07a, vida: 0.6, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 1.5, tam: 0.18 + Math.random() * 0.2 });
+    Som.magica();
+  },
+
+  espantarLeticia(l, quem) {
+    l.fase = 'foge'; l.dirFuga = Math.sign(l.x - quem.x) || quem.lado; l.t = 0;
+    for (let i = 0; i < 10; i++) emitir(new THREE.Vector3(l.x, 0.15 + Math.random() * 0.3, 0.3), { cor: 0xd8cbb8, vida: 0.5, vx: (Math.random() - 0.5) * 3, vy: Math.random() * 1.2, tam: 0.3 });
+    Som.grito();
+  },
+
+  atualizarLeticias(dt) {
+    for (const l of this.leticias) {
+      l.t += dt; l.golpeT += dt;
+      const alvo = l.dono === this.p1 ? this.p2 : this.p1;
+      const u = l.vis.userData;
+      let vel = 0;
+      if (l.fase === 'surge') {
+        l.vis.scale.setScalar(Math.min(1, l.t / 0.25));
+        if (l.t >= 0.3) l.fase = 'corre';
+      } else if (l.fase === 'corre' || l.fase === 'bate') {
+        const lado = Math.sign(l.x - alvo.x) || -alvo.lado; // fica do lado de onde veio (entre os dois)
+        const destino = THREE.MathUtils.clamp(alvo.x + lado * 0.62, -LIMITE - 0.3, LIMITE + 0.3);
+        const falta = destino - l.x;
+        if (l.fase === 'corre') {
+          vel = Math.sign(falta) * 4.2; l.olha = Math.sign(falta) || l.olha;
+          if (Math.abs(falta) <= 4.2 * dt) { l.x = destino; l.fase = 'bate'; l.proxTapa = 0.15; }
+        } else {
+          l.olha = -lado;
+          if (Math.abs(falta) > 0.35) l.fase = 'corre';
+          l.proxTapa -= dt;
+          if (l.proxTapa <= 0) {
+            l.proxTapa = 0.55; l.golpeT = 0; Som.tapinha();
+            if (alvo.y < 0.9 && !alvo.invulneravel() && alvo.estado !== 'agarrado') {
+              const antigo = l.dono.lado; l.dono.lado = -lado;
+              this.aplicarGolpe(l.dono, alvo, GOLPE_LETICIA, new THREE.Vector3(alvo.x + lado * 0.18, 1.35, 0.35));
+              l.dono.lado = antigo;
+              this.congelar = Math.min(this.congelar, 0.03);
+              l.tapas++;
+            }
+            if (l.tapas >= 10 || l.t > 9) { l.fase = 'sai'; l.dirFuga = lado; }
+          }
+        }
+        l.x += vel * dt;
+      } else { // foge (apanhou) ou sai (cansou): corre para fora da tela
+        vel = l.dirFuga * (l.fase === 'foge' ? 7 : 5); l.olha = l.dirFuga;
+        l.x += vel * dt;
+        if (Math.abs(l.x) > LIMITE + 8) l.fim = true;
+      }
+      // animação feita à mão: pernas e braços balançando, tapa com a mão direita
+      const correndo = vel !== 0;
+      l.anim += dt * (correndo ? (l.fase === 'foge' ? 22 : 17) : 0);
+      const sa = Math.sin(l.anim);
+      u.pernas[0].rotation.x = sa * 0.8 * (correndo ? 1 : 0); u.pernas[1].rotation.x = -sa * 0.8 * (correndo ? 1 : 0);
+      const [be, bd] = u.bracos;
+      if (l.fase === 'foge') { be.rotation.x = -2.9 + Math.sin(l.t * 30) * 0.35; bd.rotation.x = -2.9 - Math.sin(l.t * 30) * 0.35; }
+      else if (l.fase === 'sai') { be.rotation.x = sa * 0.8; bd.rotation.x = -2.7; bd.rotation.z = -0.15 + Math.sin(l.t * 14) * 0.45; }
+      else if (l.fase === 'bate') {
+        const k = Math.min(1, l.golpeT / 0.2);
+        bd.rotation.x = -Math.sin(k * Math.PI) * 2.3 - 0.2; bd.rotation.z = -0.15;
+        be.rotation.x = -0.4 + Math.sin(l.t * 9) * 0.2;
+      } else { be.rotation.x = sa * 0.9; bd.rotation.x = -sa * 0.9; bd.rotation.z = -0.15; }
+      const pulinho = l.fase === 'bate' ? Math.max(0, Math.sin(Math.min(1, l.golpeT / 0.2) * Math.PI)) * 0.05 : Math.abs(sa) * (correndo ? 0.05 : 0);
+      l.vis.position.set(l.x, pulinho, 0.28);
+      l.vis.rotation.y = l.olha * Math.PI / 2;
+      u.cabeca.rotation.z = l.fase === 'foge' ? Math.sin(l.t * 25) * 0.2 : 0;
+    }
+    for (const l of this.leticias.filter((x) => x.fim)) cena.remove(l.vis);
+    this.leticias = this.leticias.filter((x) => !x.fim);
+  },
+
+  // Ringue: tela preta, cortina da direita para a esquerda, o oponente caído no meio do ringue,
+  // a câmera vira para o David em cima do poste, ele pula de barriga e o impacto pisca a tela.
+  iniciarRingue(dono, alvo) {
+    this.limparMagias();
+    Object.assign(alvo, { golpe: null, magia: null, correndo: false, preso: null, lentidao: 0, queima: null, giro: 0, grav: 1, atravessa: false, noAr: false, y: 0, vx: 0, vy: 0 });
+    if (alvo.laserVis) alvo.laserVis.visible = false;
+    if (alvo.pernaVis) { cena.remove(alvo.pernaVis); alvo.pernaVis = null; }
+    alvo.mudar('agarrado');
+    alvo.tocar('Hit_Reaction_1', { loop: false, fade: 0.05, vel: 1.1 });
+    this.cinema = { t: 0, dono, alvo, x0: dono.x, xAlvo: THREE.MathUtils.clamp(dono.x + dono.lado * 0.8, -LIMITE, LIMITE),
+      escalaAlvo: alvo.modelo.scale.clone(), naRingue: false, impactou: false, voltou: false };
+    this.fase = 'cinema'; this.podeLutar = false;
+    $('combo').classList.remove('on');
+    const el = $('cinema'), preto = el.querySelector('.preto');
+    el.className = ''; preto.style.transition = 'none'; preto.style.opacity = 0; preto.style.clipPath = 'none';
+    document.body.classList.add('cinema');
+    Som.agarra(); tremor = Math.max(tremor, 0.3);
+  },
+
+  quadroCinema(dt) {
+    const C = this.cinema, d = C.dono, a = C.alvo;
+    C.t += dt;
+    const t = C.t, el = $('cinema'), preto = el.querySelector('.preto');
+    if (t < 0.45) { // ainda na arena: segura o agarrão e a tela escurece
+      if (d.atual.time >= 1.3) d.atual.paused = true;
+      a.x += (C.xAlvo - a.x) * Math.min(1, dt * 12);
+      d.mixer.update(dt); a.mixer.update(dt); d.sincronizar(dt); a.sincronizar(dt);
+      preto.style.opacity = THREE.MathUtils.clamp((t - 0.12) / 0.28, 0, 1);
+      this.cameraLuta();
+      return;
+    }
+    if (!ringue) ringue = criarRingue();
+    if (!C.naRingue) {
+      C.naRingue = true;
+      ringue.cena.add(d.raiz, a.raiz);
+      moverParticulas(ringue.cena);
+      limparParticulas();
+      // oponente caído no meio do ringue
+      a.tocar('Knock_Down', { loop: false, fade: 0 }); a.rm = null;
+      a.atual.time = a.atual.getClip().duration - 0.02; a.atual.paused = true;
+      a.raiz.position.set(0, 0, 0); a.vira.rotation.y = Math.PI / 2;
+      // David em cima do poste do canto, olhando para o meio
+      d.tocar('Pulo_D_', { loop: false, fade: 0 }); d.rm = null; d.atual.paused = true;
+      d.raiz.position.copy(RINGUE_CANTO); d.vira.rotation.y = -Math.PI / 4;
+      el.classList.add('faixas');
+      Som.sino(); Som.torcida(7.6);
+    }
+    ringue.atualizar(dt);
+    // cortina: preto até 1,3 s, depois abre da direita para a esquerda
+    if (t < 1.3) { preto.style.opacity = 1; preto.style.clipPath = 'none'; }
+    else if (t < 1.9) {
+      const k = suave((t - 1.3) / 0.6) * 100;
+      preto.style.clipPath = `inset(0 ${k}% 0 0)`; preto.style.setProperty('--corte', k + '%'); preto.style.setProperty('--risco', 1);
+    } else if (t < 7.75) { preto.style.opacity = 0; preto.style.setProperty('--risco', 0); }
+    else { preto.style.clipPath = 'none'; preto.style.opacity = THREE.MathUtils.clamp((t - 7.75) / 0.3, 0, 1); }
+
+    // pose do David no Pulo D. (provoca → agacha → salta)
+    const mapa = (t0, t1, c0, c1) => c0 + (c1 - c0) * THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1);
+    d.atual.time = t < 3.2 ? mapa(0.45, 3.2, 0.6, 2.0) : t < 4.9 ? mapa(3.2, 4.9, 2.0, 5.6) : t < 6.0 ? mapa(4.9, 6.0, 6.6, 9.4) : 9.45;
+    const fim = new THREE.Vector3(0.67, 0.42, -0.67); // os pés; a barriga cai bem em cima do oponente
+    if (t >= 6.0 && t < 6.7) {
+      const s = (t - 6.0) / 0.7;
+      d.raiz.position.lerpVectors(RINGUE_CANTO, fim, s); d.raiz.position.y += Math.sin(Math.PI * s) * 1.5;
+      d.modelo.rotation.x = suave(Math.min(1, s * 1.3)) * Math.PI / 2; // deita de barriga no ar
+    } else if (t >= 6.7) {
+      const k = t - 6.7;
+      d.raiz.position.copy(fim); d.raiz.position.y += Math.abs(Math.sin(k * 11)) * 0.22 * Math.exp(-k * 5);
+      d.modelo.rotation.x = Math.PI / 2;
+      a.modelo.scale.copy(C.escalaAlvo); a.modelo.scale.y *= 1 - 0.4 * Math.exp(-k * 5); // amassa
+    }
+    d.mixer.update(0); a.mixer.update(0);
+
+    // impacto: flash branco → quadro invertido com linhas de velocidade → vermelho estourado → normal
+    if (t >= 6.7 && !C.impactou) {
+      C.impactou = true; Som.impacto(); tremor = 1.3;
+      for (let i = 0; i < 46; i++) {
+        const ang = Math.random() * Math.PI * 2, r = 0.4 + Math.random() * 1.2;
+        emitir(new THREE.Vector3(Math.cos(ang) * r, 0.1 + Math.random() * 0.3, Math.sin(ang) * r),
+          { cor: Math.random() < 0.7 ? 0xd8cbb0 : 0xffe14a, vida: 0.9, vx: Math.cos(ang) * 4, vy: 1 + Math.random() * 2.5, tam: 0.5 + Math.random() * 0.5 });
+      }
+    }
+    const fi = t - 6.7;
+    const quadroImpacto = fi < 0 ? 0 : fi < 0.06 ? 1 : fi < 0.2 ? 2 : fi < 0.3 ? 3 : 0;
+    for (const n of [1, 2, 3]) { el.classList.toggle('impacto' + n, quadroImpacto === n); document.body.classList.toggle('impacto' + n, quadroImpacto === n); }
+
+    // câmera
+    const pos = new THREE.Vector3(), alvoCam = new THREE.Vector3();
+    const v = (x, y, z) => new THREE.Vector3(x, y, z);
+    const lerp = (A, B, k) => A.clone().lerp(B, k);
+    if (t < 3.2) { const k = suave(THREE.MathUtils.clamp((t - 1.3) / 1.9, 0, 1)); pos.copy(lerp(v(2.6, 0.55, 2.3), v(-1.7, 0.8, 2.7), k)); alvoCam.set(-0.3, 0.25, 0); }
+    else if (t < 4.9) { const k = suave((t - 3.2) / 1.7); pos.copy(lerp(v(-1.7, 0.8, 2.7), v(0.1, 1.05, 1.7), k)); alvoCam.copy(lerp(v(-0.3, 0.25, 0), v(2.9, 2.25, -2.9), k)); }
+    else if (t < 6.0) { const k = (t - 4.9) / 1.1; pos.copy(lerp(v(0.1, 1.05, 1.7), v(0.8, 1.25, 0.9), k)); alvoCam.set(2.9, 2.2, -2.9); }
+    else if (t < 6.7) { pos.set(-2.6, 1.7, 4.6); alvoCam.copy(d.raiz.position).lerp(v(0, 0.4, 0), 0.5); alvoCam.y += 0.4; }
+    else { const k = Math.min(1, (t - 6.7) / 1.1); pos.copy(lerp(v(2.0, 0.5, 2.2), v(1.3, 0.95, 2.8), k)); alvoCam.set(0, 0.35, 0); }
+    camPos.copy(pos); camPosDesejada.copy(pos); camAlvo.copy(alvoCam); camAlvoDesejado.copy(alvoCam);
+    if (t >= 8.05) this.finalizarRingue();
+  },
+
+  // Volta para a luta: o oponente já caído onde foi agarrado e o David no mesmo lugar.
+  finalizarRingue() {
+    const C = this.cinema; if (!C) return;
+    this.cinema = null;
+    const d = C.dono, a = C.alvo;
+    cena.add(d.raiz, a.raiz);
+    moverParticulas(cena); limparParticulas();
+    d.modelo.rotation.x = 0; a.modelo.scale.copy(C.escalaAlvo);
+    for (const n of [1, 2, 3]) document.body.classList.remove('impacto' + n);
+    d.x = C.x0; d.y = 0; d.noAr = false; d.encerrarMagia();
+    a.x = C.xAlvo; a.y = 0;
+    this.fase = 'luta'; this.podeLutar = true;
+    this.aplicarGolpe(d, a, GOLPE_RINGUE, new THREE.Vector3(a.x, 0.5, 0.3));
+    if (a.estado === 'derrubado') { a.atual.time = 1.0; if (a.rm) a.rm.t = 1.0; a.caiu = true; }
+    this.congelar = 0;
+    d.sincronizar(); a.sincronizar();
+    this.cameraLuta(); camPos.copy(camPosDesejada); camAlvo.copy(camAlvoDesejado);
+    // a tela preta some devagar já na arena
+    const el = $('cinema'), preto = el.querySelector('.preto');
+    el.classList.remove('faixas');
+    preto.style.clipPath = 'none'; preto.style.opacity = 1;
+    requestAnimationFrame(() => { preto.style.transition = 'opacity .4s'; preto.style.opacity = 0; });
+    setTimeout(() => { if (!this.cinema) document.body.classList.remove('cinema'); }, 420);
+  },
+
+  abortarCinema() {
+    const C = this.cinema; if (!C) return;
+    this.cinema = null;
+    moverParticulas(cena);
+    C.dono.modelo.rotation.x = 0; C.alvo.modelo.scale.copy(C.escalaAlvo);
+    for (const n of [1, 2, 3]) document.body.classList.remove('impacto' + n);
+    document.body.classList.remove('cinema');
+  },
+
   limparMagias() {
     for (const lista of ['faixas', 'espinhas']) { for (const o of this[lista]) cena.remove(o.vis); this[lista] = []; }
     for (const g of this.gosmas) cena.remove(g.m);
     this.gosmas = [];
+    for (const l of this.leticias) cena.remove(l.vis);
+    this.leticias = [];
     for (const p of this.pernas) cena.remove(p.vis);
     this.pernas = [];
     limparParticulas();
@@ -1503,6 +1971,7 @@ const jogo = {
   },
 
   limparLutadores() {
+    this.abortarCinema();
     for (const k of ['p1', 'p2']) if (this[k]) { this[k].descartar(); this[k] = null; }
     this.bot = null;
     this.limparMagias();
@@ -1720,8 +2189,8 @@ const jogo = {
     this.faseT = 0;
     if (comIntro) {
       this.fase = 'intro'; this.introEtapa = -1;
-      const sorteia = () => ENTRADAS[Math.floor(Math.random() * ENTRADAS.length)];
-      this.entradaP1 = sorteia(); this.entradaP2 = sorteia();
+      const sorteia = (f) => f.ficha.modelo === 'david' ? ENTRADA_DAVID : ENTRADAS[Math.floor(Math.random() * ENTRADAS.length)];
+      this.entradaP1 = sorteia(this.p1); this.entradaP2 = sorteia(this.p2);
       this.p1.x = -1.7 - Lutador.distanciaEntrada(this.entradaP1);
       this.p2.x = 1.7 + Lutador.distanciaEntrada(this.entradaP2);
       this.p1.sincronizar(); this.p2.sincronizar();
@@ -1802,6 +2271,7 @@ const jogo = {
     switch (this.fase) {
       case 'vs': if (this.faseT > 3.2) this.iniciarPartida(); break;
       case 'intro': this.quadroIntro(dt); break;
+      case 'cinema': this.quadroCinema(dtReal); break;
       case 'anuncio': case 'luta': case 'ko': case 'fimRound': case 'fim': this.quadroLuta(dt, dtReal); break;
     }
     atualizarFaiscas(dtReal);
@@ -1878,6 +2348,7 @@ const jogo = {
     this.atualizarPernas(dt);
     this.atualizarFaixas(dt);
     this.atualizarEspinhas(dt);
+    this.atualizarLeticias(dt);
 
     // colisão de corpos e limites
     for (const f of [p1, p2]) f.x = THREE.MathUtils.clamp(f.x, -LIMITE, LIMITE);
@@ -1939,6 +2410,8 @@ const POSES_MENU = [
   { modelo: 'gustavo', indice: 0, clipe: 'Jojo_pointing', t: 1.9, giro: -0.9, matiz: 270, luz: 0xb04aff },
   { modelo: 'pietro', clipe: 'Charged_Spell_Cast_1', t: 2.45, giro: -1.0, matiz: 175, luz: 0x2ae0e0 },
   { modelo: 'pietro', clipe: 'Charged_Spell_Cast', t: 1.8, giro: -0.6, matiz: 320, luz: 0xff4ad0 },
+  { modelo: 'david', clipe: 'Agarr_o_D_', t: 1.1, giro: -0.9, matiz: 45, luz: 0xffc21a },
+  { modelo: 'david', clipe: 'Pulo_D_', t: 3.0, giro: -0.5, matiz: 340, luz: 0xff2a4a },
 ];
 function gerarArtes() {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -2141,7 +2614,7 @@ $('vs').addEventListener('pointerdown', () => { if (jogo.fase === 'vs' && jogo.f
 canvas.addEventListener('pointerdown', () => { if (jogo.fase === 'intro' && jogo.faseT > 0.4 && jogo.introEtapa < 2) jogo.pularIntro(); });
 
 function alternarPausa(forcar) {
-  if (!['anuncio', 'luta', 'ko', 'fimRound', 'intro'].includes(jogo.fase)) return;
+  if (!['anuncio', 'luta', 'ko', 'fimRound', 'intro', 'cinema'].includes(jogo.fase)) return;
   jogo.pausado = forcar ?? !jogo.pausado;
   controleJogador.limpar();
   $('pausa').classList.toggle('ativa', jogo.pausado);
@@ -2195,7 +2668,7 @@ function quadro() {
     camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s;
   }
   camera.lookAt(camAlvo);
-  if (!TELAS_OPACAS.has(jogo.fase)) renderer.render(cena, camera);
+  if (!TELAS_OPACAS.has(jogo.fase)) renderer.render(jogo.cinema?.naRingue ? ringue.cena : cena, camera);
 }
 
 // ---------------------------------------------------------------- Início
@@ -2215,6 +2688,7 @@ const urlDe = (meta, padrao) => document.querySelector(`meta[name=${meta}]`)?.co
 const EXTRAS = {
   marcos: { arquivo: 'assets/marcos.glb', proprias: (n) => n.startsWith('Archery') },
   pietro: { arquivo: 'assets/pietro.glb', proprias: (n) => n === 'Resenha_teste' || n.startsWith('Charged_Spell_Cast') },
+  david: { arquivo: 'assets/david.glb', proprias: (n) => n.includes('_D_') || n === 'mage_soell_cast_6' },
 };
 Promise.all([
   carregar('gustavo', urlDe('modelo', 'assets/midnight.glb')),
@@ -2225,7 +2699,12 @@ Promise.all([
   MODELOS.gustavo = { cena: g.scene, animacoes: g.animations };
   Object.entries(EXTRAS).forEach(([nome, e], k) => {
     const m = extras[k];
-    if (m) MODELOS[nome] = { cena: m.scene, animacoes: [...g.animations, ...m.animations.filter((c) => e.proprias(c.name))] };
+    if (m) {
+      const proprias = m.animations.filter((c) => e.proprias(c.name));
+      prepararClipes(proprias);
+      // as próprias vêm depois e substituem as do Gustavo com o mesmo nome
+      MODELOS[nome] = { cena: m.scene, animacoes: [...g.animations.filter((c) => !proprias.some((p) => p.name === c.name)), ...proprias] };
+    }
     else { // não carregou: tira da grade e do sorteio
       const i = ELENCO.findIndex((f) => f.modelo === nome);
       ELENCO[i].fora = true; if (GRADE.includes(i)) GRADE[GRADE.indexOf(i)] = null;
