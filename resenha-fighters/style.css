@@ -467,3 +467,12 @@ button.menu-selo:active { transform: skewX(-8deg) scale(.96); }
   .gal-area { width: 100vw; bottom: 50vh; } .gal-dica { width: 100vw; bottom: 51vh; }
   .gal-painel { top: 50vh; width: 100vw; padding-left: 14px; background: rgba(0,0,0,.85); }
 }
+
+/* Skins na seleção: botão embaixo da grade; a grade troca pelos visuais do lutador */
+.sel-skin { position: absolute; left: 50%; top: calc(50% + 17.5vh + 10px); transform: translateX(-50%); z-index: 4; min-height: 34px; padding: 6px 18px;
+  font: italic 900 clamp(11px, 2.6vh, 15px) "Arial Black", sans-serif; letter-spacing: .06em; color: #2a1200; cursor: pointer;
+  background: linear-gradient(180deg, #ffe27a, #ffb020); border: 2px solid #000; border-radius: 6px; box-shadow: 0 3px 0 #000, 0 0 14px rgba(255,176,32,.6); }
+.sel-skin.on { color: #fff; background: linear-gradient(180deg, #6a7bff, #3346c9); box-shadow: 0 3px 0 #000, 0 0 14px rgba(90,110,255,.6); }
+.grade.skins { background: linear-gradient(160deg, rgba(255,176,32,.35), rgba(0,0,0,.55)); }
+.grade.skins .slot.skin { background: linear-gradient(160deg, #5a2a10, #1c0a04); }
+.grade.skins .slot.skin span { color: #ffd23f; }

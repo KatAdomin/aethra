@@ -16,7 +16,11 @@ const ELENCO = [
   { nome: 'MARCOS', curto: 'MARCOS', assinatura: 'Marcos', estilo: 'Velocista da resenha', magia: 'Perna de Cachorrinho de Bloco', cor: null, modelo: 'marcos' },
   { nome: 'PIETRO', curto: 'PIETRO', assinatura: 'Pietro', estilo: 'Feiticeiro da praia', magia: 'Faixa de Judô', cor: null, modelo: 'pietro' },
   { nome: 'DAVID', curto: 'DAVID', assinatura: 'David', estilo: 'Peso-pesado da resenha', magia: 'Ringue', cor: null, modelo: 'david' },
+  // skins: lutam igual ao lutador de origem (skinDe), só muda o visual; ficam fora da grade e aparecem pelo botão SKINS
+  { nome: 'DAVID BOWSER', curto: 'BOWSER', assinatura: 'David', estilo: 'Peso-pesado da resenha', magia: 'Ringue', cor: null, modelo: 'david', visual: 'davidBowser', skinDe: 3, skin: 'BOWSER' },
 ]
+const visualDe = (f) => f.visual || f.modelo || 'gustavo'; // modelo 3D que aparece (a skin troca só isso)
+const skinsDe = (i) => ELENCO.map((f, k) => k).filter((k) => ELENCO[k].skinDe === i && !ELENCO[k].fora);
 // Grade da seleção (3 colunas): número = lutador do ELENCO, 'aleatorio' = sorteia, null = vaga para novos lutadores.
 const GRADE = [0, 1, 2, 3, 'aleatorio', null
 ];
@@ -528,7 +532,7 @@ class Lutador {
     this.ficha = ELENCO[indice];
     this.raiz = new THREE.Group();
     this.vira = new THREE.Group(); this.raiz.add(this.vira);
-    const base = MODELOS[this.ficha.modelo || 'gustavo'];
+    const base = MODELOS[visualDe(this.ficha)];
     this.modelo = SkeletonUtils.clone(base.cena);
     this.materiais = [];
     this.modelo.traverse((o) => {
@@ -2025,7 +2029,7 @@ const jogo = {
     this.limparLutadores();
     this.fase = 'selecao'; this.selConfirmado = false; this.podeLutar = false;
     this.passos = PASSOS[this.modo];
-    this.escolhas = {};
+    this.escolhas = {}; this.gradeSkins = null;
     $('selModo').textContent = NOMES_MODO[this.modo];
     $('faixaJogo').textContent = 'RESENHA FIGHTERS · '.repeat(8);
     this.montarGrade();
@@ -2052,10 +2056,10 @@ const jogo = {
       [...$('grade').children].forEach((s) => s.classList.remove('cpu'));
       this.definirP2(null);
       const ant = this.escolhas[this.passos[i - 1]] ?? (p === 'p1' ? this.escolhaP1 : this.escolhaP1);
-      this.moverCursor(Math.max(0, GRADE.indexOf(ant)), true);
+      this.moverCursor(Math.max(0, this.posNaLista(ant)), true);
     } else {
       const ant = p === 'p2' ? this.escolhaP2 : this.escolhas.p2;
-      this.moverCursor(GRADE.indexOf(ant) >= 0 ? GRADE.indexOf(ant) : this.cursor, true);
+      this.moverCursor(this.posNaLista(ant) >= 0 ? this.posNaLista(ant) : this.cursor, true);
     }
   },
 
@@ -2084,14 +2088,48 @@ const jogo = {
 
   rotuloP2() { return this.treino ? 'BONECO' : 'CPU'; },
 
+  // A grade mostra os lutadores ou, com o botão SKINS, as skins do lutador escolhido (a primeira é a padrão)
+  lista() { return this.gradeSkins === null || this.gradeSkins === undefined ? GRADE : [this.gradeSkins, ...skinsDe(this.gradeSkins)]; },
+  posNaLista(v) {
+    const l = this.lista(); let i = l.indexOf(v);
+    if (i < 0 && typeof v === 'number' && ELENCO[v]?.skinDe !== undefined) i = l.indexOf(ELENCO[v].skinDe);
+    return i;
+  },
+  // botão SKINS: só aparece quando o lutador no cursor tem skins
+  atualizarBotaoSkin() {
+    const v = this.lista()[this.cursorAtual()];
+    const base = typeof v === 'number' ? (ELENCO[v].skinDe ?? v) : null;
+    const tem = base !== null && skinsDe(base).length > 0 && !this.selConfirmado;
+    const b = $('btnSkin');
+    b.style.display = tem || (this.gradeSkins != null && !this.selConfirmado) ? '' : 'none';
+    b.classList.toggle('on', this.gradeSkins != null);
+    b.textContent = this.gradeSkins != null ? '◀ LUTADORES' : '★ SKINS';
+  },
+  alternarSkins() {
+    if (this.fase !== 'selecao' || this.selConfirmado) return;
+    const v = this.lista()[this.cursorAtual()];
+    if (this.gradeSkins != null) this.gradeSkins = null;
+    else {
+      if (typeof v !== 'number') return;
+      const base = ELENCO[v].skinDe ?? v;
+      if (!skinsDe(base).length) return;
+      this.gradeSkins = base;
+    }
+    Som.cursor();
+    this.montarGrade();
+    this.moverCursor(Math.max(0, this.posNaLista(v)), true);
+  },
+
   montarGrade() {
     const g = $('grade'); g.innerHTML = '';
-    GRADE.forEach((v, i) => {
+    const emSkins = this.gradeSkins != null;
+    g.classList.toggle('skins', emSkins);
+    this.lista().forEach((v, i) => {
       const s = document.createElement('button');
       if (typeof v === 'number') {
-        s.className = 'slot';
+        s.className = 'slot' + (emSkins ? ' skin' : '');
         const img = document.createElement('img'); img.src = artes.rosto[v] || ''; img.alt = '';
-        const t = document.createElement('span'); t.textContent = ELENCO[v].curto;
+        const t = document.createElement('span'); t.textContent = emSkins ? (ELENCO[v].skin || 'PADRÃO') : ELENCO[v].curto;
         s.append(img, t);
       } else if (v === 'aleatorio') { s.className = 'slot aleatorio'; s.innerHTML = '<b>?</b><span>SORTEAR</span>'; }
       else { s.className = 'slot bloqueado'; s.innerHTML = '<b>?</b><span>EM BREVE</span>'; }
@@ -2103,6 +2141,8 @@ const jogo = {
       });
       g.appendChild(s);
     });
+    // escolhendo o lado da CPU: a marca do 1P continua no lutador dele
+    if (!emSkins && this.passos && this.passo() && this.ladoPasso() === 'P2') g.children[this.cursor]?.classList.add('cursor');
   },
 
   // Retrato grande (busto) e corpo inteiro de um lado da seleção
@@ -2124,8 +2164,9 @@ const jogo = {
   },
 
   moverCursor(i, silencioso) {
-    if (GRADE[i] === null || GRADE[i] === undefined) return;
-    const v = GRADE[i];
+    const l = this.lista();
+    if (l[i] === null || l[i] === undefined) return;
+    const v = l[i];
     const slots = [...$('grade').children];
     if (this.ladoPasso() === 'P2') {
       this.cursor2 = i;
@@ -2140,17 +2181,24 @@ const jogo = {
       $('faixaP1').textContent = `1P ${nome} · `.repeat(10);
       this.mostrarLado('P1', v === 'aleatorio' ? null : v);
     }
+    this.atualizarBotaoSkin();
     if (!silencioso) Som.cursor();
   },
 
   confirmarSelecao() {
     if (this.selConfirmado) return;
-    const validos = ELENCO.map((_, i) => i).filter((i) => !ELENCO[i].fora);
+    const validos = ELENCO.map((_, i) => i).filter((i) => !ELENCO[i].fora && ELENCO[i].skinDe === undefined);
     const sortear = () => validos[Math.floor(Math.random() * validos.length)];
     const p = this.passo(), lado = this.ladoPasso(p);
-    let v = GRADE[this.cursorAtual()];
+    let v = this.lista()[this.cursorAtual()];
     if (v === 'aleatorio') { v = sortear(); this.moverCursor(GRADE.indexOf(v), true); }
     this.escolhas[p] = v;
+    if (this.gradeSkins != null) { // escolheu a skin: a grade volta a mostrar os lutadores
+      this.gradeSkins = null; this.montarGrade();
+      const k = this.posNaLista(v), slots = [...$('grade').children];
+      if (lado === 'P2') { this.cursor2 = k; slots.forEach((s, j) => { s.classList.toggle('cpu', j === k); s.dataset.cpu = this.rotuloP2(); }); }
+      else { this.cursor = k; slots.forEach((s, j) => s.classList.toggle('cursor', j === k)); }
+    }
     if (p === 'p1') this.escolhaP1 = v;
     if (p === 'p2') this.escolhaP2 = v;
     Som.confirma();
@@ -2159,6 +2207,7 @@ const jogo = {
     if (this.passoI < this.passos.length - 1) { this.irPasso(this.passoI + 1); return; }
     this.atualizarTimes();
     this.selConfirmado = true;
+    this.atualizarBotaoSkin();
     if (this.treino) { // treino: o boneco é o mesmo lutador (com outra cor), na arena de teste
       this.escolhas.p2 = this.escolhaP2 = v; this.mapa = 0;
       setTimeout(() => { if (this.fase === 'selecao') this.irVS(); }, 600);
@@ -2251,7 +2300,7 @@ const jogo = {
     this.equipes = [[criar(e.p1, 0)], [criar(e.p2, 1)]];
     if (this.modo === '2v2') { this.equipes[0].push(criar(e.p1b, 0)); this.equipes[1].push(criar(e.p2b, 1)); }
     if (this.modo === 'helper') {
-      const validos = ELENCO.map((_, i) => i).filter((i) => !ELENCO[i].fora);
+      const validos = ELENCO.map((_, i) => i).filter((i) => !ELENCO[i].fora && ELENCO[i].skinDe === undefined);
       const ajudaCpu = validos[Math.floor(Math.random() * validos.length)];
       this.helpers = [criar(e.ajuda, 0), criar(ajudaCpu, 1)].map((luta) => ({ luta, cargas: 2, recarga: 0, ativo: null }));
     }
@@ -3023,7 +3072,7 @@ const Galeria = {
     // lista de lutadores
     const lista = $('galLutadores');
     ELENCO.forEach((f, i) => {
-      if (f.fora || !MODELOS[f.modelo || 'gustavo']) return;
+      if (f.fora || !MODELOS[visualDe(f)]) return;
       const b = document.createElement('button'); b.className = 'gal-lutador'; b.dataset.i = i;
       const img = document.createElement('img'); img.src = artes.rosto[i] || ''; img.alt = '';
       const s = document.createElement('span'); s.textContent = f.curto;
@@ -3069,7 +3118,7 @@ const Galeria = {
 
   escolher(i) {
     const ficha = ELENCO[i], modelo = ficha.modelo || 'gustavo';
-    const fig = this.figura(modelo); if (!fig) return;
+    const fig = this.figura(visualDe(ficha)); if (!fig) return;
     if (this.atual && this.atual !== fig) this.atual.raiz.removeFromParent();
     this.atual = fig; fig.indice = i; fig.t = 0;
     this.cena.add(fig.raiz);
@@ -3177,10 +3226,11 @@ addEventListener('keydown', (e) => {
   if (jogo.fase === 'selecao' && !jogo.selConfirmado) {
     const passo = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -3, KeyW: -3, ArrowDown: 3, KeyS: 3 }[e.code];
     if (passo) {
-      let i = jogo.cursorAtual();
-      for (let n = 0; n < GRADE.length; n++) { i = (i + passo + GRADE.length) % GRADE.length; if (GRADE[i] !== null) break; }
+      let i = jogo.cursorAtual(); const l = jogo.lista();
+      for (let n = 0; n < l.length; n++) { i = (i + passo + l.length) % l.length; if (l[i] !== null) break; }
       jogo.moverCursor(i);
     }
+    if (e.code === 'KeyL' || e.code === 'KeyE') jogo.alternarSkins();
     if (ok) jogo.confirmarSelecao();
     if (e.code === 'Escape') jogo.voltarSelecao();
     return;
@@ -3267,6 +3317,7 @@ $('btnTelaCheia').onclick = () => {
   else document.exitFullscreen?.();
 };
 $('selVoltar').onclick = () => jogo.voltarSelecao();
+$('btnSkin').onclick = () => { Som.ligar(); jogo.alternarSkins(); };
 $('mapaVoltar').onclick = () => jogo.irSelecao();
 $('mapaOk').onclick = () => { Som.ligar(); jogo.confirmarMapa(); };
 $('mapaAnt').onclick = () => { Som.ligar(); jogo.passoMapa(-1); };
@@ -3328,6 +3379,8 @@ const EXTRAS = {
   marcos: { arquivo: 'assets/marcos.glb', proprias: (n) => n.startsWith('Archery') },
   pietro: { arquivo: 'assets/pietro.glb', proprias: (n) => n === 'Resenha_teste' || n.startsWith('Charged_Spell_Cast') },
   david: { arquivo: 'assets/david.glb', proprias: (n) => n.includes('_D_') || n === 'mage_soell_cast_6' },
+  // skins: só o modelo; as animações são as do lutador de origem
+  davidBowser: { arquivo: 'assets/david_bowser.glb', usa: 'david' },
 };
 Promise.all([
   carregar('gustavo', urlDe('modelo', 'assets/midnight.glb')),
@@ -3338,15 +3391,24 @@ Promise.all([
   MODELOS.gustavo = { cena: g.scene, animacoes: g.animations };
   Object.entries(EXTRAS).forEach(([nome, e], k) => {
     const m = extras[k];
-    if (m) {
+    if (m && e.usa) {
+      if (MODELOS[e.usa]) { // tira das animações os ossos que a skin não tem (ex.: sem dedo mínimo)
+        const ossos = new Set(); m.scene.traverse((o) => ossos.add(o.name));
+        const animacoes = MODELOS[e.usa].animacoes.map((c) => {
+          const t = c.tracks.filter((tr) => ossos.has(tr.name.split('.')[0]));
+          return t.length === c.tracks.length ? c : new THREE.AnimationClip(c.name, c.duration, t);
+        });
+        MODELOS[nome] = { cena: m.scene, animacoes };
+      }
+    }
+    else if (m) {
       const proprias = m.animations.filter((c) => e.proprias(c.name));
       prepararClipes(proprias);
       // as próprias vêm depois e substituem as do Gustavo com o mesmo nome
       MODELOS[nome] = { cena: m.scene, animacoes: [...g.animations.filter((c) => !proprias.some((p) => p.name === c.name)), ...proprias] };
     }
-    else { // não carregou: tira da grade e do sorteio
-      const i = ELENCO.findIndex((f) => f.modelo === nome);
-      ELENCO[i].fora = true; if (GRADE.includes(i)) GRADE[GRADE.indexOf(i)] = null;
+    if (!MODELOS[nome]) { // não carregou: tira da grade e do sorteio
+      ELENCO.forEach((f, i) => { if (visualDe(f) === nome) { f.fora = true; if (GRADE.includes(i)) GRADE[GRADE.indexOf(i)] = null; } });
     }
   });
   $('textoCarga').textContent = 'Preparando a arena…';

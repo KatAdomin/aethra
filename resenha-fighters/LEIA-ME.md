@@ -75,6 +75,14 @@ Gustavo, Marcos, Pietro e David, mais o quadrado "?" que sorteia. As vagas "EM B
 modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GRADE` (`js/game.js`). O modelo precisa ter as mesmas animações
 (veja os nomes usados em `ATAQUES`, `MAGIAS` e na classe `Lutador` em `js/game.js`).
 
+### Skins
+Quando o lutador no cursor tem skins, aparece o botão **★ SKINS** embaixo da grade (teclado: **L** ou **E**). Os quadradinhos
+viram as skins dele: a primeira é a padrão. Escolher uma skin confirma o lutador e a grade volta ao normal; **◀ LUTADORES** volta sem escolher.
+Lutador sem skin: o botão não aparece. A skin luta igual ao lutador de origem (mesmos golpes, especiais e helper); só muda o modelo.
+Skins atuais: **David Bowser** (`assets/david_bowser.glb`). Para adicionar outra: coloque o `.glb` (mesmo esqueleto) em `assets/`,
+registre em `EXTRAS` com `usa: 'lutador_de_origem'` e crie uma entrada em `ELENCO` com `modelo` do lutador de origem,
+`visual` (o nome em `EXTRAS`), `skinDe` (o número do lutador de origem) e `skin` (o nome no quadradinho).
+
 ## Telas
 - **Menu principal**: JOGAR, COMO JOGAR e TELA CHEIA à esquerda, descrição embaixo e um lutador grande à direita sobre pinceladas de tinta.
 - **Galeria**: toque no selo RESENHA FIGHTERS no canto inferior direito do menu. Escolha um lutador e ele cai numa plataforma
