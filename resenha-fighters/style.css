@@ -224,6 +224,11 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 .vida .dano { background: #ff2b2b; transition: width .6s .35s; }
 .vida .cheia { background: linear-gradient(180deg, #fff27a, #f5b700 60%, #d58b00); transition: width .08s; }
 .vida.baixa .cheia { background: linear-gradient(180deg, #ff9a7a, #ff4a1a); }
+.lado.furia .vida { border-color: #ff3a1a; animation: furiaBarra .45s ease-in-out infinite alternate; }
+.lado.furia .vida .cheia { background: linear-gradient(180deg, #ffd0a0, #ff2a10 55%, #a00000); }
+.lado.furia .info::after { content: 'FÚRIA!'; padding: 0 8px; background: #d00f0f; border: 2px solid #ffd23f; transform: skewX(-12deg); color: #fff; font-size: .95em; letter-spacing: 1px; animation: furiaTag .3s ease-in-out infinite alternate; }
+@keyframes furiaBarra { from { box-shadow: 0 0 4px #ff2a1a; } to { box-shadow: 0 0 16px 3px #ff3a1a; } }
+@keyframes furiaTag { from { transform: skewX(-12deg) scale(1); } to { transform: skewX(-12deg) scale(1.12); } }
 .info { display: flex; gap: 8px; align-items: center; font-size: clamp(11px, 2vw, 16px); text-shadow: 0 2px 0 #000; }
 .vitorias { display: flex; gap: 3px; }
 .vitorias i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #ffd23f; background: #222; display: inline-block; }

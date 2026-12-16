@@ -29,6 +29,11 @@ Abra http://localhost:8000 (no celular, use o IP do PC na mesma rede; jogue com 
 (barra roxa, "1" na frente), mais 4 = nível 2 (azul), mais 4 = nível 3 (verde com raios). Cada especial pede um nível e,
 ao ser usado, gasta o pedaço da barra daquele nível (3, 4 ou 4 golpes). A barra vale a partida inteira e no treino fica sempre cheia.
 
+**Vida e fúria.** Cada lutador tem 160 de vida (antes eram 100), então as lutas duram mais. A barra continua indo de cheia
+a vazia. Quando um lutador fica com menos de 10% da vida, ele entra em **FÚRIA**: a barra fica vermelha e pulsando, aparece
+a etiqueta "FÚRIA!" ao lado do nome, ele solta labaredas vermelhas pelo corpo e todo golpe dele (normal ou especial) causa
+50% a mais de dano (`VIDA_MAX`, `FURIA_LIMITE` e `FURIA_DANO` no começo do `js/game.js`).
+
 | Nível | Gustavo | Marcos | Pietro | David |
 |---|---|---|---|---|
 | 1 | Lata de energético (MAGIA) | Perna de cachorrinho (MAGIA) | Faixa de judô que amarra e puxa (MAGIA) | Barrigada: tapas na barriga e vômito de fogo, que queima de novo 1 s depois (MAGIA) |

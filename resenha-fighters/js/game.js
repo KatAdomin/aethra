@@ -397,6 +397,7 @@ const Som = {
   // David
   pancada() { this.tom(120, 55, 0.12, 0.5); this.ruidoF(0.08, 800, 1, 0.35, 'lowpass'); },
   vomito() { this.tom(230, 80, 0.45, 0.2, 'sawtooth'); this.ruidoF(0.9, 650, 0.5, 0.5, 'lowpass'); },
+  furia() { this.tom(90, 45, 0.55, 0.4, 'sawtooth'); this.ruidoF(0.5, 700, 0.5, 0.35, 'lowpass'); setTimeout(() => this.tom(140, 70, 0.35, 0.3, 'square'), 120); },
   queimou() { this.ruidoF(0.45, 1800, 0.6, 0.3); this.tom(300, 120, 0.3, 0.12, 'sawtooth'); },
   magica() { [1320, 1760, 2350].forEach((f, i) => setTimeout(() => this.tom(f, f * 1.25, 0.12, 0.1, 'triangle'), i * 70)); },
   tapinha() { this.ruidoF(0.05, 3600, 1.5, 0.35); this.tom(1100, 700, 0.05, 0.07, 'square'); },
@@ -485,6 +486,9 @@ const MAGIAS = {
   // David: nível 3 = agarrão; se pega, cinemática do ringue
   ringue: { clipe: 'Agarr_o_D_', vel: 1.2, pega: 1.0, fim: Infinity },
 };
+// Vida e fúria: a vida é maior que antes, e quem cai abaixo de 10% entra em FÚRIA e bate mais forte
+const VIDA_MAX = 160;
+const FURIA_LIMITE = 0.1, FURIA_DANO = 1.5;
 const GOLPE_LATA = { dano: 13, stun: 0.75, empurra: 0.3, forte: true };
 const GOLPE_LASER = { dano: 3, stun: 0.3, empurra: 0.04 };
 // Barra de magia: cada golpe que acerta enche um pouco. 3 golpes = nível 1, +4 = nível 2, +4 = nível 3.
@@ -584,7 +588,7 @@ class Lutador {
     this.lado = lado; this.anguloVira = lado * Math.PI / 2; this.giro = 0; this.grav = 1; this.atravessa = false; this.lentidao = 0; this.preso = null;
     this.queima = null; this.modelo.rotation.x = 0;
     if (this.pernaVis) { cena.remove(this.pernaVis); this.pernaVis = null; }
-    this.vida = 100; this.estado = 'idle'; this.tEstado = 0; this.t = 0;
+    this.vida = VIDA_MAX; this.emFuria = false; this.estado = 'idle'; this.tEstado = 0; this.t = 0;
     this.golpe = null; this.magia = null; this.fila = null; this.acertou = false; this.ventou = false; this.aereo = false;
     this.correndo = false; this.ultimaFrente = -9; this.ultimaTras = -9; this.ultimoBaixo = -9; this.duploBaixo = -9; this.duploTras = -9; this.ko = false;
     this.rm = null;
@@ -729,6 +733,8 @@ class Lutador {
     Som.pulo();
   }
 
+  furia() { return !this.fora && this.vida > 0 && this.vida < VIDA_MAX * FURIA_LIMITE; }
+
   apanhar(g, atacante, jogo) {
     this.vida = Math.max(0, this.vida - g.dano);
     if (jogo.treino && this.vida <= 0) this.vida = 1;
@@ -776,6 +782,15 @@ class Lutador {
     if (this.fx === 'papaleguas' && this.estado === 'correr' && !this.noAr && Math.random() < 0.75) {
       const pe = this.posOsso(Math.random() < 0.5 ? 'PE' : 'PD'); pe.y = 0.06 + Math.random() * 0.15; pe.z = 0.05;
       emitir(pe, { fumaca: true, cor: Math.random() < 0.5 ? 0xe2dccf : 0xbdb5a6, vida: 0.75, vx: -this.lado * (0.8 + Math.random()), vy: 0.25 + Math.random() * 0.5, tam: 0.35 + Math.random() * 0.3 });
+    }
+    // fúria: avisa quando entra e solta labaredas vermelhas pelo corpo
+    const furia = this.furia();
+    if (furia && !this.emFuria) { Som.furia(); const p = this.posOsso('Q'); for (let k = 0; k < 14; k++) emitir(p, { cor: k % 2 ? 0xff2a1a : 0xff8a1a, vida: 0.5, vx: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 2.5, tam: 0.35 }); }
+    this.emFuria = furia;
+    if (furia && this.modelo.visible !== false) for (let k = 0; k < 2; k++) {
+      const p = this.posOsso(['Q', 'E', 'D', 'PE', 'PD'][Math.floor(Math.random() * 5)]);
+      p.x += (Math.random() - 0.5) * 0.25; p.z = 0.1;
+      emitir(p, { cor: Math.random() < 0.6 ? 0xff2a1a : 0xff9a1a, vida: 0.5, vx: (Math.random() - 0.5) * 0.4, vy: 1.2 + Math.random(), tam: 0.24 + Math.random() * 0.2 });
     }
     const c = this.ctrl;
     const pode = jogo.podeLutar;
@@ -1523,7 +1538,9 @@ const jogo = {
     }
   },
 
-  aplicarGolpe(at, alvo, g, ponto) {
+  aplicarGolpe(at, alvo, g0, ponto) {
+    const furia = at.furia?.();
+    const g = furia ? { ...g0, dano: Math.round(g0.dano * FURIA_DANO) } : g0;
     if (alvo.defendendo(g)) {
       alvo.vida = Math.max(this.treino ? 1 : 0.5, alvo.vida - g.dano * 0.1);
       alvo.defender(at);
@@ -1533,8 +1550,9 @@ const jogo = {
     }
     alvo.apanhar(g, at, this);
     const forte = !!g.derruba || !!g.forte || alvo.ko;
-    faisca(ponto, forte ? 'forte' : 'normal'); Som.acerto(forte);
-    this.congelar = forte ? 0.13 : g === GOLPE_LASER ? 0.02 : 0.07;
+    faisca(ponto, forte || furia ? 'forte' : 'normal'); Som.acerto(forte);
+    if (furia) for (let k = 0; k < 6; k++) emitir(ponto, { cor: 0xff2a1a, vida: 0.35, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.3) * 4, tam: 0.3 });
+    this.congelar = forte ? 0.13 : g0 === GOLPE_LASER ? 0.02 : 0.07;
     tremor = Math.max(tremor, forte ? 0.3 : 0.12);
     // contador de combo
     const cb = this.combo;
@@ -2713,10 +2731,11 @@ const jogo = {
   atualizarHud(tudo) {
     const lados = [this.p1, this.p2];
     document.querySelectorAll('.lado').forEach((el, i) => {
-      const v = Math.max(0, lados[i].vida);
+      const v = Math.max(0, lados[i].vida) / VIDA_MAX * 100;
       el.querySelector('.cheia').style.width = v + '%';
       el.querySelector('.dano').style.width = v + '%';
       el.querySelector('.vida').classList.toggle('baixa', v < 30);
+      el.classList.toggle('furia', lados[i].furia());
       if (tudo) el.querySelector('.vitorias').innerHTML = this.treino ? '' : `<i class="${this.vitorias[i] > 0 ? 'on' : ''}"></i><i class="${this.vitorias[i] > 1 ? 'on' : ''}"></i>`;
     });
     $('relogio').textContent = this.treino ? '∞' : Math.ceil(this.tempo);
@@ -2731,7 +2750,7 @@ const jogo = {
     if (this.modo === '2v2') document.querySelectorAll('.lado .reserva').forEach((el, i) => {
       const f = this.equipes[i]?.find((x) => x !== lados[i]); if (!f) return;
       el.querySelector('b').textContent = f.ficha.curto;
-      el.querySelector('u').style.width = (f.fora ? 0 : Math.max(0, f.vida)) + '%';
+      el.querySelector('u').style.width = (f.fora ? 0 : Math.max(0, f.vida) / VIDA_MAX * 100) + '%';
       el.classList.toggle('fora', !!f.fora);
     });
     if (this.helpers) this.helpers.forEach((h, i) => {
@@ -2856,7 +2875,7 @@ const jogo = {
     }
     if (this.treino && this.podeLutar) {
       for (const f of [p1, p2]) {
-        if (f.vida < 100 && (cb.t <= 0 || cb.alvo !== f) && LIVRES.has(f.estado)) f.vida = Math.min(100, f.vida + dt * 120);
+        if (f.vida < VIDA_MAX && (cb.t <= 0 || cb.alvo !== f) && LIVRES.has(f.estado)) f.vida = Math.min(VIDA_MAX, f.vida + dt * 190);
         if (LIVRES.has(f.estado)) f.energia = ENERGIA_MAX; // no treino a barra de magia fica sempre cheia
       }
     }
