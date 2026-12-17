@@ -1,6 +1,7 @@
 // Escudo do mestre: painel que só o mestre vê, em cima do mapa (2D ou 3D).
 // Rolagens secretas rápidas, o grupo num relance (vida, mana…), anotações secretas e a rodada.
 import { h, $, toast, debounce } from './util.js';
+import { THEMES } from './themes.js';
 
 const DICE = [4, 6, 8, 10, 12, 20, 100];
 
@@ -58,7 +59,10 @@ export class GmScreen {
           notes),
         h('label', { class: 'check gm-check' },
           h('input', { type: 'checkbox', checked: st.screen !== false, onchange: (e) => app.net.send('master.screen', { on: e.target.checked }) }),
-          ' Mostrar o escudo na mesa 3D')));
+          ' Mostrar o escudo na mesa 3D'),
+        h('label', { class: 'lbl gm-theme' }, 'Cenário da mesa 3D',
+          h('select', { onchange: (e) => app.net.send('room.theme', { theme: e.target.value }) },
+            ...THEMES.map(([k, n]) => h('option', { value: k, selected: (st.theme || 'casa') === k }, n))))));
     this.renderParty();
   }
 

@@ -10,6 +10,7 @@ import { MAX_SEATS, seatName } from './seats.js';
 import { sfx, sound, unlockSound } from './sounds.js';
 import { openSettings } from './settings.js';
 import { GmScreen } from './gmscreen.js';
+import { THEMES } from './themes.js';
 
 const LOCAL = !!globalThis.MESA_LOCAL;   // versão de teste do artefato: tudo roda neste navegador
 
@@ -95,6 +96,7 @@ function showLanding(msg = '') {
 function initLanding() {
   $('#systemSelect').replaceChildren(...Object.entries(SYSTEMS).filter(([k]) => k !== 'vazia')
     .map(([k, s]) => h('option', { value: k }, s.name)));
+  $('#themeSelect').replaceChildren(...THEMES.map(([k, n]) => h('option', { value: k }, n)));
   $('#nameInput').value = store('local', LS_NAME) || '';
   const hashCode = location.hash.replace('#', '').toUpperCase();
   if (/^[A-Z0-9]{6}$/.test(hashCode)) $('#codeInput').value = hashCode;
@@ -105,7 +107,7 @@ function initLanding() {
     store('local', LS_NAME, n);
     return n;
   };
-  $('#createBtn').onclick = () => { const name = getName(); if (name) enter({ t: 'create', name, system: $('#systemSelect').value }); };
+  $('#createBtn').onclick = () => { const name = getName(); if (name) enter({ t: 'create', name, system: $('#systemSelect').value, theme: $('#themeSelect').value }); };
   const join = async () => {
     const name = getName(); if (!name) return;
     const code = $('#codeInput').value.trim().toUpperCase();

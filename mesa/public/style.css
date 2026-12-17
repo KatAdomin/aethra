@@ -629,3 +629,4 @@ body:not(.view3d) .throw-only { display: none; }
 .set-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .set-vol { flex: 1; }
 @media (max-width: 820px) { .gm-screen { width: calc(100% - 64px); max-height: calc(100% - 20px); } }
+.gm-theme { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-top: 8px; }

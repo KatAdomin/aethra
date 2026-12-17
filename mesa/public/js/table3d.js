@@ -140,14 +140,15 @@ export class Table3D {
     s.fog = new THREE.Fog(0x1a120c, 160, 420);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.4, 420);
 
-    s.add(new THREE.HemisphereLight(0xffeedd, 0x3b2615, 1.25));
+    this.hemi = new THREE.HemisphereLight(0xffeedd, 0x3b2615, 1.25);
+    s.add(this.hemi);
     const lamp = this.lamp = new THREE.DirectionalLight(0xffe0b5, 2.4);
     lamp.position.set(-9, 34, 14);
     lamp.castShadow = true;
     lamp.shadow.bias = -0.0004;
     lamp.shadow.normalBias = 0.03;
     s.add(lamp, lamp.target);
-    const fill = new THREE.DirectionalLight(0xb9c8ff, 0.35);
+    const fill = this.fillLight = new THREE.DirectionalLight(0xb9c8ff, 0.35);
     fill.position.set(12, 10, -16);
     s.add(fill);
 
@@ -410,6 +411,7 @@ export class Table3D {
   render() {
     if (!this.active) return;
     const st = this.app.state;
+    this.room.setTheme(st.theme);
     const scene = st.scenes.find(s => s.id === this.app.viewSceneId()) || null;
     this.scene = scene;
     MapView.prototype.renderBanner.call(this, scene);

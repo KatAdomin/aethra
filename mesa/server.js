@@ -134,7 +134,7 @@ function handle(ws, raw) {
 
   if (!ws.code) {
     if (m.t === 'create') {
-      const room = engine.newRoom(newCode(), m.system);
+      const room = engine.newRoom(newCode(), m.system, m.theme);
       rooms[room.code] = room;
       const p = engine.newPlayer(room, m.name);
       room.masterId = p.id;

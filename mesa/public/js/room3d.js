@@ -4,11 +4,14 @@
 // Unidades da cena: o mapa tem 20 de lado; 1 unidade ≈ 6,5 cm. O tampo da mesa fica em y = 0 e o chão em y = -12.
 import * as THREE from './vendor/three.module.min.js';
 import { seatYaw } from './seats.js';
+import { buildPirate, buildTavern, buildForest } from './themes3d.js';
+import { THEMES } from './themes.js';
 
-const FLOOR = -12, CEIL = 34, HX = 58, HZ = 50;
+export const FLOOR = -12, CEIL = 34, HX = 58, HZ = 50;
+export { THEMES };
 
 // ---------- texturas ----------
-function canvasTex(w, hh, draw, { repeat = null, aniso = 4 } = {}) {
+export function canvasTex(w, hh, draw, { repeat = null, aniso = 4 } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = hh;
   draw(c.getContext('2d'), w, hh);
   const t = new THREE.CanvasTexture(c);
@@ -19,12 +22,12 @@ function canvasTex(w, hh, draw, { repeat = null, aniso = 4 } = {}) {
 }
 
 // gerador fixo: a sala é igual em todos os aparelhos
-function rng(seed) {
+export function rng(seed) {
   let s = seed >>> 0;
   return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-function floorTex(aniso) {
+export function floorTex(aniso) {
   return canvasTex(1024, 1024, (g, w, hh) => {
     const r = rng(7), n = 8, pw = w / n;
     for (let i = 0; i < n; i++) {
@@ -104,7 +107,7 @@ function panelTex(aniso) {
   }, { repeat: [1, 1], aniso });
 }
 
-function stoneTex(aniso) {
+export function stoneTex(aniso) {
   return canvasTex(512, 512, (g, w) => {
     g.fillStyle = '#3a3633'; g.fillRect(0, 0, w, w);
     const r = rng(5);
@@ -122,7 +125,7 @@ function stoneTex(aniso) {
   }, { aniso });
 }
 
-function skyTex() {
+export function skyTex() {
   return canvasTex(256, 320, (g, w, hh) => {
     const grd = g.createLinearGradient(0, 0, 0, hh);
     grd.addColorStop(0, '#070b1f'); grd.addColorStop(0.7, '#1b2550'); grd.addColorStop(1, '#3a3f66');
@@ -212,7 +215,7 @@ function curtainTex() {
   });
 }
 
-function flameTex() {
+export function flameTex() {
   return canvasTex(64, 128, (g, w, hh) => {
     const grd = g.createRadialGradient(w / 2, hh * 0.7, 2, w / 2, hh * 0.6, hh * 0.55);
     grd.addColorStop(0, 'rgba(255,250,200,1)'); grd.addColorStop(0.3, 'rgba(255,190,60,0.95)'); grd.addColorStop(0.7, 'rgba(230,80,20,0.5)'); grd.addColorStop(1, 'rgba(200,40,10,0)');
@@ -222,9 +225,9 @@ function flameTex() {
 }
 
 // ---------- peças ----------
-const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
+export const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
 
-function box(w, hh, d, mat, x = 0, y = 0, z = 0, parent = null) {
+export function box(w, hh, d, mat, x = 0, y = 0, z = 0, parent = null) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat);
   m.position.set(x, y, z);
   if (parent) parent.add(m);
@@ -234,13 +237,75 @@ function box(w, hh, d, mat, x = 0, y = 0, z = 0, parent = null) {
 export class Room3D {
   constructor(table) {
     this.t = table;
-    const aniso = table.aniso || 4;
-    this.group = new THREE.Group();
-    this.walls = [];
+    const aniso = this.aniso = table.aniso || 4;
     this.chairs = new Map();
-    this.flames = [];
-    this.flicker = [];
     this.lastTick = 0;
+    this.dims = null;
+    this.theme = null;
+
+    this.mats = {
+      wood: std(0x4a2c18, { roughness: 0.7 }),
+      darkWood: std(0x2e1a0d, { roughness: 0.65 }),
+      trim: std(0x5c3920, { roughness: 0.6 }),
+      brass: std(0xc9a14a, { roughness: 0.35, metalness: 0.8 }),
+      iron: std(0x2a2a2e, { roughness: 0.5, metalness: 0.6 }),
+      steel: std(0xc8ccd4, { roughness: 0.25, metalness: 0.9 }),
+      plaster: std(0xd9cdb4, { roughness: 0.95 }),
+      dark: new THREE.MeshBasicMaterial({ color: 0x0b0704 }),
+    };
+    this.textures = { wallpaper: wallpaperTex(aniso), panel: panelTex(aniso), stone: stoneTex(aniso), sky: skyTex(), door: doorTex(aniso), curtain: curtainTex(), flame: flameTex() };
+
+    // o que vale para todos os cenários: pernas e saia da mesa e as cadeiras
+    this.base = new THREE.Group();
+    this.tableParts = new THREE.Group();
+    const prof = [[1.3, 0], [1.3, 0.6], [0.8, 1.2], [0.75, 3], [1.15, 4.2], [0.7, 5.4], [0.55, 9], [0.95, 9.8], [0.95, 10.6]].map(([r, y]) => new THREE.Vector2(r, y));
+    const legGeo = new THREE.LatheGeometry(prof, 18);
+    this.legs = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(legGeo, this.mats.wood); m.position.y = FLOOR; this.tableParts.add(m); return m; });
+    this.aprons = [0, 1, 2, 3].map(() => box(1, 1.8, 0.6, this.mats.darkWood, 0, -2.3, 0, this.tableParts));
+    this.base.add(this.tableParts);
+    table.s3.add(this.base);
+    this.setTheme(table.app?.state?.theme || 'casa');
+  }
+
+  // troca o cenário em volta da mesa: casa, taverna, pirata ou floresta
+  setTheme(name) {
+    if (!THEMES.some(t => t[0] === name)) name = 'casa';
+    if (name === this.theme) return;
+    const old = this.group;
+    if (old) {
+      this.t.s3.remove(old);
+      const seen = new Set(Object.values(this.mats).concat(Object.values(this.textures)));
+      old.traverse(o => {
+        if (o.geometry && !seen.has(o.geometry)) o.geometry.dispose();
+        for (const m of [].concat(o.material || [])) {
+          if (seen.has(m)) continue;
+          if (m.map && !seen.has(m.map)) m.map.dispose();
+          m.dispose();
+        }
+      });
+    }
+    this.theme = name;
+    this.group = new THREE.Group();
+    this.walls = []; this.flames = []; this.flicker = []; this.hideables = [];
+    this.ceiling = null; this.lamp = null; this.lampLight = null; this.rug = null; this.water = null; this.rig = null; this.animate = null;
+    const look = { bg: 0x1a120c, fog: [0x1a120c, 160, 420], hemi: [0xffeedd, 0x3b2615, 1.25], sun: [0xffe0b5, 2.4, [-9, 34, 14]], fill: 0.35, exposure: 1.1 };
+    const builders = { casa: () => this.buildHouse(), taverna: () => buildTavern(this, look), pirata: () => buildPirate(this, look), floresta: () => buildForest(this, look) };
+    builders[name]();
+    this.t.s3.add(this.group);
+    // luz e céu do cenário
+    const t = this.t, s3 = t.s3;
+    s3.background = new THREE.Color(look.bg);
+    s3.fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]);
+    if (t.hemi) { t.hemi.color.set(look.hemi[0]); t.hemi.groundColor.set(look.hemi[1]); t.hemi.intensity = look.hemi[2]; }
+    if (t.lamp) { t.lamp.color.set(look.sun[0]); t.lamp.intensity = look.sun[1]; t.lamp.position.set(...look.sun[2]); }
+    if (t.fillLight) t.fillLight.intensity = look.fill;
+    if (t.renderer) t.renderer.toneMappingExposure = look.exposure;
+    if (this.dims) this.layout(this.dims[0], this.dims[1]);
+    t.dirty = true;
+  }
+
+  buildHouse() {
+    const aniso = this.aniso;
     const g = this.group;
 
     this.mats = {
@@ -272,7 +337,6 @@ export class Room3D {
     this.buildLamp();
 
     // paredes: cada uma com o que fica encostado nela (some quando a câmera está atrás dela)
-    this.textures = { wallpaper: wallpaperTex(aniso), panel: panelTex(aniso), stone: stoneTex(aniso), sky: skyTex(), door: doorTex(aniso), curtain: curtainTex(), flame: flameTex() };
     const back = this.wall(0, -HZ, 0, HX * 2);            // em frente ao mestre
     const front = this.wall(0, HZ, Math.PI, HX * 2);       // atrás do mestre
     const right = this.wall(HX, 0, -Math.PI / 2, HZ * 2);
@@ -305,27 +369,19 @@ export class Room3D {
     this.lampLight.position.set(0, 24, 0);
     g.add(this.lampLight);
 
-    // pernas e saia da mesa
-    this.tableParts = new THREE.Group();
-    const prof = [[1.3, 0], [1.3, 0.6], [0.8, 1.2], [0.75, 3], [1.15, 4.2], [0.7, 5.4], [0.55, 9], [0.95, 9.8], [0.95, 10.6]].map(([r, y]) => new THREE.Vector2(r, y));
-    const legGeo = new THREE.LatheGeometry(prof, 18);
-    this.legs = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(legGeo, this.mats.wood); m.position.y = FLOOR; this.tableParts.add(m); return m; });
-    this.aprons = [0, 1, 2, 3].map(() => box(1, 1.8, 0.6, this.mats.darkWood, 0, -2.3, 0, this.tableParts));
-    g.add(this.tableParts);
-
-    table.s3.add(g);
   }
 
   // ---------- montagem ----------
-  wall(x, z, rot, len) {
+  // parede com a parte de cima (papel de parede) e a de baixo (lambri); opts troca as texturas
+  wall(x, z, rot, len, opts = {}) {
     const grp = new THREE.Group();
     grp.position.set(x, 0, z); grp.rotation.y = rot;
-    const hh = CEIL - FLOOR, wainH = 15;
-    const wp = this.textures.wallpaper.clone(); wp.needsUpdate = true; wp.repeat.set(len / 16, (hh - wainH) / 16);
+    const hh = CEIL - FLOOR, wainH = opts.wainH || 15;
+    const wp = (opts.upper || this.textures.wallpaper).clone(); wp.needsUpdate = true; wp.repeat.set(len / (opts.upperSize || 16), (hh - wainH) / (opts.upperSize || 16));
     const upper = new THREE.Mesh(new THREE.PlaneGeometry(len, hh - wainH), new THREE.MeshStandardMaterial({ map: wp, roughness: 0.9 }));
     upper.position.set(0, FLOOR + wainH + (hh - wainH) / 2, 0);
     grp.add(upper);
-    const pn = this.textures.panel.clone(); pn.needsUpdate = true; pn.repeat.set(len / 12, 1);
+    const pn = (opts.lower || this.textures.panel).clone(); pn.needsUpdate = true; pn.repeat.set(len / (opts.lowerSize || 12), opts.lowerSize ? wainH / opts.lowerSize : 1);
     const wain = new THREE.Mesh(new THREE.PlaneGeometry(len, wainH), new THREE.MeshStandardMaterial({ map: pn, roughness: 0.7 }));
     wain.position.set(0, FLOOR + wainH / 2, 0.25);
     grp.add(wain);
@@ -529,7 +585,8 @@ export class Room3D {
 
   // ---------- atualização ----------
   layout(tw, td) {
-    this.rug.scale.set(tw + 26, 1, td + 26);
+    this.dims = [tw, td];
+    if (this.rug) this.rug.scale.set(tw + 26, 1, td + 26);
     const lx = tw / 2 - 2.6, lz = td / 2 - 2.6;
     [[-lx, -lz], [lx, -lz], [lx, lz], [-lx, lz]].forEach(([x, z], i) => this.legs[i].position.set(x, FLOOR, z));
     const [a, b, c, d] = this.aprons;
@@ -547,7 +604,7 @@ export class Room3D {
       if (!Number.isInteger(p.seat)) continue;
       seen.add(p.id);
       let ch = this.chairs.get(p.id);
-      if (!ch) { ch = this.makeChair(p.color); this.group.add(ch.grp); this.chairs.set(p.id, ch); }
+      if (!ch) { ch = this.makeChair(p.color); this.base.add(ch.grp); this.chairs.set(p.id, ch); }
       ch.cushion.material.color.set(p.color);
       const edge = this.t.seatPoint(seatYaw(p.seat), 0);
       const n = { x: Math.sin(edge.edgeYaw), z: Math.cos(edge.edgeYaw) };
@@ -556,7 +613,7 @@ export class Room3D {
     }
     for (const [id, ch] of this.chairs) {
       if (seen.has(id)) continue;
-      this.group.remove(ch.grp); ch.cushion.material.dispose();
+      this.base.remove(ch.grp); ch.cushion.material.dispose();
       this.chairs.delete(id);
     }
   }
@@ -568,18 +625,35 @@ export class Room3D {
       const inFront = (cp.x - w.p.x) * w.n.x + (cp.z - w.p.z) * w.n.z > 0.5;
       w.grp.visible = inFront;
     }
-    this.ceiling.visible = cp.y < CEIL - 0.5;
-    this.lamp.visible = cam.pitch < 1.12 && cp.y < this.lampY + 1.5;
+    if (this.ceiling) this.ceiling.visible = cp.y < CEIL - 0.5;
+    if (this.lamp) this.lamp.visible = cam.pitch < 1.12 && cp.y < this.lampY + 1.5;
+    if (this.rig) this.rig.visible = cam.pitch < 1.15;
+    // árvores e coisas altas entre a câmera e a mesa somem
+    if (this.hideables.length) {
+      const tx = cam.tx, tz = cam.tz, dx = cp.x - tx, dz = cp.z - tz, len2 = dx * dx + dz * dz || 1;
+      for (const o of this.hideables) {
+        const px = o.x - tx, pz = o.z - tz;
+        const k = (px * dx + pz * dz) / len2;
+        let vis = true;
+        if (k > 0 && k < 1.05) {
+          const qx = px - dx * k, qz = pz - dz * k;
+          vis = qx * qx + qz * qz > (o.r + 1.5) * (o.r + 1.5);
+        }
+        o.obj.visible = vis;
+      }
+    }
   }
 
   // fogo e velas tremulando (só na qualidade alta, poucas vezes por segundo)
   tick(now, quality) {
     const lively = quality && quality.level === 'alta';
     for (const l of this.flicker) l.visible = quality.level !== 'baixa';
-    this.lampLight.visible = quality.level !== 'baixa';
+    if (this.lampLight) this.lampLight.visible = quality.level !== 'baixa';
     if (!lively || now - this.lastTick < 110) return false;
     this.lastTick = now;
     const t = now / 1000;
+    if (this.water) { this.water.offset.x = (t * 0.004) % 1; this.water.offset.y = (t * 0.007) % 1; }
+    if (this.animate) this.animate(t);
     for (const f of this.flames) {
       const k = 1 + Math.sin(t * 9 + f.ph) * 0.08 + Math.sin(t * 23 + f.ph * 2) * 0.05;
       f.sp.scale.y = f.s * k;

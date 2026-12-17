@@ -80,7 +80,7 @@ export class LocalNet {
     }
     if (first.t !== 'create') return this.deliver({ t: 'error', msg: 'No modo de teste só dá para criar a sua mesa.', fatal: true });
     const e = this.engine;
-    const room = e.newRoom('TESTE1', first.system);
+    const room = e.newRoom('TESTE1', first.system, first.theme);
     this.room = room;
     const master = e.newPlayer(room, first.name);
     room.masterId = master.id;

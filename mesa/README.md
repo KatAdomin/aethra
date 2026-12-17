@@ -31,7 +31,15 @@ e página próprios, nesta pasta.
   papelão em pé, com base na cor do dono. A mesa fica numa sala de verdade: piso de tábuas com tapete, paredes com lambri e
   papel de parede, teto com vigas, lustre em cima da mesa, lareira acesa, estantes de livros, janelas com a noite lá
   fora, quadros, plantas, baú e portas. Cada pessoa sentada ganha uma cadeira com almofada na cor dela. Quando a
-  câmera se afasta, a parede que ficaria na frente some, como numa casa de bonecas. O botão **2D** (canto do mapa) volta para o mapa plano, mais leve; a escolha
+  câmera se afasta, a parede que ficaria na frente some, como numa casa de bonecas.
+  - **Cenários:** ao criar a sala, o mestre escolhe o cenário em volta da mesa: **Casa aconchegante** (a sala acima),
+    **Taverna** (paredes de pedra e madeira, balcão com banquetas, prateleiras cheias de garrafas de vários tipos,
+    barris com torneira, lareira com estandartes, alvo de dardos e outras mesas com canecas e pão), **Navio pirata**
+    (convés no meio do mar, canhões, mastros com velas e bandeira pirata, leme, barris, cordas e ilhas ao longe) ou
+    **Floresta** (clareira de dia com céu azul, pinheiros, carvalhos, bétulas, árvores frutíferas, salgueiros,
+    cogumelos gigantes, arbustos, samambaias, flores, pedras, troncos e borboletas). Depois dá para trocar no escudo
+    do mestre (🛡), em "Cenário da mesa 3D"; todos veem a troca na hora. Árvores e mastros que ficariam entre a câmera e
+    a mesa somem sozinhos. O botão **2D** (canto do mapa) volta para o mapa plano, mais leve; a escolha
   fica salva no aparelho. Aparelho sem 3D abre direto no 2D.
   - Computador: arrastar move a miniatura (se você puder) ou a visão; botão direito (ou Shift) gira e inclina;
     rodinha dá zoom; Q e E giram a mesa.
@@ -218,7 +226,9 @@ mesa/
   public/js/objects.js cartas, mão, biblioteca e objetos (tela 2D e janelas)
   public/js/objects3d.js cartas, baralhos, marcadores e anotações na mesa 3D
   public/js/objects-rules.js regras e privacidade das cartas e objetos (servidor e versão de teste)
-  public/js/room3d.js  a sala em volta da mesa 3D (móveis, paredes, lustre, cadeiras)
+  public/js/room3d.js  a sala em volta da mesa 3D (móveis, paredes, lustre, cadeiras) e a troca de cenário
+  public/js/themes3d.js os cenários taverna, navio pirata e floresta
+  public/js/themes.js  a lista de cenários (usada no servidor e no navegador)
   public/js/props3d.js folhas de ficha e escudo do mestre na mesa 3D
   public/js/gmscreen.js painel do escudo do mestre
   public/js/sounds.js  sons gerados no navegador

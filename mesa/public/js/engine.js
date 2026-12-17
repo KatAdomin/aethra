@@ -10,6 +10,7 @@
 // }
 import { rollFormula, fillFormula } from './dice.js';
 import { seatYaw } from './seats.js';
+import { validTheme, themeName } from './themes.js';
 import { tableObjects } from './objects-rules.js';
 
 export const LOG_LIMIT = 300;
@@ -55,10 +56,10 @@ export function createEngine(hooks) {
     return room;
   }
 
-  function newRoom(code, system) {
+  function newRoom(code, system, theme) {
     const now = Date.now();
     return {
-      code, created: now, lastActive: now, masterId: null, system: str(system, 30) || 'generico',
+      code, created: now, lastActive: now, masterId: null, system: str(system, 30) || 'generico', theme: validTheme(theme),
       players: {}, sheets: {}, scenes: {}, tokens: {}, activeSceneId: null, log: [], templates: [], uploadBytes: 0,
       requests: {}, round: 1,
     };
@@ -113,6 +114,7 @@ export function createEngine(hooks) {
       activeSceneId: room.activeSceneId,
       templates: isM ? room.templates : [],
       screen: room.screen !== false,
+      theme: validTheme(room.theme),
       masterNotes: isM ? (room.masterNotes || '') : '',
       ...objs.viewObjects(room, pid, isM),
     };
@@ -325,6 +327,15 @@ export function createEngine(hooks) {
     'master.screen'(room, pid, m, isM) {
       need(isM, 'Só o mestre');
       room.screen = !!m.on;
+    },
+    // cenário em volta da mesa 3D (casa, taverna, navio pirata, floresta)
+    'room.theme'(room, pid, m, isM) {
+      need(isM, 'Só o mestre');
+      const t = validTheme(m.theme);
+      need(t === m.theme, 'Cenário desconhecido');
+      if (t === validTheme(room.theme)) return;
+      room.theme = t;
+      addLog(room, { type: 'system', text: `O mestre mudou o cenário para ${themeName(t)}.` });
     },
     // cor dos dados de cada um (null = a cor do jogador)
     'player.diceColor'(room, pid, m) {
