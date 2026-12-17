@@ -189,7 +189,7 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
           deck.order.push(c.id);
         }
         shuffle(deck.order);
-        addLog(room, { type: 'system', text: `${name(room, pid)} colocou o baralho "${deck.name}" na mesa (${plural(deck.order.length, 'carta', 'cartas')}, embaralhado).` });
+        addLog(room, { type: 'system', text: `${name(room, pid)} colocou o baralho "${deck.name}" na mesa (${plural(deck.order.length, 'carta', 'cartas')}, embaralhado).` , sfx: 'shuffle' });
         return { id: deck.id };
       }
       const o = item.kind === 'counter'
@@ -253,7 +253,7 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       const d = getDeck(room, m.id);
       need(canDraw(d, isM), 'O mestre não liberou esse baralho');
       shuffle(d.order);
-      addLog(room, { type: 'system', text: `${name(room, pid)} embaralhou "${d.name}".` });
+      addLog(room, { type: 'system', text: `${name(room, pid)} embaralhou "${d.name}".` , sfx: 'shuffle' });
     },
     'deck.draw'(room, pid, m, isM) {
       const d = getDeck(room, m.id);
@@ -261,7 +261,7 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       need(canDraw(d, isM), 'O mestre não liberou esse baralho');
       need(d.order.length, 'O baralho acabou');
       const got = draw(room, d, pid, Math.round(num(m.n, 1, 1, 10)));
-      addLog(room, { type: 'system', text: `${name(room, pid)} comprou ${plural(got.length, 'carta', 'cartas')} de "${d.name}".` });
+      addLog(room, { type: 'system', text: `${name(room, pid)} comprou ${plural(got.length, 'carta', 'cartas')} de "${d.name}".` , sfx: 'card' });
       return { ids: got.map(c => c.id) };
     },
     'deck.deal'(room, pid, m, isM) {
@@ -274,7 +274,7 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       for (let i = 0; i < n; i++) for (const id of to) { if (d.order.length) { draw(room, d, id, 1); given.push(id); } }
       need(given.length, 'O baralho acabou');
       const who = m.to === 'all' ? 'cada jogador' : name(room, to[0]);
-      addLog(room, { type: 'system', text: `O mestre deu ${plural(m.to === 'all' ? n : given.length, 'carta', 'cartas')} de "${d.name}" para ${who}.` });
+      addLog(room, { type: 'system', text: `O mestre deu ${plural(m.to === 'all' ? n : given.length, 'carta', 'cartas')} de "${d.name}" para ${who}.` , sfx: 'card' });
     },
     'deck.flip'(room, pid, m, isM) {
       const d = getDeck(room, m.id);
@@ -286,14 +286,14 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       const g = sc.gridSize || 70;
       Object.assign(c, { where: 'table', owner: null, faceUp: true, sceneId: d.sceneId,
         x: num(d.x + g * 1.9, d.x, 0, sc.width), y: num(d.y, d.y, 0, sc.height), z: ++room.cardZ });
-      addLog(room, { type: 'system', text: `${name(room, pid)} virou "${c.title}" do baralho "${d.name}".` });
+      addLog(room, { type: 'system', text: `${name(room, pid)} virou "${c.title}" do baralho "${d.name}".` , sfx: 'flip' });
     },
     'deck.gather'(room, pid, m, isM) {
       need(isM, 'Só o mestre recolhe as cartas');
       const d = getDeck(room, m.id);
       for (const c of Object.values(room.cards)) if (c.deckId === d.id && c.where !== 'deck') toDeck(room, c);
       shuffle(d.order);
-      addLog(room, { type: 'system', text: `O mestre recolheu todas as cartas de "${d.name}" e embaralhou.` });
+      addLog(room, { type: 'system', text: `O mestre recolheu todas as cartas de "${d.name}" e embaralhou.` , sfx: 'shuffle' });
     },
 
     // ----- cartas -----
@@ -301,19 +301,19 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       const c = myCard(room, pid, m.id);
       const sc = sceneFor(room, m, isM);
       Object.assign(c, { where: 'table', owner: null, faceUp: m.faceUp !== false, sceneId: sc.id, ...pos(sc, m), z: ++room.cardZ });
-      addLog(room, { type: 'system', text: c.faceUp ? `${name(room, pid)} jogou "${c.title}" na mesa.` : `${name(room, pid)} jogou uma carta virada para baixo.` });
+      addLog(room, { type: 'system', text: c.faceUp ? `${name(room, pid)} jogou "${c.title}" na mesa.` : `${name(room, pid)} jogou uma carta virada para baixo.` , sfx: 'card' });
     },
     'card.flip'(room, pid, m, isM) {
       const c = tableCard(room, pid, m.id, isM);
       c.faceUp = !c.faceUp;
       c.z = ++room.cardZ;
-      if (c.faceUp) addLog(room, { type: 'system', text: `${name(room, pid)} revelou "${c.title}".` });
+      if (c.faceUp) addLog(room, { type: 'system', text: `${name(room, pid)} revelou "${c.title}".` , sfx: 'flip' });
     },
     'card.take'(room, pid, m, isM) {
       const c = tableCard(room, pid, m.id, isM);
       const was = c.faceUp ? `"${c.title}"` : 'uma carta virada';
       Object.assign(c, { where: 'hand', owner: pid, faceUp: false, sceneId: null, at: Date.now() });
-      addLog(room, { type: 'system', text: `${name(room, pid)} pegou ${was} da mesa.` });
+      addLog(room, { type: 'system', text: `${name(room, pid)} pegou ${was} da mesa.` , sfx: 'card' });
     },
     'card.return'(room, pid, m, isM) {
       const c = room.cards[m.id];
@@ -326,7 +326,7 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       const c = myCard(room, pid, m.id);
       need(room.players[m.to] && m.to !== pid, 'Para quem?');
       c.owner = m.to; c.at = Date.now();
-      addLog(room, { type: 'system', text: `${name(room, pid)} deu uma carta para ${name(room, m.to)}.` });
+      addLog(room, { type: 'system', text: `${name(room, pid)} deu uma carta para ${name(room, m.to)}.` , sfx: 'card' });
     },
   };
 

@@ -3,6 +3,8 @@
 // numeradas para que a face de cima mostre exatamente o número sorteado, e só então a animação é exibida.
 import * as THREE from './vendor/three.module.min.js';
 import * as CANNON from './vendor/cannon-es.min.js';
+import { sfx } from './sounds.js';
+import { qualityConfig } from './settings.js';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const FPS = 60;
@@ -346,9 +348,7 @@ export class DiceTable {
   constructor(container) {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.applyQuality();
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.canvas = this.renderer.domElement;
     this.canvas.className = 'dice-canvas';
@@ -564,6 +564,8 @@ export class DiceTable {
     });
 
     const frames = [];
+    const hits = [];                 // [quadro, força] quando um dado bate (para o som)
+    const prevV = bodies.map(bd => bd.velocity.clone());
     const n = bodies.length;
     let still = 0;
     for (let step = 0; step < FPS * 8; step++) {
@@ -574,12 +576,19 @@ export class DiceTable {
         f.set([bd.position.x, bd.position.y, bd.position.z, bd.quaternion.x, bd.quaternion.y, bd.quaternion.z, bd.quaternion.w], i * 7);
       });
       frames.push(f);
+      let hit = 0;
+      bodies.forEach((bd, i) => {
+        const p = prevV[i], dv = Math.hypot(bd.velocity.x - p.x, bd.velocity.y - p.y, bd.velocity.z - p.z);
+        if (dv > 2.5) hit = Math.max(hit, Math.min(1, dv / 16));
+        p.copy(bd.velocity);
+      });
+      if (hit) hits.push([frames.length - 1, hit]);
       const slow = bodies.every(bd => bd.sleepState === CANNON.Body.SLEEPING ||
         (bd.velocity.lengthSquared() < 0.01 && bd.angularVelocity.lengthSquared() < 0.01));
       still = slow ? still + 1 : 0;
       if (still > 12 && step > FPS * 0.6) break;
     }
-    return { frames, n };
+    return { frames, n, hits };
   }
 
   // Descobre a face que parou para cima e troca os números para ela mostrar o resultado do servidor.
@@ -614,8 +623,12 @@ export class DiceTable {
   animate(job, sim) {
     const t0 = performance.now();
     const total = sim.frames.length;
+    let shown = -1, hi = 0;
+    const hits = sim.hits || [];
     const draw = () => {
       const k = Math.min(total - 1, Math.floor((performance.now() - t0) / 1000 * FPS));
+      while (hi < hits.length && hits[hi][0] <= k) { if (hits[hi][0] > shown) sfx.dice(hits[hi][1]); hi++; }
+      shown = k;
       const f = sim.frames[k];
       this.meshes.forEach((m, i) => {
         m.position.set(f[i * 7], f[i * 7 + 1], f[i * 7 + 2]);
@@ -634,6 +647,11 @@ export class DiceTable {
     // dados descartados (kh/kl) ficam apagados
     for (const m of this.meshes) if (!m.userData.kept) for (const mat of m.material) mat.opacity = 0.32;
     try { this.showHolo(job); } catch (e) { console.warn('Holograma:', e); }
+    try {
+      const d = job.entry.dice || [];
+      const d20 = d.length === 1 && d[0].sides === 20 && d[0].results.length === 1 ? d[0].results[0] : null;
+      sfx.holo(job.entry.outcome ? (job.entry.outcome.success ? '' : 'fumble') : d20 === 20 ? 'crit' : d20 === 1 ? 'fumble' : '');
+    } catch { /* sem som */ }
     this.draw();
     const e = job.entry;
     this.badge.replaceChildren();
@@ -769,6 +787,15 @@ export class DiceTable {
     };
     cancelAnimationFrame(this.fxRaf);
     tick();
+  }
+
+  // qualidade gráfica (Configurações): só vale para os dados no mapa 2D; na mesa 3D quem desenha é a mesa
+  applyQuality() {
+    const cfg = qualityConfig();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.pr));
+    this.renderer.shadowMap.enabled = cfg.shadows;
+    this.renderer.shadowMap.type = cfg.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    if (this.scene) this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
   }
 
   draw() {

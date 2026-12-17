@@ -2,6 +2,7 @@
 // Arrastar o fundo move a visão; roda do mouse ou pinça com dois dedos dá zoom.
 import { h, $ } from './util.js';
 import { woodTexture, WOOD_TILE } from './wood.js';
+import { sfx } from './sounds.js';
 import { objSize, cardNode, objectBar, openCard } from './objects.js';
 
 // tamanho de desenho de cada objeto (depois é escalado para o tamanho na grade)
@@ -398,6 +399,7 @@ export class MapView {
       if (this.drag) {
         const d = this.drag;
         if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+        if (!d.moved) sfx.pick();
         d.moved = true;
         const w = this.toWorld(e.clientX, e.clientY);
         d.x = Math.min(this.scene.width, Math.max(0, w.x - d.ox));
@@ -435,7 +437,7 @@ export class MapView {
           if (o) { o.x = Math.round(d.x); o.y = Math.round(d.y); this.drawObj(d.el, o); }
           const live = (this.app.state.objects || []).find(k => k.id === d.id);
           if (live) { live.x = Math.round(d.x); live.y = Math.round(d.y); }
-          this.app.net.send('token.move', { id: d.id, x: Math.round(d.x), y: Math.round(d.y), final: true });
+          this.app.net.send('token.move', { id: d.id, x: Math.round(d.x), y: Math.round(d.y), final: true }); sfx.drop();
           this.select(d.id);
           return;
         }
@@ -453,7 +455,7 @@ export class MapView {
         if (t) { t.x = x; t.y = y; this.drawToken(d.el, t); }
         const live = this.app.state.tokens.find(k => k.id === d.id);
         if (live) { live.x = x; live.y = y; }
-        this.app.net.send('token.move', { id: d.id, x: Math.round(x), y: Math.round(y), final: true });
+        this.app.net.send('token.move', { id: d.id, x: Math.round(x), y: Math.round(y), final: true }); sfx.drop();
         this.select(d.id);
         return;
       }

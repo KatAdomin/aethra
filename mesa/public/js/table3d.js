@@ -16,6 +16,9 @@ import { openCard } from './objects.js';
 import { h, $, toast } from './util.js';
 import { woodTexture } from './wood.js';
 import { MapView } from './map.js';
+import { sfx } from './sounds.js';
+import { qualityConfig } from './settings.js';
+import { Props3D } from './props3d.js';
 import { seatYaw } from './seats.js';
 
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -112,18 +115,16 @@ export class Table3D {
     this.objs = new Map();      // baralhos, cartas, marcadores e anotações (dados do estado)
     this.setup();
     this.o3 = new Objects3D(this);
+    this.props = new Props3D(this);
     this.bind();
   }
 
   // ---------- montagem da cena ----------
   setup() {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, COARSE ? 1.75 : 2));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.1;
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = COARSE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.canvas = r.domElement;
     this.canvas.className = 'table3d-canvas';
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -142,7 +143,6 @@ export class Table3D {
     const lamp = this.lamp = new THREE.DirectionalLight(0xffe0b5, 2.4);
     lamp.position.set(-9, 34, 14);
     lamp.castShadow = true;
-    lamp.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048);
     lamp.shadow.bias = -0.0004;
     lamp.shadow.normalBias = 0.03;
     s.add(lamp, lamp.target);
@@ -236,6 +236,7 @@ export class Table3D {
     this.seatGeo = new THREE.PlaneGeometry(7, 2.6);
     this.cardEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.9 });
 
+    this.applyQuality();
     this.layoutTable();
     this.resize();
     new ResizeObserver(() => this.resize()).observe(this.view);
@@ -259,6 +260,25 @@ export class Table3D {
     const sc = this.lamp.shadow.camera, half = Math.max(tw, td) / 2 + 3;
     sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = 90;
     sc.updateProjectionMatrix();
+    this.dirty = true;
+  }
+
+  // qualidade gráfica (Configurações): nitidez, sombras e limite de quadros
+  applyQuality() {
+    const cfg = this.quality = qualityConfig();
+    const r = this.renderer, lamp = this.lamp;
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.pr));
+    const type = cfg.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    const changed = r.shadowMap.enabled !== cfg.shadows || r.shadowMap.type !== type;
+    r.shadowMap.enabled = cfg.shadows;
+    r.shadowMap.type = type;
+    if (lamp.shadow.mapSize.x !== cfg.map) {
+      lamp.shadow.mapSize.set(cfg.map, cfg.map);
+      lamp.shadow.map?.dispose(); lamp.shadow.map = null;
+    }
+    r.shadowMap.needsUpdate = true;
+    if (changed) this.s3.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    this.resize();
     this.dirty = true;
   }
 
@@ -395,6 +415,7 @@ export class Table3D {
     MapView.prototype.renderBanner.call(this, scene);
     this.afterRender = () => {
       this.renderSeats();
+      this.props.sync();
       for (const [id] of this.hands) if (!st.players.some(p => p.id === id && p.online)) this.removeHand(id);
       const seat = this.me()?.seat;
       if (this.lastSeat !== undefined && seat !== this.lastSeat && !this.camTouched) this.fit();
@@ -813,6 +834,9 @@ export class Table3D {
       }
     }
     if (!this.dirty) return;
+    // qualidade baixa: no máximo 30 quadros por segundo (economiza bateria)
+    if (this.quality.fps && now - (this.lastDraw || 0) < 1000 / this.quality.fps - 3) return;
+    this.lastDraw = now;
     this.dirty = false;
     this.draw();
   }
@@ -868,6 +892,13 @@ export class Table3D {
     const ids = [...new Set(this.ray.intersectObjects(objs, false).map(i => i.object.userData.id))];
     // com coisas empilhadas, fica com a primeira que a pessoa pode mover
     return ids.find(id => (this.tokens.get(id) || this.objs.get(id))?.movable) || ids[0] || null;
+  }
+
+  pickSheet(clientX, clientY) {
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    return this.props.pickSheet(this.ray);
   }
 
   bind() {
@@ -956,6 +987,7 @@ export class Table3D {
       if (this.drag) {
         const d = this.drag;
         if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+        if (!d.moved) sfx.pick();
         d.moved = true;
         const w = this.toWorld(e.clientX, e.clientY);
         d.x = Math.min(this.scene.width, Math.max(0, w.x - d.ox));
@@ -1005,7 +1037,7 @@ export class Table3D {
           const lo = (this.app.state.objects || []).find(k => k.id === d.id);
           if (lo) { lo.x = x; lo.y = y; }
           this.o3.setTarget(d.id, this.mapToWorld(x, y));
-          this.app.net.send('token.move', { id: d.id, x, y, final: true });
+          this.app.net.send('token.move', { id: d.id, x, y, final: true }); sfx.drop();
           this.select(d.id);
           this.sendHand(e.clientX, e.clientY, true);
           if (e.pointerType !== 'mouse') this.handOffTimer = setTimeout(() => this.handOff(), 1500);
@@ -1027,13 +1059,18 @@ export class Table3D {
         if (live) { live.x = x; live.y = y; }
         const m = this.minis.get(d.id);
         if (m) m.target = this.mapToWorld(x, y);
-        this.app.net.send('token.move', { id: d.id, x: Math.round(x), y: Math.round(y), final: true });
+        this.app.net.send('token.move', { id: d.id, x: Math.round(x), y: Math.round(y), final: true }); sfx.drop();
         this.select(d.id);
         this.sendHand(e.clientX, e.clientY, true);       // a mão abre de novo para os outros
         if (e.pointerType !== 'mouse') this.handOffTimer = setTimeout(() => this.handOff(), 1500);
         return;
       }
-      if (this.pan && !this.pan.moved && !this.pan.orbit) this.select(this.clickToken || null);
+      if (this.pan && !this.pan.moved && !this.pan.orbit) {
+        // tocar na folha de uma ficha abre a ficha
+        const sheetId = !this.clickToken && this.pickSheet(e.clientX, e.clientY);
+        if (sheetId) { this.pan = null; this.app.sheets.open(sheetId); return; }
+        this.select(this.clickToken || null);
+      }
       this.pan = null;
     };
     v.addEventListener('pointerup', end);

@@ -112,6 +112,8 @@ export function createEngine(hooks) {
       tokens,
       activeSceneId: room.activeSceneId,
       templates: isM ? room.templates : [],
+      screen: room.screen !== false,
+      masterNotes: isM ? (room.masterNotes || '') : '',
       ...objs.viewObjects(room, pid, isM),
     };
   }
@@ -315,6 +317,15 @@ export function createEngine(hooks) {
       addLog(room, { type: 'system', text: p.diceLocked ? `O mestre bloqueou os dados de ${p.name}.` : `O mestre liberou os dados de ${p.name}.` });
     },
 
+    // escudo do mestre: anotações que só ele vê e se o escudo aparece na mesa 3D
+    'master.notes'(room, pid, m, isM) {
+      need(isM, 'Só o mestre');
+      room.masterNotes = str(m.text, 8000);
+    },
+    'master.screen'(room, pid, m, isM) {
+      need(isM, 'Só o mestre');
+      room.screen = !!m.on;
+    },
     // cor dos dados de cada um (null = a cor do jogador)
     'player.diceColor'(room, pid, m) {
       const c = m.color == null ? null : str(m.color, 7).toLowerCase();

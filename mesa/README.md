@@ -59,6 +59,22 @@ e página próprios, nesta pasta.
     Só quem escreveu (ou o mestre) muda ou tira.
   - Tudo funciona no 2D e no 3D, no PC e no celular. Em 3D as cartas viram com animação e o baralho fica mais alto
     quanto mais cartas tem. Quem sai da sala devolve as cartas da mão ao baralho.
+- **Ficha na mesa (3D):** a ficha de cada jogador fica como uma folha de papel na frente do lugar dele, com retrato,
+  nome, barras de vida/mana e os números principais. Ela se atualiza sozinha quando a ficha muda. Toque na folha
+  para abrir a ficha. Cada um só vê as folhas que pode ver na aba Fichas (as privadas dos outros não aparecem).
+- **Escudo do mestre:**
+  - Na mesa 3D aparece um biombo na cabeceira. Os jogadores veem a frente decorada; o mestre enxerga através dele
+    para não tapar a mesa. Dá para esconder no próprio painel do escudo.
+  - O botão 🛡 (canto do mapa, só para o mestre) abre o painel: rolagens secretas rápidas (d4 a d100 ou fórmula),
+    o grupo num relance (vida, mana, números e efeitos de cada personagem; tocar no nome abre a ficha), a rodada com
+    o botão "Próxima" e **anotações secretas**, que ficam salvas na sala e nunca são enviadas para os jogadores.
+- **Sons:** dados batendo na mesa (no ritmo da física), brilho do holograma (com fanfarra no crítico e som grave na
+  falha crítica), cartas comprando, virando e embaralhando, miniaturas pegas e soltas, mensagem no chat e sino quando
+  o mestre pede uma rolagem. São gerados no navegador, sem arquivos de áudio. No celular tocam depois do primeiro toque.
+- **Configurações (⚙ lá em cima):** valem só para o aparelho.
+  - Qualidade gráfica da mesa 3D: Automática, Baixa (sem sombras, imagem mais simples, no máximo 30 quadros por
+    segundo, economiza bateria), Média ou Alta. Se o celular esquentar ou travar, use Baixa.
+  - Sons ligados/desligados e volume, com botão para testar.
 - **Controle do mestre sobre os jogadores** (aba Jogadores):
   - **Bloquear os dados** de um jogador. Ele não consegue rolar nada por conta própria.
   - **Pedir uma rolagem:** um campo da ficha (ex.: Força) ou uma fórmula livre, com dificuldade opcional. O pedido
@@ -171,7 +187,7 @@ novas fichas daquela mesa.
 
 | Quem             | O que pode fazer                                                                       |
 |------------------|----------------------------------------------------------------------------------------|
-| Mestre           | tudo: fichas, campos, mapas, tokens, esconder tokens, remover jogadores, bloquear dados, pedir rolagens, buffs/debuffs, biblioteca, baralhos, marcadores |
+| Mestre           | tudo: fichas, campos, mapas, tokens, esconder tokens, remover jogadores, bloquear dados, pedir rolagens, buffs/debuffs, biblioteca, baralhos, marcadores, escudo e anotações secretas |
 | Dono da ficha    | trocar a imagem; preencher nome e valores (se o mestre deixar); mover o token (se o mestre deixar) |
 | Outros jogadores | ver fichas marcadas como "Todos veem a ficha" (sem editar)                             |
 | Qualquer jogador | comprar de baralhos liberados, jogar/virar/pegar cartas, criar anotações, mexer em marcadores liberados |
@@ -199,6 +215,10 @@ mesa/
   public/js/objects.js cartas, mão, biblioteca e objetos (tela 2D e janelas)
   public/js/objects3d.js cartas, baralhos, marcadores e anotações na mesa 3D
   public/js/objects-rules.js regras e privacidade das cartas e objetos (servidor e versão de teste)
+  public/js/props3d.js folhas de ficha e escudo do mestre na mesa 3D
+  public/js/gmscreen.js painel do escudo do mestre
+  public/js/sounds.js  sons gerados no navegador
+  public/js/settings.js configurações do aparelho (qualidade gráfica e sons)
   public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
   public/js/local.js   versão de teste: a mesa rodando só no navegador
   tools/build-artifact.mjs  gera o arquivo único da versão de teste

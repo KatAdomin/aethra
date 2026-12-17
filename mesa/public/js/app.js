@@ -7,6 +7,9 @@ import { SYSTEMS } from './systems.js';
 import { rollFormula } from './dice.js';
 import { LocalNet } from './local.js';
 import { MAX_SEATS, seatName } from './seats.js';
+import { sfx, sound, unlockSound } from './sounds.js';
+import { openSettings } from './settings.js';
+import { GmScreen } from './gmscreen.js';
 
 const LOCAL = !!globalThis.MESA_LOCAL;   // versão de teste do artefato: tudo roda neste navegador
 
@@ -150,6 +153,8 @@ function onMessage(m) {
     app.log.push(m.entry);
     if (app.log.length > 300) app.log.shift();
     const e = m.entry;
+    if (e.sfx && sfx[e.sfx]) sfx[e.sfx]();
+    else if (e.type === 'chat' && e.from !== app.state?.you) sfx.ping();
     const notify = () => {
       const chatOpen = $('[data-panel="chat"]').classList.contains('active') && !$('#side').classList.contains('collapsed');
       if (chatOpen || e.type === 'system') return;
@@ -248,6 +253,7 @@ function renderAll() {
   app.map.render();
   app.hand.render();
   app.library.render();
+  app.gm.render();
   app.sheets.renderList();
   app.sheets.onState();
   renderPeople();
@@ -342,10 +348,14 @@ async function askRoll(p) {
 }
 
 // Pedidos do mestre aparecem em destaque para o jogador, em cima do mapa.
+let seenReqs = new Set();
 function renderRequests() {
   const st = app.state;
   const box = $('#requests');
   const mine = app.isMaster ? [] : st.requests.filter(r => r.to === st.you);
+  const ids = mine.map(r => r.id);
+  if (ids.some(id => !seenReqs.has(id)) && renderRequests.ran) sfx.bell();
+  seenReqs = new Set(ids); renderRequests.ran = true;
   box.replaceChildren(...mine.map(r => h('div', { class: 'req-card' },
     h('div', { class: 'req-title' }, '🎲 O mestre pediu uma rolagem'),
     h('div', { class: 'req-label' }, r.label || r.fieldLabel || r.formula),
@@ -658,6 +668,7 @@ function initTable() {
   $('#addFreeTokenBtn').onclick = addFreeToken;
   $('#zoomIn').onclick = () => app.map.zoomCenter(1.25);
   $('#zoomOut').onclick = () => app.map.zoomCenter(0.8);
+  $('#screenBtn').onclick = () => app.gm.toggle();
   $('#noteBtn').onclick = () => (app.map.scene ? editNote(app, null) : toast('Ainda não tem mapa na mesa', 'error'));
   $('#zoomFit').onclick = () => app.map.fit();
   $('#camRotate').onclick = () => app.map.rotateStep?.(1);
@@ -728,7 +739,11 @@ app.map2d = app.map = new MapView(app);
 app.sheets = new Sheets(app);
 app.hand = new HandPanel(app);
 app.library = new Library(app);
+app.gm = new GmScreen(app);
+app.sound = sound;
 initLanding();
+unlockSound();
+$('#settingsBtn').onclick = () => openSettings(app);
 initTable();
 setView(want3d() ? '3d' : '2d', false);
 
