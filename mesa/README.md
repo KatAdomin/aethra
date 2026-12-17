@@ -31,7 +31,9 @@ túnel, como `npx localtunnel --port 3000` ou o Cloudflare Tunnel, e passar o en
 
 1. Gere o pacote com `bash tools/pacote-squarecloud.sh`. O comando cria o `mesa-squarecloud.zip`, já com o
    `squarecloud.app` na raiz.
-2. No painel da Square Cloud, vá em **Nova aplicação → Upload** e envie o zip. A plataforma instala o `ws` sozinha,
+2. No painel da Square Cloud, vá em **Nova aplicação → Upload** e envie o zip. Tem que ser uma aplicação **nova**:
+   se enviar por cima do Aethra (em "Enviar arquivos"), os dois projetos se misturam e o Aethra para com o erro
+   `Cannot find package '@anthropic-ai/sdk'`. Para consertar, reenvie o `aethra-squarecloud.zip` no Aethra. A plataforma instala o `ws` sozinha,
    e isso leva cerca de 1 minuto.
 3. Abra `https://mesa-rpg-amigos.squareweb.app`. Esse é o link que você manda para os amigos.
    - Se o subdomínio `mesa-rpg-amigos` já estiver em uso, troque a linha `SUBDOMAIN=` no `squarecloud.app`, usando
