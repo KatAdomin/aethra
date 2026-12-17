@@ -8,6 +8,17 @@ import { LocalNet } from './local.js';
 
 const LOCAL = !!globalThis.MESA_LOCAL;   // versão de teste do artefato: tudo roda neste navegador
 
+// ---------- vista: mesa 3D ou mapa 2D ----------
+const LS_VIEW = 'mesa.vista';
+function webglOk() {
+  try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); }
+  catch { return false; }
+}
+function want3d() { return store('local', LS_VIEW) !== '2d' && webglOk(); }
+// começa a baixar a mesa 3D já na tela inicial, para ela estar pronta quando a pessoa entrar
+const load3d = () => import('./table3d.js');
+if (want3d()) load3d().catch(() => {});
+
 const LS_NAME = 'mesa.name';
 const LS_ROOMS = 'mesa.rooms';
 const SS_CURRENT = 'mesa.current';
@@ -402,7 +413,7 @@ function renderScenes() {
           h('input', { value: sc.name, maxlength: 80, onchange: (e) => upd({ name: e.target.value }) })),
         h('label', { class: 'lbl' }, h('span', {}, 'Tamanho da grade ', sizeOut),
           h('input', { type: 'range', min: 15, max: 300, value: sc.gridSize,
-            oninput: (e) => { sizeOut.textContent = e.target.value + 'px'; app.map.grid.style.backgroundSize = `${e.target.value}px ${e.target.value}px`; },
+            oninput: (e) => { sizeOut.textContent = e.target.value + 'px'; app.map.previewGrid(Number(e.target.value)); },
             onchange: (e) => upd({ gridSize: Number(e.target.value) }) })),
         h('div', { class: 'toggles' },
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sc.showGrid, onchange: (e) => upd({ showGrid: e.target.checked }) }), ' Mostrar grade'),
@@ -517,6 +528,37 @@ function initTable() {
   syncDiceToggle();
   $('#addMapBtn').onclick = addMap;
   $('#addFreeTokenBtn').onclick = addFreeToken;
+  $('#zoomIn').onclick = () => app.map.zoomCenter(1.25);
+  $('#zoomOut').onclick = () => app.map.zoomCenter(0.8);
+  $('#zoomFit').onclick = () => app.map.fit();
+  $('#camRotate').onclick = () => app.map.rotateStep?.(1);
+  $('#camTop').onclick = () => app.map.toggleTop?.();
+  $('#viewToggle').onclick = () => setView(app.map === app.map3d ? '2d' : '3d');
+}
+
+async function setView(mode, save = true) {
+  if (save) store('local', LS_VIEW, mode);
+  if (mode === '3d' && !app.map3d) {
+    try {
+      const mod = await load3d();
+      app.map3d = new mod.Table3D(app);
+    } catch (e) {
+      console.warn('mesa 3D indisponível:', e);
+      if (save) toast('Este aparelho não conseguiu abrir a mesa 3D. Continuando no mapa 2D.', 'error');
+      mode = '2d';
+    }
+  }
+  const next = mode === '3d' ? app.map3d : app.map2d;
+  if (app.map !== next) {
+    const sel = app.map.selected;
+    app.map.setActive(false);
+    app.map = next;
+    next.setActive(true);
+    if (sel && app.state) next.select(sel);
+  }
+  $('#mapView').classList.toggle('mode3d', mode === '3d');
+  $('#viewToggle').textContent = mode === '3d' ? '2D' : '3D';
+  $('#viewToggle').title = mode === '3d' ? 'Trocar para o mapa 2D (mais leve)' : 'Trocar para a mesa 3D';
 }
 
 function switchTab(tab) {
@@ -551,10 +593,11 @@ if (LOCAL) {
   $('#inviteHint').textContent = 'Na versão de teste não dá para convidar ninguém: use "Ver como" lá em cima para jogar no lugar de cada jogador. Para jogar com os amigos de verdade, rode o servidor (pasta mesa/ do projeto).';
   $('#inviteRow').classList.add('hidden');
 }
-app.map = new MapView(app);
+app.map2d = app.map = new MapView(app);
 app.sheets = new Sheets(app);
 initLanding();
 initTable();
+setView(want3d() ? '3d' : '2d', false);
 
 // Recarregou a página no meio do jogo? Volta direto para a mesa.
 const current = LOCAL

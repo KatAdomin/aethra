@@ -23,6 +23,7 @@ export class MapView {
     this.drag = null;
     this.pointers = new Map();
     this.pinch = null;
+    this.active = true;
     this.bind();
     // Mesa de madeira gerada na hora (sem baixar imagem). Ela anda e dá zoom junto com o mapa.
     woodTexture().then((url) => { if (url) { this.view.style.backgroundImage = `url("${url}")`; this.applyCam(); } });
@@ -96,19 +97,47 @@ export class MapView {
   }
 
   // ---------- desenho ----------
+  // Liga ou desliga esta vista (a mesa 3D usa o mesmo espaço da tela).
+  setActive(on) {
+    this.active = on;
+    if (on) { this.renderedSceneId = undefined; if (this.app.state) this.render(); }
+    else { this.cancelDrag(); this.pointers.clear(); this.pinch = null; this.pan = null; this.world.style.display = 'none'; }
+  }
+
+  // Também usados pela mesa 3D.
+  renderEmpty() {
+    this.empty.style.display = 'flex';
+    this.empty.replaceChildren(this.app.isMaster
+      ? h('div', {}, h('p', {}, 'Nenhum mapa na mesa ainda.'), h('button', { class: 'btn primary', onclick: () => this.app.addMap() }, '+ Enviar um mapa'))
+      : h('p', {}, 'O mestre ainda não colocou um mapa na mesa.'));
+  }
+
+  // Aviso para o mestre quando ele está olhando um mapa que os jogadores não veem.
+  renderBanner(scene) {
+    const st = this.app.state;
+    if (scene && this.app.isMaster && st.activeSceneId !== scene.id) {
+      const active = st.scenes.find(s => s.id === st.activeSceneId);
+      this.banner.replaceChildren(
+        h('span', {}, `Só você vê "${scene.name}". Os jogadores veem: ${active ? `"${active.name}"` : 'nenhum mapa'}.`),
+        h('button', { class: 'btn small primary', onclick: () => this.app.net.send('scene.activate', { id: scene.id }) }, 'Mostrar aos jogadores'),
+      );
+      this.banner.classList.remove('hidden');
+    } else this.banner.classList.add('hidden');
+  }
+
+  previewGrid(px) { this.grid.style.backgroundSize = `${px}px ${px}px`; }
+
   render() {
+    if (!this.active) return;
     const st = this.app.state;
     const sceneId = this.app.viewSceneId();
     const scene = st.scenes.find(s => s.id === sceneId) || null;
     this.scene = scene;
+    this.renderBanner(scene);
 
     if (!scene) {
       this.world.style.display = 'none';
-      this.empty.style.display = 'flex';
-      this.empty.replaceChildren(this.app.isMaster
-        ? h('div', {}, h('p', {}, 'Nenhum mapa na mesa ainda.'), h('button', { class: 'btn primary', onclick: () => this.app.addMap() }, '+ Enviar um mapa'))
-        : h('p', {}, 'O mestre ainda não colocou um mapa na mesa.'));
-      this.banner.classList.add('hidden');
+      this.renderEmpty();
       this.renderedSceneId = null;
       this.select(null);
       return;
@@ -129,16 +158,6 @@ export class MapView {
     this.grid.style.display = scene.showGrid ? '' : 'none';
     this.grid.style.backgroundSize = `${scene.gridSize}px ${scene.gridSize}px`;
     this.grid.style.setProperty('--gc', scene.gridColor || 'rgba(0,0,0,0.35)');
-
-    // Aviso para o mestre quando ele está olhando um mapa que os jogadores não veem.
-    if (this.app.isMaster && st.activeSceneId !== scene.id) {
-      const active = st.scenes.find(s => s.id === st.activeSceneId);
-      this.banner.replaceChildren(
-        h('span', {}, `Só você vê "${scene.name}". Os jogadores veem: ${active ? `"${active.name}"` : 'nenhum mapa'}.`),
-        h('button', { class: 'btn small primary', onclick: () => this.app.net.send('scene.activate', { id: scene.id }) }, 'Mostrar aos jogadores'),
-      );
-      this.banner.classList.remove('hidden');
-    } else this.banner.classList.add('hidden');
 
     // tokens
     const list = st.tokens.filter(t => t.sceneId === scene.id);
@@ -244,6 +263,7 @@ export class MapView {
   bind() {
     const v = this.view;
     v.addEventListener('wheel', (e) => {
+      if (!this.active) return;
       e.preventDefault();
       this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
     }, { passive: false });
@@ -252,6 +272,7 @@ export class MapView {
     for (const g of ['gesturestart', 'gesturechange']) v.addEventListener(g, (e) => e.preventDefault());
 
     v.addEventListener('pointerdown', (e) => {
+      if (!this.active) return;
       if (e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .map-empty button')) return;
       if (!this.scene) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -282,7 +303,7 @@ export class MapView {
     });
 
     v.addEventListener('pointermove', (e) => {
-      if (!this.pointers.has(e.pointerId)) return;
+      if (!this.active || !this.pointers.has(e.pointerId)) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (this.pinch && this.pointers.size >= 2) {
@@ -348,10 +369,6 @@ export class MapView {
     };
     v.addEventListener('pointerup', end);
     v.addEventListener('pointercancel', (e) => { this.cancelDrag(); end(e); });
-
-    $('#zoomIn').onclick = () => this.zoomCenter(1.25);
-    $('#zoomOut').onclick = () => this.zoomCenter(0.8);
-    $('#zoomFit').onclick = () => this.fit();
   }
 
   cancelDrag() {

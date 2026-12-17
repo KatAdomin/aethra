@@ -57,7 +57,7 @@ async function make() {
       const u = x / S * nGrainX;
       // veios: faixas onduladas ao longo da tábua
       let w = noise(u, yIn * 6 + p.phase) * 2.2 + noise(u * 2, yIn * 14 + p.phase) * 0.7;
-      let ring = yIn * 26 + w * 3.2;
+      let ring = yIn * 13 + w * 1.05;        // veio reto e comprido, sem redemoinhos
       for (const k of p.knots) {        // nós deformam os veios em volta
         const dx = (x - k.x + S * 1.5) % S - S / 2, dy = (yIn - k.y) * ph;
         const dist = Math.hypot(dx * 0.5, dy);
@@ -66,7 +66,7 @@ async function make() {
       }
       const band = 0.5 + 0.5 * Math.sin(ring * Math.PI);
       const fiber = fine(x * 0.5, y * 0.06) * 0.5 + fine(x * 3, y * 0.4) * 0.25;
-      let v = (0.62 + band * 0.24 + fiber * 0.22) * p.tone;
+      let v = (0.66 + band * 0.17 + fiber * 0.2) * p.tone;
       // emenda (topo das tábuas) e frestas entre tábuas
       const jd = Math.abs(((x - p.joint) % S + S) % S);
       if (jd < 2 || jd > S - 1) v *= 0.35;

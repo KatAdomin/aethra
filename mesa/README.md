@@ -11,7 +11,14 @@ e página próprios, nesta pasta.
 - **Tokens:** o jogador coloca uma imagem na ficha e ela vira o token no mapa. Ele só move o token se o mestre deixar.
 - **Dados 3D com física:** os dados rolam pela mesa e param mostrando o resultado sorteado pelo servidor. Todos
   veem a mesma rolagem. Dá para desligar em "Dados 3D".
-- **Mesa de madeira:** o mapa fica em cima de uma mesa de madeira, como numa mesa de verdade.
+- **Mesa 3D:** a mesa abre em 3D: uma mesa de madeira com o mapa como tabuleiro e os tokens como miniaturas de
+  papelão em pé, com base na cor do dono. O botão **2D** (canto do mapa) volta para o mapa plano, mais leve; a escolha
+  fica salva no aparelho. Aparelho sem 3D abre direto no 2D.
+  - Computador: arrastar move a miniatura (se você puder) ou a visão; botão direito (ou Shift) gira e inclina;
+    rodinha dá zoom; Q e E giram a mesa.
+  - Celular: um dedo move a miniatura ou a visão; pinça dá zoom; girar dois dedos gira a mesa; dois dedos juntos para
+    cima ou para baixo inclinam a câmera.
+  - Botões: ⟳ gira a mesa, ◩ alterna entre ver de cima e ver da cadeira, ⤢ enquadra o mapa.
 - **Controle do mestre sobre os jogadores** (aba Jogadores):
   - **Bloquear os dados** de um jogador. Ele não consegue rolar nada por conta própria.
   - **Pedir uma rolagem:** um campo da ficha (ex.: Força) ou uma fórmula livre, com dificuldade opcional. O pedido
@@ -139,7 +146,8 @@ mesa/
   public/index.html    página
   public/style.css     visual
   public/js/app.js     tela inicial, chat, dados, jogadores, mapas
-  public/js/map.js     mapa, zoom, arrastar tokens
+  public/js/map.js     mapa 2D, zoom, arrastar tokens
+  public/js/table3d.js mesa 3D (mesmos dados e permissões do mapa 2D)
   public/js/sheets.js  lista e janela das fichas
   public/js/systems.js modelos de ficha dos sistemas
   public/js/dice.js    motor de dados (usado pelo servidor e pela página)

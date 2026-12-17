@@ -1,0 +1,754 @@
+// Mesa 3D: a mesma sala do mapa 2D, vista como uma mesa de madeira de verdade.
+// O mapa vira um tabuleiro em cima da mesa e cada token vira uma miniatura de papelão em pé, com base.
+// As posições continuam em pixels do mapa (iguais às do 2D), então nada muda no servidor nem nas salas salvas.
+//
+// Controles
+//   computador: arrastar (botão esquerdo) move a miniatura ou a visão; botão direito (ou Shift) gira e inclina;
+//               rodinha dá zoom; Q e E giram a mesa.
+//   celular:    um dedo move a miniatura ou a visão; dois dedos: pinça dá zoom, girar os dedos gira a mesa
+//               e arrastar os dois dedos juntos para cima ou para baixo inclina a câmera.
+import * as THREE from './vendor/three.module.min.js';
+import { h, $ } from './util.js';
+import { woodTexture } from './wood.js';
+import { MapView } from './map.js';
+
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const BOARD = 20;               // lado maior do tabuleiro (unidades da cena)
+const BOARD_TOP = 0.1;          // altura da superfície do mapa sobre a mesa
+const PITCH_MIN = 0.32, PITCH_MAX = 1.5, PITCH_TABLE = 0.92;
+const DIST_MIN = 2.5, DIST_MAX = 95;
+const BASE_H = 0.12;            // altura da base da miniatura (proporcional ao tamanho)
+const CARD_W = 0.86, CARD_H = 1.16;
+
+export function webglOk() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
+  } catch { return false; }
+}
+
+// 'rgba(0,0,0,0.35)' ou '#rrggbb' -> { color, alpha }
+function parseColor(str) {
+  const m = /rgba?\(([^)]+)\)/i.exec(str || '');
+  if (m) {
+    const [r, g, b, a = 1] = m[1].split(',').map(Number);
+    return { color: new THREE.Color(r / 255, g / 255, b / 255), alpha: a };
+  }
+  try { return { color: new THREE.Color(str), alpha: 1 }; } catch { return { color: new THREE.Color(0, 0, 0), alpha: 0.35 }; }
+}
+
+const imgCache = new Map();
+function loadImage(src) {
+  if (!imgCache.has(src)) {
+    imgCache.set(src, new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => { imgCache.delete(src); resolve(null); };
+      im.src = src;
+    }));
+  }
+  return imgCache.get(src);
+}
+
+// Frente da miniatura: retrato (ou iniciais) num cartão com moldura na cor do dono.
+function cardCanvas(img, name, color) {
+  const W = 256, H = Math.round(256 * CARD_H / CARD_W);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const r = 26, b = 12;
+  const rr = (x, y, w, hh, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + hh, rad); g.arcTo(x + w, y + hh, x, y + hh, rad); g.arcTo(x, y + hh, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
+  g.fillStyle = color; rr(0, 0, W, H, r); g.fill();
+  g.save(); rr(b, b, W - 2 * b, H - 2 * b, r - b / 2); g.clip();
+  g.fillStyle = '#3a2a1b'; g.fillRect(0, 0, W, H);
+  if (img) {
+    const s = Math.max((W - 2 * b) / img.width, (H - 2 * b) / img.height);
+    const w = img.width * s, hh = img.height * s;
+    g.drawImage(img, (W - w) / 2, (H - hh) / 2 - (hh - (H - 2 * b)) * 0.15, w, hh);
+  } else {
+    const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#5a4128'); grd.addColorStop(1, '#2c1f12');
+    g.fillStyle = grd; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff4e2'; g.font = 'bold 104px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText((name || '?').trim().slice(0, 2).toUpperCase(), W / 2, H / 2);
+  }
+  g.restore();
+  return c;
+}
+
+export class Table3D {
+  constructor(app) {
+    this.app = app;
+    this.view = $('#mapView');
+    this.empty = $('#mapEmpty');
+    this.banner = $('#sceneBanner');
+    this.bar = $('#tokenBar');
+    this.scene = null;
+    this.renderedSceneId = undefined;
+    this.tokens = new Map();    // id -> token (dados)
+    this.minis = new Map();     // id -> miniatura 3D
+    this.selected = null;
+    this.drag = null;
+    this.pointers = new Map();
+    this.gesture = null;
+    this.active = false;
+    this.cam = { tx: 0, tz: 0, yaw: 0, pitch: PITCH_TABLE, dist: 30 };
+    this.camAnim = null;
+    this.dirty = true;
+    this.board = { s: 1, w: BOARD, d: BOARD * 0.7 };
+    this.table = { w: 34, d: 26 };
+    this.ray = new THREE.Raycaster();
+    this.setup();
+    this.bind();
+  }
+
+  // ---------- montagem da cena ----------
+  setup() {
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, COARSE ? 1.75 : 2));
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.1;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = COARSE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    this.canvas = r.domElement;
+    this.canvas.className = 'table3d-canvas';
+    this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    this.canvas.addEventListener('webglcontextrestored', () => { this.dirty = true; });
+    this.labels = h('div', { class: 'labels3d' });
+    this.view.prepend(this.canvas, this.labels);
+    this.maxTex = Math.min(r.capabilities.maxTextureSize || 4096, COARSE ? 3072 : 4096);
+    this.aniso = Math.min(8, r.capabilities.getMaxAnisotropy());
+
+    const s = this.s3 = new THREE.Scene();
+    s.background = new THREE.Color(0x140d08);
+    s.fog = new THREE.Fog(0x140d08, 70, 170);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+
+    s.add(new THREE.HemisphereLight(0xffeedd, 0x3b2615, 1.25));
+    const lamp = this.lamp = new THREE.DirectionalLight(0xffe0b5, 2.4);
+    lamp.position.set(-9, 34, 14);
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048);
+    lamp.shadow.bias = -0.0004;
+    lamp.shadow.normalBias = 0.03;
+    s.add(lamp, lamp.target);
+    const fill = new THREE.DirectionalLight(0xb9c8ff, 0.35);
+    fill.position.set(12, 10, -16);
+    s.add(fill);
+
+    // mesa
+    this.topMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0 });
+    this.topMat.color.setHex(0x8a5a33);
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.6 });
+    this.tableTop = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [edgeMat, edgeMat, this.topMat, edgeMat, edgeMat, edgeMat]);
+    this.tableTop.receiveShadow = true;
+    s.add(this.tableTop);
+    // borda elevada em volta da mesa
+    this.rims = [0, 1, 2, 3].map(() => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), edgeMat);
+      m.castShadow = true; m.receiveShadow = true; s.add(m); return m;
+    });
+    // chão
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -12;
+    s.add(floor);
+
+    woodTexture().then((url) => {
+      if (!url) return;
+      new THREE.TextureLoader().load(url, (tex) => {
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.aniso;
+        this.woodTex = tex;
+        this.topMat.map = tex; this.topMat.color.setHex(0xffffff); this.topMat.needsUpdate = true;
+        this.layoutTable();
+      });
+    });
+
+    // tabuleiro (mapa)
+    this.boardGroup = new THREE.Group();
+    this.frame = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2a1c11, roughness: 0.85 }));
+    this.frame.castShadow = true; this.frame.receiveShadow = true;
+    this.mapMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    this.mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mapMat);
+    this.mapMesh.rotation.x = -Math.PI / 2;
+    this.mapMesh.position.y = BOARD_TOP;
+    this.mapMesh.receiveShadow = true;
+    this.gridMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      extensions: { derivatives: true },
+      uniforms: { cells: { value: new THREE.Vector2(10, 10) }, color: { value: new THREE.Color(0, 0, 0) }, alpha: { value: 0.35 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform vec2 cells; uniform vec3 color; uniform float alpha; varying vec2 vUv;
+        void main(){
+          vec2 c = vec2(vUv.x, 1.0 - vUv.y) * cells;
+          vec2 w = max(fwidth(c), vec2(1e-4));
+          vec2 g = abs(fract(c + 0.5) - 0.5) / (w * 1.1);
+          float line = 1.0 - min(min(g.x, g.y), 1.0);
+          float fade = clamp(1.6 - max(w.x, w.y) * 6.0, 0.0, 1.0);
+          gl_FragColor = vec4(color, alpha * line * fade);
+        }`,
+    });
+    this.gridMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.gridMat);
+    this.gridMesh.rotation.x = -Math.PI / 2;
+    this.gridMesh.position.y = BOARD_TOP + 0.002;
+    this.gridMesh.renderOrder = 1;
+    this.boardGroup.add(this.frame, this.mapMesh, this.gridMesh);
+    this.boardGroup.visible = false;
+    s.add(this.boardGroup);
+
+    // peças compartilhadas pelas miniaturas
+    this.geo = {
+      base: new THREE.CylinderGeometry(0.44, 0.48, BASE_H, 40),
+      ring: new THREE.RingGeometry(0.36, 0.47, 40),
+      halo: new THREE.RingGeometry(0.5, 0.62, 48),
+      card: new THREE.BoxGeometry(CARD_W, CARD_H, 0.025),
+    };
+    this.baseMat = new THREE.MeshStandardMaterial({ color: 0x17110c, roughness: 0.45, metalness: 0.1 });
+    this.cardEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.9 });
+
+    this.layoutTable();
+    this.resize();
+    new ResizeObserver(() => this.resize()).observe(this.view);
+    this.loop = this.loop.bind(this);
+    this.last = performance.now();
+    requestAnimationFrame(this.loop);
+  }
+
+  layoutTable() {
+    const { w: bw, d: bd } = this.board;
+    const tw = this.table.w = Math.max(34, bw + 14), td = this.table.d = Math.max(26, bd + 12);
+    this.tableTop.scale.set(tw, 1.4, td);
+    this.tableTop.position.set(0, -0.7, 0);
+    if (this.woodTex) this.woodTex.repeat.set(tw / 19, td / 19);
+    const rimW = 0.9, rimH = 0.55;
+    const [n, so, e, wv] = this.rims;
+    n.scale.set(tw + rimW * 2, rimH, rimW); n.position.set(0, rimH / 2 - 0.05, -td / 2 - rimW / 2);
+    so.scale.set(tw + rimW * 2, rimH, rimW); so.position.set(0, rimH / 2 - 0.05, td / 2 + rimW / 2);
+    e.scale.set(rimW, rimH, td); e.position.set(tw / 2 + rimW / 2, rimH / 2 - 0.05, 0);
+    wv.scale.set(rimW, rimH, td); wv.position.set(-tw / 2 - rimW / 2, rimH / 2 - 0.05, 0);
+    const sc = this.lamp.shadow.camera, half = Math.max(tw, td) / 2 + 3;
+    sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = 90;
+    sc.updateProjectionMatrix();
+    this.dirty = true;
+  }
+
+  resize() {
+    const w = this.view.clientWidth, hh = this.view.clientHeight;
+    if (!w || !hh) return;
+    this.renderer.setSize(w, hh, false);
+    this.camera.aspect = w / hh;
+    this.camera.updateProjectionMatrix();
+    this.dirty = true;
+  }
+
+  // ---------- coordenadas ----------
+  mapToWorld(x, y) {
+    const { s } = this.board, sc = this.scene;
+    return { x: (x - sc.width / 2) * s, z: (y - sc.height / 2) * s };
+  }
+
+  worldToMap(x, z) {
+    const { s } = this.board, sc = this.scene;
+    return { x: x / s + sc.width / 2, y: z / s + sc.height / 2 };
+  }
+
+  // ponto da superfície (altura y) embaixo do dedo/mouse
+  groundAt(clientX, clientY, y = BOARD_TOP) {
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const p = new THREE.Vector3();
+    return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), p) ? p : null;
+  }
+
+  toWorld(clientX, clientY) {
+    const p = this.groundAt(clientX, clientY);
+    return p && this.scene ? this.worldToMap(p.x, p.z) : { x: 0, y: 0 };
+  }
+
+  viewCenter() {
+    const r = this.view.getBoundingClientRect();
+    const c = this.toWorld(r.left + r.width / 2, r.top + r.height / 2);
+    if (!this.scene) return c;
+    return { x: Math.min(this.scene.width, Math.max(0, c.x)), y: Math.min(this.scene.height, Math.max(0, c.y)) };
+  }
+
+  freeSpot() { return MapView.prototype.freeSpot.call(this); }
+
+  // ---------- câmera ----------
+  applyCam(c = this.cam) {
+    const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+    this.camera.position.set(c.tx + c.dist * cp * Math.sin(c.yaw), c.dist * sp, c.tz + c.dist * cp * Math.cos(c.yaw));
+    this.camera.lookAt(c.tx, 0, c.tz);
+    this.camera.updateMatrixWorld();
+    this.dirty = true;
+  }
+
+  clampCam() {
+    const c = this.cam;
+    c.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, c.pitch));
+    c.dist = Math.min(DIST_MAX, Math.max(DIST_MIN, c.dist));
+    const lx = this.table.w / 2 + 2, lz = this.table.d / 2 + 2;
+    c.tx = Math.min(lx, Math.max(-lx, c.tx));
+    c.tz = Math.min(lz, Math.max(-lz, c.tz));
+  }
+
+  animateCam(to, ms = 450) {
+    this.camAnim = { from: { ...this.cam }, to: { ...this.cam, ...to }, t0: performance.now(), ms };
+    // gira pelo caminho mais curto
+    const d = this.camAnim.to.yaw - this.camAnim.from.yaw;
+    this.camAnim.to.yaw = this.camAnim.from.yaw + Math.atan2(Math.sin(d), Math.cos(d));
+  }
+
+  // distância para o tabuleiro inteiro caber na tela
+  fitDist(c) {
+    if (!this.scene) return 26;
+    const { w, d } = this.board;
+    const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([x, z]) => new THREE.Vector3(x, BOARD_TOP, z));
+    let lo = DIST_MIN, hi = DIST_MAX;
+    const cam0 = { ...this.cam };
+    for (let i = 0; i < 22; i++) {
+      const mid = (lo + hi) / 2;
+      this.applyCam({ ...c, dist: mid });
+      const inside = corners.every(v => { const p = v.clone().project(this.camera); return Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.9 && p.z < 1; });
+      if (inside) hi = mid; else lo = mid;
+    }
+    this.applyCam(cam0);
+    return hi;
+  }
+
+  fit(animate = true) {
+    const to = { tx: 0, tz: 0, yaw: this.seatYaw(), pitch: PITCH_TABLE };
+    to.dist = this.fitDist({ ...this.cam, ...to });
+    if (animate && this.active) this.animateCam(to); else { Object.assign(this.cam, to); this.applyCam(); }
+  }
+
+  // Nesta etapa todos olham do mesmo lado da mesa; os lugares ao redor vêm na próxima.
+  seatYaw() { return 0; }
+
+  zoomCenter(f) { this.animateCam({ dist: Math.min(DIST_MAX, Math.max(DIST_MIN, this.cam.dist / f)) }, 220); }
+  rotateStep(dir) { this.animateCam({ yaw: this.cam.yaw + dir * Math.PI / 4 }, 380); }
+  toggleTop() {
+    const top = this.cam.pitch > 1.3;
+    this.animateCam({ pitch: top ? PITCH_TABLE : PITCH_MAX, yaw: top ? this.cam.yaw : Math.round(this.cam.yaw / (Math.PI / 2)) * (Math.PI / 2) }, 450);
+  }
+
+  panPixels(dx, dy) {
+    const c = this.cam;
+    const wpp = 2 * c.dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / (this.view.clientHeight || 600);
+    const k = wpp, kf = wpp / Math.max(Math.sin(c.pitch), 0.45);
+    const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);       // direita na tela
+    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);      // para longe da câmera
+    c.tx += -rx * dx * k + fx * dy * kf;
+    c.tz += -rz * dx * k + fz * dy * kf;
+    this.clampCam();
+    this.applyCam();
+  }
+
+  // ---------- desenho ----------
+  setActive(on) {
+    this.active = on;
+    this.canvas.style.display = on ? '' : 'none';
+    this.labels.style.display = on ? '' : 'none';
+    if (on) { this.renderedSceneId = undefined; this.resize(); if (this.app.state) this.render(); }
+    else { this.drag = null; this.pointers.clear(); }
+  }
+
+  render() {
+    if (!this.active) return;
+    const st = this.app.state;
+    const scene = st.scenes.find(s => s.id === this.app.viewSceneId()) || null;
+    this.scene = scene;
+    MapView.prototype.renderBanner.call(this, scene);
+
+    if (!scene) {
+      MapView.prototype.renderEmpty.call(this);
+      this.boardGroup.visible = false;
+      if (this.renderedSceneId !== null) { this.board = { s: 1, w: BOARD, d: BOARD * 0.7 }; this.layoutTable(); this.fit(false); }
+      for (const id of [...this.minis.keys()]) this.removeMini(id);
+      this.tokens.clear();
+      this.renderedSceneId = null;
+      this.select(null);
+      this.dirty = true;
+      return;
+    }
+    this.empty.style.display = 'none';
+
+    if (this.renderedSceneId !== scene.id) {
+      this.renderedSceneId = scene.id;
+      const s = BOARD / Math.max(scene.width, scene.height);
+      this.board = { s, w: scene.width * s, d: scene.height * s };
+      this.mapMesh.scale.set(this.board.w, this.board.d, 1);
+      this.gridMesh.scale.set(this.board.w, this.board.d, 1);
+      this.frame.scale.set(this.board.w + 0.5, BOARD_TOP, this.board.d + 0.5);
+      this.frame.position.y = BOARD_TOP / 2 - 0.001;
+      this.boardGroup.visible = true;
+      this.layoutTable();
+      this.loadMap(scene.image);
+      for (const id of [...this.minis.keys()]) this.removeMini(id);
+      this.tokens.clear();
+      this.select(null);
+      this.fit(false);
+    }
+    this.gridMesh.visible = !!scene.showGrid;
+    this.previewGrid(scene.gridSize);
+    const gc = parseColor(scene.gridColor || 'rgba(0,0,0,0.35)');
+    this.gridMat.uniforms.color.value.copy(gc.color);
+    this.gridMat.uniforms.alpha.value = Math.min(1, gc.alpha * 1.25);
+
+    const seen = new Set();
+    for (const t of st.tokens.filter(k => k.sceneId === scene.id)) {
+      seen.add(t.id);
+      this.tokens.set(t.id, t);
+      this.drawMini(t);
+    }
+    for (const id of [...this.minis.keys()]) if (!seen.has(id)) { this.removeMini(id); this.tokens.delete(id); }
+    if (this.selected && !this.tokens.has(this.selected)) this.select(null);
+    else if (this.selected) this.renderBar();
+    this.dirty = true;
+  }
+
+  previewGrid(px) {
+    if (!this.scene) return;
+    this.gridMat.uniforms.cells.value.set(this.scene.width / px, this.scene.height / px);
+    this.dirty = true;
+  }
+
+  async loadMap(src) {
+    this.mapMat.map = null; this.mapMat.color.setHex(0x6d5a44); this.mapMat.needsUpdate = true;
+    const img = await loadImage(src);
+    if (!img || this.scene?.image !== src) return;
+    let source = img;
+    const big = Math.max(img.width, img.height);
+    if (big > this.maxTex) {
+      const k = this.maxTex / big;
+      source = document.createElement('canvas');
+      source.width = Math.round(img.width * k); source.height = Math.round(img.height * k);
+      source.getContext('2d').drawImage(img, 0, 0, source.width, source.height);
+    }
+    const tex = new THREE.Texture(source);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = this.aniso;
+    tex.needsUpdate = true;
+    this.mapTex?.dispose();
+    this.mapTex = tex;
+    this.mapMat.map = tex; this.mapMat.color.setHex(0xffffff); this.mapMat.needsUpdate = true;
+    this.dirty = true;
+  }
+
+  drawMini(t) {
+    const g = this.scene.gridSize;
+    const D = Math.max(0.05, t.size * g * this.board.s);
+    let m = this.minis.get(t.id);
+    if (!m) {
+      const group = new THREE.Group();
+      const base = new THREE.Mesh(this.geo.base, this.baseMat);
+      base.castShadow = true; base.receiveShadow = true;
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xd8c7a0, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(this.geo.ring, ringMat);
+      ring.rotation.x = -Math.PI / 2; ring.position.y = BASE_H / 2 + 0.002;
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xe8b04a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+      const halo = new THREE.Mesh(this.geo.halo, haloMat);
+      halo.rotation.x = -Math.PI / 2; halo.position.y = -BASE_H / 2 + 0.01; halo.visible = false;
+      const faceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 });
+      const backMat = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.85 });
+      const card = new THREE.Mesh(this.geo.card, [this.cardEdgeMat, this.cardEdgeMat, this.cardEdgeMat, this.cardEdgeMat, faceMat, backMat]);
+      card.castShadow = true;
+      card.position.y = BASE_H / 2 + CARD_H / 2 - 0.02;
+      const pivot = new THREE.Group();
+      pivot.add(card);
+      group.add(base, ring, halo, pivot);
+      for (const o of [base, card]) o.userData.id = t.id;
+      this.s3.add(group);
+      const label = h('div', { class: 'mini-label' }, h('span', { class: 'n' }), h('span', { class: 'fx' }));
+      this.labels.append(label);
+      const p = this.mapToWorld(t.x, t.y);
+      m = { group, base, ring, halo, card, pivot, faceMat, backMat, label, key: '', pos: { ...p }, target: { ...p }, lift: 0, D };
+      this.minis.set(t.id, m);
+    }
+    m.D = D;
+    m.group.scale.setScalar(D);
+    m.group.position.y = BOARD_TOP + BASE_H * D / 2;
+    if (!(this.drag && this.drag.id === t.id)) m.target = this.mapToWorld(t.x, t.y);
+
+    const owner = this.app.state.players.find(p => p.id === t.ownerId);
+    const color = owner ? owner.color : '#d8c7a0';
+    m.ring.material.color.set(color);
+    const key = `${t.image || ''}|${t.name || ''}|${color}`;
+    if (m.key !== key) {
+      m.key = key;
+      const want = key;
+      (t.image ? loadImage(t.image) : Promise.resolve(null)).then((img) => {
+        if (m.key !== want) return;
+        const tex = new THREE.CanvasTexture(cardCanvas(img, t.name, color));
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.aniso;
+        m.faceMat.map?.dispose();
+        m.faceMat.map = tex; m.backMat.map = tex;
+        m.faceMat.needsUpdate = true; m.backMat.needsUpdate = true;
+        this.dirty = true;
+      });
+    }
+    const ghost = !!t.hidden;
+    for (const mat of [m.faceMat, m.backMat]) {
+      mat.transparent = ghost; mat.opacity = ghost ? 0.45 : 1; mat.depthWrite = !ghost;
+    }
+    m.card.castShadow = !ghost;
+    m.halo.visible = this.selected === t.id;
+
+    // nome e buffs/debuffs acima da miniatura
+    const [n, fx] = m.label.children;
+    n.textContent = (t.name || '') + (ghost ? ' (oculto)' : '');
+    const fxKey = JSON.stringify(t.effects || []);
+    if (fx.dataset.key !== fxKey) {
+      fx.dataset.key = fxKey;
+      const buffs = (t.effects || []).filter(e => e.kind === 'buff').length, debuffs = (t.effects || []).filter(e => e.kind === 'debuff').length;
+      fx.replaceChildren(
+        buffs ? h('span', { class: 'b' }, '▲', buffs > 1 ? buffs : '') : '',
+        debuffs ? h('span', { class: 'd' }, '▼', debuffs > 1 ? debuffs : '') : '');
+    }
+    m.label.classList.toggle('mine', t.ownerId === this.app.state.you);
+    m.label.classList.toggle('ghost', ghost);
+    this.dirty = true;
+  }
+
+  removeMini(id) {
+    const m = this.minis.get(id);
+    if (!m) return;
+    this.s3.remove(m.group);
+    m.faceMat.map?.dispose(); m.faceMat.dispose(); m.backMat.dispose(); m.ring.material.dispose(); m.halo.material.dispose();
+    m.label.remove();
+    this.minis.delete(id);
+    this.dirty = true;
+  }
+
+  moveTokenRemote(id, x, y) {
+    const t = this.tokens.get(id);
+    if (!t) return;
+    t.x = x; t.y = y;
+    const live = this.app.state.tokens.find(k => k.id === id);
+    if (live) { live.x = x; live.y = y; }
+    if (this.drag && this.drag.id === id) return;
+    const m = this.minis.get(id);
+    if (m) { m.target = this.mapToWorld(x, y); this.dirty = true; }
+  }
+
+  // ---------- seleção ----------
+  select(id) {
+    this.selected = id;
+    for (const [tid, m] of this.minis) m.halo.visible = tid === id;
+    this.dirty = true;
+    this.renderBar();
+  }
+
+  renderBar() { MapView.prototype.renderBar.call(this); }
+
+  // ---------- quadro a quadro ----------
+  loop(now) {
+    requestAnimationFrame(this.loop);
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    if (!this.active) return;
+    if (this.camAnim) {
+      const a = this.camAnim, k = Math.min(1, (now - a.t0) / a.ms), e = 1 - Math.pow(1 - k, 3);
+      for (const key of ['tx', 'tz', 'yaw', 'pitch', 'dist']) this.cam[key] = a.from[key] + (a.to[key] - a.from[key]) * e;
+      this.applyCam();
+      if (k >= 1) this.camAnim = null;
+    }
+    for (const m of this.minis.values()) {
+      const dx = m.target.x - m.pos.x, dz = m.target.z - m.pos.z;
+      const liftTo = this.drag && this.drag.id === this.idOf(m) && this.drag.moved ? 0.35 : 0;
+      const dl = liftTo - m.lift;
+      if (Math.abs(dx) + Math.abs(dz) > 1e-4 || Math.abs(dl) > 1e-3) {
+        const k = Math.min(1, dt * 16);
+        m.pos.x += dx * k; m.pos.z += dz * k; m.lift += dl * Math.min(1, dt * 14);
+        this.dirty = true;
+      }
+    }
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.draw();
+  }
+
+  idOf(m) { return m.base.userData.id; }
+
+  draw() {
+    const camYaw = this.cam.yaw;
+    for (const m of this.minis.values()) {
+      m.group.position.x = m.pos.x; m.group.position.z = m.pos.z;
+      m.group.position.y = BOARD_TOP + BASE_H * m.D / 2 + m.lift * Math.max(1, m.D);
+      m.pivot.rotation.y = camYaw;            // o papelão sempre de frente para quem olha
+    }
+    this.renderer.render(this.s3, this.camera);
+    // rótulos
+    const w = this.view.clientWidth, hh = this.view.clientHeight;
+    const v = new THREE.Vector3();
+    for (const m of this.minis.values()) {
+      v.set(m.pos.x, m.group.position.y + (BASE_H / 2 + CARD_H + 0.06) * m.D, m.pos.z).project(this.camera);
+      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { m.label.style.display = 'none'; continue; }
+      m.label.style.display = '';
+      m.label.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * hh).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+  }
+
+  // ---------- entrada ----------
+  pick(clientX, clientY) {
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const objs = [];
+    for (const m of this.minis.values()) objs.push(m.base, m.card);
+    const ids = [...new Set(this.ray.intersectObjects(objs, false).map(i => i.object.userData.id))];
+    // com miniaturas empilhadas, fica com a primeira que a pessoa pode mover
+    return ids.find(id => this.tokens.get(id)?.movable) || ids[0] || null;
+  }
+
+  bind() {
+    const v = this.view;
+    const ignore = (e) => !this.active || e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .map-empty button');
+    v.addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
+    v.addEventListener('wheel', (e) => {
+      if (!this.active) return;
+      e.preventDefault();
+      const f = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0012));
+      const before = this.groundAt(e.clientX, e.clientY);
+      this.camAnim = null;
+      this.cam.dist = Math.min(DIST_MAX, Math.max(DIST_MIN, this.cam.dist * f));
+      this.applyCam();
+      const after = this.groundAt(e.clientX, e.clientY);
+      if (before && after) { this.cam.tx += before.x - after.x; this.cam.tz += before.z - after.z; }
+      this.clampCam(); this.applyCam();
+    }, { passive: false });
+    for (const g of ['gesturestart', 'gesturechange']) v.addEventListener(g, (e) => { if (this.active) e.preventDefault(); });
+    window.addEventListener('keydown', (e) => {
+      if (!this.active || e.target.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'q' || e.key === 'Q') this.rotateStep(-1);
+      if (e.key === 'e' || e.key === 'E') this.rotateStep(1);
+    });
+
+    v.addEventListener('pointerdown', (e) => {
+      if (ignore(e)) return;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      v.setPointerCapture(e.pointerId);
+      this.camAnim = null;
+      if (this.pointers.size === 2) {
+        this.cancelDrag();
+        this.gesture = this.twoFinger();
+        this.pan = null;
+        return;
+      }
+      if (this.pointers.size > 2) return;
+      const orbit = e.button === 2 || e.button === 1 || e.shiftKey;
+      if (!orbit && this.scene) {
+        const id = this.pick(e.clientX, e.clientY);
+        const t = id && this.tokens.get(id);
+        if (t && t.movable) {
+          const w = this.toWorld(e.clientX, e.clientY);
+          this.drag = { id, ox: w.x - t.x, oy: w.y - t.y, x: t.x, y: t.y, moved: false, sx: e.clientX, sy: e.clientY, last: 0 };
+          return;
+        }
+        this.clickToken = id;
+      } else this.clickToken = null;
+      this.pan = { x: e.clientX, y: e.clientY, orbit, moved: false };
+    });
+
+    v.addEventListener('pointermove', (e) => {
+      if (!this.active || !this.pointers.has(e.pointerId)) return;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.gesture && this.pointers.size >= 2) {
+        const g = this.twoFinger(), p = this.gesture;
+        this.cam.dist *= p.d / (g.d || p.d);
+        let da = g.a - p.a; da = Math.atan2(Math.sin(da), Math.cos(da));
+        this.cam.yaw -= da;
+        const mx = g.cx - p.cx, my = g.cy - p.cy;
+        // dois dedos juntos para cima/baixo, sem abrir nem girar: inclina
+        if (Math.abs(my) > Math.abs(mx) * 1.5 && Math.abs(g.d - p.d) < 6 && Math.abs(da) < 0.03) this.cam.pitch += my * 0.006;
+        else this.panPixels(mx, my);
+        this.clampCam(); this.applyCam();
+        this.gesture = g;
+        return;
+      }
+      if (this.drag) {
+        const d = this.drag;
+        if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+        d.moved = true;
+        const w = this.toWorld(e.clientX, e.clientY);
+        d.x = Math.min(this.scene.width, Math.max(0, w.x - d.ox));
+        d.y = Math.min(this.scene.height, Math.max(0, w.y - d.oy));
+        const m = this.minis.get(d.id);
+        if (m) { const p = this.mapToWorld(d.x, d.y); m.target = p; m.pos = { ...p }; this.dirty = true; }
+        const now = performance.now();
+        if (now - d.last > 60) { d.last = now; this.app.net.send('token.move', { id: d.id, x: Math.round(d.x), y: Math.round(d.y) }); }
+        return;
+      }
+      if (this.pan) {
+        const dx = e.clientX - this.pan.x, dy = e.clientY - this.pan.y;
+        if (!this.pan.moved && Math.hypot(dx, dy) < 4) return;
+        this.pan.moved = true;
+        this.pan.x = e.clientX; this.pan.y = e.clientY;
+        if (this.pan.orbit) {
+          this.cam.yaw -= dx * 0.008;
+          this.cam.pitch += dy * 0.006;
+          this.clampCam(); this.applyCam();
+        } else this.panPixels(dx, dy);
+      }
+    });
+
+    const end = (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      this.pointers.delete(e.pointerId);
+      if (this.gesture) { if (this.pointers.size < 2) this.gesture = null; this.pan = null; return; }
+      if (this.drag) {
+        const d = this.drag;
+        this.drag = null;
+        const t = this.tokens.get(d.id);
+        if (!d.moved) { this.select(d.id); this.dirty = true; return; }
+        let { x, y } = d;
+        if (this.scene.snap && t) {
+          const g = this.scene.gridSize, half = (t.size * g) / 2;
+          const step = t.size < 1 ? g * t.size : g;
+          x = Math.round((x - half) / step) * step + half;
+          y = Math.round((y - half) / step) * step + half;
+          x = Math.min(this.scene.width, Math.max(0, x));
+          y = Math.min(this.scene.height, Math.max(0, y));
+        }
+        if (t) { t.x = x; t.y = y; }
+        const live = this.app.state.tokens.find(k => k.id === d.id);
+        if (live) { live.x = x; live.y = y; }
+        const m = this.minis.get(d.id);
+        if (m) m.target = this.mapToWorld(x, y);
+        this.app.net.send('token.move', { id: d.id, x: Math.round(x), y: Math.round(y), final: true });
+        this.select(d.id);
+        return;
+      }
+      if (this.pan && !this.pan.moved && !this.pan.orbit) this.select(this.clickToken || null);
+      this.pan = null;
+    };
+    v.addEventListener('pointerup', end);
+    v.addEventListener('pointercancel', (e) => { this.cancelDrag(); end(e); });
+  }
+
+  twoFinger() {
+    const [a, b] = [...this.pointers.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+  }
+
+  cancelDrag() {
+    if (!this.drag) return;
+    const d = this.drag;
+    this.drag = null;
+    const t = this.tokens.get(d.id), m = this.minis.get(d.id);
+    if (t && m) m.target = this.mapToWorld(t.x, t.y);
+    this.dirty = true;
+  }
+
+  // posição na tela de uma miniatura (usado pelos testes)
+  screenOf(id) {
+    const m = this.minis.get(id);
+    if (!m) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const v = new THREE.Vector3(m.pos.x, m.group.position.y + (BASE_H / 2 + CARD_H * 0.45) * m.D, m.pos.z).project(this.camera);
+    return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+  }
+}

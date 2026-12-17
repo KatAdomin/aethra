@@ -256,10 +256,12 @@ export class DiceTable {
     this.camera.position.set(0, dist * 0.95, dist * 0.3);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();   // sem isto, a 1ª rolagem usava a câmera antiga e as bordas saíam erradas
     // canto da tela -> ponto na mesa (y = 0)
     const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
-    const at = (x, y) => { ray.setFromCamera(new THREE.Vector2(x, y), this.camera); ray.ray.intersectPlane(plane, hit); return hit.clone(); };
+    const at = (x, y) => { ray.setFromCamera(new THREE.Vector2(x, y), this.camera); return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null; };
     const tl = at(-1, 1), tr = at(1, 1), bl = at(-1, -1), br = at(1, -1);
+    if (!tl || !tr || !bl || !br) return false;
     const m = 0.94;
     this.bounds = {
       x: Math.min(Math.abs(tl.x), Math.abs(tr.x), Math.abs(bl.x), Math.abs(br.x)) * m,
