@@ -21,6 +21,9 @@ e página próprios, nesta pasta.
   - **Próxima rodada:** desconta uma rodada dos efeitos e tira os que acabaram.
 - Chat com mensagens privadas entre jogador e mestre.
 - Funciona no PC e no celular. Quem recarrega a página volta para a mesma sala.
+- **Vira app no celular:** no iPhone, Safari → Compartilhar → "Adicionar à Tela de Início"; no Android, Chrome → ⋮ →
+  "Adicionar à tela inicial". Aparece o ícone do d20 e a mesa abre em tela cheia. Para trocar o ícone, substitua os
+  arquivos em `public/icons/` mantendo os mesmos nomes e tamanhos (180, 192 e 512 pixels, quadrados).
 
 ## Como rodar no seu computador
 

@@ -21,6 +21,13 @@ const swap = (from, to) => {
   html = html.replace(from, () => to);
 };
 swap('<title>Mesa de RPG</title>', '<title>Mesa de RPG (teste)</title>\n  <meta name="claude:search" content="Mesa virtual de RPG em versão de teste: o mestre cria fichas personalizáveis (D&D 5e, Tormenta20, Ordem Paranormal, Chamado de Cthulhu ou do zero), envia mapas, coloca tokens e rola dados de d4 a d100 com fórmulas. Um seletor troca a visão entre o mestre e jogadores de teste. Parecido com Roll20 ou Foundry, em tema escuro.">');
+{
+  // Na versão de teste não há pasta icons/: o ícone vai embutido na própria página.
+  const a = html.indexOf('<!-- app:inicio -->'), b = html.indexOf('<!-- app:fim -->');
+  if (a < 0 || b < 0) throw new Error('Não achei o bloco app:inicio/app:fim no index.html');
+  const svg = fs.readFileSync(path.join(pub, 'icons/icon.svg'), 'utf8');
+  html = html.slice(0, a) + `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(svg)}">` + html.slice(b + '<!-- app:fim -->'.length);
+}
 swap('<link rel="stylesheet" href="style.css">', `<style>\n${css}\n</style>`);
 swap('<script type="module" src="js/app.js"></script>', `<script>globalThis.MESA_LOCAL = true;</script>\n  <script>${js}</script>`);
 
