@@ -42,6 +42,23 @@ e página próprios, nesta pasta.
   - **Mãos ao vivo:** você vê a mão de cada jogador apontando para onde ele está mexendo, com o nome e a cor dele.
     Quando alguém pega uma miniatura, a mão fecha e a miniatura sobe um pouco; enquanto isso ninguém mais consegue
     pegá-la. A mão some quando a pessoa tira o mouse da mesa ou fica parada. No modo 2D as mãos não aparecem.
+- **Cartas, baralhos, marcadores e anotações** (aba **Objetos**, só o mestre vê):
+  - **Biblioteca do mestre:** "+ Baralho" monta um baralho (nome, cor do verso e cartas com título, texto e imagem)
+    ou começa de um pronto: baralho comum (54), tarô (22 arcanos maiores) ou eventos. Também guarda modelos de
+    marcador e de anotação. "Colocar na mesa" põe no mapa aberto; o baralho chega embaralhado.
+  - **Baralho na mesa:** toque ou clique nele para Comprar, Virar a de cima, Embaralhar e (mestre) Dar cartas…
+    para um jogador ou para todos, Recolher tudo e travar/destravar se os jogadores podem comprar.
+  - **Sua mão:** as cartas compradas ficam embaixo do mapa e **só você vê**. Toque numa carta para ver grande e
+    escolher jogar (virada para cima ou para baixo), dar para alguém ou devolver ao baralho. Arraste a carta da mão
+    para o mapa para jogá-la ali. Os outros só veem quantas cartas você tem (🂠 na aba Jogadores).
+  - **Carta virada para baixo:** os jogadores não sabem qual é (o servidor nem manda o nome). O mestre espia
+    (carta com 👁). Qualquer um pode virar, pegar para a mão ou mover.
+  - **Marcadores:** contadores com nome e cor (vida, rodadas, ouro…), com +/−. Só o mestre mexe, a não ser que ele
+    libere 🔓 para os jogadores.
+  - **Anotações:** papeizinhos na mesa (botão 🗒 do mapa). Qualquer um escreve; dá para deixar "só eu vejo".
+    Só quem escreveu (ou o mestre) muda ou tira.
+  - Tudo funciona no 2D e no 3D, no PC e no celular. Em 3D as cartas viram com animação e o baralho fica mais alto
+    quanto mais cartas tem. Quem sai da sala devolve as cartas da mão ao baralho.
 - **Controle do mestre sobre os jogadores** (aba Jogadores):
   - **Bloquear os dados** de um jogador. Ele não consegue rolar nada por conta própria.
   - **Pedir uma rolagem:** um campo da ficha (ex.: Força) ou uma fórmula livre, com dificuldade opcional. O pedido
@@ -154,9 +171,10 @@ novas fichas daquela mesa.
 
 | Quem             | O que pode fazer                                                                       |
 |------------------|----------------------------------------------------------------------------------------|
-| Mestre           | tudo: fichas, campos, mapas, tokens, esconder tokens, remover jogadores, bloquear dados, pedir rolagens, buffs/debuffs |
+| Mestre           | tudo: fichas, campos, mapas, tokens, esconder tokens, remover jogadores, bloquear dados, pedir rolagens, buffs/debuffs, biblioteca, baralhos, marcadores |
 | Dono da ficha    | trocar a imagem; preencher nome e valores (se o mestre deixar); mover o token (se o mestre deixar) |
 | Outros jogadores | ver fichas marcadas como "Todos veem a ficha" (sem editar)                             |
+| Qualquer jogador | comprar de baralhos liberados, jogar/virar/pegar cartas, criar anotações, mexer em marcadores liberados |
 
 O servidor confere todas as permissões. Não adianta mexer no navegador para burlar. As rolagens também são feitas
 no servidor.
@@ -178,6 +196,9 @@ mesa/
   public/js/dice3d.js  dados 3D com física
   public/js/wood.js    textura da mesa de madeira (gerada no navegador)
   public/js/vendor/    three.js e cannon-es (licença MIT, ver LICENSE-*.txt)
+  public/js/objects.js cartas, mão, biblioteca e objetos (tela 2D e janelas)
+  public/js/objects3d.js cartas, baralhos, marcadores e anotações na mesa 3D
+  public/js/objects-rules.js regras e privacidade das cartas e objetos (servidor e versão de teste)
   public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
   public/js/local.js   versão de teste: a mesa rodando só no navegador
   tools/build-artifact.mjs  gera o arquivo único da versão de teste

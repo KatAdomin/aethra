@@ -10,6 +10,7 @@
 // }
 import { rollFormula, fillFormula } from './dice.js';
 import { seatYaw } from './seats.js';
+import { tableObjects } from './objects-rules.js';
 
 export const LOG_LIMIT = 300;
 const COLORS = ['#e6b450', '#5ab0f0', '#e06c75', '#98c379', '#c678dd', '#56b6c2', '#f08d49', '#d19a66', '#61afef', '#ff79c6'];
@@ -27,6 +28,7 @@ const need = (cond, msg) => { if (!cond) throw new Refuse(msg); };
 
 export function createEngine(hooks) {
   const { uid } = hooks;
+  const objs = tableObjects({ hooks, uid, str, num, need, addLog });   // baralhos, cartas, marcadores, anotações
 
   // Salas criadas antes destas funções não têm os campos novos.
   // Lugares ao redor da mesa: o mestre fica na cabeceira (0); cada jogador ganha o menor lugar livre.
@@ -47,6 +49,7 @@ export function createEngine(hooks) {
 
   function normalize(room) {
     if (!room.requests) room.requests = {};
+    objs.normalizeObjects(room);
     assignSeats(room);
     for (const s of Object.values(room.sheets)) if (!Array.isArray(s.effects)) s.effects = [];
     return room;
@@ -109,6 +112,7 @@ export function createEngine(hooks) {
       tokens,
       activeSceneId: room.activeSceneId,
       templates: isM ? room.templates : [],
+      ...objs.viewObjects(room, pid, isM),
     };
   }
 
@@ -533,6 +537,8 @@ export function createEngine(hooks) {
   }
 
   function moveToken(room, pid, m) {
+    const moved = objs.moveObject(room, pid, m);     // baralho, carta, marcador ou anotação
+    if (moved !== undefined) return moved;
     const isM = pid === room.masterId;
     const t = room.tokens[m.id];
     if (!t) return null;
@@ -555,7 +561,7 @@ export function createEngine(hooks) {
   // Executa uma ação de quem já está na sala. Devolve o resultado (para respostas "ok")
   // ou lança Refuse com a mensagem para o jogador.
   function act(room, pid, m) {
-    const fn = actions[m.t];
+    const fn = actions[m.t] || objs.actions[m.t];
     if (!fn) return undefined;
     normalize(room);
     room.lastActive = Date.now();

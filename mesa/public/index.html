@@ -79,6 +79,7 @@
           <button id="zoomIn" class="btn icon" title="Aproximar">+</button>
           <button id="zoomOut" class="btn icon" title="Afastar">−</button>
           <button id="zoomFit" class="btn icon" title="Mostrar o mapa inteiro">⤢</button>
+          <button id="noteBtn" class="btn icon" title="Nova anotação na mesa">🗒</button>
           <button id="camRotate" class="btn icon only3d" title="Girar a mesa (teclas Q e E)">⟳</button>
           <button id="camTop" class="btn icon only3d" title="Ver de cima / ver da mesa">◩</button>
           <button id="viewToggle" class="btn icon view-toggle" title="Trocar entre mesa 3D e mapa 2D">3D</button>
@@ -90,6 +91,7 @@
           <button data-tab="chat" class="tab active">Chat e dados</button>
           <button data-tab="sheets" class="tab">Fichas</button>
           <button data-tab="maps" class="tab master-only">Mapas</button>
+          <button data-tab="objects" class="tab master-only" title="Baralhos, marcadores e anotações">Objetos</button>
           <button data-tab="people" class="tab">Jogadores</button>
           <button id="sideToggle" class="tab toggle" title="Esconder painel">▾</button>
         </nav>
@@ -127,6 +129,10 @@
           </div>
           <div id="sceneSettings"></div>
           <div id="sceneList" class="card-list"></div>
+        </div>
+
+        <div data-panel="objects" class="panel">
+          <div id="objPanel"></div>
         </div>
 
         <div data-panel="people" class="panel">

@@ -1,5 +1,6 @@
 import { h, $, $$, toast, pickImage, uploadImage, timeLabel, ask, store } from './util.js';
 import { Net } from './net.js';
+import { HandPanel, Library, editNote } from './objects.js';
 import { MapView } from './map.js';
 import { Sheets } from './sheets.js';
 import { SYSTEMS } from './systems.js';
@@ -245,6 +246,8 @@ function renderAll() {
   renderRequests();
   renderDiceLock();
   app.map.render();
+  app.hand.render();
+  app.library.render();
   app.sheets.renderList();
   app.sheets.onState();
   renderPeople();
@@ -290,7 +293,8 @@ function renderPeople() {
           h('div', { class: 'card-title' }, p.name, p.id === st.you ? ' (você)' : ''),
           h('div', { class: 'card-sub' }, isPlayer ? 'Jogador' : 'Mestre', ' · ', p.online ? 'online' : 'offline',
             isM && isPlayer ? ` · ${nSheets} ficha${nSheets === 1 ? '' : 's'}` : '',
-            p.diceLocked ? ' · 🔒 dados bloqueados' : ''))),
+            p.diceLocked ? ' · 🔒 dados bloqueados' : '',
+            st.handCount?.[p.id] ? ` · 🂠 ${st.handCount[p.id]} na mão` : ''))),
       seatSel, controls, reqList);
   });
   $('#peopleList').replaceChildren(...[head, ...cards].filter(Boolean));
@@ -654,6 +658,7 @@ function initTable() {
   $('#addFreeTokenBtn').onclick = addFreeToken;
   $('#zoomIn').onclick = () => app.map.zoomCenter(1.25);
   $('#zoomOut').onclick = () => app.map.zoomCenter(0.8);
+  $('#noteBtn').onclick = () => (app.map.scene ? editNote(app, null) : toast('Ainda não tem mapa na mesa', 'error'));
   $('#zoomFit').onclick = () => app.map.fit();
   $('#camRotate').onclick = () => app.map.rotateStep?.(1);
   $('#camTop').onclick = () => app.map.toggleTop?.();
@@ -721,6 +726,8 @@ if (LOCAL) {
 }
 app.map2d = app.map = new MapView(app);
 app.sheets = new Sheets(app);
+app.hand = new HandPanel(app);
+app.library = new Library(app);
 initLanding();
 initTable();
 setView(want3d() ? '3d' : '2d', false);

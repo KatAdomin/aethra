@@ -2,6 +2,10 @@
 // Arrastar o fundo move a visão; roda do mouse ou pinça com dois dedos dá zoom.
 import { h, $ } from './util.js';
 import { woodTexture, WOOD_TILE } from './wood.js';
+import { objSize, cardNode, objectBar, openCard } from './objects.js';
+
+// tamanho de desenho de cada objeto (depois é escalado para o tamanho na grade)
+const OBJ_BASE = { card: 100, deck: 100, counter: 90, note: 160 };
 
 export class MapView {
   constructor(app) {
@@ -19,6 +23,8 @@ export class MapView {
     this.renderedSceneId = undefined;
     this.tokenEls = new Map();
     this.tokens = new Map();
+    this.objEls = new Map();    // baralhos, cartas, marcadores e anotações
+    this.objs = new Map();
     this.selected = null;
     this.drag = null;
     this.pointers = new Map();
@@ -176,8 +182,58 @@ export class MapView {
     for (const [id, el] of this.tokenEls) {
       if (!seen.has(id)) { el.remove(); this.tokenEls.delete(id); this.tokens.delete(id); }
     }
-    if (this.selected && !this.tokens.has(this.selected)) this.select(null);
+    this.renderObjects(scene);
+    if (this.selected && !this.tokens.has(this.selected) && !this.objs.has(this.selected)) this.select(null);
     else if (this.selected) this.renderBar();
+  }
+
+  // ---------- objetos (cartas, baralhos, marcadores, anotações) ----------
+  renderObjects(scene) {
+    const order = { note: 0, deck: 1, counter: 2, card: 3 };
+    const list = (this.app.state.objects || []).filter(o => o.sceneId === scene.id)
+      .sort((a, b) => order[a.kind] - order[b.kind] || (a.z || 0) - (b.z || 0));
+    const seen = new Set();
+    list.forEach((o, i) => {
+      seen.add(o.id);
+      this.objs.set(o.id, o);
+      let el = this.objEls.get(o.id);
+      if (!el) {
+        el = h('div', { class: `obj obj-${o.kind}`, 'data-id': o.id }, h('div', { class: 'obj-in' }));
+        this.objEls.set(o.id, el);
+        this.layer.prepend(el);
+      }
+      el.style.zIndex = String(1 + i);
+      this.drawObj(el, o);
+    });
+    for (const [id, el] of this.objEls) if (!seen.has(id)) { el.remove(); this.objEls.delete(id); this.objs.delete(id); }
+  }
+
+  drawObj(el, o) {
+    const g = this.scene.gridSize;
+    const { w, h: hh } = objSize(o.kind, g);
+    const dragging = this.drag && this.drag.id === o.id;
+    const x = dragging ? this.drag.x : o.x, y = dragging ? this.drag.y : o.y;
+    el.style.width = w + 'px'; el.style.height = hh + 'px';
+    el.style.transform = `translate(${x - w / 2}px, ${y - hh / 2}px)`;
+    el.classList.toggle('movable', !!o.movable);
+    el.classList.toggle('selected', this.selected === o.id);
+    const inner = el.firstChild;
+    const base = OBJ_BASE[o.kind];
+    inner.style.transform = `scale(${w / base})`;
+    const key = JSON.stringify([o.kind, o.title, o.text, o.image, o.color, o.faceUp, o.peek, o.value, o.name, o.count, o.back, o.vis]);
+    if (inner.dataset.key === key) return;
+    inner.dataset.key = key;
+    if (o.kind === 'card') inner.replaceChildren(cardNode(o));
+    else if (o.kind === 'deck') {
+      const top = cardNode({ back: o.back, deckName: o.name }, { back: true });
+      inner.replaceChildren(h('div', { class: 'deck-stack', style: { '--depth': Math.min(8, Math.ceil(o.count / 6)) + 'px' } }, o.count ? top : h('div', { class: 'deck-empty' }, 'vazio')),
+        h('span', { class: 'deck-count' }, String(o.count)));
+    } else if (o.kind === 'counter') {
+      inner.replaceChildren(h('div', { class: 'counter-chip', style: { '--cc': o.color } }, h('small', {}, o.name || ''), h('b', {}, String(o.value))));
+    } else {
+      inner.replaceChildren(h('div', { class: 'note-paper', style: { background: o.color } },
+        o.title ? h('b', {}, o.title) : null, h('p', {}, o.text || ''), o.vis === 'me' ? h('small', {}, '🔒 só você') : null));
+    }
   }
 
   drawToken(el, t) {
@@ -216,6 +272,16 @@ export class MapView {
   }
 
   moveTokenRemote(id, x, y) {
+    const o = this.objs.get(id);
+    if (o) {
+      o.x = x; o.y = y;
+      const live = (this.app.state.objects || []).find(k => k.id === id);
+      if (live) { live.x = x; live.y = y; }
+      if (this.drag && this.drag.id === id) return;
+      const el = this.objEls.get(id);
+      if (el) { el.classList.add('glide'); this.drawObj(el, o); clearTimeout(el._g); el._g = setTimeout(() => el.classList.remove('glide'), 160); }
+      return;
+    }
     const t = this.tokens.get(id);
     if (!t) return;
     t.x = x; t.y = y;
@@ -230,10 +296,13 @@ export class MapView {
   select(id) {
     this.selected = id;
     for (const [tid, el] of this.tokenEls) el.classList.toggle('selected', tid === id);
+    for (const [oid, el] of this.objEls) el.classList.toggle('selected', oid === id);
     this.renderBar();
   }
 
   renderBar() {
+    const o = this.selected && this.objs?.get(this.selected);
+    if (o) { this.bar.replaceChildren(...objectBar(this.app, o, this)); this.bar.classList.remove('hidden'); return; }
     const t = this.selected && this.tokens.get(this.selected);
     if (!t) { this.bar.classList.add('hidden'); return; }
     const app = this.app;
@@ -273,7 +342,7 @@ export class MapView {
 
     v.addEventListener('pointerdown', (e) => {
       if (!this.active) return;
-      if (e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .map-empty button')) return;
+      if (e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .map-empty button, .hand-panel')) return;
       if (!this.scene) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       v.setPointerCapture(e.pointerId);
@@ -287,9 +356,19 @@ export class MapView {
       }
       // Com tokens empilhados, o toque fica com o primeiro que a pessoa pode mover.
       const stack = (document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : [e.target])
-        .map(el => el.closest && el.closest('.token')).filter(Boolean);
-      const tokEl = stack.find(el => this.tokens.get(el.dataset.id)?.movable) || stack[0] || null;
-      if (tokEl) {
+        .map(el => el.closest && el.closest('.token, .obj')).filter(Boolean);
+      const thing = (el) => this.tokens.get(el.dataset.id) || this.objs.get(el.dataset.id);
+      const tokEl = stack.find(el => thing(el)?.movable) || stack[0] || null;
+      if (tokEl && tokEl.classList.contains('obj')) {
+        const o = this.objs.get(tokEl.dataset.id);
+        if (o && o.movable) {
+          const w = this.toWorld(e.clientX, e.clientY);
+          this.drag = { id: o.id, obj: true, el: tokEl, ox: w.x - o.x, oy: w.y - o.y, x: o.x, y: o.y, moved: false, sx: e.clientX, sy: e.clientY, last: 0 };
+          tokEl.classList.add('dragging');
+          return;
+        }
+        this.clickToken = o ? o.id : null;
+      } else if (tokEl) {
         const t = this.tokens.get(tokEl.dataset.id);
         if (t && t.movable) {
           const w = this.toWorld(e.clientX, e.clientY);
@@ -323,7 +402,7 @@ export class MapView {
         const w = this.toWorld(e.clientX, e.clientY);
         d.x = Math.min(this.scene.width, Math.max(0, w.x - d.ox));
         d.y = Math.min(this.scene.height, Math.max(0, w.y - d.oy));
-        this.drawToken(d.el, this.tokens.get(d.id));
+        if (d.obj) this.drawObj(d.el, this.objs.get(d.id)); else this.drawToken(d.el, this.tokens.get(d.id));
         const now = performance.now();
         if (now - d.last > 60) { d.last = now; this.app.net.send('token.move', { id: d.id, x: Math.round(d.x), y: Math.round(d.y) }); }
         return;
@@ -346,6 +425,20 @@ export class MapView {
         const d = this.drag;
         this.drag = null;
         d.el.classList.remove('dragging');
+        if (d.obj) {
+          const o = this.objs.get(d.id);
+          if (!d.moved) {
+            // tocar de novo numa carta já selecionada abre a carta
+            if (this.selected === d.id && o?.kind === 'card' && (o.faceUp || o.peek)) openCard(this.app, o, 'table');
+            this.select(d.id); return;
+          }
+          if (o) { o.x = Math.round(d.x); o.y = Math.round(d.y); this.drawObj(d.el, o); }
+          const live = (this.app.state.objects || []).find(k => k.id === d.id);
+          if (live) { live.x = Math.round(d.x); live.y = Math.round(d.y); }
+          this.app.net.send('token.move', { id: d.id, x: Math.round(d.x), y: Math.round(d.y), final: true });
+          this.select(d.id);
+          return;
+        }
         const t = this.tokens.get(d.id);
         if (!d.moved) { this.select(d.id); return; }
         let { x, y } = d;
@@ -376,6 +469,7 @@ export class MapView {
     const d = this.drag;
     this.drag = null;
     d.el.classList.remove('dragging');
+    if (d.obj) { const o = this.objs.get(d.id); if (o) this.drawObj(d.el, o); return; }
     const t = this.tokens.get(d.id);
     if (t) this.drawToken(d.el, t);
   }

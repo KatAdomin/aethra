@@ -11,6 +11,8 @@
 //               (a velocidade do gesto vira a força); um toque rápido joga para o meio da mesa; Esc cancela.
 import * as THREE from './vendor/three.module.min.js';
 import { dieMesh, DIE_SCALE } from './dice3d.js';
+import { Objects3D } from './objects3d.js';
+import { openCard } from './objects.js';
 import { h, $, toast } from './util.js';
 import { woodTexture } from './wood.js';
 import { MapView } from './map.js';
@@ -107,7 +109,9 @@ export class Table3D {
     this.lastSeat = undefined;
     this.handLast = 0; this.handOn = false;
     this.held = null;           // dados na minha mão, esperando o lançamento
+    this.objs = new Map();      // baralhos, cartas, marcadores e anotações (dados do estado)
     this.setup();
+    this.o3 = new Objects3D(this);
     this.bind();
   }
 
@@ -403,6 +407,7 @@ export class Table3D {
       if (this.renderedSceneId !== null) { this.board = { s: 1, w: BOARD, d: BOARD * 0.7 }; this.layoutTable(); this.fit(false); }
       for (const id of [...this.minis.keys()]) this.removeMini(id);
       this.tokens.clear();
+      this.o3.clear();
       this.renderedSceneId = null;
       this.select(null);
       this.afterRender();
@@ -430,6 +435,7 @@ export class Table3D {
       this.loadMap(scene.image);
       for (const id of [...this.minis.keys()]) this.removeMini(id);
       this.tokens.clear();
+      this.o3.clear();
       this.select(null);
       this.fit(false);
     }
@@ -446,7 +452,8 @@ export class Table3D {
       this.drawMini(t);
     }
     for (const id of [...this.minis.keys()]) if (!seen.has(id)) { this.removeMini(id); this.tokens.delete(id); }
-    if (this.selected && !this.tokens.has(this.selected)) this.select(null);
+    this.o3.sync(scene);
+    if (this.selected && !this.tokens.has(this.selected) && !this.objs.has(this.selected)) this.select(null);
     else if (this.selected) this.renderBar();
     this.afterRender();
     this.dirty = true;
@@ -605,7 +612,7 @@ export class Table3D {
     const tok = d ? this.tokens.get(d.id) : null;
     if (tok && tok.hidden) { this.handOff(); return; }       // não entrega onde está um token escondido
     let p;
-    if (d) { const m = this.minis.get(d.id); p = m && { x: m.pos.x, z: m.pos.z }; }
+    if (d) { const m = this.minis.get(d.id) || (d.obj && { pos: this.o3.posOf(d.id) }); p = m && m.pos && { x: m.pos.x, z: m.pos.z }; }
     else if (this.held && this.held.target) p = { x: this.held.target.x, z: this.held.target.z };
     else p = this.groundAt(clientX, clientY);
     if (!p || Math.abs(p.x) > this.table.w / 2 + 1 || Math.abs(p.z) > this.table.d / 2 + 1) { this.handOff(); return; }
@@ -737,6 +744,14 @@ export class Table3D {
   }
 
   moveTokenRemote(id, x, y) {
+    const o = this.objs.get(id);
+    if (o) {
+      o.x = x; o.y = y;
+      const lo = (this.app.state.objects || []).find(k => k.id === id);
+      if (lo) { lo.x = x; lo.y = y; }
+      if (!(this.drag && this.drag.id === id)) this.o3.setTarget(id, this.mapToWorld(x, y));
+      return;
+    }
     const t = this.tokens.get(id);
     if (!t) return;
     t.x = x; t.y = y;
@@ -751,6 +766,7 @@ export class Table3D {
   select(id) {
     this.selected = id;
     for (const [tid, m] of this.minis) m.halo.visible = tid === id;
+    this.o3?.select(id);
     this.dirty = true;
     this.renderBar();
   }
@@ -784,6 +800,7 @@ export class Table3D {
       }
     }
     if (this.held) this.animateHold(now, dt);
+    if (this.o3.loop(dt)) this.dirty = true;
     for (const m of this.minis.values()) {
       const dx = m.target.x - m.pos.x, dz = m.target.z - m.pos.z;
       const id = this.idOf(m);
@@ -817,10 +834,15 @@ export class Table3D {
       hd.thumb.rotation.x = hd.pose * 0.9;
       if (hd.die) { hd.die.visible = hd.dice; if (hd.dice) hd.die.rotation.y = performance.now() / 400; }
     }
-    this.renderer.render(this.s3, this.camera);
-    // rótulos
     const w = this.view.clientWidth, hh = this.view.clientHeight;
     const v = new THREE.Vector3();
+    this.o3.draw(camYaw, (x, y, z) => {
+      v.set(x, y, z).project(this.camera);
+      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) return null;
+      return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * hh };
+    });
+    this.renderer.render(this.s3, this.camera);
+    // rótulos
     for (const m of this.minis.values()) {
       v.set(m.pos.x, m.group.position.y + (BASE_H / 2 + CARD_H + 0.06) * m.D, m.pos.z).project(this.camera);
       if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { m.label.style.display = 'none'; continue; }
@@ -841,16 +863,16 @@ export class Table3D {
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.camera);
-    const objs = [];
+    const objs = this.o3.pickables();
     for (const m of this.minis.values()) objs.push(m.base, m.card);
     const ids = [...new Set(this.ray.intersectObjects(objs, false).map(i => i.object.userData.id))];
-    // com miniaturas empilhadas, fica com a primeira que a pessoa pode mover
-    return ids.find(id => this.tokens.get(id)?.movable) || ids[0] || null;
+    // com coisas empilhadas, fica com a primeira que a pessoa pode mover
+    return ids.find(id => (this.tokens.get(id) || this.objs.get(id))?.movable) || ids[0] || null;
   }
 
   bind() {
     const v = this.view;
-    const ignore = (e) => !this.active || e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .map-empty button');
+    const ignore = (e) => !this.active || e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .map-empty button, .hand-panel');
     v.addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     v.addEventListener('wheel', (e) => {
       if (!this.active) return;
@@ -897,14 +919,15 @@ export class Table3D {
       const orbit = e.button === 2 || e.button === 1 || e.shiftKey;
       if (!orbit && this.scene) {
         const id = this.pick(e.clientX, e.clientY);
-        const t = id && this.tokens.get(id);
-        const holder = t && this.heldBy.get(t.id);
+        const isObj = !!(id && this.objs.has(id));
+        const t = id && (this.tokens.get(id) || this.objs.get(id));
+        const holder = t && !isObj && this.heldBy.get(t.id);
         if (t && t.movable && holder) {
           const who = this.app.state.players.find(p => p.id === holder);
           toast(`${who ? who.name : 'Outra pessoa'} está segurando essa miniatura`);
         } else if (t && t.movable) {
           const w = this.toWorld(e.clientX, e.clientY);
-          this.drag = { id, ox: w.x - t.x, oy: w.y - t.y, x: t.x, y: t.y, moved: false, sx: e.clientX, sy: e.clientY, last: 0 };
+          this.drag = { id, obj: isObj, ox: w.x - t.x, oy: w.y - t.y, x: t.x, y: t.y, moved: false, sx: e.clientX, sy: e.clientY, last: 0 };
           return;
         }
         this.clickToken = id;
@@ -939,6 +962,7 @@ export class Table3D {
         d.y = Math.min(this.scene.height, Math.max(0, w.y - d.oy));
         const m = this.minis.get(d.id);
         if (m) { const p = this.mapToWorld(d.x, d.y); m.target = p; m.pos = { ...p }; this.dirty = true; }
+        else if (d.obj) this.o3.dragTo(d.id, this.mapToWorld(d.x, d.y));
         const now = performance.now();
         if (now - d.last > 60) { d.last = now; this.app.net.send('token.move', { id: d.id, x: Math.round(d.x), y: Math.round(d.y) }); }
         this.sendHand(e.clientX, e.clientY);
@@ -969,6 +993,24 @@ export class Table3D {
       if (this.drag) {
         const d = this.drag;
         this.drag = null;
+        if (d.obj) {
+          const o = this.objs.get(d.id);
+          if (!d.moved) {
+            // tocar de novo numa carta já selecionada abre a carta
+            if (this.selected === d.id && o?.kind === 'card' && (o.faceUp || o.peek)) openCard(this.app, o, 'table');
+            this.select(d.id); return;
+          }
+          const x = Math.round(d.x), y = Math.round(d.y);
+          if (o) { o.x = x; o.y = y; }
+          const lo = (this.app.state.objects || []).find(k => k.id === d.id);
+          if (lo) { lo.x = x; lo.y = y; }
+          this.o3.setTarget(d.id, this.mapToWorld(x, y));
+          this.app.net.send('token.move', { id: d.id, x, y, final: true });
+          this.select(d.id);
+          this.sendHand(e.clientX, e.clientY, true);
+          if (e.pointerType !== 'mouse') this.handOffTimer = setTimeout(() => this.handOff(), 1500);
+          return;
+        }
         const t = this.tokens.get(d.id);
         if (!d.moved) { this.select(d.id); this.dirty = true; return; }
         let { x, y } = d;
@@ -999,7 +1041,7 @@ export class Table3D {
 
     // mão: o mouse passando por cima da mesa (sem clicar) também mostra a mão para os outros
     v.addEventListener('pointermove', (e) => {
-      if (!this.active || this.gesture || this.drag || e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .throw-hint')) return;
+      if (!this.active || this.gesture || this.drag || e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .throw-hint, .hand-panel')) return;
       clearTimeout(this.handOffTimer);
       if (this.held && this.held.down == null && e.pointerType === 'mouse') this.holdAt(e.clientX, e.clientY, false);
       this.sendHand(e.clientX, e.clientY);
@@ -1022,6 +1064,8 @@ export class Table3D {
     this.drag = null;
     const t = this.tokens.get(d.id), m = this.minis.get(d.id);
     if (t && m) m.target = this.mapToWorld(t.x, t.y);
+    const o = this.objs.get(d.id);
+    if (o) this.o3.setTarget(d.id, this.mapToWorld(o.x, o.y));
     this.dirty = true;
   }
 
