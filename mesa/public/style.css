@@ -457,3 +457,9 @@ textarea { resize: vertical; width: 100%; }
 .mini-label .fx .d { background: #a3303c; color: #ffe8ea; }
 .map-view:not(.mode3d) .only3d { display: none; }
 .map-tools .view-toggle { font-size: 13px; font-weight: 800; letter-spacing: .5px; }
+
+/* rolagem cujos dados ainda estão girando: o número só aparece quando param */
+.entry.pending .e-rolling { color: var(--muted); font-style: italic; padding: 4px 0 2px; }
+.entry.pending .spin { display: inline-block; animation: rolar .7s linear infinite; font-style: normal; }
+@keyframes rolar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .entry.pending .spin { animation: none; } }

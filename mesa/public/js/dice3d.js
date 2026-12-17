@@ -275,21 +275,29 @@ export class DiceTable {
     return true;
   }
 
+  // Devolve uma promessa que se cumpre quando os dados param (ou quando a animação não acontece),
+  // para o resultado só ser revelado no chat depois do suspense.
   play(entry) {
-    if (document.visibilityState === 'hidden') return;
-    try { this.enqueue(entry); }
-    catch (e) { console.warn('Falha ao animar os dados:', e); this.clear(); }
+    if (document.visibilityState === 'hidden') return Promise.resolve();
+    return new Promise((resolve) => {
+      try { if (!this.enqueue(entry, resolve)) resolve(); }
+      catch (e) { console.warn('Falha ao animar os dados:', e); resolve(); this.clear(); }
+    });
   }
 
-  enqueue(entry) {
+  enqueue(entry, done = () => {}) {
     const dice = diceFromEntry(entry);
-    if (!dice.length) return;
-    if (this.queue.length >= 3) this.queue.shift();
-    this.queue.push({ entry, dice });
+    if (!dice.length) return false;
+    if (this.queue.length >= 3) this.queue.shift().done();
+    this.queue.push({ entry, dice, done });
     if (!this.busy) this.next();
+    return true;
   }
 
   clear() {
+    for (const j of this.queue) j.done();
+    this.current?.done();
+    this.current = null;
     this.queue = [];
     cancelAnimationFrame(this.raf);
     clearTimeout(this.fadeTimer);
@@ -304,11 +312,13 @@ export class DiceTable {
     catch (e) { console.warn('Falha ao animar os dados:', e); this.clear(); }
   }
 
+
   run() {
     const job = this.queue.shift();
     if (!job) { this.busy = false; return; }
     this.busy = true;
-    if (!this.layout()) { this.busy = false; return; }
+    this.current = job;
+    if (!this.layout()) { job.done(); this.current = null; this.busy = false; return; }
     clearTimeout(this.fadeTimer);
     this.removeMeshes();
     const sim = this.simulate(job.dice);
@@ -427,6 +437,8 @@ export class DiceTable {
   }
 
   landed(job) {
+    job.done();
+    if (this.current === job) this.current = null;
     // dados descartados (kh/kl) ficam apagados
     for (const m of this.meshes) if (!m.userData.kept) for (const mat of m.material) mat.opacity = 0.32;
     this.renderer.render(this.scene, this.camera);

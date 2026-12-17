@@ -143,14 +143,34 @@ function onMessage(m) {
   if (m.t === 'log') {
     app.log.push(m.entry);
     if (app.log.length > 300) app.log.shift();
-    appendLog(m.entry);
-    if (m.entry.type === 'roll') playDice(m.entry);
-    const chatOpen = $('[data-panel="chat"]').classList.contains('active') && !$('#side').classList.contains('collapsed');
-    if (!chatOpen && m.entry.type !== 'system') {
-      if (m.entry.type === 'roll') toast(`🎲 ${m.entry.name}${m.entry.label ? ' · ' + m.entry.label : ''}: ${m.entry.total}${m.entry.outcome ? ' — ' + m.entry.outcome.text : ''}`);
-      else toast(`${m.entry.name}: ${m.entry.text.slice(0, 80)}`);
+    const e = m.entry;
+    const notify = () => {
+      const chatOpen = $('[data-panel="chat"]').classList.contains('active') && !$('#side').classList.contains('collapsed');
+      if (chatOpen || e.type === 'system') return;
+      if (e.type === 'roll') toast(`🎲 ${e.name}${e.label ? ' · ' + e.label : ''}: ${e.total}${e.outcome ? ' — ' + e.outcome.text : ''}`);
+      else toast(`${e.name}: ${e.text.slice(0, 80)}`);
       $('[data-tab="chat"]').classList.add('unread');
+    };
+    // Rolagem com dados 3D: o chat mostra "rolando…" e o número só aparece quando os dados param.
+    if (e.type === 'roll' && dice3dOn() && e.dice?.length && document.visibilityState !== 'hidden') {
+      pendingRolls.add(e);
+      appendLog(e);
+      let shown = false;
+      const reveal = () => {
+        if (shown) return;
+        shown = true;
+        pendingRolls.delete(e);
+        const old = logEls.get(e);
+        if (old?.isConnected) { const el = entryEl(e); logEls.set(e, el); old.replaceWith(el); }
+        notify();
+      };
+      playDice(e).then(reveal, reveal);
+      setTimeout(reveal, 15000);     // garantia: nunca fica escondido para sempre
+      return;
     }
+    appendLog(e);
+    if (e.type === 'roll') playDice(e);
+    notify();
     return;
   }
   if (m.t === 'tok') { app.map.moveTokenRemote(m.id, m.x, m.y); return; }
@@ -328,6 +348,9 @@ function renderDiceLock() {
 const LS_DICE3D = 'mesa.dice3d';
 let dice3d = null;
 function dice3dOn() { return store('local', LS_DICE3D) !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
+const pendingRolls = new Set();     // rolagens cujos dados ainda estão girando
+const logEls = new WeakMap();       // entrada do chat -> elemento na tela
+
 async function playDice(entry) {
   if (!dice3dOn() || !entry.dice?.length) return;
   if (!dice3d) {
@@ -344,7 +367,7 @@ async function playDice(entry) {
       return;
     }
   }
-  dice3d.play(entry);
+  return dice3d.play(entry);
 }
 function syncDiceToggle() { $('#dice3dToggle').checked = dice3dOn(); }
 
@@ -441,14 +464,16 @@ function renderScenes() {
 // ---------- chat e dados ----------
 function renderLog(scrollEnd) {
   const box = $('#log');
-  box.replaceChildren(...app.log.map(entryEl));
+  box.replaceChildren(...app.log.map(e => { const el = entryEl(e); logEls.set(e, el); return el; }));
   if (scrollEnd) box.scrollTop = box.scrollHeight;
 }
 
 function appendLog(e) {
   const box = $('#log');
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  box.append(entryEl(e));
+  const el = entryEl(e);
+  logEls.set(e, el);
+  box.append(el);
   while (box.children.length > 300) box.firstChild.remove();
   if (atEnd || e.from === app.state?.you) box.scrollTop = box.scrollHeight;
 }
@@ -468,6 +493,10 @@ function entryEl(e) {
     h('span', { class: 'time' }, timeLabel(e.time)));
 
   if (e.type === 'chat') return h('div', { class: 'entry chat' + (e.private ? ' private' : '') }, head, h('div', { class: 'e-text' }, e.text));
+  if (pendingRolls.has(e)) {
+    return h('div', { class: 'entry roll pending' + (e.private ? ' private' : '') }, head,
+      h('div', { class: 'e-rolling' }, h('span', { class: 'spin' }, '🎲'), ` ${e.label ? e.label + ' — ' : ''}rolando…`));
+  }
 
   // rolagem
   const d20 = e.dice && e.dice.length === 1 && e.dice[0].sides === 20
