@@ -28,7 +28,10 @@ e página próprios, nesta pasta.
   - Para rolar direto, sem gesto, desmarque "Lançar com a mão". Mesmo assim, os dados saem do seu lugar na mesa e
     todos veem o mesmo arremesso. No modo 2D sempre rola direto.
 - **Mesa 3D:** a mesa abre em 3D: uma mesa de madeira com o mapa como tabuleiro e os tokens como miniaturas de
-  papelão em pé, com base na cor do dono. O botão **2D** (canto do mapa) volta para o mapa plano, mais leve; a escolha
+  papelão em pé, com base na cor do dono. A mesa fica numa sala de verdade: piso de tábuas com tapete, paredes com lambri e
+  papel de parede, teto com vigas, lustre em cima da mesa, lareira acesa, estantes de livros, janelas com a noite lá
+  fora, quadros, plantas, baú e portas. Cada pessoa sentada ganha uma cadeira com almofada na cor dela. Quando a
+  câmera se afasta, a parede que ficaria na frente some, como numa casa de bonecas. O botão **2D** (canto do mapa) volta para o mapa plano, mais leve; a escolha
   fica salva no aparelho. Aparelho sem 3D abre direto no 2D.
   - Computador: arrastar move a miniatura (se você puder) ou a visão; botão direito (ou Shift) gira e inclina;
     rodinha dá zoom; Q e E giram a mesa.
@@ -215,6 +218,7 @@ mesa/
   public/js/objects.js cartas, mão, biblioteca e objetos (tela 2D e janelas)
   public/js/objects3d.js cartas, baralhos, marcadores e anotações na mesa 3D
   public/js/objects-rules.js regras e privacidade das cartas e objetos (servidor e versão de teste)
+  public/js/room3d.js  a sala em volta da mesa 3D (móveis, paredes, lustre, cadeiras)
   public/js/props3d.js folhas de ficha e escudo do mestre na mesa 3D
   public/js/gmscreen.js painel do escudo do mestre
   public/js/sounds.js  sons gerados no navegador

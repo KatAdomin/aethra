@@ -232,7 +232,7 @@ export class Props3D {
     const sc = this.screen;
     sc.group.visible = true;
     // o mestre enxerga através do próprio escudo, para não tapar a mesa
-    for (const m of sc.mats) { m.transparent = mine; m.opacity = mine ? 0.2 : 1; m.depthWrite = !mine; m.needsUpdate = true; }
+    for (const m of sc.mats) { m.transparent = mine; m.opacity = mine ? 0.12 : 1; m.depthWrite = !mine; m.needsUpdate = true; }
     for (const p of sc.panels) p.castShadow = !mine;
     const yaw = seatYaw(master.seat);
     const at = t.seatPoint(yaw, 3.9);

@@ -19,12 +19,13 @@ import { MapView } from './map.js';
 import { sfx } from './sounds.js';
 import { qualityConfig } from './settings.js';
 import { Props3D } from './props3d.js';
+import { Room3D } from './room3d.js';
 import { seatYaw } from './seats.js';
 
 const COARSE = matchMedia('(pointer: coarse)').matches;
 const BOARD = 20;               // lado maior do tabuleiro (unidades da cena)
 const BOARD_TOP = 0.1;          // altura da superfície do mapa sobre a mesa
-const PITCH_MIN = 0.32, PITCH_MAX = 1.5, PITCH_TABLE = 0.92;
+const PITCH_MIN = 0.32, PITCH_MAX = 1.5, PITCH_TABLE = 0.7;
 const DIST_MIN = 2.5, DIST_MAX = 95;
 const BASE_H = 0.12;            // altura da base da miniatura (proporcional ao tamanho)
 const CARD_W = 0.86, CARD_H = 1.16;
@@ -135,9 +136,9 @@ export class Table3D {
     this.aniso = Math.min(8, r.capabilities.getMaxAnisotropy());
 
     const s = this.s3 = new THREE.Scene();
-    s.background = new THREE.Color(0x140d08);
-    s.fog = new THREE.Fog(0x140d08, 70, 170);
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.4, 260);
+    s.background = new THREE.Color(0x1a120c);
+    s.fog = new THREE.Fog(0x1a120c, 160, 420);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.4, 420);
 
     s.add(new THREE.HemisphereLight(0xffeedd, 0x3b2615, 1.25));
     const lamp = this.lamp = new THREE.DirectionalLight(0xffe0b5, 2.4);
@@ -162,10 +163,8 @@ export class Table3D {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), edgeMat);
       m.castShadow = true; m.receiveShadow = true; s.add(m); return m;
     });
-    // chão
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -12;
-    s.add(floor);
+    // a sala em volta (chão, paredes, móveis, lustre, pernas da mesa e cadeiras)
+    this.room = new Room3D(this);
 
     woodTexture().then((url) => {
       if (!url) return;
@@ -251,6 +250,7 @@ export class Table3D {
     this.tableTop.scale.set(tw, 1.4, td);
     this.tableTop.position.set(0, -0.7, 0);
     if (this.woodTex) this.woodTex.repeat.set(tw / 19, td / 19);
+    this.room.layout(tw, td);
     const rimW = 0.9, rimH = 0.55;
     const [n, so, e, wv] = this.rims;
     n.scale.set(tw + rimW * 2, rimH, rimW); n.position.set(0, rimH / 2 - 0.05, -td / 2 - rimW / 2);
@@ -370,7 +370,7 @@ export class Table3D {
   fit(animate = true) {
     this.camTouched = false;
     const to = { tx: 0, tz: 0, yaw: this.seatYaw(), pitch: PITCH_TABLE };
-    to.dist = this.fitDist({ ...this.cam, ...to });
+    to.dist = Math.min(DIST_MAX, this.fitDist({ ...this.cam, ...to }) * 1.08);   // uma folga para ver a sala em volta
     if (animate && this.active) this.animateCam(to); else { Object.assign(this.cam, to); this.applyCam(); }
   }
 
@@ -492,12 +492,13 @@ export class Table3D {
 
   renderSeats() {
     const st = this.app.state;
+    this.room.syncChairs(st.players);
     const seen = new Set();
     for (const p of st.players) {
       if (!Number.isInteger(p.seat)) continue;
       seen.add(p.id);
       const isM = p.id === st.masterId;
-      const key = [p.name, p.color, p.seat, p.online, this.table.w, this.table.d, isM].join('|');
+      const key = [p.name, p.color, p.seat, p.online, this.table.w, this.table.d, isM, p.id === st.you].join('|');
       let s = this.seats.get(p.id);
       if (s && s.key === key) continue;
       if (!s) {
@@ -523,6 +524,7 @@ export class Table3D {
       s.plate.material.map = new THREE.CanvasTexture(c);
       s.plate.material.map.colorSpace = THREE.SRGBColorSpace;
       s.plate.material.opacity = p.online ? 1 : 0.4;
+      s.plate.visible = p.id !== st.you;     // a sua própria plaquinha ficaria enorme na frente da câmera
       s.plate.material.needsUpdate = true;
       const yaw = seatYaw(p.seat);
       const edge = this.seatPoint(yaw, 0.1);
@@ -822,6 +824,7 @@ export class Table3D {
     }
     if (this.held) this.animateHold(now, dt);
     if (this.o3.loop(dt)) this.dirty = true;
+    if (this.room.tick(now, this.quality)) this.dirty = true;
     for (const m of this.minis.values()) {
       const dx = m.target.x - m.pos.x, dz = m.target.z - m.pos.z;
       const id = this.idOf(m);
@@ -865,6 +868,7 @@ export class Table3D {
       if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) return null;
       return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * hh };
     });
+    this.room.beforeDraw(this.camera, this.cam);
     this.renderer.render(this.s3, this.camera);
     // rótulos
     for (const m of this.minis.values()) {
