@@ -80,6 +80,15 @@ export async function shrinkImage(file, maxDim) {
 }
 
 export async function uploadImage(session, blob) {
+  // Modo de teste (artefato): sem servidor, a imagem vira um data: URL guardado na própria mesa.
+  if (globalThis.MESA_LOCAL) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).replace(/^data:image\/jpg;/, 'data:image/jpeg;'));
+      r.onerror = () => reject(new Error('Não consegui ler a imagem'));
+      r.readAsDataURL(blob);
+    });
+  }
   const res = await fetch('/api/upload', {
     method: 'POST',
     headers: {
@@ -107,4 +116,32 @@ export function debounce(fn, ms) {
 export function timeLabel(ts) {
   const d = new Date(ts);
   return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+// Janela de confirmação/pergunta da própria página (confirm/prompt do navegador não funcionam em todo lugar).
+// ask('Apagar?') -> true/false · ask('Nome:', { input: 'padrão' }) -> texto ou null
+export function ask(text, opts = {}) {
+  return new Promise((resolve) => {
+    const isInput = opts.input !== undefined;
+    const input = isInput ? h('input', { value: opts.input, maxlength: opts.maxlength || 120 }) : null;
+    const done = (v) => { wrap.remove(); document.removeEventListener('keydown', key, true); resolve(v); };
+    const ok = () => done(isInput ? input.value.trim() || null : true);
+    const key = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); done(isInput ? null : false); }
+      if (e.key === 'Enter' && (isInput || document.activeElement === okBtn)) { e.preventDefault(); ok(); }
+    };
+    const okBtn = h('button', { class: 'btn ' + (opts.danger ? 'danger-solid' : 'primary'), onclick: ok }, opts.ok || 'OK');
+    const wrap = h('div', { class: 'ask-wrap', onpointerdown: (e) => { if (e.target === wrap) done(isInput ? null : false); } },
+      h('div', { class: 'ask' },
+        h('p', {}, text),
+        input,
+        opts.extra || null,
+        h('div', { class: 'ask-btns' },
+          opts.cancel === false ? null : h('button', { class: 'btn', onclick: () => done(isInput ? null : false) }, opts.cancel || 'Cancelar'),
+          okBtn)));
+    document.body.append(wrap);
+    document.addEventListener('keydown', key, true);
+    (input || okBtn).focus();
+    if (input) input.select();
+  });
 }

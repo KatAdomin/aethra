@@ -48,6 +48,12 @@ Variáveis de ambiente:
 - `PORT`: porta do servidor (padrão 3000).
 - `DATA_DIR`: pasta onde ficam `rooms.json` e as imagens enviadas (padrão `mesa/data`).
 
+## Versão de teste (artefato do Claude)
+
+`npm run build:artifact` gera `dist/artifact.html`: a mesa inteira num arquivo só, sem servidor. Nessa versão você
+é o mestre e usa o seletor **Ver como** para jogar no lugar dos jogadores de teste. Ela serve para testar as fichas,
+as permissões, o mapa e os dados. Para jogar com os amigos de verdade, é preciso o servidor.
+
 ## Fórmulas de dados
 
 | Fórmula        | O que faz                                                  |
@@ -98,5 +104,8 @@ mesa/
   public/js/sheets.js  lista e janela das fichas
   public/js/systems.js modelos de ficha dos sistemas
   public/js/dice.js    motor de dados (usado pelo servidor e pela página)
+  public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
+  public/js/local.js   versão de teste: a mesa rodando só no navegador
+  tools/build-artifact.mjs  gera o arquivo único da versão de teste
   test/dice.test.js    testes dos dados (npm test)
 ```

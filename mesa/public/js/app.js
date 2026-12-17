@@ -1,9 +1,12 @@
-import { h, $, $$, toast, pickImage, uploadImage, timeLabel } from './util.js';
+import { h, $, $$, toast, pickImage, uploadImage, timeLabel, ask } from './util.js';
 import { Net } from './net.js';
 import { MapView } from './map.js';
 import { Sheets } from './sheets.js';
 import { SYSTEMS } from './systems.js';
 import { rollFormula } from './dice.js';
+import { LocalNet } from './local.js';
+
+const LOCAL = !!globalThis.MESA_LOCAL;   // versão de teste do artefato: tudo roda neste navegador
 
 const LS_NAME = 'mesa.name';
 const LS_ROOMS = 'mesa.rooms';
@@ -46,7 +49,7 @@ function showLanding(msg = '') {
   $('#table').classList.add('hidden');
   $('#landing').classList.remove('hidden');
   $('#landingMsg').textContent = msg;
-  const list = savedRooms();
+  const list = LOCAL ? [] : savedRooms();
   $('#recentBox').classList.toggle('hidden', !list.length);
   $('#recentList').replaceChildren(...list.map(r => h('li', {},
     h('button', { class: 'btn recent-btn', onclick: () => enter({ t: 'resume', code: r.code, playerId: r.playerId, secret: r.secret }) },
@@ -68,13 +71,13 @@ function initLanding() {
     return n;
   };
   $('#createBtn').onclick = () => { const name = getName(); if (name) enter({ t: 'create', name, system: $('#systemSelect').value }); };
-  const join = () => {
+  const join = async () => {
     const name = getName(); if (!name) return;
     const code = $('#codeInput').value.trim().toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(code)) { $('#landingMsg').textContent = 'O código tem 6 letras/números.'; return; }
     // Se já entrou nessa sala neste aparelho, volta com o mesmo jogador.
     const prev = savedRooms().find(r => r.code === code && !r.isMaster && r.name === name) || savedRooms().find(r => r.code === code);
-    if (prev && confirm(`Você já entrou na sala ${code} como "${prev.name}". Voltar com esse personagem?`)) {
+    if (prev && await ask(`Você já entrou na sala ${code} como "${prev.name}". Voltar com esse personagem?`, { ok: 'Voltar', cancel: 'Entrar como novo' })) {
       return enter({ t: 'resume', code, playerId: prev.playerId, secret: prev.secret });
     }
     enter({ t: 'join', code, name });
@@ -95,9 +98,11 @@ function onMessage(m) {
     app.state = m.state;
     app.log = m.log;
     if (SYSTEMS[m.state.system]) app.sheets.templateChoice = m.state.system;
-    rememberRoom(m.session, m.state.you === m.state.masterId);
-    sessionStorage.setItem(SS_CURRENT, JSON.stringify(m.session));
-    history.replaceState(null, '', '#' + m.session.code);
+    if (!LOCAL) {
+      rememberRoom(m.session, m.state.you === m.state.masterId);
+      sessionStorage.setItem(SS_CURRENT, JSON.stringify(m.session));
+      history.replaceState(null, '', '#' + m.session.code);
+    }
     $('#landing').classList.add('hidden');
     $('#table').classList.remove('hidden');
     renderAll();
@@ -147,12 +152,13 @@ function onStatus(s) {
 }
 
 function leave(msg = '') {
+  if (LOCAL) app.net.reset();
   sessionStorage.removeItem(SS_CURRENT);
   app.net.stop();
   app.state = null;
   app.masterView = null;
   app.sheets.close();
-  history.replaceState(null, '', location.pathname);
+  if (!LOCAL) history.replaceState(null, '', location.pathname);
   showLanding(msg);
 }
 
@@ -181,6 +187,7 @@ function renderAll() {
   if ([...to.options].some(o => o.value === prev)) to.value = prev;
 
   if (!app.isMaster && $('[data-tab="maps"]').classList.contains('active')) switchTab('chat');
+  if (LOCAL) renderViewAs();
 
   app.map.render();
   app.sheets.renderList();
@@ -200,9 +207,30 @@ function renderPeople() {
         h('div', { class: 'card-sub' }, p.id === st.masterId ? 'Mestre' : 'Jogador', ' · ', p.online ? 'online' : 'offline',
           app.isMaster && p.id !== st.masterId ? ` · ${nSheets} ficha${nSheets === 1 ? '' : 's'}` : '')),
       app.isMaster && p.id !== st.masterId
-        ? h('button', { class: 'btn small danger', onclick: () => { if (confirm(`Remover ${p.name} da sala?`)) app.net.send('player.kick', { id: p.id }); } }, 'Remover')
+        ? h('button', { class: 'btn small danger', onclick: async () => { if (await ask(`Remover ${p.name} da sala?`, { ok: 'Remover', danger: true })) app.net.send('player.kick', { id: p.id }); } }, 'Remover')
         : null);
   }));
+}
+
+// ---------- modo de teste: trocar quem está olhando ----------
+function renderViewAs() {
+  const st = app.state;
+  const sel = h('select', {
+    title: 'Ver a mesa como…',
+    onchange: (e) => {
+      if (e.target.value === '+') { e.target.value = st.you; return addTestPlayer(); }
+      app.sheets.close();
+      app.net.switchTo(e.target.value);
+    },
+  },
+    app.net.players().map(p => h('option', { value: p.id, selected: p.id === st.you }, p.id === st.masterId ? `${p.name} (mestre)` : p.name)),
+    h('option', { value: '+' }, '+ Novo jogador de teste'));
+  $('#viewAs').replaceChildren(h('span', { class: 'va-label' }, 'Ver como'), sel);
+}
+
+async function addTestPlayer() {
+  const name = await ask('Nome do novo jogador de teste:', { input: 'Caio', ok: 'Adicionar' });
+  if (name) app.net.addTestPlayer(name);
 }
 
 // ---------- mapas (mestre) ----------
@@ -223,7 +251,7 @@ async function addFreeToken() {
   if (!sceneId) return toast('Envie um mapa primeiro', 'error');
   const img = await pickImage(512);
   if (!img) return;
-  const name = prompt('Nome do token (ex.: Goblin 1):', 'Token') ?? 'Token';
+  const name = (await ask('Nome do token (ex.: Goblin 1):', { input: 'Token', ok: 'Colocar no mapa' })) ?? 'Token';
   try {
     const url = await uploadImage(app.net.session, img.blob);
     const c = app.map.viewCenter();
@@ -270,7 +298,7 @@ function renderScenes() {
     h('div', { class: 'card-actions' },
       s.id !== viewId ? h('button', { class: 'btn small', onclick: () => { app.masterView = s.id; renderAll(); } }, 'Ver') : null,
       s.id !== st.activeSceneId ? h('button', { class: 'btn small primary', onclick: () => { app.masterView = s.id; app.net.send('scene.activate', { id: s.id }); } }, 'Mostrar') : null,
-      h('button', { class: 'btn small danger', onclick: () => { if (confirm(`Apagar o mapa "${s.name}" e os tokens dele?`)) app.net.send('scene.delete', { id: s.id }); } }, 'Apagar')),
+      h('button', { class: 'btn small danger', onclick: async () => { if (await ask(`Apagar o mapa "${s.name}" e os tokens dele?`, { ok: 'Apagar', danger: true })) app.net.send('scene.delete', { id: s.id }); } }, 'Apagar')),
   )));
 }
 
@@ -353,7 +381,10 @@ function initTable() {
 
   $('#codeBtn').onclick = () => copy(app.state.code, 'Código copiado');
   $('#copyInvite').onclick = () => copy($('#inviteLink').value, 'Link copiado');
-  $('#leaveBtn').onclick = () => { if (confirm('Sair da sala? Você pode voltar depois pela tela inicial.')) leave(); };
+  $('#leaveBtn').onclick = async () => {
+    if (LOCAL) { if (await ask('Apagar esta mesa de teste e começar de novo?', { ok: 'Recomeçar', danger: true })) leave(); return; }
+    if (await ask('Sair da sala? Você pode voltar depois pela tela inicial.', { ok: 'Sair' })) leave();
+  };
   $('#addMapBtn').onclick = addMap;
   $('#addFreeTokenBtn').onclick = addFreeToken;
 }
@@ -367,18 +398,29 @@ function switchTab(tab) {
 
 async function copy(text, msg) {
   try { await navigator.clipboard.writeText(text); toast(msg); }
-  catch { prompt('Copie:', text); }
+  catch { ask('Copie:', { input: text, ok: 'Fechar', cancel: false }); }
 }
 
 // ---------- início ----------
-app.net = new Net({ onMessage, onStatus });
+app.net = LOCAL ? new LocalNet({ onMessage, onStatus }) : new Net({ onMessage, onStatus });
+if (LOCAL) {
+  document.body.classList.add('local');
+  $('#joinBox').classList.add('hidden');
+  $('#createBtn').textContent = 'Criar mesa de teste';
+  $('#landingSub').textContent = 'Versão de teste: a mesa roda inteira neste navegador. Você é o mestre e pode ver a mesa como os jogadores de teste (Ana, Bruno…) pelo seletor "Ver como", lá em cima.';
+  $('#leaveBtn').textContent = 'Recomeçar';
+  $('#inviteHint').textContent = 'Na versão de teste não dá para convidar ninguém: use "Ver como" lá em cima para jogar no lugar de cada jogador. Para jogar com os amigos de verdade, rode o servidor (pasta mesa/ do projeto).';
+  $('#inviteRow').classList.add('hidden');
+}
 app.map = new MapView(app);
 app.sheets = new Sheets(app);
 initLanding();
 initTable();
 
 // Recarregou a página no meio do jogo? Volta direto para a mesa.
-const current = (() => { try { return JSON.parse(sessionStorage.getItem(SS_CURRENT)); } catch { return null; } })();
+const current = LOCAL
+  ? (() => { const r = LocalNet.saved(); return r && r.masterId ? { code: r.code, playerId: r.masterId, secret: '' } : null; })()
+  : (() => { try { return JSON.parse(sessionStorage.getItem(SS_CURRENT)); } catch { return null; } })();
 if (current) enter({ t: 'resume', code: current.code, playerId: current.playerId, secret: current.secret });
 else showLanding();
 

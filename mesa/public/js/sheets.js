@@ -1,7 +1,7 @@
 // Fichas: lista no painel lateral e janela de edição.
 // O mestre monta a estrutura (seções, campos, fórmulas) e entrega a ficha a um jogador.
 // O jogador dono pode trocar a imagem e, se o mestre deixar, preencher os valores.
-import { h, $, toast, pickImage, uploadImage, debounce } from './util.js';
+import { h, $, toast, pickImage, uploadImage, debounce, ask } from './util.js';
 import { SYSTEMS, sheetFromTemplate, newField, newSection } from './systems.js';
 import { fillFormula } from './dice.js';
 
@@ -16,7 +16,7 @@ export class Sheets {
     this.templateChoice = app.state?.system || 'generico';
     this.save = debounce(() => this.flush(), 600);
     $('#modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'modal') this.close(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.openId) this.close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.openId && !document.querySelector('.ask-wrap')) this.close(); });
     // Atualizações que chegaram enquanto alguém digitava entram quando o campo perde o foco.
     $('#modalCard').addEventListener('focusout', () => setTimeout(() => {
       if (this.stale && this.openId) { this.stale = false; this.onState(); }
@@ -40,8 +40,8 @@ export class Sheets {
       tools.replaceChildren(...[
         sel,
         h('button', { class: 'btn primary', onclick: () => this.create() }, '+ Nova ficha'),
-        chosenTpl ? h('button', { class: 'btn small danger', title: 'Apagar este modelo', onclick: () => {
-          if (confirm(`Apagar o modelo "${chosenTpl.name}"?`)) { this.app.net.send('template.delete', { id: chosenTpl.id }); this.templateChoice = st.system; }
+        chosenTpl ? h('button', { class: 'btn small danger', title: 'Apagar este modelo', onclick: async () => {
+          if (await ask(`Apagar o modelo "${chosenTpl.name}"?`, { ok: 'Apagar', danger: true })) { this.app.net.send('template.delete', { id: chosenTpl.id }); this.templateChoice = st.system; }
         } }, 'Apagar modelo') : null,
       ].filter(Boolean));
     } else {
@@ -231,7 +231,7 @@ export class Sheets {
           h('input', { class: 'sec-title-input', value: sec.title, maxlength: 80, placeholder: 'Nome da seção', oninput: (e) => { sec.title = e.target.value; this.changed(); } }),
           h('button', { class: 'btn icon small', title: 'Subir seção', onclick: () => move(s.sections, si, -1) }, '↑'),
           h('button', { class: 'btn icon small', title: 'Descer seção', onclick: () => move(s.sections, si, 1) }, '↓'),
-          h('button', { class: 'btn icon small danger', title: 'Apagar seção', onclick: () => { if (confirm(`Apagar a seção "${sec.title}"?`)) { s.sections.splice(si, 1); this.changed(true); } } }, '✕'))
+          h('button', { class: 'btn icon small danger', title: 'Apagar seção', onclick: async () => { if (await ask(`Apagar a seção "${sec.title}"?`, { ok: 'Apagar', danger: true })) { s.sections.splice(si, 1); this.changed(true); } } }, '✕'))
       : h('h3', {}, sec.title);
 
     const fields = sec.fields.map((f, fi) => S ? this.renderFieldEditor(sec, f, fi, move) : this.renderField(f, editV));
@@ -324,9 +324,9 @@ export class Sheets {
     } catch (e) { toast(e.message, 'error'); }
   }
 
-  saveTemplate() {
-    const name = prompt('Nome do modelo (aparece na lista de novas fichas):', this.local.system || this.local.name);
-    if (!name) return;
+  async saveTemplate() {
+    const name = await ask('Nome do modelo (aparece na lista de novas fichas):', { input: this.local.system || this.local.name, ok: 'Salvar' });
+    if (!name || !this.local) return;
     this.app.net.send('template.save', {
       template: { name, sections: this.local.sections.map(sec => ({ title: sec.title, fields: sec.fields.map(f => ({ ...f, value: f.type === 'check' ? false : f.type === 'number' || f.type === 'resource' ? f.value : '' })) })) },
     });
@@ -344,8 +344,8 @@ export class Sheets {
     } catch (e) { toast(e.message, 'error'); }
   }
 
-  remove() {
-    if (!confirm(`Apagar a ficha "${this.local.name}"? Isso não tem volta.`)) return;
+  async remove() {
+    if (!(await ask(`Apagar a ficha "${this.local.name}"? Isso não tem volta.`, { ok: 'Apagar', danger: true })) || !this.local) return;
     const id = this.local.id;
     this.save.cancel();
     this.close();

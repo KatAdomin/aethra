@@ -330,3 +330,19 @@ textarea { resize: vertical; width: 100%; }
   .sheet-body { padding: 10px; grid-template-columns: 1fr; }
   .token-bar { font-size: 13px; }
 }
+
+/* janela de pergunta */
+.ask-wrap { position: fixed; inset: 0; z-index: 200; background: #000a; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ask { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px #000; }
+.ask p { margin: 0; white-space: pre-wrap; }
+.ask input { font-size: 16px; }
+.ask-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.btn.danger-solid { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+
+/* modo de teste */
+.view-as { display: none; align-items: center; gap: 6px; }
+.local .view-as { display: flex; }
+.view-as select { border-color: var(--gold); font-weight: 600; padding: 5px 8px; }
+.va-label { font-size: 12px; color: var(--muted); }
+.local .landing-cols { grid-template-columns: 1fr; }
+@media (max-width: 820px) { .va-label { display: none; } .view-as select { max-width: 150px; } }

@@ -13,7 +13,7 @@
   <section id="landing" class="landing">
     <div class="landing-card">
       <h1>🎲 Mesa de RPG</h1>
-      <p class="sub">Crie uma sala, passe o código para seus amigos e joguem cada um de casa.</p>
+      <p class="sub" id="landingSub">Crie uma sala, passe o código para seus amigos e joguem cada um de casa.</p>
 
       <label class="lbl">Seu nome
         <input id="nameInput" maxlength="32" placeholder="Como te chamam na mesa?" autocomplete="nickname">
@@ -27,7 +27,7 @@
           </label>
           <button id="createBtn" class="btn primary">Criar sala</button>
         </div>
-        <div class="box">
+        <div class="box" id="joinBox">
           <h2>Sou jogador</h2>
           <label class="lbl">Código da sala
             <input id="codeInput" maxlength="6" placeholder="EX.: K7M2QX" autocapitalize="characters" autocomplete="off">
@@ -50,6 +50,7 @@
       <button id="codeBtn" class="code-chip" title="Copiar código da sala">Sala <b id="roomCode">------</b></button>
       <span id="roleChip" class="role-chip"></span>
       <div id="playersBar" class="players-bar"></div>
+      <div id="viewAs" class="view-as"></div>
       <span id="connDot" class="conn" title="Conexão"></span>
       <button id="leaveBtn" class="btn ghost small" title="Sair da sala">Sair</button>
     </header>
@@ -111,8 +112,8 @@
 
         <div data-panel="people" class="panel">
           <div id="peopleList" class="card-list"></div>
-          <p class="hint">Para convidar alguém, passe o código da sala ou este link:</p>
-          <div class="invite"><input id="inviteLink" readonly><button id="copyInvite" class="btn small">Copiar</button></div>
+          <p class="hint" id="inviteHint">Para convidar alguém, passe o código da sala ou este link:</p>
+          <div class="invite" id="inviteRow"><input id="inviteLink" readonly><button id="copyInvite" class="btn small">Copiar</button></div>
         </div>
       </aside>
     </div>
