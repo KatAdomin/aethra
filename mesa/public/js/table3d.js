@@ -569,7 +569,7 @@ export class Table3D {
     hd.label.textContent = hd.dice ? `${owner.name} 🎲` : owner.name;
     if (hd.dice && !hd.die) {
       // dado na mão de quem vai lançar
-      hd.die = dieMesh(20, owner.color);
+      hd.die = dieMesh(20, owner.diceColor || owner.color);
       hd.die.scale.setScalar(0.36);
       hd.die.position.set(0, -0.5, 0.36);
       hd.root.children[0].add(hd.die);

@@ -224,6 +224,107 @@ function diceFromEntry(entry) {
   return list.slice(0, MAX_DICE);
 }
 
+function diceColorOf(e) {
+  const c = e.diceColor || e.color;
+  return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#e6b450';
+}
+
+// ---------- holograma do resultado ----------
+// Cor do brilho: a cor do dado clareada (dados escuros ganham um ciano de holograma).
+function holoColor(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  if (0.299 * r + 0.587 * g + 0.114 * b < 70) return '#8fe9ff';
+  const k = 0.22;
+  r = Math.round(r + (255 - r) * k); g = Math.round(g + (255 - g) * k); b = Math.round(b + (255 - b) * k);
+  return `rgb(${r},${g},${b})`;
+}
+
+// Texto brilhante com linhas de holograma. lines: [{ text, size, color? }]
+function holoTexture(lines, w, hgt, glow) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = hgt;
+  const g = c.getContext('2d');
+  const font = (size) => `800 ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const total = lines.reduce((a, l) => a + l.size * 1.12, 0);
+  let y = (hgt - total) / 2;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const l of lines) {
+    const cy = y + l.size * 0.56, col = l.color || glow;
+    y += l.size * 1.12;
+    let size = l.size;
+    g.font = font(size);
+    while (size > 12 && g.measureText(l.text).width > w * 0.9) { size -= 2; g.font = font(size); }
+    // sombra escura suave (dá leitura em mapa claro)
+    g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowBlur = size * 0.18; g.fillStyle = 'rgba(0,0,0,0.55)'; g.globalAlpha = 1;
+    g.fillText(l.text, w / 2, cy + size * 0.03);
+    // brilho de fora
+    g.shadowColor = col; g.shadowBlur = size * 0.5; g.fillStyle = col; g.globalAlpha = 0.9;
+    g.fillText(l.text, w / 2, cy); g.fillText(l.text, w / 2, cy);
+    // miolo claro puxando para a cor
+    g.globalAlpha = 1; g.shadowBlur = size * 0.1;
+    const grad = g.createLinearGradient(0, cy - size / 2, 0, cy + size / 2);
+    grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.35, '#ffffff'); grad.addColorStop(1, col);
+    g.fillStyle = grad;
+    g.fillText(l.text, w / 2, cy);
+  }
+  // linhas do holograma
+  g.shadowBlur = 0;
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = 'rgba(0,0,0,0.22)';
+  for (let yy = 0; yy < hgt; yy += 5) g.fillRect(0, yy, w, 1.4);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+let glowTexCache = null;
+function glowTextures() {
+  if (glowTexCache) return glowTexCache;
+  // anel de luz na mesa
+  const r = document.createElement('canvas'); r.width = r.height = 128;
+  let g = r.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(0.62, 'rgba(255,255,255,0.05)');
+  rg.addColorStop(0.8, 'rgba(255,255,255,0.95)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  // feixe do projetor (do dado até o número)
+  const b = document.createElement('canvas'); b.width = 32; b.height = 128;
+  g = b.getContext('2d');
+  const hz = g.createLinearGradient(0, 0, 32, 0);
+  hz.addColorStop(0, 'rgba(255,255,255,0)'); hz.addColorStop(0.5, 'rgba(255,255,255,1)'); hz.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hz; g.fillRect(0, 0, 32, 128);
+  g.globalCompositeOperation = 'destination-in';
+  const vt = g.createLinearGradient(0, 0, 0, 128);
+  vt.addColorStop(0, 'rgba(0,0,0,0)'); vt.addColorStop(0.35, 'rgba(0,0,0,0.6)'); vt.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = vt; g.fillRect(0, 0, 32, 128);
+  glowTexCache = { ring: new THREE.CanvasTexture(r), beam: new THREE.CanvasTexture(b) };
+  return glowTexCache;
+}
+
+const easeOutBack = (k) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// O que o holograma grande mostra: total (com buffs e bônus já somados) e, embaixo, de onde veio.
+function holoInfo(entry, dice) {
+  let diceSum = 0, nDice = 0;
+  for (const gr of entry.dice || []) gr.results.forEach((v, i) => { if (!gr.kept || gr.kept[i]) { diceSum += v; nDice++; } });
+  const mod = Number.isFinite(entry.total) ? entry.total - diceSum : 0;
+  const lines = [];
+  const single = dice.length === 1 || (dice.length === 2 && (entry.dice || []).length === 1 && entry.dice[0].sides === 100 && entry.dice[0].results.length === 1);
+  const d20 = (entry.dice || []).length === 1 && entry.dice[0].sides === 20 && entry.dice[0].results.length === 1 ? entry.dice[0].results[0] : null;
+  lines.push({ text: String(entry.total), size: 150 });
+  if (mod !== 0 && nDice) {
+    const fx = (entry.effects || []).map(e => `${e.name} ${e.mod >= 0 ? '+' : '−'}${Math.abs(e.mod)}`).join(' · ');
+    lines.push({ text: `🎲 ${diceSum} ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}`, size: 46 });
+    if (fx) lines.push({ text: fx, size: 34 });
+  }
+  if (entry.outcome) lines.push({ text: entry.outcome.text, size: 44, color: entry.outcome.success ? '#8dffa8' : '#ff8d8d' });
+  else if (d20 === 20) lines.push({ text: 'Crítico!', size: 44, color: '#ffe27a' });
+  else if (d20 === 1) lines.push({ text: 'Falha crítica', size: 44, color: '#ff8d8d' });
+  return { lines, single, mod };
+}
+
 // Um dado solto (para mostrar na mão antes de lançar).
 export function dieMesh(sides, color) {
   const s = SHAPES[sides] ? sides : 20;
@@ -274,6 +375,7 @@ export class DiceTable {
     this.queue = [];
     this.busy = false;
     this.meshes = [];
+    this.fx = [];        // brilhos e hologramas do resultado
   }
 
   // Mesa 3D: os dados passam a cair DENTRO da cena dela (ficam na mesa quando a câmera mexe, fazem sombra
@@ -483,7 +585,7 @@ export class DiceTable {
   // Descobre a face que parou para cima e troca os números para ela mostrar o resultado do servidor.
   prepareMeshes(job, sim) {
     const last = sim.frames[sim.frames.length - 1];
-    const color = /^#[0-9a-f]{6}$/i.test(job.entry.color || '') ? job.entry.color : '#e6b450';
+    const color = diceColorOf(job.entry);
     job.dice.forEach((d, i) => {
       const shape = getShape(d.sides);
       const q = new THREE.Quaternion(last[i * 7 + 3], last[i * 7 + 4], last[i * 7 + 5], last[i * 7 + 6]);
@@ -531,6 +633,7 @@ export class DiceTable {
     if (this.current === job) this.current = null;
     // dados descartados (kh/kl) ficam apagados
     for (const m of this.meshes) if (!m.userData.kept) for (const mat of m.material) mat.opacity = 0.32;
+    try { this.showHolo(job); } catch (e) { console.warn('Holograma:', e); }
     this.draw();
     const e = job.entry;
     this.badge.replaceChildren();
@@ -546,23 +649,126 @@ export class DiceTable {
       this.badge.append(o);
     }
     this.badge.style.setProperty('--c', /^#[0-9a-f]{6}$/i.test(e.color || '') ? e.color : '#e6b450');
-    this.badge.classList.add('show');
-    const hold = this.queue.length ? 900 : 2200;
+    if (!this.host) this.badge.classList.add('show');     // na mesa 3D o holograma já mostra o total
+    const hold = this.queue.length ? 1100 : 3400;
     this.fadeTimer = setTimeout(() => {
+      cancelAnimationFrame(this.fxRaf);
       this.badge.classList.remove('show');
       if (this.queue.length) { this.next(); return; }
       const finish = () => { this.removeMeshes(); this.busy = false; if (this.queue.length) this.next(); };
       if (!this.host) { this.canvas.classList.remove('show'); this.fadeTimer = setTimeout(finish, 450); return; }
       // na mesa 3D os dados somem aos poucos
       const t0 = performance.now(), start = this.meshes.map(m => m.material[0].opacity);
+      const fxStart = this.fx.map(f => f.obj.material.opacity);
       const fade = () => {
         const k = Math.min(1, (performance.now() - t0) / 450);
         this.meshes.forEach((m, i) => { for (const mat of m.material) mat.opacity = start[i] * (1 - k); });
+        this.fx.forEach((f, i) => { f.obj.material.opacity = fxStart[i] * (1 - k); });
         this.draw();
         if (k < 1) this.fadeRaf = requestAnimationFrame(fade); else finish();
       };
       this.fadeRaf = requestAnimationFrame(fade);
     }, hold);
+  }
+
+  // Brilho no dado que parou e o número flutuando em cima, como um holograma.
+  showHolo(job) {
+    const e = job.entry, color = diceColorOf(e), glow = holoColor(color), glowCol = new THREE.Color(glow);
+    const parent = this.host ? this.group : this.scene;
+    const { ring, beam } = glowTextures();
+    const info = holoInfo(e, job.dice);
+    const add = (obj, extra) => { parent.add(obj); this.fx.push({ obj, ...extra }); return obj; };
+    const sprite = (map, w, hh, additive, order) => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, color: additive ? glowCol : 0xffffff }));
+      s.renderOrder = order; s.scale.set(w, hh, 1);
+      return s;
+    };
+    const kept = this.meshes.filter(m => m.userData.kept);
+    const showPer = this.meshes.length > 1 && !info.single;
+    let topY = 0;
+    this.meshes.forEach((m, i) => {
+      const on = m.userData.kept;
+      // brilho no dado
+      for (const mat of m.material) { mat.emissive = glowCol.clone(); mat.emissiveIntensity = 0; }
+      m.userData.flash = on;
+      if (on) {
+        const rg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ring, color: glowCol,
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+        rg.rotation.x = -Math.PI / 2; rg.position.set(m.position.x, 0.04, m.position.z); rg.renderOrder = 5;
+        add(rg, { kind: 'ring', delay: i * 60 });
+      }
+      if (!showPer) return;
+      // número pequeno em cima de cada dado
+      const y = m.position.y + 2.6;
+      topY = Math.max(topY, y);
+      const sp = sprite(holoTexture([{ text: m.userData.target, size: 150 }], 256, 256, on ? glow : '#9a9a9a'), 2.8, 2.8, false, 21);
+      sp.position.set(m.position.x, y, m.position.z);
+      add(sp, { kind: 'holo', delay: 120 + i * 70, base: sp.position.y, size: [2.8, 2.8], max: on ? 1 : 0.4 });
+      const bm = sprite(beam, 1.1, 1.7, true, 20);
+      bm.center.set(0.5, 0); bm.position.set(m.position.x, m.position.y + 0.7, m.position.z);
+      add(bm, { kind: 'beam', delay: 80 + i * 70, size: [1.1, 1.7], max: on ? 0.8 : 0.15 });
+    });
+    // número grande: o total (com bônus e buffs já somados)
+    const ref = kept.length ? kept : this.meshes;
+    const cx = ref.reduce((a, m) => a + m.position.x, 0) / ref.length, cz = ref.reduce((a, m) => a + m.position.z, 0) / ref.length;
+    const baseY = Math.max(...ref.map(m => m.position.y));
+    const extra = info.lines.length - 1;
+    const W = 9.5, H = 9.5 * (230 + extra * 70) / 512;
+    const tex = holoTexture(info.lines, 512, 230 + extra * 70, glow);
+    const big = sprite(tex, W, H, false, 22);
+    big.center.set(0.5, 0);
+    const y = showPer ? topY + 1.4 : baseY + 1.6;
+    big.position.set(cx, y, cz);
+    const delayBig = showPer ? 200 + this.meshes.length * 70 : 140;
+    add(big, { kind: 'holo', delay: delayBig, base: y, size: [W, H], max: 1 });
+    // cópia somando luz por cima: o número "acende"
+    const shine = sprite(tex, W * 1.04, H * 1.04, true, 23);
+    shine.center.set(0.5, 0); shine.position.set(cx, y, cz);
+    shine.material.color.set(0xffffff);
+    add(shine, { kind: 'holo', delay: delayBig, base: y, size: [W * 1.04, H * 1.04], max: 0.45 });
+    if (!showPer) {
+      const bm = sprite(beam, 1.8, y - baseY - 0.2, true, 20);
+      bm.center.set(0.5, 0); bm.position.set(cx, baseY + 0.6, cz);
+      add(bm, { kind: 'beam', delay: 60, size: [1.8, y - baseY - 0.2], max: 0.85 });
+    }
+    this.holo = { lines: info.lines.map(l => l.text) };     // para conferência (testes)
+    // anima: brilho, pulo do número, tremida de holograma
+    const t0 = performance.now();
+    const tick = () => {
+      const t = performance.now() - t0;
+      for (const m of this.meshes) {
+        if (!m.userData.flash) continue;
+        const k = Math.min(1, t / 650);
+        const v = REDUCED ? 0.18 : (t < 90 ? (t / 90) * 1.6 : 1.6 * (1 - k) + 0.18 * k);
+        for (const mat of m.material) mat.emissiveIntensity = v;
+      }
+      for (const f of this.fx) {
+        const lt = t - (f.delay || 0);
+        const mat = f.obj.material;
+        if (lt < 0) { mat.opacity = 0; continue; }
+        if (f.kind === 'ring') {
+          const k = Math.min(1, lt / 700), s = 1.5 + k * 4.5;
+          f.obj.scale.set(s, s, 1); mat.opacity = REDUCED ? 0 : 0.95 * (1 - k);
+        } else if (f.kind === 'beam') {
+          const k = Math.min(1, lt / 300);
+          mat.opacity = f.max * k * (0.85 + 0.15 * Math.sin(t / 60));
+          f.obj.scale.set(f.size[0], f.size[1] * (REDUCED ? 1 : k), 1);
+        } else {
+          const k = Math.min(1, lt / 380);
+          const s = REDUCED ? 1 : easeOutBack(k);
+          f.obj.scale.set(f.size[0] * s, f.size[1] * s, 1);
+          f.obj.position.y = f.base + (REDUCED ? 0 : (1 - k) * -0.8 + Math.sin(t / 420) * 0.08);
+          // tremida de holograma: forte quando aparece, de leve depois
+          const flick = REDUCED ? 1 : lt < 260 ? (Math.random() < 0.35 ? 0.35 : 1) : 0.93 + 0.07 * Math.sin(t / 37) * Math.sin(t / 91);
+          mat.opacity = f.max * Math.min(1, lt / 120) * flick;
+        }
+      }
+      this.draw();
+      this.fxRaf = requestAnimationFrame(tick);
+    };
+    cancelAnimationFrame(this.fxRaf);
+    tick();
   }
 
   draw() {
@@ -571,6 +777,15 @@ export class DiceTable {
   }
 
   removeMeshes() {
+    cancelAnimationFrame(this.fxRaf);
+    for (const f of this.fx || []) {
+      f.obj.parent?.remove(f.obj);
+      if (f.obj.material.map && f.kind === 'holo') f.obj.material.map.dispose();
+      f.obj.material.dispose();
+      if (f.kind === 'ring') f.obj.geometry.dispose();
+    }
+    this.fx = [];
+    this.holo = null;
     for (const m of this.meshes) {
       m.parent?.remove(m);
       for (const mat of m.material) mat.dispose();

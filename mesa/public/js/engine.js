@@ -101,7 +101,7 @@ export function createEngine(hooks) {
       masterId: room.masterId,
       system: room.system,
       you: pid,
-      players: Object.values(room.players).map(p => ({ id: p.id, name: p.name, color: p.color, online: hooks.isOnline(room.code, p.id), diceLocked: !!p.diceLocked, seat: p.seat })),
+      players: Object.values(room.players).map(p => ({ id: p.id, name: p.name, color: p.color, online: hooks.isOnline(room.code, p.id), diceLocked: !!p.diceLocked, seat: p.seat, diceColor: p.diceColor || null })),
       requests: Object.values(room.requests).filter(r => isM || r.to === pid).map(r => ({ ...r, fieldLabel: requestFieldLabel(room, r) })),
       round: room.round || 1,
       sheets,
@@ -293,7 +293,7 @@ export function createEngine(hooks) {
       if (req) delete room.requests[req.id];
       const hidden = req ? !!req.hidden || !!m.hidden : !!m.hidden;
       addLog(room, {
-        type: 'roll', from: pid, name: player.name, color: player.color,
+        type: 'roll', from: pid, name: player.name, color: player.color, diceColor: player.diceColor || undefined,
         label, formula: r.formula, total: r.total, detail: r.detail, dice: r.dice,
         outcome, private: hidden, to: null, throw: makeThrow(m.throw, player.seat),
         effects: applied.length ? applied : undefined,
@@ -309,6 +309,13 @@ export function createEngine(hooks) {
       need(p && m.id !== room.masterId, 'Jogador não encontrado');
       p.diceLocked = !!m.locked;
       addLog(room, { type: 'system', text: p.diceLocked ? `O mestre bloqueou os dados de ${p.name}.` : `O mestre liberou os dados de ${p.name}.` });
+    },
+
+    // cor dos dados de cada um (null = a cor do jogador)
+    'player.diceColor'(room, pid, m) {
+      const c = m.color == null ? null : str(m.color, 7).toLowerCase();
+      need(c === null || /^#[0-9a-f]{6}$/.test(c), 'Cor inválida');
+      room.players[pid].diceColor = c;
     },
 
     'request.create'(room, pid, m, isM) {

@@ -223,6 +223,7 @@ function renderAll() {
   $('#roleChip').textContent = app.isMaster ? 'Mestre' : 'Jogador';
   $('#hiddenRollLabel').textContent = app.isMaster ? 'Rolagem secreta (só você vê)' : 'Rolagem secreta (só você e o mestre veem)';
   $('#inviteLink').value = `${location.origin}${location.pathname}#${st.code}`;
+  syncDiceColors();
 
   $('#playersBar').replaceChildren(...st.players.map(p => h('span', {
     class: 'pchip' + (p.online ? ' on' : ''), title: (p.id === st.masterId ? 'Mestre · ' : '') + (p.online ? 'online' : 'offline'),
@@ -391,6 +392,42 @@ function syncDiceToggle() {
   $('#throwToggle').disabled = !dice3dOn();
 }
 
+// ---------- cor dos dados ----------
+const DICE_COLORS = [
+  ['#f3ead8', 'Marfim'], ['#1f1d24', 'Ônix'], ['#c0392b', 'Rubi'], ['#2e6fd8', 'Safira'],
+  ['#2f9e5b', 'Esmeralda'], ['#7b3fb8', 'Ametista'], ['#e6b450', 'Ouro'], ['#e8789f', 'Quartzo rosa'],
+];
+function setDiceColor(color) {
+  if (!app.net.send('player.diceColor', { color })) toast('Sem conexão', 'error');
+}
+function initDiceColors() {
+  const box = $('#diceColors');
+  box.append(h('button', { class: 'dc-sw mine', 'data-c': '', title: 'A minha cor de jogador', onclick: () => setDiceColor(null) }));
+  for (const [c, name] of DICE_COLORS) {
+    const b = h('button', { class: 'dc-sw', 'data-c': c, title: name, onclick: () => setDiceColor(c) });
+    b.style.setProperty('--sw', c);
+    box.append(b);
+  }
+  const pick = h('input', { type: 'color', class: 'dc-pick', title: 'Outra cor…', value: '#8a5cf6' });
+  pick.addEventListener('change', () => setDiceColor(pick.value));
+  box.append(pick);
+}
+function syncDiceColors() {
+  const me = app.me;
+  if (!me) return;
+  const cur = me.diceColor || '';
+  let found = false;
+  for (const b of $$('#diceColors .dc-sw')) {
+    if (b.classList.contains('mine')) b.style.setProperty('--sw', me.color);
+    const on = b.dataset.c === cur;
+    found = found || on;
+    b.classList.toggle('on', on);
+  }
+  const pick = $('#diceColors .dc-pick');
+  pick.classList.toggle('on', !found);
+  if (!found && cur) pick.value = cur;
+}
+
 // ---------- lançar com a mão (mesa 3D) ----------
 // Com a mesa 3D, o dado vai para a mão: a pessoa arrasta na mesa e solta para lançar. A posição e a força
 // do gesto vão junto com o pedido de rolagem e todo mundo vê o mesmo arremesso. O número continua
@@ -420,7 +457,7 @@ function sendRoll(payload, info) {
   } else held = { counts: info.die ? [[info.die, 1]] : null };
   const mine = held;
   app.map3d.holdDice({
-    sides: previewSides(info.formula), color: app.me?.color, label: info.label || info.formula,
+    sides: previewSides(info.formula), color: app.me?.diceColor || app.me?.color, label: info.label || info.formula,
     onThrow: (thr) => { if (held === mine) held = null; send({ throw: thr }); },
     onCancel: () => { if (held === mine) held = null; },
   });
@@ -610,6 +647,7 @@ function initTable() {
     if (await ask('Sair da sala? Você pode voltar depois pela tela inicial.', { ok: 'Sair' })) leave();
   };
   $('#dice3dToggle').onchange = (e) => { store('local', LS_DICE3D, e.target.checked ? 'on' : 'off'); if (!e.target.checked) { dice3d?.clear(); app.map3d?.cancelHold(); } syncDiceToggle(); };
+  initDiceColors();
   $('#throwToggle').onchange = (e) => { store('local', LS_THROW, e.target.checked ? 'on' : 'off'); if (!e.target.checked) app.map3d?.cancelHold(); };
   syncDiceToggle();
   $('#addMapBtn').onclick = addMap;

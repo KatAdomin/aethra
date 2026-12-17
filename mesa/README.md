@@ -11,6 +11,13 @@ e página próprios, nesta pasta.
 - **Tokens:** o jogador coloca uma imagem na ficha e ela vira o token no mapa. Ele só move o token se o mestre deixar.
 - **Dados 3D com física:** os dados rolam pela mesa e param mostrando o resultado sorteado pelo servidor. Todos
   veem a mesma rolagem. Dá para desligar em "Dados 3D".
+- **Cor dos dados:** embaixo dos botões de dado, escolha a cor (Marfim, Ônix, Rubi, Safira, Esmeralda, Ametista,
+  Ouro, Quartzo rosa, a sua cor de jogador ou qualquer outra no 🌈). Fica salva na sala e todo mundo vê seus dados
+  nessa cor.
+- **Holograma do resultado:** quando o dado para, ele dá uma brilhada e o número aparece grande, flutuando em cima,
+  como um holograma. Com bônus ou buffs da ficha, o número grande já vem somado e embaixo aparece a conta
+  (ex.: `🎲 14 + 5` e `Bênção +2 · Fúria +3`). Com vários dados, cada um mostra o seu número e o total fica em
+  cima. Também mostra "Passou/Não passou", "Crítico!" (20 natural no d20) e "Falha crítica" (1 natural).
 - **Lançar com a mão (mesa 3D):** ao clicar num dado (ou rolar pela ficha, por um pedido do mestre ou por `/r`), ele
   vai para a sua mão em vez de rolar na hora. Clicar em outros dados junta tudo na mão (d20 + d6 = `1d20+1d6`).
   - Computador: arraste na mesa e solte; quanto mais rápido o gesto, mais forte o arremesso. Esc ou ✕ cancela.
