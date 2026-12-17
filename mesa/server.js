@@ -249,23 +249,45 @@ async function serveFile(res, file, cache) {
   }
 }
 
+// Versão do site: muda sempre que algum arquivo de public/ muda. Os arquivos são servidos em /v/<versão>/...,
+// então o navegador e o Cloudflare nunca misturam a página nova com código antigo guardado em cache.
+function hashDir(dir, h = crypto.createHash('sha1')) {
+  for (const name of fs.readdirSync(dir).sort()) {
+    const f = path.join(dir, name);
+    if (fs.statSync(f).isDirectory()) hashDir(f, h);
+    else h.update(name).update(fs.readFileSync(f));
+  }
+  return h;
+}
+const BUILD = hashDir(PUBLIC).digest('hex').slice(0, 10);
+const INDEX_HTML = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8')
+  .replace('href="style.css"', `href="/v/${BUILD}/style.css"`)
+  .replace('src="js/app.js"', `src="/v/${BUILD}/js/app.js"`);
+if (!INDEX_HTML.includes(`/v/${BUILD}/js/app.js`)) throw new Error('index.html sem js/app.js para versionar');
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     const p = decodeURIComponent(url.pathname);
-    if (p === '/health') return json(res, 200, { ok: true });
+    if (p === '/health') return json(res, 200, { ok: true, versao: BUILD });
     if (p === '/api/upload' && req.method === 'POST') return await handleUpload(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     if (p.startsWith('/uploads/')) {
       if (!IMG_RE.test(p)) { res.writeHead(404); return res.end(); }
       return serveFile(res, path.join(DATA, p), 'public, max-age=31536000, immutable');
     }
-    const rel = p === '/' ? 'index.html' : p.slice(1);
+    if (p === '/' || p === '/index.html') {
+      res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(req.method === 'HEAD' ? undefined : INDEX_HTML);
+    }
+    // /v/<versão>/js/app.js -> public/js/app.js. Da versão atual: guarda por 1 ano. De outra: sem cache.
+    const vm = /^\/v\/([0-9a-f]{10})(\/.*)$/.exec(p);
+    const rel = (vm ? vm[2] : p).slice(1);
     const file = path.resolve(PUBLIC, rel);
     if (!file.startsWith(PUBLIC + path.sep) || rel.split('/').some(seg => seg.startsWith('.'))) {
       res.writeHead(404); return res.end();
     }
-    return serveFile(res, file, 'no-cache');
+    return serveFile(res, file, vm && vm[1] === BUILD ? 'public, max-age=31536000, immutable' : 'no-cache');
   } catch (e) {
     console.error(e);
     if (!res.headersSent) res.writeHead(500);
