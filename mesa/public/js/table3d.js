@@ -121,7 +121,7 @@ export class Table3D {
     const s = this.s3 = new THREE.Scene();
     s.background = new THREE.Color(0x140d08);
     s.fog = new THREE.Fog(0x140d08, 70, 170);
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.4, 260);
 
     s.add(new THREE.HemisphereLight(0xffeedd, 0x3b2615, 1.25));
     const lamp = this.lamp = new THREE.DirectionalLight(0xffe0b5, 2.4);
@@ -166,15 +166,22 @@ export class Table3D {
 
     // tabuleiro (mapa)
     this.boardGroup = new THREE.Group();
-    this.frame = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2a1c11, roughness: 0.85 }));
-    this.frame.castShadow = true; this.frame.receiveShadow = true;
+    // Moldura: quatro bordas EM VOLTA do mapa, nunca embaixo dele. Superfícies sobrepostas quase na mesma
+    // altura piscam em celulares (o iPhone tem menos precisão de profundidade).
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a1c11, roughness: 0.85 });
+    this.frame = new THREE.Group();
+    this.frameParts = [0, 1, 2, 3].map(() => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), frameMat);
+      m.castShadow = true; m.receiveShadow = true; this.frame.add(m); return m;
+    });
+    // o mapa fica numa "folha" sem nada embaixo além da mesa (bem mais baixa)
     this.mapMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
     this.mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mapMat);
     this.mapMesh.rotation.x = -Math.PI / 2;
     this.mapMesh.position.y = BOARD_TOP;
     this.mapMesh.receiveShadow = true;
     this.gridMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
       extensions: { derivatives: true },
       uniforms: { cells: { value: new THREE.Vector2(10, 10) }, color: { value: new THREE.Color(0, 0, 0) }, alpha: { value: 0.35 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -191,7 +198,7 @@ export class Table3D {
     });
     this.gridMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.gridMat);
     this.gridMesh.rotation.x = -Math.PI / 2;
-    this.gridMesh.position.y = BOARD_TOP + 0.002;
+    this.gridMesh.position.y = BOARD_TOP + 0.012;
     this.gridMesh.renderOrder = 1;
     this.boardGroup.add(this.frame, this.mapMesh, this.gridMesh);
     this.boardGroup.visible = false;
@@ -381,8 +388,14 @@ export class Table3D {
       this.board = { s, w: scene.width * s, d: scene.height * s };
       this.mapMesh.scale.set(this.board.w, this.board.d, 1);
       this.gridMesh.scale.set(this.board.w, this.board.d, 1);
-      this.frame.scale.set(this.board.w + 0.5, BOARD_TOP, this.board.d + 0.5);
-      this.frame.position.y = BOARD_TOP / 2 - 0.001;
+      {
+        const { w, d } = this.board, t = 0.28, hh = BOARD_TOP + 0.05;   // borda um pouco mais alta que o mapa
+        const [n, so, e, wv] = this.frameParts;
+        n.scale.set(w + 2 * t, hh, t); n.position.set(0, hh / 2, -d / 2 - t / 2);
+        so.scale.set(w + 2 * t, hh, t); so.position.set(0, hh / 2, d / 2 + t / 2);
+        e.scale.set(t, hh, d); e.position.set(w / 2 + t / 2, hh / 2, 0);
+        wv.scale.set(t, hh, d); wv.position.set(-w / 2 - t / 2, hh / 2, 0);
+      }
       this.boardGroup.visible = true;
       this.layoutTable();
       this.loadMap(scene.image);
@@ -445,12 +458,12 @@ export class Table3D {
       const group = new THREE.Group();
       const base = new THREE.Mesh(this.geo.base, this.baseMat);
       base.castShadow = true; base.receiveShadow = true;
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0xd8c7a0, side: THREE.DoubleSide });
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xd8c7a0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
       const ring = new THREE.Mesh(this.geo.ring, ringMat);
-      ring.rotation.x = -Math.PI / 2; ring.position.y = BASE_H / 2 + 0.002;
-      const haloMat = new THREE.MeshBasicMaterial({ color: 0xe8b04a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+      ring.rotation.x = -Math.PI / 2; ring.position.y = BASE_H / 2 + 0.012;
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xe8b04a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
       const halo = new THREE.Mesh(this.geo.halo, haloMat);
-      halo.rotation.x = -Math.PI / 2; halo.position.y = -BASE_H / 2 + 0.01; halo.visible = false;
+      halo.rotation.x = -Math.PI / 2; halo.position.y = -BASE_H / 2 + 0.03; halo.visible = false;
       const faceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 });
       const backMat = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.85 });
       const card = new THREE.Mesh(this.geo.card, [this.cardEdgeMat, this.cardEdgeMat, this.cardEdgeMat, this.cardEdgeMat, faceMat, backMat]);
