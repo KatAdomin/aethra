@@ -32,6 +32,9 @@ e página próprios, nesta pasta.
   papel de parede, teto com vigas, lustre em cima da mesa, lareira acesa, estantes de livros, janelas com a noite lá
   fora, quadros, plantas, baú e portas. Cada pessoa sentada ganha uma cadeira com almofada na cor dela. Quando a
   câmera se afasta, a parede que ficaria na frente some, como numa casa de bonecas.
+  - **Celular deitado:** o painel (chat, fichas…) fica do lado direito. Na barra de cima, ⇥ deixa o painel mais
+    estreito (⇤ volta), e "Painel »" esconde o painel para a mesa ocupar a tela toda ("« Painel" traz de volta).
+    A escolha fica salva no aparelho.
   - **Cenários:** ao criar a sala, o mestre escolhe o cenário em volta da mesa: **Casa aconchegante** (a sala acima),
     **Taverna** (paredes de pedra e madeira, balcão com banquetas, prateleiras cheias de garrafas de vários tipos,
     barris com torneira, lareira com estandartes, alvo de dardos e outras mesas com canecas e pão), **Navio pirata**

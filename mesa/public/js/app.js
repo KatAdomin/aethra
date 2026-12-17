@@ -27,6 +27,7 @@ if (want3d()) load3d().catch(() => {});
 
 const LS_NAME = 'mesa.name';
 const LS_ROOMS = 'mesa.rooms';
+const LS_PANEL = 'mesa.painel';
 const SS_CURRENT = 'mesa.current';
 
 const app = {
@@ -655,6 +656,10 @@ function initTable() {
     const c = $('#side').classList.toggle('collapsed');
     $('#sideToggle').textContent = c ? '▴' : '▾';
   };
+  // celular deitado: painel cheio, menor ou escondido (fica salvo no aparelho)
+  setSidePanel(store('local', LS_PANEL) || 'cheio');
+  $('#sideSize').onclick = () => setSidePanel($('.main').classList.contains('side-slim') ? 'cheio' : 'menor');
+  $('#sideHide').onclick = () => setSidePanel($('.main').classList.contains('side-tucked') ? (store('local', LS_PANEL + '.antes') || 'cheio') : 'escondido');
 
   $('#codeBtn').onclick = () => copy(app.state.code, 'Código copiado');
   $('#copyInvite').onclick = () => copy($('#inviteLink').value, 'Link copiado');
@@ -703,6 +708,22 @@ async function setView(mode, save = true) {
   app.dice3d?.setHost(mode === '3d' ? app.map3d : null);
   $('#viewToggle').textContent = mode === '3d' ? '2D' : '3D';
   $('#viewToggle').title = mode === '3d' ? 'Trocar para o mapa 2D (mais leve)' : 'Trocar para a mesa 3D';
+}
+
+function setSidePanel(mode) {
+  if (!['cheio', 'menor', 'escondido'].includes(mode)) mode = 'cheio';
+  const main = $('.main'), was = store('local', LS_PANEL) || 'cheio';
+  if (mode === 'escondido' && was !== 'escondido') store('local', LS_PANEL + '.antes', was);
+  main.classList.toggle('side-slim', mode === 'menor');
+  main.classList.toggle('side-tucked', mode === 'escondido');
+  store('local', LS_PANEL, mode);
+  const b = $('#sideSize');
+  b.textContent = mode === 'menor' ? '⇤' : '⇥';
+  b.title = mode === 'menor' ? 'Aumentar o painel' : 'Diminuir o painel';
+  b.disabled = mode === 'escondido';
+  const hb = $('#sideHide');
+  hb.textContent = mode === 'escondido' ? '« Painel' : 'Painel »';
+  hb.title = mode === 'escondido' ? 'Mostrar o painel' : 'Esconder o painel';
 }
 
 function switchTab(tab) {

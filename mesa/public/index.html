@@ -63,6 +63,10 @@
       <span id="roleChip" class="role-chip"></span>
       <div id="playersBar" class="players-bar"></div>
       <div id="viewAs" class="view-as"></div>
+      <span class="side-ctl">
+        <button id="sideSize" class="btn ghost small" title="Diminuir o painel">⇥</button>
+        <button id="sideHide" class="btn ghost small" title="Esconder o painel">Painel »</button>
+      </span>
       <button id="settingsBtn" class="btn ghost small set-btn" title="Configurações: qualidade gráfica e sons">⚙</button>
       <span id="connDot" class="conn" title="Conexão"></span>
       <button id="leaveBtn" class="btn ghost small" title="Sair da sala">Sair</button>
@@ -93,7 +97,7 @@
 
       <aside id="side" class="side">
         <nav class="tabs">
-          <button data-tab="chat" class="tab active">Chat e dados</button>
+          <button data-tab="chat" class="tab active">Chat<span class="tab-long"> e dados</span></button>
           <button data-tab="sheets" class="tab">Fichas</button>
           <button data-tab="maps" class="tab master-only">Mapas</button>
           <button data-tab="objects" class="tab master-only" title="Baralhos, marcadores e anotações">Objetos</button>
