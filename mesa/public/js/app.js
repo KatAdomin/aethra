@@ -1,4 +1,4 @@
-import { h, $, $$, toast, pickImage, uploadImage, timeLabel, ask } from './util.js';
+import { h, $, $$, toast, pickImage, uploadImage, timeLabel, ask, store } from './util.js';
 import { Net } from './net.js';
 import { MapView } from './map.js';
 import { Sheets } from './sheets.js';
@@ -34,14 +34,14 @@ const app = {
 };
 
 // ---------- sessões guardadas ----------
-const savedRooms = () => { try { return JSON.parse(localStorage.getItem(LS_ROOMS)) || []; } catch { return []; } };
+const savedRooms = () => { try { return JSON.parse(store('local', LS_ROOMS)) || []; } catch { return []; } };
 function rememberRoom(session, isMaster) {
   const list = savedRooms().filter(r => !(r.code === session.code && r.playerId === session.playerId));
   list.unshift({ ...session, isMaster, time: Date.now() });
-  localStorage.setItem(LS_ROOMS, JSON.stringify(list.slice(0, 12)));
+  store('local', LS_ROOMS, JSON.stringify(list.slice(0, 12)));
 }
 function forgetRoom(code, playerId) {
-  localStorage.setItem(LS_ROOMS, JSON.stringify(savedRooms().filter(r => !(r.code === code && r.playerId === playerId))));
+  store('local', LS_ROOMS, JSON.stringify(savedRooms().filter(r => !(r.code === code && r.playerId === playerId))));
 }
 
 // ---------- tela inicial ----------
@@ -60,14 +60,14 @@ function showLanding(msg = '') {
 function initLanding() {
   $('#systemSelect').replaceChildren(...Object.entries(SYSTEMS).filter(([k]) => k !== 'vazia')
     .map(([k, s]) => h('option', { value: k }, s.name)));
-  $('#nameInput').value = localStorage.getItem(LS_NAME) || '';
+  $('#nameInput').value = store('local', LS_NAME) || '';
   const hashCode = location.hash.replace('#', '').toUpperCase();
   if (/^[A-Z0-9]{6}$/.test(hashCode)) $('#codeInput').value = hashCode;
 
   const getName = () => {
     const n = $('#nameInput').value.trim();
     if (!n) { $('#landingMsg').textContent = 'Escreva seu nome primeiro.'; $('#nameInput').focus(); return null; }
-    localStorage.setItem(LS_NAME, n);
+    store('local', LS_NAME, n);
     return n;
   };
   $('#createBtn').onclick = () => { const name = getName(); if (name) enter({ t: 'create', name, system: $('#systemSelect').value }); };
@@ -100,14 +100,13 @@ function onMessage(m) {
     if (SYSTEMS[m.state.system]) app.sheets.templateChoice = m.state.system;
     if (!LOCAL) {
       rememberRoom(m.session, m.state.you === m.state.masterId);
-      sessionStorage.setItem(SS_CURRENT, JSON.stringify(m.session));
+      store('session', SS_CURRENT, JSON.stringify(m.session));
       history.replaceState(null, '', '#' + m.session.code);
     }
     $('#landing').classList.add('hidden');
     $('#table').classList.remove('hidden');
     renderAll();
     renderLog(true);
-    app.map.fit();
     return;
   }
   if (m.t === 'state') {
@@ -137,7 +136,7 @@ function onMessage(m) {
   if (m.t === 'error') {
     if (m.fatal) {
       if (m.forget && app.net.pending?.code) forgetRoom(app.net.pending.code, app.net.pending.playerId);
-      sessionStorage.removeItem(SS_CURRENT);
+      store('session', SS_CURRENT, null);
       app.net.stop();
       app.state = null;
       showLanding(m.msg);
@@ -153,7 +152,7 @@ function onStatus(s) {
 
 function leave(msg = '') {
   if (LOCAL) app.net.reset();
-  sessionStorage.removeItem(SS_CURRENT);
+  store('session', SS_CURRENT, null);
   app.net.stop();
   app.state = null;
   app.masterView = null;
@@ -254,7 +253,7 @@ async function addFreeToken() {
   const name = (await ask('Nome do token (ex.: Goblin 1):', { input: 'Token', ok: 'Colocar no mapa' })) ?? 'Token';
   try {
     const url = await uploadImage(app.net.session, img.blob);
-    const c = app.map.viewCenter();
+    const c = app.map.freeSpot();
     app.net.send('token.add', { sceneId, image: url, name, x: Math.round(c.x), y: Math.round(c.y), size: 1 });
   } catch (e) { toast(e.message, 'error'); }
 }
@@ -397,7 +396,16 @@ function switchTab(tab) {
 }
 
 async function copy(text, msg) {
-  try { await navigator.clipboard.writeText(text); toast(msg); }
+  try {
+    if (navigator.clipboard) await navigator.clipboard.writeText(text);
+    else {
+      const t = h('textarea', { style: { position: 'fixed', opacity: '0' } }, text);
+      document.body.append(t); t.select();
+      const ok = document.execCommand('copy'); t.remove();
+      if (!ok) throw new Error('sem cópia');
+    }
+    toast(msg);
+  }
   catch { ask('Copie:', { input: text, ok: 'Fechar', cancel: false }); }
 }
 
@@ -420,7 +428,7 @@ initTable();
 // Recarregou a página no meio do jogo? Volta direto para a mesa.
 const current = LOCAL
   ? (() => { const r = LocalNet.saved(); return r && r.masterId ? { code: r.code, playerId: r.masterId, secret: '' } : null; })()
-  : (() => { try { return JSON.parse(sessionStorage.getItem(SS_CURRENT)); } catch { return null; } })();
+  : (() => { try { return JSON.parse(store('session', SS_CURRENT)); } catch { return null; } })();
 if (current) enter({ t: 'resume', code: current.code, playerId: current.playerId, secret: current.secret });
 else showLanding();
 

@@ -44,17 +44,14 @@ export function pickImage(maxDim) {
   });
 }
 
-async function loadImage(file) {
+function loadImage(file) {
   const url = URL.createObjectURL(file);
-  try {
+  return new Promise((resolve, reject) => {
     const img = new Image();
-    img.decoding = 'async';
+    img.onload = () => { resolve(img); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('imagem ilegível')); };
     img.src = url;
-    await img.decode();
-    return img;
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  });
 }
 
 export async function shrinkImage(file, maxDim) {
@@ -144,4 +141,16 @@ export function ask(text, opts = {}) {
     (input || okBtn).focus();
     if (input) input.select();
   });
+}
+
+// Cópia profunda que também funciona em iPhones com iOS antigo (sem structuredClone).
+export const clone = (v) => (typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v)));
+
+export function store(kind, key, value) {
+  try {
+    const st = kind === 'session' ? sessionStorage : localStorage;
+    if (value === undefined) return st.getItem(key);
+    if (value === null) st.removeItem(key); else st.setItem(key, value);
+  } catch { /* navegação privada ou armazenamento cheio */ }
+  return null;
 }

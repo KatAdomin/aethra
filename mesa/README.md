@@ -27,6 +27,30 @@ Abra http://localhost:3000. Para testar sozinho, abra uma janela anônima: ela e
 Para os amigos entrarem da casa deles, o servidor precisa estar na internet (veja abaixo). Também dá para usar um
 túnel, como `npx localtunnel --port 3000` ou o Cloudflare Tunnel, e passar o endereço que ele mostrar.
 
+## Como colocar na internet (Square Cloud, pago no Pix)
+
+1. Gere o pacote com `bash tools/pacote-squarecloud.sh`. O comando cria o `mesa-squarecloud.zip`, já com o
+   `squarecloud.app` na raiz.
+2. No painel da Square Cloud, vá em **Nova aplicação → Upload** e envie o zip. A plataforma instala o `ws` sozinha,
+   e isso leva cerca de 1 minuto.
+3. Abra `https://mesa-rpg-amigos.squareweb.app`. Esse é o link que você manda para os amigos.
+   - Se o subdomínio `mesa-rpg-amigos` já estiver em uso, troque a linha `SUBDOMAIN=` no `squarecloud.app`, usando
+     só letras minúsculas, números e hífen. Depois gere o zip de novo.
+4. Confira se está no ar abrindo `/health` no mesmo endereço. Deve aparecer `{"ok":true}`.
+
+Detalhes do pacote:
+- O ponto de entrada é o `start.js`. Ele ouve na porta 80, que é a porta usada por sites na Square Cloud, ou na
+  porta que a plataforma informar pela variável `PORT`.
+- `MEMORY=512` sobra: o servidor parado usa cerca de 60 MB.
+- Não é preciso configurar nenhuma variável de ambiente.
+
+⚠️ **Os dados ficam no disco da aplicação** (pasta `data/`: salas, fichas e imagens). Não consegui confirmar se a
+Square Cloud mantém essa pasta quando você **reenvia** um zip novo. Para conferir antes de uma sessão importante:
+1. crie uma sala de teste;
+2. clique em **Reiniciar** no painel;
+3. veja se a sala continua lá;
+4. faça o mesmo depois de reenviar o zip.
+
 ## Como colocar na internet (Render)
 
 1. Envie o repositório para o GitHub (esta pasta `mesa/` vai junto).

@@ -166,6 +166,8 @@ function handle(ws, raw) {
   if (!room || !room.players[ws.pid]) { ws.close(); return; }
   room.lastActive = now;
 
+  if (m.t === 'ping') return send(ws, { t: 'pong' });
+
   if (m.t === 'token.move') {
     const err = engine.moveToken(room, ws.pid, m);
     if (err) { send(ws, { t: 'error', msg: err }); send(ws, { t: 'state', state: engine.viewFor(room, ws.pid) }); }

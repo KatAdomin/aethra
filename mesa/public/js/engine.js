@@ -125,7 +125,7 @@ export function createEngine(hooks) {
   // Jogador dono da ficha: pode trocar a imagem e, se o mestre deixar, o nome e os valores
   // dos campos que já existem. A estrutura (campos, fórmulas, permissões) é só do mestre.
   function mergeOwnerEdit(room, old, s) {
-    const next = structuredClone(old);
+    const next = JSON.parse(JSON.stringify(old));
     if (s.portrait !== undefined) next.portrait = hooks.imgUrl(s.portrait, room.code);
     if (old.playerCanEdit) {
       if (s.name !== undefined) next.name = str(s.name, 80) || old.name;

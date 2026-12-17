@@ -61,6 +61,24 @@ export class MapView {
     this.applyCam();
   }
 
+  // Um lugar livre perto do centro da visão, para o token novo não cair em cima de outro.
+  freeSpot() {
+    const c = this.viewCenter();
+    if (!this.scene) return c;
+    const g = this.scene.gridSize;
+    const taken = (x, y) => [...this.tokens.values()].some(t => t.sceneId === this.scene.id && Math.abs(t.x - x) < g * 0.6 && Math.abs(t.y - y) < g * 0.6);
+    const sx = Math.floor(c.x / g) * g + g / 2, sy = Math.floor(c.y / g) * g + g / 2;
+    for (let r = 0; r < 8; r++) {
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = sx + dx * g, y = sy + dy * g;
+        if (x < 0 || y < 0 || x > this.scene.width || y > this.scene.height) continue;
+        if (!taken(x, y)) return { x, y };
+      }
+    }
+    return c;
+  }
+
   viewCenter() {
     const r = this.view.getBoundingClientRect();
     const c = this.toWorld(r.left + r.width / 2, r.top + r.height / 2);
@@ -212,6 +230,9 @@ export class MapView {
       this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
     }, { passive: false });
 
+    // Safari (iPhone/iPad): impede o zoom da página inteira quando a pinça é no mapa.
+    for (const g of ['gesturestart', 'gesturechange']) v.addEventListener(g, (e) => e.preventDefault());
+
     v.addEventListener('pointerdown', (e) => {
       if (e.target.closest('.token-bar, .map-tools, .scene-banner, .map-empty button')) return;
       if (!this.scene) return;
@@ -225,7 +246,10 @@ export class MapView {
         this.pan = null;
         return;
       }
-      const tokEl = e.target.closest('.token');
+      // Com tokens empilhados, o toque fica com o primeiro que a pessoa pode mover.
+      const stack = (document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : [e.target])
+        .map(el => el.closest && el.closest('.token')).filter(Boolean);
+      const tokEl = stack.find(el => this.tokens.get(el.dataset.id)?.movable) || stack[0] || null;
       if (tokEl) {
         const t = this.tokens.get(tokEl.dataset.id);
         if (t && t.movable) {

@@ -12,7 +12,34 @@ export class Net {
     this.closedByUser = false;
   }
 
+  // Celulares congelam a página em segundo plano (principalmente o iPhone) e a conexão pode
+  // morrer sem avisar. Ao voltar para a aba, confere se ela ainda responde; se não, reconecta já.
+  watchVisibility() {
+    if (this.watching) return;
+    this.watching = true;
+    const check = () => {
+      if (document.visibilityState !== 'visible' || this.closedByUser || (!this.session && !this.pending)) return;
+      const ws = this.ws;
+      if (!ws || ws.readyState === 2 || ws.readyState === 3) { this.retry = 0; this.connect(); return; }
+      if (ws.readyState !== 1) return;
+      clearTimeout(this.pongTimer);
+      this.pongTimer = setTimeout(() => {
+        if (this.ws !== ws) return;
+        // a conexão morreu sem avisar: larga a velha e abre outra na hora
+        this.ws = null;
+        try { ws.close(); } catch { /* já fechada */ }
+        this.retry = 0;
+        this.connect();
+      }, 4000);
+      this.raw({ t: 'ping' });
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('online', check);
+  }
+
   start(firstMessage) {
+    this.watchVisibility();
     this.pending = firstMessage;
     this.closedByUser = false;
     this.connect();
@@ -30,8 +57,10 @@ export class Net {
       else if (this.pending) this.raw(this.pending);
     };
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
       let m;
       try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t === 'pong') { clearTimeout(this.pongTimer); return; }
       if (m.t === 'welcome') this.session = m.session;
       if ((m.t === 'ok' || m.t === 'error') && m.req && this.waiting.has(m.req)) {
         const { resolve, reject } = this.waiting.get(m.req);
@@ -48,7 +77,8 @@ export class Net {
       this.waiting.clear();
       if (this.closedByUser || (!this.session && !this.pending)) return;
       const delay = Math.min(8000, 800 * 2 ** this.retry++);
-      setTimeout(() => { if (!this.closedByUser) this.connect(); }, delay);
+      // só reconecta se ninguém abriu outra conexão nesse meio tempo
+      setTimeout(() => { if (!this.closedByUser && this.ws === ws) this.connect(); }, delay);
     };
   }
 

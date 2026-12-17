@@ -1,7 +1,7 @@
 // Fichas: lista no painel lateral e janela de edição.
 // O mestre monta a estrutura (seções, campos, fórmulas) e entrega a ficha a um jogador.
 // O jogador dono pode trocar a imagem e, se o mestre deixar, preencher os valores.
-import { h, $, toast, pickImage, uploadImage, debounce, ask } from './util.js';
+import { h, $, toast, pickImage, uploadImage, debounce, ask, clone } from './util.js';
 import { SYSTEMS, sheetFromTemplate, newField, newSection } from './systems.js';
 import { fillFormula } from './dice.js';
 
@@ -97,7 +97,7 @@ export class Sheets {
   placeToken(s) {
     const sceneId = this.app.viewSceneId();
     if (!sceneId) return toast('Envie um mapa primeiro', 'error');
-    const c = this.app.map.viewCenter();
+    const c = this.app.map.freeSpot();
     this.app.net.send('token.add', { sceneId, sheetId: s.id, x: Math.round(c.x), y: Math.round(c.y), size: 1 });
   }
 
@@ -107,7 +107,7 @@ export class Sheets {
     if (!s) return;
     if (this.openId && this.openId !== id) this.save.flush();
     this.openId = id;
-    this.local = structuredClone(s);
+    this.local = clone(s);
     this.structure = false;
     $('#modal').classList.remove('hidden');
     this.renderModal();
@@ -133,7 +133,7 @@ export class Sheets {
     if (this.save.pending() || focused) { this.stale = true; return; }
     this.stale = false;
     if (JSON.stringify(s) === JSON.stringify(this.local)) return;
-    this.local = structuredClone(s);
+    this.local = clone(s);
     this.renderModal();
   }
 
@@ -335,7 +335,7 @@ export class Sheets {
 
   async duplicate() {
     this.save.flush();
-    const copy = structuredClone(this.local);
+    const copy = clone(this.local);
     copy.name = copy.name + ' (cópia)';
     copy.ownerId = null;
     try {

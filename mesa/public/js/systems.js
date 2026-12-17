@@ -1,3 +1,5 @@
+import { clone } from './util.js';
+
 // Modelos de ficha prontos. O mestre pode criar fichas a partir deles e mudar tudo depois
 // (campos, seções, fórmulas). Em "roll", @ vira o valor do campo e @[Nome] o valor de outro campo.
 
@@ -110,7 +112,7 @@ export function sheetFromTemplate(tpl, name = 'Novo personagem') {
     sections: tpl.sections.map(sec => ({
       id: uid(),
       title: sec.title,
-      fields: sec.fields.map(f => ({ ...structuredClone(f), id: uid() })),
+      fields: sec.fields.map(f => ({ ...clone(f), id: uid() })),
     })),
   };
 }
