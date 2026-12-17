@@ -241,6 +241,14 @@ export class DiceTable {
     this.meshes = [];
   }
 
+  // Mesa 3D: os dados passam a cair DENTRO da cena dela (ficam na mesa quando a câmera mexe, fazem sombra
+  // com a luz da mesa). Sem host, desenha numa camada própria por cima do mapa 2D.
+  setHost(host) {
+    if (host === this.host) return;
+    this.clear();
+    this.host = host || null;
+  }
+
   // Ajusta câmera e bordas da mesa ao tamanho atual do mapa na tela.
   layout() {
     const w = this.container.clientWidth, hgt = this.container.clientHeight;
@@ -295,6 +303,7 @@ export class DiceTable {
   }
 
   clear() {
+    cancelAnimationFrame(this.fadeRaf);
     for (const j of this.queue) j.done();
     this.current?.done();
     this.current = null;
@@ -318,12 +327,22 @@ export class DiceTable {
     if (!job) { this.busy = false; return; }
     this.busy = true;
     this.current = job;
-    if (!this.layout()) { job.done(); this.current = null; this.busy = false; return; }
     clearTimeout(this.fadeTimer);
+    cancelAnimationFrame(this.fadeRaf);
     this.removeMeshes();
+    if (this.host) {
+      // área da mesa na frente de quem olha, no sistema do dado (x para a direita, z para quem olha)
+      const fr = this.host.diceFrame();
+      this.bounds = fr.bounds;
+      this.group = new THREE.Group();
+      this.group.position.copy(fr.origin);
+      this.group.rotation.y = fr.yaw;
+      this.group.scale.setScalar(fr.scale);
+      this.host.s3.add(this.group);
+    } else if (!this.layout()) { job.done(); this.current = null; this.busy = false; return; }
     const sim = this.simulate(job.dice);
     this.prepareMeshes(job, sim);
-    this.canvas.classList.add('show');
+    if (!this.host) this.canvas.classList.add('show');
     this.badge.classList.remove('show');
     this.animate(job, sim);
   }
@@ -414,7 +433,7 @@ export class DiceTable {
       mesh.userData.kept = d.kept;
       mesh.userData.top = labels[best];      // face que ficou para cima (para conferência)
       mesh.userData.target = d.target;
-      this.scene.add(mesh);
+      (this.host ? this.group : this.scene).add(mesh);
       this.meshes.push(mesh);
     });
   }
@@ -429,7 +448,7 @@ export class DiceTable {
         m.position.set(f[i * 7], f[i * 7 + 1], f[i * 7 + 2]);
         m.quaternion.set(f[i * 7 + 3], f[i * 7 + 4], f[i * 7 + 5], f[i * 7 + 6]);
       });
-      this.renderer.render(this.scene, this.camera);
+      this.draw();
       if (k < total - 1) { this.raf = requestAnimationFrame(draw); return; }
       this.landed(job);
     };
@@ -441,7 +460,7 @@ export class DiceTable {
     if (this.current === job) this.current = null;
     // dados descartados (kh/kl) ficam apagados
     for (const m of this.meshes) if (!m.userData.kept) for (const mat of m.material) mat.opacity = 0.32;
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     const e = job.entry;
     this.badge.replaceChildren();
     const who = document.createElement('span');
@@ -461,16 +480,32 @@ export class DiceTable {
     this.fadeTimer = setTimeout(() => {
       this.badge.classList.remove('show');
       if (this.queue.length) { this.next(); return; }
-      this.canvas.classList.remove('show');
-      this.fadeTimer = setTimeout(() => { this.removeMeshes(); this.busy = false; if (this.queue.length) this.next(); }, 450);
+      const finish = () => { this.removeMeshes(); this.busy = false; if (this.queue.length) this.next(); };
+      if (!this.host) { this.canvas.classList.remove('show'); this.fadeTimer = setTimeout(finish, 450); return; }
+      // na mesa 3D os dados somem aos poucos
+      const t0 = performance.now(), start = this.meshes.map(m => m.material[0].opacity);
+      const fade = () => {
+        const k = Math.min(1, (performance.now() - t0) / 450);
+        this.meshes.forEach((m, i) => { for (const mat of m.material) mat.opacity = start[i] * (1 - k); });
+        this.draw();
+        if (k < 1) this.fadeRaf = requestAnimationFrame(fade); else finish();
+      };
+      this.fadeRaf = requestAnimationFrame(fade);
     }, hold);
+  }
+
+  draw() {
+    if (this.host) this.host.dirty = true;
+    else this.renderer.render(this.scene, this.camera);
   }
 
   removeMeshes() {
     for (const m of this.meshes) {
-      this.scene.remove(m);
+      m.parent?.remove(m);
       for (const mat of m.material) mat.dispose();
     }
     this.meshes = [];
+    if (this.group) { this.group.parent?.remove(this.group); this.group = null; }
+    if (this.host) this.host.dirty = true;
   }
 }

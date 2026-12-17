@@ -756,6 +756,37 @@ export class Table3D {
     this.dirty = true;
   }
 
+  // Onde os dados caem: um retângulo da mesa na frente de quem olha, em unidades do dado.
+  // origin/yaw/scale levam do sistema do dado (x para a direita da tela, z para quem olha) para a cena.
+  diceFrame() {
+    const c = this.cam;
+    const scale = Math.min(1.05, Math.max(0.3, c.dist * 0.021));
+    const yaw = c.yaw, cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const origin = new THREE.Vector3(c.tx, BOARD_TOP, c.tz);
+    const r = this.canvas.getBoundingClientRect();
+    const local = (sx, sy) => {
+      const p = this.groundAt(r.left + (sx + 1) / 2 * r.width, r.top + (1 - sy) / 2 * r.height);
+      if (!p) return null;
+      const dx = p.x - c.tx, dz = p.z - c.tz;
+      return { x: dx * cos - dz * sin, z: dx * sin + dz * cos };
+    };
+    // cantos da tela (com folga para os botões e o selo do total)
+    const tl = local(-0.85, 0.6) || { x: -40, z: -40 }, tr = local(0.85, 0.6) || { x: 40, z: -40 };
+    const bl = local(-0.85, -0.85), br = local(0.85, -0.85);
+    let hx = Math.min(Math.abs(tl.x), Math.abs(tr.x), bl ? Math.abs(bl.x) : 99, br ? Math.abs(br.x) : 99);
+    let zTop = Math.max(tl.z, tr.z), zBot = Math.min(bl ? bl.z : 10, br ? br.z : 10);
+    // não deixa o retângulo sair da mesa (os dados cairiam "no ar")
+    const lx = this.table.w / 2 - 0.6, lz = this.table.d / 2 - 0.6;
+    const inside = () => [[-hx, zTop], [hx, zTop], [-hx, zBot], [hx, zBot]].every(([x, z]) => {
+      const wx = c.tx + x * cos + z * sin, wz = c.tz - x * sin + z * cos;
+      return Math.abs(wx) <= lx && Math.abs(wz) <= lz;
+    });
+    for (let i = 0; i < 30 && !inside(); i++) { hx *= 0.92; zTop *= 0.92; zBot *= 0.92; }
+    const min = 3.2 * scale;      // espaço mínimo para os dados rolarem
+    hx = Math.max(hx, min); zTop = Math.min(zTop, -min); zBot = Math.max(zBot, min);
+    return { origin, yaw, scale, bounds: { x: hx / scale, zTop: zTop / scale, zBottom: zBot / scale } };
+  }
+
   // posição na tela de uma miniatura (usado pelos testes)
   screenOf(id) {
     const m = this.minis.get(id);

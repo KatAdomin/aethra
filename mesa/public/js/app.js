@@ -358,6 +358,7 @@ async function playDice(entry) {
       const mod = await import('./dice3d.js');
       dice3d = new mod.DiceTable($('#mapView'));
       app.dice3d = dice3d;
+      dice3d.setHost(app.map === app.map3d ? app.map3d : null);
     } catch (e) {
       // sem WebGL neste aparelho: segue só com o resultado no chat
       console.warn('Dados 3D indisponíveis:', e);
@@ -586,6 +587,7 @@ async function setView(mode, save = true) {
     if (sel && app.state) next.select(sel);
   }
   $('#mapView').classList.toggle('mode3d', mode === '3d');
+  app.dice3d?.setHost(mode === '3d' ? app.map3d : null);
   $('#viewToggle').textContent = mode === '3d' ? '2D' : '3D';
   $('#viewToggle').title = mode === '3d' ? 'Trocar para o mapa 2D (mais leve)' : 'Trocar para a mesa 3D';
 }
