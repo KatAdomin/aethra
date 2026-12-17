@@ -3,7 +3,6 @@
 // O jogador dono pode trocar a imagem e, se o mestre deixar, preencher os valores.
 import { h, $, toast, pickImage, uploadImage, debounce, ask, clone } from './util.js';
 import { SYSTEMS, sheetFromTemplate, newField, newSection } from './systems.js';
-import { fillFormula } from './dice.js';
 
 const TYPE_NAMES = { text: 'Texto curto', textarea: 'Texto longo', number: 'Número', resource: 'Atual / máximo', check: 'Marcador' };
 
@@ -186,6 +185,7 @@ export class Sheets {
     );
 
     const body = h('div', { class: 'sheet-body' + (this.structure ? ' structure' : '') },
+      this.structure ? null : this.renderEffects(),
       s.sections.map((sec, si) => this.renderSection(sec, si, editV)),
       this.structure ? h('button', { class: 'btn add-section', onclick: () => { s.sections.push(newSection()); this.changed(true); } }, '+ Nova seção') : null,
     );
@@ -272,7 +272,7 @@ export class Sheets {
       control = h('input', { type: 'text', value: f.value ?? '', disabled: ro, maxlength: 300, oninput: (e) => set(e.target.value) });
     }
     const rollBtn = f.type === 'number' && f.roll
-      ? h('button', { class: 'btn icon roll', title: `Rolar ${f.roll}`, onclick: () => this.rollField(f) }, '🎲')
+      ? h('button', { class: 'btn icon roll', title: `Rolar ${f.roll}`, disabled: this.app.diceLocked, onclick: (ev) => { ev.preventDefault(); this.rollField(f); } }, '🎲')
       : null;
     return h('label', { class: `field t-${f.type}` },
       h('span', { class: 'f-label' }, f.label, rollBtn),
@@ -300,15 +300,68 @@ export class Sheets {
     );
   }
 
+  // O servidor monta a fórmula com os valores salvos e os efeitos ativos; antes, manda o que foi digitado.
   rollField(f) {
+    if (!this.app.checkDice()) return;
+    this.save.flush();
+    this.app.rollSheet(this.local.id, f.id);
+  }
+
+  // ---------- efeitos (buffs e debuffs) ----------
+  renderEffects() {
     const s = this.local;
-    const lookup = (name) => {
-      const n = name.toLowerCase();
-      for (const sec of s.sections) for (const x of sec.fields) if (x.label.toLowerCase() === n) return x.value;
-      return 0;
-    };
-    const formula = fillFormula(f.roll, f.value, lookup);
-    this.app.roll(formula, `${s.name} · ${f.label}`);
+    const isM = this.isMaster;
+    const list = s.effects || [];
+    if (!isM && !list.length) return null;
+    const targetName = (t) => (t === 'all' ? 'todas as rolagens da ficha' : `rolagens de ${t}`);
+    return h('section', { class: 'sheet-sec wide effects' },
+      h('div', { class: 'fx-head' },
+        h('h3', {}, 'Efeitos ativos'),
+        isM ? h('button', { class: 'btn small primary', onclick: () => this.editEffect(null) }, '+ Buff / debuff') : null),
+      list.length ? h('div', { class: 'fx-list' }, list.map(e => h('div', { class: `fx-card ${e.kind}${e.secret ? ' secret' : ''}` },
+        h('div', { class: 'fx-top' },
+          h('b', {}, e.kind === 'debuff' ? '▼ ' : '▲ ', e.name),
+          e.mod ? h('span', { class: 'fx-mod' }, `${e.mod > 0 ? '+' : ''}${e.mod}`) : null,
+          e.secret ? h('span', { class: 'badge priv' }, 'secreto') : null,
+          isM ? h('span', { class: 'fx-btns' },
+            h('button', { class: 'btn icon small', title: 'Editar', onclick: () => this.editEffect(e) }, '✎'),
+            h('button', { class: 'btn icon small danger', title: 'Remover', onclick: () => this.app.net.send('effect.remove', { sheetId: s.id, id: e.id }) }, '✕')) : null),
+        h('div', { class: 'fx-meta' },
+          e.mod ? `${e.mod > 0 ? 'Bônus' : 'Penalidade'} em ${targetName(e.target)}` : 'Sem bônus nos dados',
+          ' · ', e.rounds == null ? 'sem duração' : `${e.rounds} rodada${e.rounds === 1 ? '' : 's'}`),
+        e.desc ? h('p', { class: 'fx-desc' }, e.desc) : null)))
+        : h('p', { class: 'muted' }, 'Nenhum efeito. Crie bênçãos, venenos, condições… e diga quanto somam nas rolagens.'));
+  }
+
+  async editEffect(old) {
+    const s = this.local;
+    const e = old || { name: '', kind: 'buff', mod: 0, target: 'all', rounds: null, desc: '', secret: false };
+    const rollables = [];
+    for (const sec of s.sections) for (const f of sec.fields) if (f.type === 'number' && f.roll) rollables.push(f.label);
+    const name = h('input', { value: e.name, maxlength: 60, placeholder: 'Ex.: Bênção, Envenenado, Fúria' });
+    const kind = h('select', {}, h('option', { value: 'buff', selected: e.kind === 'buff' }, '▲ Buff (ajuda)'), h('option', { value: 'debuff', selected: e.kind === 'debuff' }, '▼ Debuff (atrapalha)'));
+    const mod = h('input', { type: 'number', inputmode: 'numeric', value: e.mod || '', placeholder: 'Ex.: 2 ou -2' });
+    const target = h('select', {}, h('option', { value: 'all' }, 'Todas as rolagens da ficha'),
+      rollables.map(l => h('option', { value: l, selected: e.target.toLowerCase() === l.toLowerCase() }, `Só ${l}`)));
+    const rounds = h('input', { type: 'number', inputmode: 'numeric', min: 1, value: e.rounds ?? '', placeholder: 'Vazio = até o mestre tirar' });
+    const desc = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'O que o efeito faz, de onde veio, como termina…' });
+    desc.value = e.desc || '';
+    const secret = h('input', { type: 'checkbox', checked: e.secret });
+    const extra = h('div', { class: 'form' },
+      h('label', { class: 'lbl' }, 'Nome', name),
+      h('div', { class: 'form-row' }, h('label', { class: 'lbl' }, 'Tipo', kind), h('label', { class: 'lbl' }, 'Soma nos dados', mod)),
+      h('label', { class: 'lbl' }, 'Vale para', target),
+      h('label', { class: 'lbl' }, 'Duração em rodadas', rounds),
+      h('label', { class: 'lbl' }, 'Descrição', desc),
+      h('label', { class: 'check' }, secret, ' Secreto (o jogador não vê, mas o bônus/penalidade vale)'));
+    const ok = await ask(old ? `Editar efeito de ${s.name}` : `Novo efeito para ${s.name}`, { extra, ok: old ? 'Salvar' : 'Adicionar' });
+    if (!ok) return;
+    if (!name.value.trim()) return toast('Dê um nome ao efeito', 'error');
+    this.app.net.send('effect.save', {
+      sheetId: s.id,
+      effect: { id: old?.id, name: name.value, kind: kind.value, mod: Number(mod.value) || 0, target: target.value,
+        rounds: rounds.value === '' ? null : Number(rounds.value), desc: desc.value, secret: secret.checked },
+    });
   }
 
   async changePortrait() {

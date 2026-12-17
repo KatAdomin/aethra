@@ -8,7 +8,7 @@
 //   isOnline(code, pid), broadcastState(room), sendLog(room, entry), sendTok(room, token, fromPid),
 //   kick(room, pid), save()
 // }
-import { rollFormula } from './dice.js';
+import { rollFormula, fillFormula } from './dice.js';
 
 export const LOG_LIMIT = 300;
 const COLORS = ['#e6b450', '#5ab0f0', '#e06c75', '#98c379', '#c678dd', '#56b6c2', '#f08d49', '#d19a66', '#61afef', '#ff79c6'];
@@ -27,11 +27,19 @@ const need = (cond, msg) => { if (!cond) throw new Refuse(msg); };
 export function createEngine(hooks) {
   const { uid } = hooks;
 
+  // Salas criadas antes destas funções não têm os campos novos.
+  function normalize(room) {
+    if (!room.requests) room.requests = {};
+    for (const s of Object.values(room.sheets)) if (!Array.isArray(s.effects)) s.effects = [];
+    return room;
+  }
+
   function newRoom(code, system) {
     const now = Date.now();
     return {
       code, created: now, lastActive: now, masterId: null, system: str(system, 30) || 'generico',
       players: {}, sheets: {}, scenes: {}, tokens: {}, activeSceneId: null, log: [], templates: [], uploadBytes: 0,
+      requests: {}, round: 1,
     };
   }
 
@@ -49,9 +57,13 @@ export function createEngine(hooks) {
 
   // O que cada pessoa enxerga: o mestre vê tudo; jogadores veem as próprias fichas,
   // fichas públicas, tokens visíveis e só o mapa ativo.
+  const visibleEffects = (s, isM) => (s.effects || []).filter(e => isM || !e.secret);
+
   function viewFor(room, pid) {
+    normalize(room);
     const isM = pid === room.masterId;
-    const sheets = Object.values(room.sheets).filter(s => isM || s.ownerId === pid || s.public);
+    const sheets = Object.values(room.sheets).filter(s => isM || s.ownerId === pid || s.public)
+      .map(s => (isM ? s : { ...s, effects: visibleEffects(s, false) }));
     const tokens = Object.values(room.tokens)
       .filter(t => (isM || !t.hidden) && (isM || t.sceneId === room.activeSceneId))
       .map(t => {
@@ -62,6 +74,7 @@ export function createEngine(hooks) {
           image: (s && s.portrait) || t.image,
           ownerId: s ? s.ownerId : null,
           movable: isM || !!(s && s.ownerId === pid && s.tokenMovable),
+          effects: s ? visibleEffects(s, isM).map(e => ({ name: e.name, kind: e.kind, secret: !!e.secret })) : [],
         };
       });
     const scenes = Object.values(room.scenes).filter(sc => isM || sc.id === room.activeSceneId);
@@ -70,7 +83,9 @@ export function createEngine(hooks) {
       masterId: room.masterId,
       system: room.system,
       you: pid,
-      players: Object.values(room.players).map(p => ({ id: p.id, name: p.name, color: p.color, online: hooks.isOnline(room.code, p.id) })),
+      players: Object.values(room.players).map(p => ({ id: p.id, name: p.name, color: p.color, online: hooks.isOnline(room.code, p.id), diceLocked: !!p.diceLocked })),
+      requests: Object.values(room.requests).filter(r => isM || r.to === pid).map(r => ({ ...r, fieldLabel: requestFieldLabel(room, r) })),
+      round: room.round || 1,
       sheets,
       scenes,
       tokens,
@@ -118,7 +133,25 @@ export function createEngine(hooks) {
         title: str(sec?.title, 80),
         fields: arr(sec?.fields).slice(0, 100).map(cleanField),
       })),
+      // efeitos mudam só por effect.save/effect.remove (uma ficha aberta com dados velhos não apaga nada)
+      effects: old ? (old.effects || []) : arr(s.effects).slice(0, 30).map(e => ({ ...cleanEffect(e), id: uid() })),
       updated: Date.now(),
+    };
+  }
+
+  // Efeito (buff/debuff) numa ficha. mod entra nas rolagens da ficha cujo campo combina com "target"
+  // ("all" = todas). rounds vazio = sem duração; com número, diminui a cada "Próxima rodada".
+  function cleanEffect(e) {
+    const rounds = e?.rounds === '' || e?.rounds == null ? null : num(e.rounds, null, 0, 999);
+    return {
+      id: str(e?.id, 24) || uid(),
+      name: str(e?.name, 60) || 'Efeito',
+      desc: str(e?.desc, 1000),
+      kind: e?.kind === 'debuff' ? 'debuff' : 'buff',
+      mod: Math.trunc(num(e?.mod, 0, -99, 99)),
+      target: str(e?.target, 80) || 'all',
+      rounds: rounds === null ? null : Math.trunc(rounds),
+      secret: !!e?.secret,
     };
   }
 
@@ -155,6 +188,35 @@ export function createEngine(hooks) {
     };
   }
 
+  // Monta a fórmula de um campo da ficha com os valores atuais e os efeitos que valem para ele.
+  function sheetRoll(sheet, fieldId) {
+    let field = null;
+    for (const sec of sheet.sections) for (const f of sec.fields) if (f.id === fieldId) field = f;
+    need(field && field.type === 'number' && field.roll, 'Esse campo não tem rolagem');
+    const lookup = (name) => {
+      const n = name.toLowerCase();
+      for (const sec of sheet.sections) for (const f of sec.fields) if (f.label.toLowerCase() === n) return f.value;
+      return 0;
+    };
+    let formula = fillFormula(field.roll, field.value, lookup);
+    const applied = [];
+    for (const e of sheet.effects || []) {
+      if (!e.mod) continue;
+      if (e.target !== 'all' && e.target.toLowerCase() !== field.label.toLowerCase()) continue;
+      formula += e.mod > 0 ? ` + ${e.mod}` : ` - ${-e.mod}`;
+      applied.push({ name: e.secret ? 'efeito oculto' : e.name, mod: e.mod, kind: e.kind, secret: !!e.secret });
+    }
+    return { formula, applied, label: `${sheet.name} · ${field.label}` };
+  }
+
+  function requestFieldLabel(room, r) {
+    if (!r.sheetId) return '';
+    const s = room.sheets[r.sheetId];
+    if (!s) return '';
+    for (const sec of s.sections) for (const f of sec.fields) if (f.id === r.fieldId) return `${s.name} · ${f.label}`;
+    return '';
+  }
+
   // ---------- ações ----------
   const actions = {
     chat(room, pid, m) {
@@ -164,15 +226,120 @@ export function createEngine(hooks) {
       addLog(room, { type: 'chat', from: pid, name: room.players[pid].name, color: room.players[pid].color, text, private: !!to, to });
     },
 
-    roll(room, pid, m) {
+    roll(room, pid, m, isM) {
+      const player = room.players[pid];
+      let req = null;
+      if (m.requestId) {
+        req = room.requests[m.requestId];
+        need(req && req.to === pid, 'Esse pedido de rolagem não existe mais');
+      } else need(isM || !player.diceLocked, 'O mestre bloqueou seus dados por enquanto');
+
+      // De onde vem a fórmula: pedido do mestre, campo da ficha (com efeitos) ou digitada.
+      let formula, label = str(m.label, 100), applied = [];
+      const fromSheet = req ? (req.sheetId ? { sheetId: req.sheetId, fieldId: req.fieldId } : null)
+        : (m.sheetId ? { sheetId: m.sheetId, fieldId: m.fieldId } : null);
+      if (fromSheet) {
+        const sheet = room.sheets[fromSheet.sheetId];
+        need(sheet, 'Ficha não encontrada');
+        need(isM || sheet.ownerId === pid, 'Essa ficha não é sua');
+        const sr = sheetRoll(sheet, fromSheet.fieldId);
+        formula = sr.formula; label = sr.label; applied = sr.applied;
+      } else formula = req ? req.formula : str(m.formula, 200);
+      if (req) label = req.label || label;
+
       let r;
-      try { r = rollFormula(str(m.formula, 200), hooks.randomInt); }
+      try { r = rollFormula(formula, hooks.randomInt); }
       catch (e) { throw new Refuse(e.message); }
+      let outcome = r.outcome;
+      if (req && req.dc != null && !outcome) {
+        const ok = r.total >= req.dc;
+        outcome = { success: ok, text: ok ? 'Passou' : 'Não passou', target: req.dc };
+      }
+      if (req) delete room.requests[req.id];
+      const hidden = req ? !!req.hidden || !!m.hidden : !!m.hidden;
       addLog(room, {
-        type: 'roll', from: pid, name: room.players[pid].name, color: room.players[pid].color,
-        label: str(m.label, 100), formula: r.formula, total: r.total, detail: r.detail, dice: r.dice,
-        outcome: r.outcome, private: !!m.hidden, to: null,
+        type: 'roll', from: pid, name: player.name, color: player.color,
+        label, formula: r.formula, total: r.total, detail: r.detail, dice: r.dice,
+        outcome, private: hidden, to: null,
+        effects: applied.length ? applied : undefined,
+        request: req ? { label: req.label, dc: req.dc } : undefined,
       });
+      if (req) { hooks.broadcastState(room); }
+    },
+
+    // ----- controle do mestre sobre os jogadores -----
+    'player.dice'(room, pid, m, isM) {
+      need(isM, 'Só o mestre controla os dados');
+      const p = room.players[m.id];
+      need(p && m.id !== room.masterId, 'Jogador não encontrado');
+      p.diceLocked = !!m.locked;
+      addLog(room, { type: 'system', text: p.diceLocked ? `O mestre bloqueou os dados de ${p.name}.` : `O mestre liberou os dados de ${p.name}.` });
+    },
+
+    'request.create'(room, pid, m, isM) {
+      need(isM, 'Só o mestre pede rolagens');
+      const to = room.players[m.to];
+      need(to && m.to !== room.masterId, 'Jogador não encontrado');
+      need(Object.keys(room.requests).length < 100, 'Pedidos demais pendentes');
+      const req = { id: uid(), to: m.to, label: str(m.label, 80), hidden: !!m.hidden, created: Date.now(),
+        dc: m.dc === '' || m.dc == null ? null : Math.trunc(num(m.dc, 0, -999, 9999)) };
+      if (m.sheetId) {
+        const s = room.sheets[m.sheetId];
+        need(s && s.ownerId === m.to, 'Essa ficha não é desse jogador');
+        sheetRoll(s, m.fieldId);      // confere se o campo rola
+        req.sheetId = s.id; req.fieldId = str(m.fieldId, 24);
+        if (!req.label) req.label = requestFieldLabel(room, req).split(' · ').pop();
+      } else {
+        const f = str(m.formula, 200);
+        try { rollFormula(f, () => 1); } catch (e) { throw new Refuse(e.message); }
+        req.formula = f;
+        if (!req.label) req.label = f;
+      }
+      room.requests[req.id] = req;
+      addLog(room, { type: 'system', text: `O mestre pediu para ${to.name} rolar: ${req.label}${req.dc != null ? ` (dificuldade ${req.dc})` : ''}.` });
+    },
+
+    'request.cancel'(room, pid, m, isM) {
+      need(isM, 'Só o mestre cancela pedidos');
+      delete room.requests[m.id];
+    },
+
+    'effect.save'(room, pid, m, isM) {
+      need(isM, 'Só o mestre mexe nos efeitos');
+      const s = room.sheets[m.sheetId];
+      need(s, 'Ficha não encontrada');
+      const e = cleanEffect(m.effect);
+      const i = s.effects.findIndex(x => x.id === e.id);
+      if (i >= 0) s.effects[i] = e;
+      else {
+        need(s.effects.length < 30, 'Efeitos demais nessa ficha');
+        s.effects.push(e);
+        if (!e.secret && s.ownerId) {
+          addLog(room, { type: 'system', text: `${s.name} recebeu ${e.kind === 'debuff' ? 'o debuff' : 'o buff'} "${e.name}"${e.mod ? ` (${e.mod > 0 ? '+' : ''}${e.mod})` : ''}.` });
+        }
+      }
+    },
+
+    'effect.remove'(room, pid, m, isM) {
+      need(isM, 'Só o mestre mexe nos efeitos');
+      const s = room.sheets[m.sheetId];
+      need(s, 'Ficha não encontrada');
+      s.effects = s.effects.filter(e => e.id !== m.id);
+    },
+
+    'round.next'(room, pid, m, isM) {
+      need(isM, 'Só o mestre avança a rodada');
+      room.round = (room.round || 1) + 1;
+      const ended = [];
+      for (const s of Object.values(room.sheets)) {
+        s.effects = (s.effects || []).filter(e => {
+          if (e.rounds == null) return true;
+          e.rounds -= 1;
+          if (e.rounds <= 0) { ended.push(`${e.name} (${s.name})`); return false; }
+          return true;
+        });
+      }
+      addLog(room, { type: 'system', text: `Rodada ${room.round}.${ended.length ? ' Acabou: ' + ended.join(', ') + '.' : ''}` });
     },
 
     'sheet.create'(room, pid, m, isM) {
@@ -295,6 +462,7 @@ export function createEngine(hooks) {
       need(m.id !== room.masterId && room.players[m.id], 'Jogador não encontrado');
       delete room.players[m.id];
       for (const s of Object.values(room.sheets)) if (s.ownerId === m.id) s.ownerId = null;
+      for (const r of Object.values(room.requests || {})) if (r.to === m.id) delete room.requests[r.id];
       hooks.kick(room, m.id);
     },
   };
@@ -322,6 +490,7 @@ export function createEngine(hooks) {
   function act(room, pid, m) {
     const fn = actions[m.t];
     if (!fn) return undefined;
+    normalize(room);
     room.lastActive = Date.now();
     const res = fn(room, pid, m, pid === room.masterId);
     if (m.t !== 'chat' && m.t !== 'roll') { hooks.broadcastState(room); hooks.save(); }

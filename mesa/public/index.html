@@ -64,6 +64,7 @@
         </div>
         <div id="mapEmpty" class="map-empty"></div>
         <div id="sceneBanner" class="scene-banner hidden"></div>
+        <div id="requests" class="requests hidden"></div>
         <div id="tokenBar" class="token-bar hidden"></div>
         <div class="map-tools">
           <button id="zoomIn" class="btn icon" title="Aproximar">+</button>
@@ -83,12 +84,16 @@
 
         <div data-panel="chat" class="panel active">
           <div id="log" class="log"></div>
+          <p id="lockNote" class="lock-note hidden">🔒 O mestre bloqueou seus dados por enquanto. Pedidos de rolagem do mestre continuam funcionando.</p>
           <div class="dice-row" id="diceRow"></div>
           <div class="roll-row">
             <input id="formulaInput" placeholder="Fórmula: 2d6+3, 4d6kh3, 1d100<=45" maxlength="200" autocomplete="off">
             <button id="rollBtn" class="btn primary">Rolar</button>
           </div>
-          <label class="check"><input type="checkbox" id="hiddenRoll"> <span id="hiddenRollLabel">Rolagem secreta (só o mestre vê)</span></label>
+          <div class="roll-opts">
+            <label class="check"><input type="checkbox" id="hiddenRoll"> <span id="hiddenRollLabel">Rolagem secreta (só o mestre vê)</span></label>
+            <label class="check" title="Mostrar os dados rolando na mesa"><input type="checkbox" id="dice3dToggle"> Dados 3D</label>
+          </div>
           <div class="chat-row">
             <select id="chatTo" title="Para quem"></select>
             <input id="chatInput" placeholder="Mensagem… (/r 1d20 também rola)" maxlength="2000" autocomplete="off">

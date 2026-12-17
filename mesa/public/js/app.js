@@ -26,9 +26,24 @@ const app = {
     if (this.isMaster && this.masterView && st.scenes.some(s => s.id === this.masterView)) return this.masterView;
     return st.activeSceneId;
   },
+  get me() { return this.state?.players.find(p => p.id === this.state.you); },
+  get diceLocked() { return !this.isMaster && !!this.me?.diceLocked; },
+  checkDice() {
+    if (this.diceLocked) { toast('🔒 O mestre bloqueou seus dados por enquanto', 'error'); return false; }
+    return true;
+  },
   roll(formula, label = '') {
+    if (!this.checkDice()) return;
     try { rollFormula(formula, () => 1); } catch (e) { toast(e.message, 'error'); return; }
     if (!this.net.send('roll', { formula, label, hidden: $('#hiddenRoll').checked })) toast('Sem conexão', 'error');
+  },
+  // Rolagem de um campo da ficha: o servidor monta a fórmula com os valores e os efeitos (buffs/debuffs).
+  rollSheet(sheetId, fieldId) {
+    if (!this.checkDice()) return;
+    if (!this.net.send('roll', { sheetId, fieldId, hidden: $('#hiddenRoll').checked })) toast('Sem conexão', 'error');
+  },
+  rollRequest(id) {
+    if (!this.net.send('roll', { requestId: id, hidden: $('#hiddenRoll').checked })) toast('Sem conexão', 'error');
   },
   addMap: () => addMap(),
 };
@@ -118,6 +133,7 @@ function onMessage(m) {
     app.log.push(m.entry);
     if (app.log.length > 300) app.log.shift();
     appendLog(m.entry);
+    if (m.entry.type === 'roll') playDice(m.entry);
     const chatOpen = $('[data-panel="chat"]').classList.contains('active') && !$('#side').classList.contains('collapsed');
     if (!chatOpen && m.entry.type !== 'system') {
       if (m.entry.type === 'roll') toast(`🎲 ${m.entry.name}${m.entry.label ? ' · ' + m.entry.label : ''}: ${m.entry.total}${m.entry.outcome ? ' — ' + m.entry.outcome.text : ''}`);
@@ -188,6 +204,8 @@ function renderAll() {
   if (!app.isMaster && $('[data-tab="maps"]').classList.contains('active')) switchTab('chat');
   if (LOCAL) renderViewAs();
 
+  renderRequests();
+  renderDiceLock();
   app.map.render();
   app.sheets.renderList();
   app.sheets.onState();
@@ -197,19 +215,127 @@ function renderAll() {
 
 function renderPeople() {
   const st = app.state;
-  $('#peopleList').replaceChildren(...st.players.map(p => {
+  const isM = app.isMaster;
+  const head = isM ? h('div', { class: 'round-box' },
+    h('div', {}, h('b', {}, `Rodada ${st.round}`), h('div', { class: 'muted' }, 'Efeitos com duração perdem 1 rodada a cada avanço.')),
+    h('button', { class: 'btn primary', onclick: () => app.net.send('round.next') }, 'Próxima rodada ▸')) : null;
+
+  const cards = st.players.map(p => {
     const nSheets = st.sheets.filter(s => s.ownerId === p.id).length;
-    return h('div', { class: 'card' },
-      h('span', { class: 'big-dot' + (p.online ? ' on' : ''), style: { background: p.color } }),
-      h('div', { class: 'card-body' },
-        h('div', { class: 'card-title' }, p.name, p.id === st.you ? ' (você)' : ''),
-        h('div', { class: 'card-sub' }, p.id === st.masterId ? 'Mestre' : 'Jogador', ' · ', p.online ? 'online' : 'offline',
-          app.isMaster && p.id !== st.masterId ? ` · ${nSheets} ficha${nSheets === 1 ? '' : 's'}` : '')),
-      app.isMaster && p.id !== st.masterId
-        ? h('button', { class: 'btn small danger', onclick: async () => { if (await ask(`Remover ${p.name} da sala?`, { ok: 'Remover', danger: true })) app.net.send('player.kick', { id: p.id }); } }, 'Remover')
-        : null);
-  }));
+    const isPlayer = p.id !== st.masterId;
+    const reqs = st.requests.filter(r => r.to === p.id);
+    const controls = isM && isPlayer ? h('div', { class: 'p-controls' },
+      h('button', {
+        class: 'btn small' + (p.diceLocked ? ' danger' : ''),
+        title: p.diceLocked ? 'Liberar os dados deste jogador' : 'Impedir este jogador de rolar dados',
+        onclick: () => app.net.send('player.dice', { id: p.id, locked: !p.diceLocked }),
+      }, p.diceLocked ? '🔒 Dados bloqueados' : '🎲 Dados liberados'),
+      h('button', { class: 'btn small primary', onclick: () => askRoll(p) }, 'Pedir rolagem'),
+      h('button', { class: 'btn small danger ghost', onclick: async () => { if (await ask(`Remover ${p.name} da sala?`, { ok: 'Remover', danger: true })) app.net.send('player.kick', { id: p.id }); } }, 'Remover'),
+    ) : null;
+    const reqList = isM && reqs.length ? h('div', { class: 'p-reqs' }, reqs.map(r => h('div', { class: 'p-req' },
+      h('span', {}, '⏳ ', r.label, r.dc != null ? ` (dif. ${r.dc})` : '', r.hidden ? ' · secreta' : ''),
+      h('button', { class: 'btn small ghost', title: 'Cancelar pedido', onclick: () => app.net.send('request.cancel', { id: r.id }) }, '✕')))) : null;
+    return h('div', { class: 'card person' },
+      h('div', { class: 'person-row' },
+        h('span', { class: 'big-dot' + (p.online ? ' on' : ''), style: { background: p.color } }),
+        h('div', { class: 'card-body' },
+          h('div', { class: 'card-title' }, p.name, p.id === st.you ? ' (você)' : ''),
+          h('div', { class: 'card-sub' }, isPlayer ? 'Jogador' : 'Mestre', ' · ', p.online ? 'online' : 'offline',
+            isM && isPlayer ? ` · ${nSheets} ficha${nSheets === 1 ? '' : 's'}` : '',
+            p.diceLocked ? ' · 🔒 dados bloqueados' : ''))),
+      controls, reqList);
+  });
+  $('#peopleList').replaceChildren(...[head, ...cards].filter(Boolean));
 }
+
+// O mestre pede uma rolagem a um jogador: de um campo da ficha dele ou uma fórmula livre.
+async function askRoll(p) {
+  const st = app.state;
+  const fields = [];
+  for (const s of st.sheets.filter(s => s.ownerId === p.id)) {
+    for (const sec of s.sections) for (const f of sec.fields) if (f.type === 'number' && f.roll) fields.push({ s, f });
+  }
+  const what = h('select', { id: 'rqWhat' },
+    fields.map(({ s, f }, i) => h('option', { value: String(i) }, `${s.name} · ${f.label}`)),
+    h('option', { value: 'free' }, 'Fórmula livre…'));
+  const formula = h('input', { id: 'rqFormula', placeholder: 'Ex.: 1d20+2, 3d6, 1d100<=50', maxlength: 200 });
+  const formulaRow = h('label', { class: 'lbl' }, 'Fórmula', formula);
+  const label = h('input', { id: 'rqLabel', placeholder: 'Ex.: Teste de Percepção (opcional)', maxlength: 80 });
+  const dc = h('input', { id: 'rqDc', type: 'number', inputmode: 'numeric', placeholder: 'Opcional' });
+  const hidden = h('input', { id: 'rqHidden', type: 'checkbox' });
+  const sync = () => { formulaRow.style.display = what.value === 'free' ? '' : 'none'; };
+  what.onchange = sync;
+  if (!fields.length) what.value = 'free';
+  sync();
+  const extra = h('div', { class: 'form' },
+    h('label', { class: 'lbl' }, 'O que rolar', what),
+    formulaRow,
+    h('label', { class: 'lbl' }, 'Nome do teste', label),
+    h('label', { class: 'lbl' }, 'Dificuldade (passa se tirar igual ou mais)', dc),
+    h('label', { class: 'check' }, hidden, ' Resultado secreto (só você vê)'),
+    fields.length ? null : h('p', { class: 'hint' }, `${p.name} ainda não tem ficha com campos de rolagem: use uma fórmula.`));
+  const ok = await ask(`Pedir rolagem para ${p.name}`, { extra, ok: 'Pedir' });
+  if (!ok) return;
+  const base = { to: p.id, label: label.value.trim(), dc: dc.value === '' ? null : Number(dc.value), hidden: hidden.checked };
+  try {
+    if (what.value === 'free') {
+      if (!formula.value.trim()) return toast('Escreva a fórmula', 'error');
+      await app.net.request('request.create', { ...base, formula: formula.value.trim() });
+    } else {
+      const { s, f } = fields[Number(what.value)];
+      await app.net.request('request.create', { ...base, sheetId: s.id, fieldId: f.id });
+    }
+    toast(`Pedido enviado para ${p.name}`);
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+// Pedidos do mestre aparecem em destaque para o jogador, em cima do mapa.
+function renderRequests() {
+  const st = app.state;
+  const box = $('#requests');
+  const mine = app.isMaster ? [] : st.requests.filter(r => r.to === st.you);
+  box.replaceChildren(...mine.map(r => h('div', { class: 'req-card' },
+    h('div', { class: 'req-title' }, '🎲 O mestre pediu uma rolagem'),
+    h('div', { class: 'req-label' }, r.label || r.fieldLabel || r.formula),
+    h('div', { class: 'req-sub' },
+      r.fieldLabel ? r.fieldLabel : r.formula,
+      r.dc != null ? ` · dificuldade ${r.dc}` : '',
+      r.hidden ? ' · só o mestre verá o resultado' : ''),
+    h('button', { class: 'btn primary', onclick: (e) => { e.currentTarget.disabled = true; app.rollRequest(r.id); } }, 'Rolar agora'))));
+  box.classList.toggle('hidden', !mine.length);
+}
+
+function renderDiceLock() {
+  const locked = app.diceLocked;
+  $('#table').classList.toggle('dice-locked', locked);
+  for (const el of [...$$('#diceRow .die'), $('#rollBtn'), $('#formulaInput')]) el.disabled = locked;
+  $('#lockNote').classList.toggle('hidden', !locked);
+}
+
+// ---------- dados 3D na mesa ----------
+const LS_DICE3D = 'mesa.dice3d';
+let dice3d = null;
+function dice3dOn() { return store('local', LS_DICE3D) !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
+async function playDice(entry) {
+  if (!dice3dOn() || !entry.dice?.length) return;
+  if (!dice3d) {
+    try {
+      const mod = await import('./dice3d.js');
+      dice3d = new mod.DiceTable($('#mapView'));
+      app.dice3d = dice3d;
+    } catch (e) {
+      // sem WebGL neste aparelho: segue só com o resultado no chat
+      console.warn('Dados 3D indisponíveis:', e);
+      dice3d = null;
+      toast('Este aparelho não consegue mostrar os dados 3D', 'error');
+      store('local', LS_DICE3D, 'off'); syncDiceToggle();
+      return;
+    }
+  }
+  dice3d.play(entry);
+}
+function syncDiceToggle() { $('#dice3dToggle').checked = dice3dOn(); }
 
 // ---------- modo de teste: trocar quem está olhando ----------
 function renderViewAs() {
@@ -344,12 +470,15 @@ function entryEl(e) {
   });
   return h('div', { class: 'entry roll' + (e.private ? ' private' : '') + (crit ? ' ' + crit : '') },
     head,
+    e.request ? h('div', { class: 'e-req' }, '📜 Pedido do mestre', e.request.dc != null ? ` · dificuldade ${e.request.dc}` : '') : null,
     e.label ? h('div', { class: 'e-label' }, e.label) : null,
     h('div', { class: 'e-roll' },
       h('span', { class: 'total' }, e.total),
       e.outcome ? h('span', { class: 'outcome ' + (e.outcome.success ? 'ok' : 'fail') }, e.outcome.text) : null,
       crit === 'crit' ? h('span', { class: 'outcome ok' }, '20 natural!') : crit === 'fumble' ? h('span', { class: 'outcome fail' }, '1 natural') : null),
     detail,
+    e.effects ? h('div', { class: 'e-effects' }, e.effects.map(x =>
+      h('span', { class: `fx ${x.kind}${x.secret ? ' secret' : ''}` }, `${x.name} ${x.mod > 0 ? '+' : ''}${x.mod}`))) : null,
     h('div', { class: 'e-formula' }, e.formula));
 }
 
@@ -384,6 +513,8 @@ function initTable() {
     if (LOCAL) { if (await ask('Apagar esta mesa de teste e começar de novo?', { ok: 'Recomeçar', danger: true })) leave(); return; }
     if (await ask('Sair da sala? Você pode voltar depois pela tela inicial.', { ok: 'Sair' })) leave();
   };
+  $('#dice3dToggle').onchange = (e) => { store('local', LS_DICE3D, e.target.checked ? 'on' : 'off'); if (!e.target.checked) dice3d?.clear(); };
+  syncDiceToggle();
   $('#addMapBtn').onclick = addMap;
   $('#addFreeTokenBtn').onclick = addFreeToken;
 }

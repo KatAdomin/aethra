@@ -9,6 +9,16 @@ e página próprios, nesta pasta.
   **entrega** a ficha para um jogador.
 - **Mapas:** o mestre envia imagens, escolhe qual os jogadores veem e ajusta a grade.
 - **Tokens:** o jogador coloca uma imagem na ficha e ela vira o token no mapa. Ele só move o token se o mestre deixar.
+- **Dados 3D com física:** os dados rolam pela mesa e param mostrando o resultado sorteado pelo servidor. Todos
+  veem a mesma rolagem. Dá para desligar em "Dados 3D".
+- **Mesa de madeira:** o mapa fica em cima de uma mesa de madeira, como numa mesa de verdade.
+- **Controle do mestre sobre os jogadores** (aba Jogadores):
+  - **Bloquear os dados** de um jogador. Ele não consegue rolar nada por conta própria.
+  - **Pedir uma rolagem:** um campo da ficha (ex.: Força) ou uma fórmula livre, com dificuldade opcional. O pedido
+    aparece em cima do mapa do jogador com o botão "Rolar agora". Funciona mesmo com os dados bloqueados.
+  - **Buffs e debuffs** na ficha: nome, descrição, quanto soma ou tira nos dados, se vale para todas as rolagens ou
+    para um campo, duração em rodadas e se é **secreto** (o jogador não vê, mas o bônus conta). O token mostra ▲/▼.
+  - **Próxima rodada:** desconta uma rodada dos efeitos e tira os que acabaram.
 - Chat com mensagens privadas entre jogador e mestre.
 - Funciona no PC e no celular. Quem recarrega a página volta para a mesma sala.
 
@@ -111,7 +121,7 @@ novas fichas daquela mesa.
 
 | Quem             | O que pode fazer                                                                       |
 |------------------|----------------------------------------------------------------------------------------|
-| Mestre           | tudo: fichas, campos, mapas, tokens, esconder tokens, remover jogadores                |
+| Mestre           | tudo: fichas, campos, mapas, tokens, esconder tokens, remover jogadores, bloquear dados, pedir rolagens, buffs/debuffs |
 | Dono da ficha    | trocar a imagem; preencher nome e valores (se o mestre deixar); mover o token (se o mestre deixar) |
 | Outros jogadores | ver fichas marcadas como "Todos veem a ficha" (sem editar)                             |
 
@@ -130,6 +140,9 @@ mesa/
   public/js/sheets.js  lista e janela das fichas
   public/js/systems.js modelos de ficha dos sistemas
   public/js/dice.js    motor de dados (usado pelo servidor e pela página)
+  public/js/dice3d.js  dados 3D com física
+  public/js/wood.js    textura da mesa de madeira (gerada no navegador)
+  public/js/vendor/    three.js e cannon-es (licença MIT, ver LICENSE-*.txt)
   public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
   public/js/local.js   versão de teste: a mesa rodando só no navegador
   tools/build-artifact.mjs  gera o arquivo único da versão de teste

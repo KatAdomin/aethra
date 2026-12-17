@@ -1,6 +1,7 @@
 // Mapa: imagem enviada pelo mestre, grade opcional e tokens que dá para arrastar.
 // Arrastar o fundo move a visão; roda do mouse ou pinça com dois dedos dá zoom.
 import { h, $ } from './util.js';
+import { woodTexture, WOOD_TILE } from './wood.js';
 
 export class MapView {
   constructor(app) {
@@ -23,6 +24,8 @@ export class MapView {
     this.pointers = new Map();
     this.pinch = null;
     this.bind();
+    // Mesa de madeira gerada na hora (sem baixar imagem). Ela anda e dá zoom junto com o mapa.
+    woodTexture().then((url) => { if (url) { this.view.style.backgroundImage = `url("${url}")`; this.applyCam(); } });
   }
 
   // ---------- câmera ----------
@@ -30,6 +33,9 @@ export class MapView {
     const { x, y, z } = this.cam;
     this.world.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
     this.world.style.setProperty('--gl', `${Math.max(1, 1.2 / z)}px`);
+    const tile = Math.min(2600, Math.max(320, WOOD_TILE * z));
+    this.view.style.backgroundSize = `${tile}px ${tile}px`;
+    this.view.style.backgroundPosition = `${x}px ${y}px`;
   }
 
   toWorld(clientX, clientY) {
@@ -142,7 +148,7 @@ export class MapView {
       this.tokens.set(t.id, t);
       let el = this.tokenEls.get(t.id);
       if (!el) {
-        el = h('div', { class: 'token', 'data-id': t.id }, h('div', { class: 'token-img' }), h('div', { class: 'token-name' }));
+        el = h('div', { class: 'token', 'data-id': t.id }, h('div', { class: 'token-img' }), h('div', { class: 'token-fx' }), h('div', { class: 'token-name' }));
         this.tokenEls.set(t.id, el);
         this.layer.append(el);
       }
@@ -176,6 +182,17 @@ export class MapView {
       imgEl.textContent = t.image ? '' : (t.name || '?').trim().slice(0, 2).toUpperCase();
     }
     el.lastChild.textContent = t.name || '';
+    // buffs (▲) e debuffs (▼) visíveis no token
+    const fx = el.children[1];
+    const key = JSON.stringify(t.effects || []);
+    if (fx.dataset.key !== key) {
+      fx.dataset.key = key;
+      const buffs = (t.effects || []).filter(e => e.kind === 'buff'), debuffs = (t.effects || []).filter(e => e.kind === 'debuff');
+      fx.replaceChildren(
+        buffs.length ? h('span', { class: 'b' }, '▲', buffs.length > 1 ? buffs.length : '') : '',
+        debuffs.length ? h('span', { class: 'd' }, '▼', debuffs.length > 1 ? debuffs.length : '') : '');
+      el.title = (t.effects || []).map(e => `${e.kind === 'buff' ? '▲' : '▼'} ${e.name}`).join('\n');
+    }
     el.lastChild.style.fontSize = Math.max(11, Math.min(18, g * 0.22)) / Math.max(0.6, Math.min(1.5, this.cam.z)) + 'px';
   }
 
@@ -204,6 +221,7 @@ export class MapView {
     const isM = app.isMaster;
     const sheet = t.sheetId && app.state.sheets.find(s => s.id === t.sheetId);
     const items = [h('b', {}, t.name || 'Token')];
+    for (const e of t.effects || []) items.push(h('span', { class: `fx ${e.kind}${e.secret ? ' secret' : ''}` }, `${e.kind === 'buff' ? '▲' : '▼'} ${e.name}`));
     if (sheet) items.push(h('button', { class: 'btn small', onclick: () => app.sheets.open(sheet.id) }, 'Ficha'));
     if (isM) {
       items.push(
@@ -234,7 +252,7 @@ export class MapView {
     for (const g of ['gesturestart', 'gesturechange']) v.addEventListener(g, (e) => e.preventDefault());
 
     v.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.token-bar, .map-tools, .scene-banner, .map-empty button')) return;
+      if (e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .map-empty button')) return;
       if (!this.scene) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       v.setPointerCapture(e.pointerId);
