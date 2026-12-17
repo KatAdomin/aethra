@@ -9,6 +9,7 @@
 //   kick(room, pid), save()
 // }
 import { rollFormula, fillFormula } from './dice.js';
+import { seatYaw } from './seats.js';
 
 export const LOG_LIMIT = 300;
 const COLORS = ['#e6b450', '#5ab0f0', '#e06c75', '#98c379', '#c678dd', '#56b6c2', '#f08d49', '#d19a66', '#61afef', '#ff79c6'];
@@ -113,6 +114,23 @@ export function createEngine(hooks) {
 
   function canSeeEntry(room, e, pid) {
     return !e.private || pid === room.masterId || e.from === pid || e.to === pid;
+  }
+
+  // Como os dados são lançados na mesa 3D (o mesmo para todo mundo). Vem do gesto de quem rolou
+  // (posição e velocidade da mão, em unidades da cena) ou, sem gesto, sai do lugar da pessoa para o meio.
+  // A semente é sempre sorteada aqui. O resultado não depende disso: ele já foi sorteado antes.
+  function makeThrow(t, seat) {
+    const c = (v, lim) => Math.round(Math.max(-lim, Math.min(lim, v)) * 100) / 100;
+    const seed = hooks.randomInt(2147483646);
+    if (t && typeof t === 'object' && [t.x, t.z, t.vx, t.vz].every(Number.isFinite)) {
+      return { seed, x: c(t.x, 60), z: c(t.z, 60), vx: c(t.vx, 40), vz: c(t.vz, 40), hand: true };
+    }
+    const yaw = seatYaw(seat || 0), dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const sp = 12 + hooks.randomInt(50) / 10, side = (hooks.randomInt(41) - 21) / 10, drift = (hooks.randomInt(31) - 16) / 10;
+    return {
+      seed, x: c(dx * 11 - dz * side, 60), z: c(dz * 8 + dx * side, 60),
+      vx: c(-dx * sp - dz * drift, 40), vz: c(-dz * sp + dx * drift, 40),
+    };
   }
 
   function addLog(room, entry) {
@@ -277,7 +295,7 @@ export function createEngine(hooks) {
       addLog(room, {
         type: 'roll', from: pid, name: player.name, color: player.color,
         label, formula: r.formula, total: r.total, detail: r.detail, dice: r.dice,
-        outcome, private: hidden, to: null,
+        outcome, private: hidden, to: null, throw: makeThrow(m.throw, player.seat),
         effects: applied.length ? applied : undefined,
         request: req ? { label: req.label, dc: req.dc } : undefined,
       });

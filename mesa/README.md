@@ -11,6 +11,15 @@ e página próprios, nesta pasta.
 - **Tokens:** o jogador coloca uma imagem na ficha e ela vira o token no mapa. Ele só move o token se o mestre deixar.
 - **Dados 3D com física:** os dados rolam pela mesa e param mostrando o resultado sorteado pelo servidor. Todos
   veem a mesma rolagem. Dá para desligar em "Dados 3D".
+- **Lançar com a mão (mesa 3D):** ao clicar num dado (ou rolar pela ficha, por um pedido do mestre ou por `/r`), ele
+  vai para a sua mão em vez de rolar na hora. Clicar em outros dados junta tudo na mão (d20 + d6 = `1d20+1d6`).
+  - Computador: arraste na mesa e solte; quanto mais rápido o gesto, mais forte o arremesso. Esc ou ✕ cancela.
+  - Celular: arraste o dedo na mesa e solte. Um toque rápido (ou o botão "Lançar") joga para o meio da mesa.
+  - Os outros veem a sua mão segurando os dados (com 🎲 no nome) e depois **o mesmo arremesso**, na mesma
+    direção e parando no mesmo lugar. O número é sorteado pelo servidor; o gesto só decide como os dados rolam.
+  - Os dados param dentro do mapa, que é a parte da mesa que todo mundo está vendo.
+  - Para rolar direto, sem gesto, desmarque "Lançar com a mão". Mesmo assim, os dados saem do seu lugar na mesa e
+    todos veem o mesmo arremesso. No modo 2D sempre rola direto.
 - **Mesa 3D:** a mesa abre em 3D: uma mesa de madeira com o mapa como tabuleiro e os tokens como miniaturas de
   papelão em pé, com base na cor do dono. O botão **2D** (canto do mapa) volta para o mapa plano, mais leve; a escolha
   fica salva no aparelho. Aparelho sem 3D abre direto no 2D.

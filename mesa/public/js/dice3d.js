@@ -7,6 +7,25 @@ import * as CANNON from './vendor/cannon-es.min.js';
 const PHI = (1 + Math.sqrt(5)) / 2;
 const FPS = 60;
 const MAX_DICE = 24;
+// Tamanho do dado na mesa 3D (unidades do dado -> unidades da cena). Igual para todo mundo.
+export const DIE_SCALE = 0.6;
+// Amortecimento por quadro já calculado (0.92^(1/60) e 0.9^(1/60)). Fica escrito como número para a
+// simulação dar exatamente igual em qualquer navegador (Math.pow pode variar no último dígito).
+const LIN_DAMP = 0.9986112716945181, ANG_DAMP = 0.9982455322867291;
+
+// Sorteio com semente (mulberry32): a mesma semente dá a mesma sequência em todo aparelho.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// arredonda para todo navegador usar exatamente os mesmos números
+const fix = (x) => Math.round(x * 1e6) / 1e6;
 
 // ---------- formas ----------
 function d10Vertices() {
@@ -205,6 +224,22 @@ function diceFromEntry(entry) {
   return list.slice(0, MAX_DICE);
 }
 
+// Um dado solto (para mostrar na mão antes de lançar).
+export function dieMesh(sides, color) {
+  const s = SHAPES[sides] ? sides : 20;
+  const shape = getShape(s);
+  const { geo, faceUVs } = getGeometry(s);
+  const labels = Array.from({ length: s }, (_, k) => String(k + 1));
+  const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#e6b450';
+  const mats = shape.faces.map((f, fi) => new THREE.MeshStandardMaterial({
+    map: s === 4 ? d4Texture(f, faceUVs[fi], labels, c) : labelTexture(labels[fi], c, shape.font),
+    roughness: 0.38, metalness: 0.04,
+  }));
+  const mesh = new THREE.Mesh(geo, mats);
+  mesh.castShadow = true;
+  return mesh;
+}
+
 // ---------- mesa ----------
 export class DiceTable {
   constructor(container) {
@@ -330,7 +365,18 @@ export class DiceTable {
     clearTimeout(this.fadeTimer);
     cancelAnimationFrame(this.fadeRaf);
     this.removeMeshes();
-    if (this.host) {
+    const t = job.entry.throw;
+    let thr = null;
+    if (this.host && t && Number.isFinite(t.x) && this.host.diceArena) {
+      // lançamento compartilhado: a mesa inteira é a área, igual para todos (o mesmo arremesso em toda tela)
+      const ar = this.host.diceArena();
+      this.bounds = ar.bounds;
+      this.group = new THREE.Group();
+      this.group.position.copy(ar.origin);
+      this.group.scale.setScalar(DIE_SCALE);
+      this.host.s3.add(this.group);
+      thr = { seed: t.seed >>> 0, x: t.x / DIE_SCALE, z: t.z / DIE_SCALE, vx: t.vx / DIE_SCALE, vz: t.vz / DIE_SCALE };
+    } else if (this.host) {
       // área da mesa na frente de quem olha, no sistema do dado (x para a direita, z para quem olha)
       const fr = this.host.diceFrame();
       this.bounds = fr.bounds;
@@ -340,7 +386,7 @@ export class DiceTable {
       this.group.scale.setScalar(fr.scale);
       this.host.s3.add(this.group);
     } else if (!this.layout()) { job.done(); this.current = null; this.busy = false; return; }
-    const sim = this.simulate(job.dice);
+    const sim = this.simulate(job.dice, thr);
     this.prepareMeshes(job, sim);
     if (!this.host) this.canvas.classList.add('show');
     this.badge.classList.remove('show');
@@ -348,7 +394,9 @@ export class DiceTable {
   }
 
   // Simula o arremesso inteiro antes de mostrar, guardando posição e rotação de cada quadro.
-  simulate(dice) {
+  // thr (opcional): arremesso compartilhado { seed, x, z, vx, vz } já em unidades do dado. Com ele, todos os
+  // aparelhos simulam exatamente o mesmo lançamento; sem ele, sorteia um lançamento da beirada de baixo.
+  simulate(dice, thr = null) {
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -42, 0) });
     world.allowSleep = true;
     world.solver.iterations = 12;
@@ -372,21 +420,43 @@ export class DiceTable {
     wall(0, b.zTop, 0);              // fundo (normal para +z)
     wall(0, b.zBottom, Math.PI);     // frente
 
+    const rnd = thr ? seeded(thr.seed) : Math.random;
+    const R = () => rnd() * 2 - 1;
+    let dir = null;
+    if (thr) {
+      const len = Math.sqrt(thr.vx * thr.vx + thr.vz * thr.vz) || 1;
+      dir = { x: thr.vx / len, z: thr.vz / len };
+    }
     const bodies = dice.map((d, i) => {
       const shape = getShape(d.sides);
       const poly = new CANNON.ConvexPolyhedron({
-        vertices: shape.V.map(v => new CANNON.Vec3(v.x, v.y, v.z)),
+        vertices: shape.V.map(v => new CANNON.Vec3(fix(v.x), fix(v.y), fix(v.z))),
         faces: shape.faces.map(f => f.idx),
       });
-      const body = new CANNON.Body({ mass: 1, material: diceMat, shape: poly, linearDamping: 0.08, angularDamping: 0.1,
-        sleepSpeedLimit: 0.25, sleepTimeLimit: 0.3 });
-      // jogados da beirada de baixo da tela (lado de quem rola) para o meio da mesa
-      const spread = Math.min(b.x * 0.7, 1.6 + dice.length * 0.5);
-      body.position.set((Math.random() * 2 - 1) * spread, 2.5 + (i % 4) * 1.4, b.zBottom - 1.2 - (i % 3) * 0.9);
-      const sp = 16 + Math.random() * 8;
-      body.velocity.set((Math.random() * 2 - 1) * 5, 1 + Math.random() * 3, -sp);
-      body.angularVelocity.set((Math.random() * 2 - 1) * 22, (Math.random() * 2 - 1) * 22, (Math.random() * 2 - 1) * 22);
-      body.quaternion.setFromEuler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3);
+      const body = new CANNON.Body({ mass: 1, material: diceMat, shape: poly,
+        linearDamping: 0, angularDamping: 0, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.3 });
+      if (dir) {
+        // saem juntos da mão, espalhados de lado, na direção do gesto
+        const side = ((i % 4) - 1.5) * 1.15 + R() * 0.3, back = Math.floor(i / 4) * 1.2 + rnd() * 0.3;
+        const lim = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+        body.position.set(
+          lim(thr.x - dir.z * side - dir.x * back, -b.x + 1.4, b.x - 1.4),
+          2.2 + rnd() * 1.4 + Math.floor(i / 4) * 0.8,
+          lim(thr.z + dir.x * side - dir.z * back, b.zTop + 1.4, b.zBottom - 1.4));
+        const k = 0.88 + rnd() * 0.24, sideV = R() * 2.2;
+        body.velocity.set(thr.vx * k - dir.z * sideV, 1 + rnd() * 3, thr.vz * k + dir.x * sideV);
+      } else {
+        // jogados da beirada de baixo da tela (lado de quem rola) para o meio da mesa
+        const spread = Math.min(b.x * 0.7, 1.6 + dice.length * 0.5);
+        body.position.set(R() * spread, 2.5 + (i % 4) * 1.4, b.zBottom - 1.2 - (i % 3) * 0.9);
+        body.velocity.set(R() * 5, 1 + rnd() * 3, -(16 + rnd() * 8));
+      }
+      body.angularVelocity.set(R() * 22, R() * 22, R() * 22);
+      // giro inicial sorteado sem seno/cosseno (que podem variar de um navegador para outro)
+      let qx = R(), qy = R(), qz = R(), qw = R();
+      const ql = Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+      if (ql < 1e-3) { qx = qy = qz = 0; qw = 1; } else { qx /= ql; qy /= ql; qz /= ql; qw /= ql; }
+      body.quaternion.set(qx, qy, qz, qw);
       world.addBody(body);
       return body;
     });
@@ -396,6 +466,7 @@ export class DiceTable {
     let still = 0;
     for (let step = 0; step < FPS * 8; step++) {
       world.step(1 / FPS);
+      for (const bd of bodies) { bd.velocity.scale(LIN_DAMP, bd.velocity); bd.angularVelocity.scale(ANG_DAMP, bd.angularVelocity); }
       const f = new Float32Array(n * 7);
       bodies.forEach((bd, i) => {
         f.set([bd.position.x, bd.position.y, bd.position.z, bd.quaternion.x, bd.quaternion.y, bd.quaternion.z, bd.quaternion.w], i * 7);

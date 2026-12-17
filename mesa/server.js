@@ -184,7 +184,7 @@ function handle(ws, raw) {
     const n = (v) => (Number.isFinite(v) ? Math.max(-300, Math.min(300, Math.round(v * 100) / 100)) : 0);
     const out = m.off ? { t: 'hand', id: ws.pid, off: true }
       : { t: 'hand', id: ws.pid, x: n(m.x), z: n(m.z), s: typeof m.s === 'string' ? m.s.slice(0, 40) : null,
-          g: typeof m.g === 'string' && room.tokens[m.g] && !room.tokens[m.g].hidden ? m.g : null };
+          g: typeof m.g === 'string' && room.tokens[m.g] && !room.tokens[m.g].hidden ? m.g : null, k: m.k ? 1 : 0 };
     for (const other of peers(room.code)) if (other !== ws) send(other, out);
     return;
   }

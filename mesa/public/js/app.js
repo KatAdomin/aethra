@@ -44,18 +44,22 @@ const app = {
     if (this.diceLocked) { toast('🔒 O mestre bloqueou seus dados por enquanto', 'error'); return false; }
     return true;
   },
-  roll(formula, label = '') {
+  // die = número de lados quando veio de um botão de dado (aí clicar em outro dado junta os dois na mão)
+  roll(formula, label = '', die = 0) {
     if (!this.checkDice()) return;
     try { rollFormula(formula, () => 1); } catch (e) { toast(e.message, 'error'); return; }
-    if (!this.net.send('roll', { formula, label, hidden: $('#hiddenRoll').checked })) toast('Sem conexão', 'error');
+    sendRoll({ formula, label, hidden: $('#hiddenRoll').checked }, { formula, label, die });
   },
   // Rolagem de um campo da ficha: o servidor monta a fórmula com os valores e os efeitos (buffs/debuffs).
   rollSheet(sheetId, fieldId) {
     if (!this.checkDice()) return;
-    if (!this.net.send('roll', { sheetId, fieldId, hidden: $('#hiddenRoll').checked })) toast('Sem conexão', 'error');
+    const sh = this.state?.sheets.find(s => s.id === sheetId);
+    const f = sh?.sections.flatMap(s => s.fields).find(x => x.id === fieldId);
+    sendRoll({ sheetId, fieldId, hidden: $('#hiddenRoll').checked }, { formula: f?.roll || '1d20', label: f?.label || '' });
   },
   rollRequest(id) {
-    if (!this.net.send('roll', { requestId: id, hidden: $('#hiddenRoll').checked })) toast('Sem conexão', 'error');
+    const r = this.state?.requests.find(q => q.id === id);
+    sendRoll({ requestId: id, hidden: $('#hiddenRoll').checked }, { formula: r?.formula || '1d20', label: r?.label || '' });
   },
   addMap: () => addMap(),
 };
@@ -381,7 +385,47 @@ async function playDice(entry) {
   }
   return dice3d.play(entry);
 }
-function syncDiceToggle() { $('#dice3dToggle').checked = dice3dOn(); }
+function syncDiceToggle() {
+  $('#dice3dToggle').checked = dice3dOn();
+  $('#throwToggle').checked = store('local', LS_THROW) !== 'off';
+  $('#throwToggle').disabled = !dice3dOn();
+}
+
+// ---------- lançar com a mão (mesa 3D) ----------
+// Com a mesa 3D, o dado vai para a mão: a pessoa arrasta na mesa e solta para lançar. A posição e a força
+// do gesto vão junto com o pedido de rolagem e todo mundo vê o mesmo arremesso. O número continua
+// sendo sorteado pelo servidor.
+const LS_THROW = 'mesa.lancar';
+let held = null;        // rolagem na mão, esperando o lançamento
+function throwOn() { return dice3dOn() && store('local', LS_THROW) !== 'off' && app.map3d && app.map === app.map3d; }
+function previewSides(formula) {
+  const out = [];
+  for (const m of String(formula).matchAll(/(\d*)d(\d+|%)/gi)) {
+    const n = Math.min(8, parseInt(m[1] || '1', 10) || 1), s = m[2] === '%' ? 100 : parseInt(m[2], 10);
+    for (let i = 0; i < n && out.length < 8; i++) out.push(s === 100 ? 10 : s);
+  }
+  return out.length ? out : [20];
+}
+function sendRoll(payload, info) {
+  const send = (extra) => { if (!app.net.send('roll', { ...payload, ...extra })) toast('Sem conexão', 'error'); };
+  if (!throwOn()) { held = null; return send({}); }
+  // botões de dado se juntam na mão: d20 + d20 + d6 = 2d20+1d6
+  if (info.die && held?.counts && app.map3d.held) {
+    const c = held.counts.find(x => x[0] === info.die);
+    if (c) c[1]++; else held.counts.push([info.die, 1]);
+    const formula = held.counts.map(([s, n]) => `${n}d${s}`).join('+');
+    try { rollFormula(formula, () => 1); } catch (e) { toast(e.message, 'error'); return; }
+    payload = { ...payload, formula };
+    info = { ...info, formula };
+  } else held = { counts: info.die ? [[info.die, 1]] : null };
+  const mine = held;
+  app.map3d.holdDice({
+    sides: previewSides(info.formula), color: app.me?.color, label: info.label || info.formula,
+    onThrow: (thr) => { if (held === mine) held = null; send({ throw: thr }); },
+    onCancel: () => { if (held === mine) held = null; },
+  });
+}
+
 
 // ---------- modo de teste: trocar quem está olhando ----------
 function renderViewAs() {
@@ -546,7 +590,7 @@ function sendChat() {
 
 function initTable() {
   $('#diceRow').replaceChildren(...[4, 6, 8, 10, 12, 20, 100].map(n =>
-    h('button', { class: 'die', title: `Rolar 1d${n}`, onclick: () => app.roll(`1d${n}`) }, `d${n}`)));
+    h('button', { class: 'die', title: `Rolar 1d${n}`, onclick: () => app.roll(`1d${n}`, '', n) }, `d${n}`)));
   const doRoll = () => { const f = $('#formulaInput').value.trim(); if (f) app.roll(f); };
   $('#rollBtn').onclick = doRoll;
   $('#formulaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doRoll(); });
@@ -565,7 +609,8 @@ function initTable() {
     if (LOCAL) { if (await ask('Apagar esta mesa de teste e começar de novo?', { ok: 'Recomeçar', danger: true })) leave(); return; }
     if (await ask('Sair da sala? Você pode voltar depois pela tela inicial.', { ok: 'Sair' })) leave();
   };
-  $('#dice3dToggle').onchange = (e) => { store('local', LS_DICE3D, e.target.checked ? 'on' : 'off'); if (!e.target.checked) dice3d?.clear(); };
+  $('#dice3dToggle').onchange = (e) => { store('local', LS_DICE3D, e.target.checked ? 'on' : 'off'); if (!e.target.checked) { dice3d?.clear(); app.map3d?.cancelHold(); } syncDiceToggle(); };
+  $('#throwToggle').onchange = (e) => { store('local', LS_THROW, e.target.checked ? 'on' : 'off'); if (!e.target.checked) app.map3d?.cancelHold(); };
   syncDiceToggle();
   $('#addMapBtn').onclick = addMap;
   $('#addFreeTokenBtn').onclick = addFreeToken;
@@ -598,6 +643,7 @@ async function setView(mode, save = true) {
     if (sel && app.state) next.select(sel);
   }
   $('#mapView').classList.toggle('mode3d', mode === '3d');
+  document.body.classList.toggle('view3d', mode === '3d');
   app.dice3d?.setHost(mode === '3d' ? app.map3d : null);
   $('#viewToggle').textContent = mode === '3d' ? '2D' : '3D';
   $('#viewToggle').title = mode === '3d' ? 'Trocar para o mapa 2D (mais leve)' : 'Trocar para a mesa 3D';

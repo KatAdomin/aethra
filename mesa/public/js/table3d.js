@@ -7,7 +7,10 @@
 //               rodinha dá zoom; Q e E giram a mesa.
 //   celular:    um dedo move a miniatura ou a visão; dois dedos: pinça dá zoom, girar os dedos gira a mesa
 //               e arrastar os dois dedos juntos para cima ou para baixo inclina a câmera.
+//   dados:      com "Lançar com a mão", o dado escolhido fica na mão; arrastar na mesa e soltar lança
+//               (a velocidade do gesto vira a força); um toque rápido joga para o meio da mesa; Esc cancela.
 import * as THREE from './vendor/three.module.min.js';
+import { dieMesh, DIE_SCALE } from './dice3d.js';
 import { h, $, toast } from './util.js';
 import { woodTexture } from './wood.js';
 import { MapView } from './map.js';
@@ -103,6 +106,7 @@ export class Table3D {
     this.camTouched = false;    // a pessoa mexeu na câmera (aí não recentraliza sozinho)
     this.lastSeat = undefined;
     this.handLast = 0; this.handOn = false;
+    this.held = null;           // dados na minha mão, esperando o lançamento
     this.setup();
     this.bind();
   }
@@ -376,7 +380,7 @@ export class Table3D {
     this.canvas.style.display = on ? '' : 'none';
     this.labels.style.display = on ? '' : 'none';
     if (on) { this.renderedSceneId = undefined; this.resize(); if (this.app.state) this.render(); }
-    else { this.drag = null; this.pointers.clear(); this.handOff(); }
+    else { this.drag = null; this.pointers.clear(); this.cancelHold(); this.handOff(); }
   }
 
   render() {
@@ -560,10 +564,18 @@ export class Table3D {
       this.hands.set(m.id, hd);
     }
     if (hd.color !== owner.color) { hd.color = owner.color; hd.mats[0].color.set(owner.color); hd.label.style.setProperty('--c', owner.color); }
-    hd.label.textContent = owner.name;
     hd.grab = m.g && this.tokens.has(m.g) ? m.g : null;
+    hd.dice = !!m.k && !hd.grab;
+    hd.label.textContent = hd.dice ? `${owner.name} 🎲` : owner.name;
+    if (hd.dice && !hd.die) {
+      // dado na mão de quem vai lançar
+      hd.die = dieMesh(20, owner.color);
+      hd.die.scale.setScalar(0.36);
+      hd.die.position.set(0, -0.5, 0.36);
+      hd.root.children[0].add(hd.die);
+    }
     const mini = hd.grab && this.minis.get(hd.grab);
-    const y = hd.grab ? BOARD_TOP + (mini ? (BASE_H + CARD_H) * mini.D + 0.35 + 0.6 : 1.6) : BOARD_TOP + 2.2;
+    const y = hd.grab ? BOARD_TOP + (mini ? (BASE_H + CARD_H) * mini.D + 0.35 + 0.6 : 1.6) : BOARD_TOP + (hd.dice ? 2.6 : 2.2);
     hd.target = new THREE.Vector3(m.x, y, m.z);
     if (!hd.pos || !hd.root.visible) hd.pos = hd.target.clone();
     // a mão sai do lugar de quem é
@@ -579,6 +591,7 @@ export class Table3D {
     if (!hd) return;
     this.s3.remove(hd.root);
     hd.mats.forEach(m => m.dispose());
+    if (hd.die) hd.die.material.forEach(m => m.dispose());
     hd.label.remove();
     this.hands.delete(id);
     this.dirty = true;
@@ -593,12 +606,13 @@ export class Table3D {
     if (tok && tok.hidden) { this.handOff(); return; }       // não entrega onde está um token escondido
     let p;
     if (d) { const m = this.minis.get(d.id); p = m && { x: m.pos.x, z: m.pos.z }; }
+    else if (this.held && this.held.target) p = { x: this.held.target.x, z: this.held.target.z };
     else p = this.groundAt(clientX, clientY);
     if (!p || Math.abs(p.x) > this.table.w / 2 + 1 || Math.abs(p.z) > this.table.d / 2 + 1) { this.handOff(); return; }
     this.handLast = now;
     this.handOn = true;
     this.lastHandXY = { x: clientX, y: clientY };
-    this.app.net.send('hand', { x: p.x, z: p.z, g: tok ? tok.id : null, s: this.scene?.id || null });
+    this.app.net.send('hand', { x: p.x, z: p.z, g: tok ? tok.id : null, k: this.held ? 1 : 0, s: this.scene?.id || null });
   }
 
   handOff() {
@@ -762,13 +776,14 @@ export class Table3D {
       if (hd.grab && now - hd.lastSeen < 1500) this.heldBy.set(hd.grab, id);
       const k = Math.min(1, dt * 14);
       const diff = hd.target.clone().sub(hd.pos);
-      const poseTo = hd.grab ? 1 : 0;
+      const poseTo = hd.grab ? 1 : hd.dice ? 0.75 : 0;
       if (diff.lengthSq() > 1e-6 || Math.abs(poseTo - hd.pose) > 1e-3) {
         hd.pos.addScaledVector(diff, k);
         hd.pose += (poseTo - hd.pose) * Math.min(1, dt * 10);
         this.dirty = true;
       }
     }
+    if (this.held) this.animateHold(now, dt);
     for (const m of this.minis.values()) {
       const dx = m.target.x - m.pos.x, dz = m.target.z - m.pos.z;
       const id = this.idOf(m);
@@ -800,6 +815,7 @@ export class Table3D {
       hd.root.rotation.y = hd.yaw;
       for (const f of hd.fingers) f.rotation.x = 0.15 + hd.pose * 1.35;     // aberta -> fechada
       hd.thumb.rotation.x = hd.pose * 0.9;
+      if (hd.die) { hd.die.visible = hd.dice; if (hd.dice) hd.die.rotation.y = performance.now() / 400; }
     }
     this.renderer.render(this.s3, this.camera);
     // rótulos
@@ -854,10 +870,20 @@ export class Table3D {
       if (!this.active || e.target.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey) return;
       if (e.key === 'q' || e.key === 'Q') this.rotateStep(-1);
       if (e.key === 'e' || e.key === 'E') this.rotateStep(1);
+      if (e.key === 'Escape' && this.held) this.cancelHold();
     });
 
     v.addEventListener('pointerdown', (e) => {
-      if (ignore(e)) return;
+      if (ignore(e) || e.target.closest('.throw-hint')) return;
+      // dados na mão: o primeiro dedo / botão esquerdo é o gesto de lançar
+      if (this.held && this.held.down == null && this.pointers.size === 0 && e.button === 0 && !e.shiftKey) {
+        try { v.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ }
+        this.camAnim = null;
+        this.held.down = e.pointerId;
+        this.held.samples = [];
+        this.holdAt(e.clientX, e.clientY, true);
+        return;
+      }
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       v.setPointerCapture(e.pointerId);
       this.camAnim = null;
@@ -887,6 +913,7 @@ export class Table3D {
     });
 
     v.addEventListener('pointermove', (e) => {
+      if (this.held && this.held.down === e.pointerId) { this.holdAt(e.clientX, e.clientY, true); return; }
       if (!this.active || !this.pointers.has(e.pointerId)) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.gesture && this.pointers.size >= 2) {
@@ -932,6 +959,10 @@ export class Table3D {
     });
 
     const end = (e) => {
+      if (this.held && this.held.down === e.pointerId) {
+        if (e.type === 'pointercancel') { this.held.down = null; return; }
+        this.releaseHold(e); return;
+      }
       if (!this.pointers.has(e.pointerId)) return;
       this.pointers.delete(e.pointerId);
       if (this.gesture) { if (this.pointers.size < 2) this.gesture = null; this.pan = null; return; }
@@ -968,8 +999,9 @@ export class Table3D {
 
     // mão: o mouse passando por cima da mesa (sem clicar) também mostra a mão para os outros
     v.addEventListener('pointermove', (e) => {
-      if (!this.active || this.gesture || this.drag || e.target.closest('.token-bar, .map-tools, .scene-banner, .requests')) return;
+      if (!this.active || this.gesture || this.drag || e.target.closest('.token-bar, .map-tools, .scene-banner, .requests, .throw-hint')) return;
       clearTimeout(this.handOffTimer);
+      if (this.held && this.held.down == null && e.pointerType === 'mouse') this.holdAt(e.clientX, e.clientY, false);
       this.sendHand(e.clientX, e.clientY);
     });
     v.addEventListener('pointerleave', (e) => { if (this.active && e.pointerType === 'mouse') this.handOff(); });
@@ -1022,6 +1054,135 @@ export class Table3D {
     const min = 3.2 * scale;      // espaço mínimo para os dados rolarem
     hx = Math.max(hx, min); zTop = Math.min(zTop, -min); zBot = Math.max(zBot, min);
     return { origin, yaw, scale, bounds: { x: hx / scale, zTop: zTop / scale, zBottom: zBot / scale } };
+  }
+
+  // Área dos dados lançados com a mão: a mesa inteira, no sistema do dado. É igual para todo mundo
+  // (não depende da câmera), por isso o mesmo arremesso cai igual em todas as telas.
+  // Fica dentro do tabuleiro (como uma bandeja), para os dados pararem onde todo mundo está olhando.
+  diceArena() {
+    const hx = Math.min(this.table.w / 2 - 0.35, Math.max(5, this.board.w / 2 - 0.15)), hz = Math.min(this.table.d / 2 - 0.35, Math.max(5, this.board.d / 2 - 0.15));
+    return { origin: new THREE.Vector3(0, BOARD_TOP, 0), bounds: { x: hx / DIE_SCALE, zTop: -hz / DIE_SCALE, zBottom: hz / DIE_SCALE } };
+  }
+
+  // ---------- dados na mão ----------
+  // sides: dados para mostrar na mão; onThrow({x, z, vx, vz}) recebe o arremesso em unidades da cena.
+  holdDice({ sides, color, label, onThrow, onCancel }) {
+    this.cancelHold(true);
+    const grp = new THREE.Group();
+    const n = Math.min(6, sides.length), cols = Math.min(3, n);
+    sides.slice(0, n).forEach((sd, i) => {
+      const m = dieMesh(sd, color);
+      m.position.set(((i % cols) - (cols - 1) / 2) * 2.3, Math.floor(i / 3) * 2, (i % 2) * 0.6);
+      m.rotation.set(i * 1.3 + 0.4, i * 0.7, i * 2.1);
+      grp.add(m);
+    });
+    grp.scale.setScalar(DIE_SCALE);
+    this.s3.add(grp);
+    // começa na frente de quem joga, mais para o lado da própria cadeira
+    const r = this.canvas.getBoundingClientRect();
+    const start = this.groundAt(r.left + r.width / 2, r.top + r.height * 0.68) || { x: 0, z: 0 };
+    const target = this.clampTable({ x: start.x, z: start.z });
+    const hint = h('div', { class: 'throw-hint' },
+      h('b', {}, '🎲 ' + (label || 'Dados')),
+      h('span', { class: 'long' }, COARSE ? 'arraste o dedo na mesa e solte para lançar' : 'arraste na mesa e solte para lançar (Esc cancela)'),
+      h('span', { class: 'short' }, 'arraste e solte'),
+      h('button', { title: 'Lançar sem gesto, para o meio da mesa', onclick: () => this.releaseHold(null) }, 'Lançar'),
+      h('button', { title: 'Cancelar', onclick: () => this.cancelHold() }, '✕'));
+    if (color) hint.style.setProperty('--c', color);
+    this.view.append(hint);
+    this.held = { grp, hint, onThrow, onCancel, target, pos: { ...target }, samples: [], down: null, t0: performance.now() };
+    this.handOn = false;
+    this.sendHandAt(target, true);
+    this.dirty = true;
+  }
+
+  clampTable(p) {
+    const ar = this.diceArena().bounds, lx = ar.x * DIE_SCALE - 1.2, lz = ar.zBottom * DIE_SCALE - 1.2;
+    return { x: Math.max(-lx, Math.min(lx, p.x)), z: Math.max(-lz, Math.min(lz, p.z)) };
+  }
+
+  holdAt(clientX, clientY, sample) {
+    const hd = this.held;
+    const p = this.groundAt(clientX, clientY);
+    if (!hd || !p) return;
+    hd.target = this.clampTable(p);
+    if (sample) {
+      hd.samples.push({ x: p.x, z: p.z, t: performance.now() });
+      if (hd.samples.length > 16) hd.samples.shift();
+    }
+    this.sendHandAt(hd.target);
+  }
+
+  sendHandAt(p, force = false) {
+    const now = performance.now();
+    if (!force && now - this.handLast < 70) return;
+    this.handLast = now;
+    this.handOn = true;
+    this.app.net.send('hand', { x: p.x, z: p.z, g: null, k: this.held ? 1 : 0, s: this.scene?.id || null });
+  }
+
+  animateHold(now, dt) {
+    const hd = this.held;
+    const k = Math.min(1, dt * 18);
+    hd.pos.x += (hd.target.x - hd.pos.x) * k;
+    hd.pos.z += (hd.target.z - hd.pos.z) * k;
+    const t = (now - hd.t0) / 1000;
+    const shake = hd.down != null ? 0.18 : 0.05;
+    hd.grp.position.set(hd.pos.x + Math.sin(t * 31) * shake, BOARD_TOP + 2.1 + Math.sin(t * 3) * 0.12 + Math.abs(Math.sin(t * 23)) * shake, hd.pos.z + Math.cos(t * 27) * shake);
+    hd.grp.rotation.set(Math.sin(t * 1.3) * 0.5, t * (hd.down != null ? 5 : 1.2), Math.cos(t * 1.1) * 0.4);
+    this.dirty = true;
+  }
+
+  // solta os dados: a velocidade do gesto (últimos ~140 ms) vira a força do lançamento
+  releaseHold(e) {
+    const hd = this.held;
+    if (!hd) return;
+    const now = performance.now();
+    // pega o trecho final do movimento (até ~160 ms antes do último ponto); se o dedo ficou parado
+    // antes de soltar, conta como "soltar devagar"
+    const last = hd.samples[hd.samples.length - 1];
+    let s = last && now - last.t < 450 ? hd.samples.filter(q => q.t >= last.t - 160) : [];
+    // aparelho lento (poucos quadros por segundo): usa os dois últimos pontos
+    if (s.length < 2 && last && hd.samples.length >= 2 && now - last.t < 450) {
+      const prev = hd.samples[hd.samples.length - 2];
+      if (last.t - prev.t < 450) s = [prev, last];
+    }
+    let vx = 0, vz = 0;
+    if (e && s.length >= 2) {
+      const a = s[0], b = s[s.length - 1], dt = Math.max(0.016, (b.t - a.t) / 1000);
+      vx = (b.x - a.x) / dt; vz = (b.z - a.z) / dt;
+    }
+    let sp = Math.hypot(vx, vz);
+    const p = { x: hd.pos.x, z: hd.pos.z };
+    if (sp < 4) {
+      // toque rápido (ou botão "Lançar"): joga para o meio da mesa
+      let dx = -p.x, dz = -p.z, l = Math.hypot(dx, dz);
+      if (l < 2) { const y = this.seatYaw(); dx = -Math.sin(y); dz = -Math.cos(y); l = 1; }
+      sp = 13; vx = dx / l * sp; vz = dz / l * sp;
+    }
+    const k = Math.min(24, Math.max(8, sp * 0.5)) / sp;
+    vx *= k; vz *= k;
+    const cb = hd.onThrow;
+    this.dropHold();
+    this.sendHandAt(p, true);           // a mão abre para os outros
+    if (COARSE) { clearTimeout(this.handOffTimer); this.handOffTimer = setTimeout(() => this.handOff(), 1500); }
+    cb({ x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, vx: Math.round(vx * 100) / 100, vz: Math.round(vz * 100) / 100 });
+  }
+
+  cancelHold(silent = false) {
+    const hd = this.held;
+    if (!hd) return;
+    this.dropHold();
+    if (!silent) { this.handOff(); hd.onCancel?.(); }
+  }
+
+  dropHold() {
+    const hd = this.held;
+    this.held = null;
+    this.s3.remove(hd.grp);
+    hd.grp.traverse(o => { if (o.isMesh) o.material.forEach(m => m.dispose()); });
+    hd.hint.remove();
+    this.dirty = true;
   }
 
   // posição na tela de uma miniatura (usado pelos testes)
