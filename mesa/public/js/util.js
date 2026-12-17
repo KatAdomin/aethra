@@ -1,0 +1,110 @@
+// Pequenos ajudantes de interface. Todo texto vindo de jogadores entra como texto (nunca como HTML).
+
+export function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked') el.checked = !!v;
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+export function toast(msg, kind = 'info') {
+  const el = h('div', { class: `toast ${kind}` }, msg);
+  $('#toasts').append(el);
+  setTimeout(() => el.classList.add('out'), 3200);
+  setTimeout(() => el.remove(), 3700);
+}
+
+// Abre o seletor de arquivos e devolve a imagem já reduzida (mapas grandes ficam leves para todos).
+export function pickImage(maxDim) {
+  return new Promise((resolve) => {
+    const input = $('#fileInput');
+    input.value = '';
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return resolve(null);
+      try { resolve(await shrinkImage(file, maxDim)); }
+      catch (e) { toast('Não consegui abrir essa imagem', 'error'); resolve(null); }
+    };
+    input.click();
+  });
+}
+
+async function loadImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+export async function shrinkImage(file, maxDim) {
+  const img = await loadImage(file);
+  const w = img.naturalWidth, hgt = img.naturalHeight;
+  const scale = Math.min(1, maxDim / Math.max(w, hgt));
+  // GIF pequeno fica como está (mantém a animação).
+  if (file.type === 'image/gif' && file.size < 4 * 1024 * 1024 && scale === 1) {
+    return { blob: file, width: w, height: hgt };
+  }
+  if (scale === 1 && file.size < 1.5 * 1024 * 1024 && /^image\/(png|jpeg|webp)$/.test(file.type)) {
+    return { blob: file, width: w, height: hgt };
+  }
+  const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(hgt * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = cw; canvas.height = ch;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, cw, ch);
+  let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', 0.86));
+  if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.88));
+  return { blob, width: cw, height: ch };
+}
+
+export async function uploadImage(session, blob) {
+  const res = await fetch('/api/upload', {
+    method: 'POST',
+    headers: {
+      'Content-Type': blob.type || 'application/octet-stream',
+      'X-Room': session.code,
+      'X-Player': session.playerId,
+      'X-Secret': session.secret,
+    },
+    body: blob,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Falha ao enviar a imagem');
+  return data.url;
+}
+
+export function debounce(fn, ms) {
+  let t, last = null;
+  const d = (...a) => { last = a; clearTimeout(t); t = setTimeout(() => { const x = last; last = null; fn(...x); }, ms); };
+  d.flush = () => { clearTimeout(t); if (last) { const x = last; last = null; fn(...x); } };
+  d.cancel = () => { clearTimeout(t); last = null; };
+  d.pending = () => last !== null;
+  return d;
+}
+
+export function timeLabel(ts) {
+  const d = new Date(ts);
+  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}

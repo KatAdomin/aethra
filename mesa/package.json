@@ -1,0 +1,17 @@
+{
+  "name": "mesa-rpg",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Mesa de RPG online: salas com mestre e jogadores, dados, fichas personalizáveis e mapas com tokens",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/dice.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,358 @@
+// Fichas: lista no painel lateral e janela de edição.
+// O mestre monta a estrutura (seções, campos, fórmulas) e entrega a ficha a um jogador.
+// O jogador dono pode trocar a imagem e, se o mestre deixar, preencher os valores.
+import { h, $, toast, pickImage, uploadImage, debounce } from './util.js';
+import { SYSTEMS, sheetFromTemplate, newField, newSection } from './systems.js';
+import { fillFormula } from './dice.js';
+
+const TYPE_NAMES = { text: 'Texto curto', textarea: 'Texto longo', number: 'Número', resource: 'Atual / máximo', check: 'Marcador' };
+
+export class Sheets {
+  constructor(app) {
+    this.app = app;
+    this.openId = null;
+    this.local = null;          // cópia que está sendo editada
+    this.structure = false;     // modo de edição da estrutura (só mestre)
+    this.templateChoice = app.state?.system || 'generico';
+    this.save = debounce(() => this.flush(), 600);
+    $('#modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'modal') this.close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.openId) this.close(); });
+    // Atualizações que chegaram enquanto alguém digitava entram quando o campo perde o foco.
+    $('#modalCard').addEventListener('focusout', () => setTimeout(() => {
+      if (this.stale && this.openId) { this.stale = false; this.onState(); }
+    }, 0));
+  }
+
+  get isMaster() { return this.app.isMaster; }
+
+  // ---------- painel lateral ----------
+  renderList() {
+    const st = this.app.state;
+    const tools = $('#sheetTools');
+    if (this.isMaster) {
+      const sel = h('select', { onchange: (e) => { this.templateChoice = e.target.value; this.renderList(); } },
+        h('optgroup', { label: 'Sistemas' }, Object.entries(SYSTEMS).map(([k, s]) =>
+          h('option', { value: k, selected: this.templateChoice === k }, s.name))),
+        st.templates.length ? h('optgroup', { label: 'Modelos da mesa' }, st.templates.map(t =>
+          h('option', { value: 'tpl:' + t.id, selected: this.templateChoice === 'tpl:' + t.id }, t.name))) : null,
+      );
+      const chosenTpl = this.templateChoice.startsWith('tpl:') ? st.templates.find(t => 'tpl:' + t.id === this.templateChoice) : null;
+      tools.replaceChildren(...[
+        sel,
+        h('button', { class: 'btn primary', onclick: () => this.create() }, '+ Nova ficha'),
+        chosenTpl ? h('button', { class: 'btn small danger', title: 'Apagar este modelo', onclick: () => {
+          if (confirm(`Apagar o modelo "${chosenTpl.name}"?`)) { this.app.net.send('template.delete', { id: chosenTpl.id }); this.templateChoice = st.system; }
+        } }, 'Apagar modelo') : null,
+      ].filter(Boolean));
+    } else {
+      tools.replaceChildren(h('p', { class: 'hint' }, 'Aqui aparecem as fichas que o mestre te entregou.'));
+    }
+
+    const list = $('#sheetList');
+    const sheets = [...st.sheets].sort((a, b) => (a.ownerId === st.you ? -1 : 0) - (b.ownerId === st.you ? -1 : 0) || a.name.localeCompare(b.name));
+    if (!sheets.length) {
+      list.replaceChildren(h('p', { class: 'empty' }, this.isMaster ? 'Nenhuma ficha ainda. Escolha um sistema e crie a primeira.' : 'Você ainda não recebeu nenhuma ficha.'));
+      return;
+    }
+    const sceneId = this.app.viewSceneId();
+    list.replaceChildren(...sheets.map(s => {
+      const owner = st.players.find(p => p.id === s.ownerId);
+      const onMap = sceneId && st.tokens.some(t => t.sheetId === s.id && t.sceneId === sceneId);
+      const canPlace = sceneId && !onMap && (this.isMaster || (s.ownerId === st.you && s.tokenMovable && sceneId === st.activeSceneId));
+      return h('div', { class: 'card sheet-card' },
+        h('div', { class: 'thumb', style: s.portrait ? { backgroundImage: `url("${s.portrait}")` } : {} }, s.portrait ? '' : initials(s.name)),
+        h('div', { class: 'card-body' },
+          h('div', { class: 'card-title' }, s.name),
+          h('div', { class: 'card-sub' },
+            owner ? h('span', { class: 'dot', style: { background: owner.color } }) : null,
+            owner ? (owner.id === st.you ? 'Sua ficha' : owner.name) : 'Sem dono (NPC)',
+            s.public ? ' · visível a todos' : '',
+            onMap ? ' · no mapa' : ''),
+        ),
+        h('div', { class: 'card-actions' },
+          canPlace ? h('button', { class: 'btn small', title: 'Colocar no mapa', onclick: () => this.placeToken(s) }, 'No mapa') : null,
+          h('button', { class: 'btn small primary', onclick: () => this.open(s.id) }, 'Abrir')),
+      );
+    }));
+  }
+
+  async create() {
+    const st = this.app.state;
+    let tpl;
+    if (this.templateChoice.startsWith('tpl:')) tpl = st.templates.find(t => 'tpl:' + t.id === this.templateChoice);
+    else tpl = SYSTEMS[this.templateChoice];
+    if (!tpl) tpl = SYSTEMS.generico;
+    try {
+      const res = await this.app.net.request('sheet.create', { sheet: sheetFromTemplate(tpl) });
+      this.openWhenReady(res.created);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // O estado com a ficha nova costuma chegar antes da confirmação; se não chegou, abre quando chegar.
+  openWhenReady(id) {
+    if (this.app.state.sheets.some(s => s.id === id)) this.open(id);
+    else this.pendingOpen = id;
+  }
+
+  placeToken(s) {
+    const sceneId = this.app.viewSceneId();
+    if (!sceneId) return toast('Envie um mapa primeiro', 'error');
+    const c = this.app.map.viewCenter();
+    this.app.net.send('token.add', { sceneId, sheetId: s.id, x: Math.round(c.x), y: Math.round(c.y), size: 1 });
+  }
+
+  // ---------- janela da ficha ----------
+  open(id) {
+    const s = this.app.state.sheets.find(x => x.id === id);
+    if (!s) return;
+    if (this.openId && this.openId !== id) this.save.flush();
+    this.openId = id;
+    this.local = structuredClone(s);
+    this.structure = false;
+    $('#modal').classList.remove('hidden');
+    this.renderModal();
+  }
+
+  close() {
+    this.save.flush();
+    this.openId = null;
+    this.local = null;
+    $('#modal').classList.add('hidden');
+    $('#modalCard').replaceChildren();
+  }
+
+  // Chamado quando chega estado novo do servidor.
+  onState() {
+    if (this.pendingOpen && this.app.state.sheets.some(s => s.id === this.pendingOpen)) {
+      const id = this.pendingOpen; this.pendingOpen = null; this.open(id);
+    }
+    if (!this.openId) return;
+    const s = this.app.state.sheets.find(x => x.id === this.openId);
+    if (!s) { this.close(); toast('A ficha foi fechada (apagada ou não está mais com você)'); return; }
+    const focused = $('#modalCard').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (this.save.pending() || focused) { this.stale = true; return; }
+    this.stale = false;
+    if (JSON.stringify(s) === JSON.stringify(this.local)) return;
+    this.local = structuredClone(s);
+    this.renderModal();
+  }
+
+  canEditValues() {
+    const s = this.local, st = this.app.state;
+    return this.isMaster || (s.ownerId === st.you && s.playerCanEdit);
+  }
+  canPortrait() { return this.isMaster || this.local.ownerId === this.app.state.you; }
+
+  changed(rerender = false) {
+    this.save();
+    if (rerender) this.renderModal();
+  }
+
+  flush() {
+    if (!this.local) return;
+    this.app.net.send('sheet.update', { sheet: this.local });
+  }
+
+  renderModal() {
+    const s = this.local;
+    if (!s) return;
+    const st = this.app.state;
+    const isM = this.isMaster;
+    const editV = this.canEditValues();
+    const card = $('#modalCard');
+    const scroll = card.querySelector('.sheet-body')?.scrollTop || 0;
+
+    const portrait = h('div', {
+      class: 'portrait' + (this.canPortrait() ? ' editable' : ''),
+      style: s.portrait ? { backgroundImage: `url("${s.portrait}")` } : {},
+      title: this.canPortrait() ? 'Trocar imagem' : '',
+      onclick: () => this.canPortrait() && this.changePortrait(),
+    }, s.portrait ? '' : (this.canPortrait() ? '+ imagem' : initials(s.name)));
+
+    const nameInput = h('input', {
+      class: 'sheet-name', value: s.name, maxlength: 80, disabled: !editV,
+      oninput: (e) => { s.name = e.target.value; this.changed(); },
+    });
+
+    const header = h('div', { class: 'sheet-head' },
+      portrait,
+      h('div', { class: 'sheet-head-main' },
+        nameInput,
+        h('div', { class: 'sheet-meta' }, s.system || 'Ficha personalizada',
+          !isM && !editV ? h('span', { class: 'badge' }, 'somente leitura') : null),
+        isM ? this.masterControls() : null,
+      ),
+      h('button', { class: 'btn ghost close', title: 'Fechar', onclick: () => this.close() }, '✕'),
+    );
+
+    const body = h('div', { class: 'sheet-body' + (this.structure ? ' structure' : '') },
+      s.sections.map((sec, si) => this.renderSection(sec, si, editV)),
+      this.structure ? h('button', { class: 'btn add-section', onclick: () => { s.sections.push(newSection()); this.changed(true); } }, '+ Nova seção') : null,
+    );
+
+    card.replaceChildren(header, body);
+    body.scrollTop = scroll;
+  }
+
+  masterControls() {
+    const s = this.local, st = this.app.state;
+    const owner = h('select', {
+      onchange: (e) => { s.ownerId = e.target.value || null; this.changed(true); },
+    },
+      h('option', { value: '' }, 'Ninguém (NPC do mestre)'),
+      st.players.filter(p => p.id !== st.masterId).map(p => h('option', { value: p.id, selected: s.ownerId === p.id }, p.name)),
+    );
+    const toggle = (key, label, title) => h('label', { class: 'check', title },
+      h('input', { type: 'checkbox', checked: !!s[key], onchange: (e) => { s[key] = e.target.checked; this.changed(); } }), ' ', label);
+
+    return h('div', { class: 'master-controls' },
+      h('label', { class: 'owner' }, 'Entregar para ', owner),
+      h('div', { class: 'toggles' },
+        toggle('playerCanEdit', 'Jogador preenche os valores', 'O dono pode mudar nome e valores (não a estrutura)'),
+        toggle('tokenMovable', 'Jogador move o token', 'O dono pode arrastar o token desta ficha no mapa'),
+        toggle('public', 'Todos veem a ficha', 'Outros jogadores podem ver (sem editar)'),
+      ),
+      h('div', { class: 'row-btns' },
+        h('button', { class: 'btn small' + (this.structure ? ' primary' : ''), onclick: () => { this.structure = !this.structure; this.renderModal(); } },
+          this.structure ? '✓ Terminar edição' : '✎ Editar campos'),
+        h('button', { class: 'btn small', onclick: () => this.saveTemplate() }, 'Salvar como modelo'),
+        h('button', { class: 'btn small', onclick: () => this.duplicate() }, 'Duplicar'),
+        h('button', { class: 'btn small danger', onclick: () => this.remove() }, 'Apagar'),
+      ),
+    );
+  }
+
+  renderSection(sec, si, editV) {
+    const s = this.local;
+    const S = this.structure;
+    const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; this.changed(true); };
+    const title = S
+      ? h('div', { class: 'sec-head' },
+          h('input', { class: 'sec-title-input', value: sec.title, maxlength: 80, placeholder: 'Nome da seção', oninput: (e) => { sec.title = e.target.value; this.changed(); } }),
+          h('button', { class: 'btn icon small', title: 'Subir seção', onclick: () => move(s.sections, si, -1) }, '↑'),
+          h('button', { class: 'btn icon small', title: 'Descer seção', onclick: () => move(s.sections, si, 1) }, '↓'),
+          h('button', { class: 'btn icon small danger', title: 'Apagar seção', onclick: () => { if (confirm(`Apagar a seção "${sec.title}"?`)) { s.sections.splice(si, 1); this.changed(true); } } }, '✕'))
+      : h('h3', {}, sec.title);
+
+    const fields = sec.fields.map((f, fi) => S ? this.renderFieldEditor(sec, f, fi, move) : this.renderField(f, editV));
+    const wide = sec.fields.some(f => f.type === 'textarea');
+    return h('section', { class: 'sheet-sec' + (wide && !S ? ' wide' : '') },
+      title,
+      h('div', { class: S ? 'fields-edit' : 'fields' }, fields),
+      S ? h('div', { class: 'add-field' },
+        Object.entries(TYPE_NAMES).map(([type, name]) =>
+          h('button', { class: 'btn small', onclick: () => { sec.fields.push(newField(type)); this.changed(true); } }, '+ ' + name))) : null,
+    );
+  }
+
+  renderField(f, editV) {
+    const ro = !editV;
+    const set = (v) => { f.value = v; this.changed(); };
+    let control;
+    if (f.type === 'textarea') {
+      control = h('textarea', { rows: Math.min(10, Math.max(3, String(f.value).split('\n').length + 1)), disabled: ro, oninput: (e) => set(e.target.value) });
+      control.value = f.value ?? '';
+    } else if (f.type === 'number') {
+      control = h('input', { type: 'number', inputmode: 'numeric', value: f.value, disabled: ro, oninput: (e) => set(Number(e.target.value) || 0) });
+    } else if (f.type === 'check') {
+      control = h('input', { type: 'checkbox', checked: !!f.value, disabled: ro, onchange: (e) => set(e.target.checked) });
+    } else if (f.type === 'resource') {
+      const cur = h('input', { type: 'number', inputmode: 'numeric', value: f.value, disabled: ro, oninput: (e) => { f.value = Number(e.target.value) || 0; bar(); this.changed(); } });
+      const max = h('input', { type: 'number', inputmode: 'numeric', value: f.max, disabled: ro, oninput: (e) => { f.max = Number(e.target.value) || 0; bar(); this.changed(); } });
+      const fill = h('div', { class: 'res-fill' });
+      const bar = () => { fill.style.width = `${Math.max(0, Math.min(100, (f.value / (f.max || 1)) * 100))}%`; };
+      bar();
+      const step = (d) => { f.value = (Number(f.value) || 0) + d; cur.value = f.value; bar(); this.changed(); };
+      control = h('div', { class: 'resource' },
+        ro ? null : h('button', { class: 'btn icon small', onclick: () => step(-1) }, '−'),
+        cur, h('span', { class: 'slash' }, '/'), max,
+        ro ? null : h('button', { class: 'btn icon small', onclick: () => step(1) }, '+'),
+        h('div', { class: 'res-bar' }, fill));
+    } else {
+      control = h('input', { type: 'text', value: f.value ?? '', disabled: ro, maxlength: 300, oninput: (e) => set(e.target.value) });
+    }
+    const rollBtn = f.type === 'number' && f.roll
+      ? h('button', { class: 'btn icon roll', title: `Rolar ${f.roll}`, onclick: () => this.rollField(f) }, '🎲')
+      : null;
+    return h('label', { class: `field t-${f.type}` },
+      h('span', { class: 'f-label' }, f.label, rollBtn),
+      control);
+  }
+
+  renderFieldEditor(sec, f, fi, move) {
+    const type = h('select', {
+      onchange: (e) => {
+        const nf = newField(e.target.value);
+        nf.id = f.id; nf.label = f.label;
+        sec.fields[fi] = nf;
+        this.changed(true);
+      },
+    }, Object.entries(TYPE_NAMES).map(([k, n]) => h('option', { value: k, selected: f.type === k }, n)));
+    return h('div', { class: 'field-edit' },
+      h('input', { class: 'fe-label', value: f.label, maxlength: 80, placeholder: 'Nome do campo', oninput: (e) => { f.label = e.target.value; this.changed(); } }),
+      type,
+      f.type === 'number'
+        ? h('input', { class: 'fe-roll', value: f.roll || '', maxlength: 120, placeholder: 'Rolagem (ex.: 1d20+@)', title: '@ = valor deste campo · @[Nome] = valor de outro campo', oninput: (e) => { f.roll = e.target.value; this.changed(); } })
+        : h('span', { class: 'fe-roll' }),
+      h('button', { class: 'btn icon small', title: 'Subir', onclick: () => move(sec.fields, fi, -1) }, '↑'),
+      h('button', { class: 'btn icon small', title: 'Descer', onclick: () => move(sec.fields, fi, 1) }, '↓'),
+      h('button', { class: 'btn icon small danger', title: 'Apagar campo', onclick: () => { sec.fields.splice(fi, 1); this.changed(true); } }, '✕'),
+    );
+  }
+
+  rollField(f) {
+    const s = this.local;
+    const lookup = (name) => {
+      const n = name.toLowerCase();
+      for (const sec of s.sections) for (const x of sec.fields) if (x.label.toLowerCase() === n) return x.value;
+      return 0;
+    };
+    const formula = fillFormula(f.roll, f.value, lookup);
+    this.app.roll(formula, `${s.name} · ${f.label}`);
+  }
+
+  async changePortrait() {
+    const img = await pickImage(512);
+    if (!img) return;
+    try {
+      const url = await uploadImage(this.app.net.session, img.blob);
+      if (!this.local) return;
+      this.local.portrait = url;
+      this.save.cancel();
+      this.flush();
+      this.renderModal();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  saveTemplate() {
+    const name = prompt('Nome do modelo (aparece na lista de novas fichas):', this.local.system || this.local.name);
+    if (!name) return;
+    this.app.net.send('template.save', {
+      template: { name, sections: this.local.sections.map(sec => ({ title: sec.title, fields: sec.fields.map(f => ({ ...f, value: f.type === 'check' ? false : f.type === 'number' || f.type === 'resource' ? f.value : '' })) })) },
+    });
+    toast(`Modelo "${name}" salvo na mesa`);
+  }
+
+  async duplicate() {
+    this.save.flush();
+    const copy = structuredClone(this.local);
+    copy.name = copy.name + ' (cópia)';
+    copy.ownerId = null;
+    try {
+      const res = await this.app.net.request('sheet.create', { sheet: copy });
+      this.openWhenReady(res.created);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  remove() {
+    if (!confirm(`Apagar a ficha "${this.local.name}"? Isso não tem volta.`)) return;
+    const id = this.local.id;
+    this.save.cancel();
+    this.close();
+    this.app.net.send('sheet.delete', { id });
+  }
+}
+
+function initials(name) {
+  return (name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+}

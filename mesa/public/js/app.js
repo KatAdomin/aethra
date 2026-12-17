@@ -1,0 +1,385 @@
+import { h, $, $$, toast, pickImage, uploadImage, timeLabel } from './util.js';
+import { Net } from './net.js';
+import { MapView } from './map.js';
+import { Sheets } from './sheets.js';
+import { SYSTEMS } from './systems.js';
+import { rollFormula } from './dice.js';
+
+const LS_NAME = 'mesa.name';
+const LS_ROOMS = 'mesa.rooms';
+const SS_CURRENT = 'mesa.current';
+
+const app = {
+  state: null,
+  log: [],
+  net: null,
+  map: null,
+  sheets: null,
+  masterView: null,       // mapa que o mestre está olhando (pode não ser o dos jogadores)
+  get isMaster() { return !!this.state && this.state.you === this.state.masterId; },
+  viewSceneId() {
+    const st = this.state;
+    if (!st) return null;
+    if (this.isMaster && this.masterView && st.scenes.some(s => s.id === this.masterView)) return this.masterView;
+    return st.activeSceneId;
+  },
+  roll(formula, label = '') {
+    try { rollFormula(formula, () => 1); } catch (e) { toast(e.message, 'error'); return; }
+    if (!this.net.send('roll', { formula, label, hidden: $('#hiddenRoll').checked })) toast('Sem conexão', 'error');
+  },
+  addMap: () => addMap(),
+};
+
+// ---------- sessões guardadas ----------
+const savedRooms = () => { try { return JSON.parse(localStorage.getItem(LS_ROOMS)) || []; } catch { return []; } };
+function rememberRoom(session, isMaster) {
+  const list = savedRooms().filter(r => !(r.code === session.code && r.playerId === session.playerId));
+  list.unshift({ ...session, isMaster, time: Date.now() });
+  localStorage.setItem(LS_ROOMS, JSON.stringify(list.slice(0, 12)));
+}
+function forgetRoom(code, playerId) {
+  localStorage.setItem(LS_ROOMS, JSON.stringify(savedRooms().filter(r => !(r.code === code && r.playerId === playerId))));
+}
+
+// ---------- tela inicial ----------
+function showLanding(msg = '') {
+  $('#table').classList.add('hidden');
+  $('#landing').classList.remove('hidden');
+  $('#landingMsg').textContent = msg;
+  const list = savedRooms();
+  $('#recentBox').classList.toggle('hidden', !list.length);
+  $('#recentList').replaceChildren(...list.map(r => h('li', {},
+    h('button', { class: 'btn recent-btn', onclick: () => enter({ t: 'resume', code: r.code, playerId: r.playerId, secret: r.secret }) },
+      h('b', {}, r.code), ` · ${r.name}${r.isMaster ? ' (mestre)' : ''}`),
+    h('button', { class: 'btn ghost small', title: 'Esquecer', onclick: () => { forgetRoom(r.code, r.playerId); showLanding(); } }, '✕'))));
+}
+
+function initLanding() {
+  $('#systemSelect').replaceChildren(...Object.entries(SYSTEMS).filter(([k]) => k !== 'vazia')
+    .map(([k, s]) => h('option', { value: k }, s.name)));
+  $('#nameInput').value = localStorage.getItem(LS_NAME) || '';
+  const hashCode = location.hash.replace('#', '').toUpperCase();
+  if (/^[A-Z0-9]{6}$/.test(hashCode)) $('#codeInput').value = hashCode;
+
+  const getName = () => {
+    const n = $('#nameInput').value.trim();
+    if (!n) { $('#landingMsg').textContent = 'Escreva seu nome primeiro.'; $('#nameInput').focus(); return null; }
+    localStorage.setItem(LS_NAME, n);
+    return n;
+  };
+  $('#createBtn').onclick = () => { const name = getName(); if (name) enter({ t: 'create', name, system: $('#systemSelect').value }); };
+  const join = () => {
+    const name = getName(); if (!name) return;
+    const code = $('#codeInput').value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) { $('#landingMsg').textContent = 'O código tem 6 letras/números.'; return; }
+    // Se já entrou nessa sala neste aparelho, volta com o mesmo jogador.
+    const prev = savedRooms().find(r => r.code === code && !r.isMaster && r.name === name) || savedRooms().find(r => r.code === code);
+    if (prev && confirm(`Você já entrou na sala ${code} como "${prev.name}". Voltar com esse personagem?`)) {
+      return enter({ t: 'resume', code, playerId: prev.playerId, secret: prev.secret });
+    }
+    enter({ t: 'join', code, name });
+  };
+  $('#joinBtn').onclick = join;
+  $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+  $('#codeInput').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+}
+
+function enter(first) {
+  $('#landingMsg').textContent = 'Conectando…';
+  app.net.start(first);
+}
+
+// ---------- mensagens do servidor ----------
+function onMessage(m) {
+  if (m.t === 'welcome') {
+    app.state = m.state;
+    app.log = m.log;
+    if (SYSTEMS[m.state.system]) app.sheets.templateChoice = m.state.system;
+    rememberRoom(m.session, m.state.you === m.state.masterId);
+    sessionStorage.setItem(SS_CURRENT, JSON.stringify(m.session));
+    history.replaceState(null, '', '#' + m.session.code);
+    $('#landing').classList.add('hidden');
+    $('#table').classList.remove('hidden');
+    renderAll();
+    renderLog(true);
+    app.map.fit();
+    return;
+  }
+  if (m.t === 'state') {
+    app.state = m.state;
+    renderAll();
+    return;
+  }
+  if (m.t === 'log') {
+    app.log.push(m.entry);
+    if (app.log.length > 300) app.log.shift();
+    appendLog(m.entry);
+    const chatOpen = $('[data-panel="chat"]').classList.contains('active') && !$('#side').classList.contains('collapsed');
+    if (!chatOpen && m.entry.type !== 'system') {
+      if (m.entry.type === 'roll') toast(`🎲 ${m.entry.name}${m.entry.label ? ' · ' + m.entry.label : ''}: ${m.entry.total}${m.entry.outcome ? ' — ' + m.entry.outcome.text : ''}`);
+      else toast(`${m.entry.name}: ${m.entry.text.slice(0, 80)}`);
+      $('[data-tab="chat"]').classList.add('unread');
+    }
+    return;
+  }
+  if (m.t === 'tok') { app.map.moveTokenRemote(m.id, m.x, m.y); return; }
+  if (m.t === 'kicked') {
+    const s = app.net.session;
+    if (s) forgetRoom(s.code, s.playerId);
+    leave('O mestre removeu você da sala.');
+    return;
+  }
+  if (m.t === 'error') {
+    if (m.fatal) {
+      if (m.forget && app.net.pending?.code) forgetRoom(app.net.pending.code, app.net.pending.playerId);
+      sessionStorage.removeItem(SS_CURRENT);
+      app.net.stop();
+      app.state = null;
+      showLanding(m.msg);
+    } else toast(m.msg, 'error');
+  }
+}
+
+function onStatus(s) {
+  const dot = $('#connDot');
+  dot.className = 'conn ' + s;
+  dot.title = s === 'online' ? 'Conectado' : s === 'connecting' ? 'Conectando…' : 'Sem conexão — tentando de novo';
+}
+
+function leave(msg = '') {
+  sessionStorage.removeItem(SS_CURRENT);
+  app.net.stop();
+  app.state = null;
+  app.masterView = null;
+  app.sheets.close();
+  history.replaceState(null, '', location.pathname);
+  showLanding(msg);
+}
+
+// ---------- desenho geral ----------
+function renderAll() {
+  const st = app.state;
+  if (!st) return;
+  document.body.classList.toggle('is-master', app.isMaster);
+  $('#roomCode').textContent = st.code;
+  $('#roleChip').textContent = app.isMaster ? 'Mestre' : 'Jogador';
+  $('#hiddenRollLabel').textContent = app.isMaster ? 'Rolagem secreta (só você vê)' : 'Rolagem secreta (só você e o mestre veem)';
+  $('#inviteLink').value = `${location.origin}${location.pathname}#${st.code}`;
+
+  $('#playersBar').replaceChildren(...st.players.map(p => h('span', {
+    class: 'pchip' + (p.online ? ' on' : ''), title: (p.id === st.masterId ? 'Mestre · ' : '') + (p.online ? 'online' : 'offline'),
+    style: { '--c': p.color },
+  }, p.id === st.masterId ? '👑 ' : '', p.name)));
+
+  // destino do chat
+  const to = $('#chatTo');
+  const prev = to.value;
+  const opts = [h('option', { value: '' }, 'Todos')];
+  if (app.isMaster) for (const p of st.players) { if (p.id !== st.you) opts.push(h('option', { value: p.id }, `Só ${p.name}`)); }
+  else opts.push(h('option', { value: st.masterId }, 'Só o mestre'));
+  to.replaceChildren(...opts);
+  if ([...to.options].some(o => o.value === prev)) to.value = prev;
+
+  if (!app.isMaster && $('[data-tab="maps"]').classList.contains('active')) switchTab('chat');
+
+  app.map.render();
+  app.sheets.renderList();
+  app.sheets.onState();
+  renderPeople();
+  renderScenes();
+}
+
+function renderPeople() {
+  const st = app.state;
+  $('#peopleList').replaceChildren(...st.players.map(p => {
+    const nSheets = st.sheets.filter(s => s.ownerId === p.id).length;
+    return h('div', { class: 'card' },
+      h('span', { class: 'big-dot' + (p.online ? ' on' : ''), style: { background: p.color } }),
+      h('div', { class: 'card-body' },
+        h('div', { class: 'card-title' }, p.name, p.id === st.you ? ' (você)' : ''),
+        h('div', { class: 'card-sub' }, p.id === st.masterId ? 'Mestre' : 'Jogador', ' · ', p.online ? 'online' : 'offline',
+          app.isMaster && p.id !== st.masterId ? ` · ${nSheets} ficha${nSheets === 1 ? '' : 's'}` : '')),
+      app.isMaster && p.id !== st.masterId
+        ? h('button', { class: 'btn small danger', onclick: () => { if (confirm(`Remover ${p.name} da sala?`)) app.net.send('player.kick', { id: p.id }); } }, 'Remover')
+        : null);
+  }));
+}
+
+// ---------- mapas (mestre) ----------
+async function addMap() {
+  const img = await pickImage(4000);
+  if (!img) return;
+  toast('Enviando o mapa…');
+  try {
+    const url = await uploadImage(app.net.session, img.blob);
+    const n = app.state.scenes.length + 1;
+    await app.net.request('scene.create', { name: `Mapa ${n}`, image: url, width: img.width, height: img.height });
+    toast('Mapa enviado!');
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function addFreeToken() {
+  const sceneId = app.viewSceneId();
+  if (!sceneId) return toast('Envie um mapa primeiro', 'error');
+  const img = await pickImage(512);
+  if (!img) return;
+  const name = prompt('Nome do token (ex.: Goblin 1):', 'Token') ?? 'Token';
+  try {
+    const url = await uploadImage(app.net.session, img.blob);
+    const c = app.map.viewCenter();
+    app.net.send('token.add', { sceneId, image: url, name, x: Math.round(c.x), y: Math.round(c.y), size: 1 });
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+function renderScenes() {
+  if (!app.isMaster) return;
+  const st = app.state;
+  const viewId = app.viewSceneId();
+  const sc = st.scenes.find(s => s.id === viewId);
+  const upd = (patch) => app.net.send('scene.update', { id: sc.id, patch });
+
+  if (sc) {
+    const box = $('#sceneSettings');
+    // Não redesenha enquanto o mestre digita nas configurações.
+    if (!box.contains(document.activeElement) || box.dataset.scene !== sc.id) {
+      box.dataset.scene = sc.id;
+      const sizeOut = h('span', { class: 'muted' }, `${sc.gridSize}px`);
+      box.replaceChildren(h('div', { class: 'scene-settings' },
+        h('label', { class: 'lbl' }, 'Nome do mapa',
+          h('input', { value: sc.name, maxlength: 80, onchange: (e) => upd({ name: e.target.value }) })),
+        h('label', { class: 'lbl' }, h('span', {}, 'Tamanho da grade ', sizeOut),
+          h('input', { type: 'range', min: 15, max: 300, value: sc.gridSize,
+            oninput: (e) => { sizeOut.textContent = e.target.value + 'px'; app.map.grid.style.backgroundSize = `${e.target.value}px ${e.target.value}px`; },
+            onchange: (e) => upd({ gridSize: Number(e.target.value) }) })),
+        h('div', { class: 'toggles' },
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sc.showGrid, onchange: (e) => upd({ showGrid: e.target.checked }) }), ' Mostrar grade'),
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sc.snap, onchange: (e) => upd({ snap: e.target.checked }) }), ' Encaixar tokens na grade'),
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sc.gridColor === 'rgba(255,255,255,0.35)', onchange: (e) => upd({ gridColor: e.target.checked ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)' }) }), ' Grade clara')),
+      ));
+    }
+  } else $('#sceneSettings').replaceChildren();
+
+  const list = $('#sceneList');
+  if (!st.scenes.length) { list.replaceChildren(h('p', { class: 'empty' }, 'Envie a imagem de um mapa (JPG, PNG, WEBP). Ela é reduzida automaticamente para carregar rápido.')); return; }
+  list.replaceChildren(...st.scenes.map(s => h('div', { class: 'card' + (s.id === viewId ? ' current' : '') },
+    h('div', { class: 'thumb wide', style: { backgroundImage: `url("${s.image}")` } }),
+    h('div', { class: 'card-body' },
+      h('div', { class: 'card-title' }, s.name),
+      h('div', { class: 'card-sub' }, s.id === st.activeSceneId ? h('span', { class: 'badge on' }, 'os jogadores veem') : 'oculto dos jogadores',
+        ` · ${st.tokens.filter(t => t.sceneId === s.id).length} tokens`)),
+    h('div', { class: 'card-actions' },
+      s.id !== viewId ? h('button', { class: 'btn small', onclick: () => { app.masterView = s.id; renderAll(); } }, 'Ver') : null,
+      s.id !== st.activeSceneId ? h('button', { class: 'btn small primary', onclick: () => { app.masterView = s.id; app.net.send('scene.activate', { id: s.id }); } }, 'Mostrar') : null,
+      h('button', { class: 'btn small danger', onclick: () => { if (confirm(`Apagar o mapa "${s.name}" e os tokens dele?`)) app.net.send('scene.delete', { id: s.id }); } }, 'Apagar')),
+  )));
+}
+
+// ---------- chat e dados ----------
+function renderLog(scrollEnd) {
+  const box = $('#log');
+  box.replaceChildren(...app.log.map(entryEl));
+  if (scrollEnd) box.scrollTop = box.scrollHeight;
+}
+
+function appendLog(e) {
+  const box = $('#log');
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.append(entryEl(e));
+  while (box.children.length > 300) box.firstChild.remove();
+  if (atEnd || e.from === app.state?.you) box.scrollTop = box.scrollHeight;
+}
+
+function entryEl(e) {
+  const st = app.state;
+  const nameOf = (id) => st?.players.find(p => p.id === id)?.name || '?';
+  if (e.type === 'system') return h('div', { class: 'entry system' }, e.text);
+  let priv = null;
+  if (e.private) {
+    if (e.to) priv = e.from === st.you ? `privado para ${nameOf(e.to)}` : 'privado para você';
+    else priv = e.from === st.you ? (app.isMaster ? 'secreta' : 'secreta · você e o mestre') : 'secreta';
+  }
+  const head = h('div', { class: 'e-head' },
+    h('b', { style: { color: e.color } }, e.name),
+    priv ? h('span', { class: 'badge priv' }, priv) : null,
+    h('span', { class: 'time' }, timeLabel(e.time)));
+
+  if (e.type === 'chat') return h('div', { class: 'entry chat' + (e.private ? ' private' : '') }, head, h('div', { class: 'e-text' }, e.text));
+
+  // rolagem
+  const d20 = e.dice && e.dice.length === 1 && e.dice[0].sides === 20
+    ? e.dice[0].results.filter((v, i) => e.dice[0].kept[i]) : [];
+  const crit = d20.length === 1 ? (d20[0] === 20 ? 'crit' : d20[0] === 1 ? 'fumble' : '') : '';
+  const detail = h('div', { class: 'e-detail' });
+  // "~n~" marca dados descartados (kh/kl)
+  String(e.detail).split(/(~\d+~)/).forEach(part => {
+    const m = part.match(/^~(\d+)~$/);
+    detail.append(m ? h('s', {}, m[1]) : document.createTextNode(part));
+  });
+  return h('div', { class: 'entry roll' + (e.private ? ' private' : '') + (crit ? ' ' + crit : '') },
+    head,
+    e.label ? h('div', { class: 'e-label' }, e.label) : null,
+    h('div', { class: 'e-roll' },
+      h('span', { class: 'total' }, e.total),
+      e.outcome ? h('span', { class: 'outcome ' + (e.outcome.success ? 'ok' : 'fail') }, e.outcome.text) : null,
+      crit === 'crit' ? h('span', { class: 'outcome ok' }, '20 natural!') : crit === 'fumble' ? h('span', { class: 'outcome fail' }, '1 natural') : null),
+    detail,
+    h('div', { class: 'e-formula' }, e.formula));
+}
+
+function sendChat() {
+  const input = $('#chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const cmd = text.match(/^\/(r|roll|rolar)\s+(\S+)(?:\s+(.*))?$/i);
+  if (cmd) app.roll(cmd[2], cmd[3] || '');
+  else if (!app.net.send('chat', { text, to: $('#chatTo').value || null })) return toast('Sem conexão', 'error');
+  input.value = '';
+}
+
+function initTable() {
+  $('#diceRow').replaceChildren(...[4, 6, 8, 10, 12, 20, 100].map(n =>
+    h('button', { class: 'die', title: `Rolar 1d${n}`, onclick: () => app.roll(`1d${n}`) }, `d${n}`)));
+  const doRoll = () => { const f = $('#formulaInput').value.trim(); if (f) app.roll(f); };
+  $('#rollBtn').onclick = doRoll;
+  $('#formulaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doRoll(); });
+  $('#chatBtn').onclick = sendChat;
+  $('#chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+
+  for (const b of $$('.tab[data-tab]')) b.onclick = () => switchTab(b.dataset.tab);
+  $('#sideToggle').onclick = () => {
+    const c = $('#side').classList.toggle('collapsed');
+    $('#sideToggle').textContent = c ? '▴' : '▾';
+  };
+
+  $('#codeBtn').onclick = () => copy(app.state.code, 'Código copiado');
+  $('#copyInvite').onclick = () => copy($('#inviteLink').value, 'Link copiado');
+  $('#leaveBtn').onclick = () => { if (confirm('Sair da sala? Você pode voltar depois pela tela inicial.')) leave(); };
+  $('#addMapBtn').onclick = addMap;
+  $('#addFreeTokenBtn').onclick = addFreeToken;
+}
+
+function switchTab(tab) {
+  for (const b of $$('.tab[data-tab]')) b.classList.toggle('active', b.dataset.tab === tab);
+  for (const p of $$('.panel')) p.classList.toggle('active', p.dataset.panel === tab);
+  if ($('#side').classList.contains('collapsed')) { $('#side').classList.remove('collapsed'); $('#sideToggle').textContent = '▾'; }
+  if (tab === 'chat') { $('[data-tab="chat"]').classList.remove('unread'); const l = $('#log'); l.scrollTop = l.scrollHeight; }
+}
+
+async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch { prompt('Copie:', text); }
+}
+
+// ---------- início ----------
+app.net = new Net({ onMessage, onStatus });
+app.map = new MapView(app);
+app.sheets = new Sheets(app);
+initLanding();
+initTable();
+
+// Recarregou a página no meio do jogo? Volta direto para a mesa.
+const current = (() => { try { return JSON.parse(sessionStorage.getItem(SS_CURRENT)); } catch { return null; } })();
+if (current) enter({ t: 'resume', code: current.code, playerId: current.playerId, secret: current.secret });
+else showLanding();
+
+window.mesa = app; // ajuda a depurar pelo console

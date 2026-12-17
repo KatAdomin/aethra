@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16121c">
+  <title>Mesa de RPG</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎲%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Tela inicial -->
+  <section id="landing" class="landing">
+    <div class="landing-card">
+      <h1>🎲 Mesa de RPG</h1>
+      <p class="sub">Crie uma sala, passe o código para seus amigos e joguem cada um de casa.</p>
+
+      <label class="lbl">Seu nome
+        <input id="nameInput" maxlength="32" placeholder="Como te chamam na mesa?" autocomplete="nickname">
+      </label>
+
+      <div class="landing-cols">
+        <div class="box">
+          <h2>Sou o mestre</h2>
+          <label class="lbl">Sistema principal
+            <select id="systemSelect"></select>
+          </label>
+          <button id="createBtn" class="btn primary">Criar sala</button>
+        </div>
+        <div class="box">
+          <h2>Sou jogador</h2>
+          <label class="lbl">Código da sala
+            <input id="codeInput" maxlength="6" placeholder="EX.: K7M2QX" autocapitalize="characters" autocomplete="off">
+          </label>
+          <button id="joinBtn" class="btn primary">Entrar</button>
+        </div>
+      </div>
+
+      <div id="recentBox" class="recent hidden">
+        <h2>Voltar para uma sala</h2>
+        <ul id="recentList"></ul>
+      </div>
+      <p id="landingMsg" class="msg"></p>
+    </div>
+  </section>
+
+  <!-- Mesa -->
+  <section id="table" class="table hidden">
+    <header class="topbar">
+      <button id="codeBtn" class="code-chip" title="Copiar código da sala">Sala <b id="roomCode">------</b></button>
+      <span id="roleChip" class="role-chip"></span>
+      <div id="playersBar" class="players-bar"></div>
+      <span id="connDot" class="conn" title="Conexão"></span>
+      <button id="leaveBtn" class="btn ghost small" title="Sair da sala">Sair</button>
+    </header>
+
+    <div class="main">
+      <div id="mapView" class="map-view">
+        <div id="world" class="world">
+          <img id="mapImg" class="map-img" alt="" draggable="false">
+          <div id="grid" class="grid"></div>
+          <div id="tokens" class="tokens"></div>
+        </div>
+        <div id="mapEmpty" class="map-empty"></div>
+        <div id="sceneBanner" class="scene-banner hidden"></div>
+        <div id="tokenBar" class="token-bar hidden"></div>
+        <div class="map-tools">
+          <button id="zoomIn" class="btn icon" title="Aproximar">+</button>
+          <button id="zoomOut" class="btn icon" title="Afastar">−</button>
+          <button id="zoomFit" class="btn icon" title="Mostrar o mapa inteiro">⤢</button>
+        </div>
+      </div>
+
+      <aside id="side" class="side">
+        <nav class="tabs">
+          <button data-tab="chat" class="tab active">Chat e dados</button>
+          <button data-tab="sheets" class="tab">Fichas</button>
+          <button data-tab="maps" class="tab master-only">Mapas</button>
+          <button data-tab="people" class="tab">Jogadores</button>
+          <button id="sideToggle" class="tab toggle" title="Esconder painel">▾</button>
+        </nav>
+
+        <div data-panel="chat" class="panel active">
+          <div id="log" class="log"></div>
+          <div class="dice-row" id="diceRow"></div>
+          <div class="roll-row">
+            <input id="formulaInput" placeholder="Fórmula: 2d6+3, 4d6kh3, 1d100<=45" maxlength="200" autocomplete="off">
+            <button id="rollBtn" class="btn primary">Rolar</button>
+          </div>
+          <label class="check"><input type="checkbox" id="hiddenRoll"> <span id="hiddenRollLabel">Rolagem secreta (só o mestre vê)</span></label>
+          <div class="chat-row">
+            <select id="chatTo" title="Para quem"></select>
+            <input id="chatInput" placeholder="Mensagem… (/r 1d20 também rola)" maxlength="2000" autocomplete="off">
+            <button id="chatBtn" class="btn">Enviar</button>
+          </div>
+        </div>
+
+        <div data-panel="sheets" class="panel">
+          <div id="sheetTools" class="panel-tools"></div>
+          <div id="sheetList" class="card-list"></div>
+        </div>
+
+        <div data-panel="maps" class="panel">
+          <div class="panel-tools">
+            <button id="addMapBtn" class="btn primary">+ Enviar mapa</button>
+            <button id="addFreeTokenBtn" class="btn">+ Token avulso</button>
+          </div>
+          <div id="sceneSettings"></div>
+          <div id="sceneList" class="card-list"></div>
+        </div>
+
+        <div data-panel="people" class="panel">
+          <div id="peopleList" class="card-list"></div>
+          <p class="hint">Para convidar alguém, passe o código da sala ou este link:</p>
+          <div class="invite"><input id="inviteLink" readonly><button id="copyInvite" class="btn small">Copiar</button></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Janela de ficha -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-card" id="modalCard"></div>
+  </div>
+
+  <input type="file" id="fileInput" accept="image/*" hidden>
+  <div id="toasts" class="toasts"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+# 🎲 Mesa de RPG
+
+Mesa virtual leve para jogar RPG com os amigos, cada um na sua casa. Ela é independente do Aethra: tem servidor
+e página próprios, nesta pasta.
+
+- O **mestre** cria a sala e passa o **código** (ou o link) para os jogadores.
+- **Dados** de d4 a d100 com fórmulas, e todos veem o resultado na hora. Também dá para fazer uma **rolagem secreta**.
+- **Fichas personalizáveis:** o mestre escolhe um sistema pronto ou monta a ficha do zero, muda qualquer campo e
+  **entrega** a ficha para um jogador.
+- **Mapas:** o mestre envia imagens, escolhe qual os jogadores veem e ajusta a grade.
+- **Tokens:** o jogador coloca uma imagem na ficha e ela vira o token no mapa. Ele só move o token se o mestre deixar.
+- Chat com mensagens privadas entre jogador e mestre.
+- Funciona no PC e no celular. Quem recarrega a página volta para a mesma sala.
+
+## Como rodar no seu computador
+
+Você precisa do Node.js 18 ou mais novo.
+
+```
+cd mesa
+npm install
+npm start
+```
+
+Abra http://localhost:3000. Para testar sozinho, abra uma janela anônima: ela entra como um segundo jogador.
+
+Para os amigos entrarem da casa deles, o servidor precisa estar na internet (veja abaixo). Também dá para usar um
+túnel, como `npx localtunnel --port 3000` ou o Cloudflare Tunnel, e passar o endereço que ele mostrar.
+
+## Como colocar na internet (Render)
+
+1. Envie o repositório para o GitHub (esta pasta `mesa/` vai junto).
+2. No render.com, escolha **New + → Web Service** e depois o repositório.
+3. Preencha assim:
+   - **Root Directory:** `mesa`
+   - **Build Command:** `npm ci --omit=dev`
+   - **Start Command:** `node server.js`
+   - **Health Check Path:** `/health`
+4. Quando terminar, o Render mostra o endereço (ex.: `https://mesa-xyz.onrender.com`). É esse link que você manda
+   para os amigos.
+
+⚠️ **Cuidado no plano grátis:** o disco do Render é apagado quando o servidor reinicia ou "dorme" depois de 15
+minutos sem uso. Com isso, as salas, as fichas e as imagens somem. Para guardar tudo de verdade, você tem duas opções:
+- adicionar um **Persistent Disk** (pago) montado em `/data` e definir a variável `DATA_DIR=/data`; ou
+- hospedar em uma VPS ou na Square Cloud com a pasta `data/` persistente.
+
+Variáveis de ambiente:
+- `PORT`: porta do servidor (padrão 3000).
+- `DATA_DIR`: pasta onde ficam `rooms.json` e as imagens enviadas (padrão `mesa/data`).
+
+## Fórmulas de dados
+
+| Fórmula        | O que faz                                                  |
+|----------------|------------------------------------------------------------|
+| `d20`, `3d6+2` | rola e soma                                                |
+| `4d6kh3`       | rola 4, fica com os 3 maiores (`kl` = menores)             |
+| `2d20kh1`      | vantagem (D&D) · `2d20kl1` = desvantagem                   |
+| `3d20kh1`      | teste da Ordem Paranormal (`0d20kh1` = pior de 2)          |
+| `1d100<=45`    | teste contra alvo, com sucesso difícil/extremo (Cthulhu)   |
+| `1d20+5>=15`   | compara com uma dificuldade                                |
+| `d%`           | mesmo que `1d100`                                          |
+
+No chat, `/r 2d6+1 dano da espada` também rola.
+
+Nas fichas, o campo **Número** pode ter uma fórmula de rolagem. Nela, `@` vira o valor do próprio campo e
+`@[Nome do campo]` vira o valor de outro campo da mesma ficha. Exemplos:
+- D&D: `1d20+(@-10)/2`
+- Tormenta20: `1d20+@`
+- Ordem Paranormal: `@d20kh1`
+- Cthulhu: `1d100<=@`
+
+## Sistemas que já vêm prontos
+
+Genérico, D&D 5ª edição, Tormenta20, Ordem Paranormal, Chamado de Cthulhu 7ª edição e Ficha em branco.
+O mestre também pode montar uma ficha e usar **Salvar como modelo**. Depois disso, o modelo aparece na lista de
+novas fichas daquela mesa.
+
+## Permissões
+
+| Quem             | O que pode fazer                                                                       |
+|------------------|----------------------------------------------------------------------------------------|
+| Mestre           | tudo: fichas, campos, mapas, tokens, esconder tokens, remover jogadores                |
+| Dono da ficha    | trocar a imagem; preencher nome e valores (se o mestre deixar); mover o token (se o mestre deixar) |
+| Outros jogadores | ver fichas marcadas como "Todos veem a ficha" (sem editar)                             |
+
+O servidor confere todas as permissões. Não adianta mexer no navegador para burlar. As rolagens também são feitas
+no servidor.
+
+## Arquivos
+
+```
+mesa/
+  server.js            servidor (HTTP + WebSocket, salas, permissões, envio de imagens)
+  public/index.html    página
+  public/style.css     visual
+  public/js/app.js     tela inicial, chat, dados, jogadores, mapas
+  public/js/map.js     mapa, zoom, arrastar tokens
+  public/js/sheets.js  lista e janela das fichas
+  public/js/systems.js modelos de ficha dos sistemas
+  public/js/dice.js    motor de dados (usado pelo servidor e pela página)
+  test/dice.test.js    testes dos dados (npm test)
+```

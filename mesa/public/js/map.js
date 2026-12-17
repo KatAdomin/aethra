@@ -1,0 +1,323 @@
+// Mapa: imagem enviada pelo mestre, grade opcional e tokens que dá para arrastar.
+// Arrastar o fundo move a visão; roda do mouse ou pinça com dois dedos dá zoom.
+import { h, $ } from './util.js';
+
+export class MapView {
+  constructor(app) {
+    this.app = app;
+    this.view = $('#mapView');
+    this.world = $('#world');
+    this.img = $('#mapImg');
+    this.grid = $('#grid');
+    this.layer = $('#tokens');
+    this.empty = $('#mapEmpty');
+    this.banner = $('#sceneBanner');
+    this.bar = $('#tokenBar');
+    this.cam = { x: 0, y: 0, z: 1 };
+    this.scene = null;
+    this.renderedSceneId = undefined;
+    this.tokenEls = new Map();
+    this.tokens = new Map();
+    this.selected = null;
+    this.drag = null;
+    this.pointers = new Map();
+    this.pinch = null;
+    this.bind();
+  }
+
+  // ---------- câmera ----------
+  applyCam() {
+    const { x, y, z } = this.cam;
+    this.world.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
+    this.world.style.setProperty('--gl', `${Math.max(1, 1.2 / z)}px`);
+  }
+
+  toWorld(clientX, clientY) {
+    const r = this.view.getBoundingClientRect();
+    return { x: (clientX - r.left - this.cam.x) / this.cam.z, y: (clientY - r.top - this.cam.y) / this.cam.z };
+  }
+
+  zoomAt(clientX, clientY, factor) {
+    const r = this.view.getBoundingClientRect();
+    const z = Math.min(6, Math.max(0.05, this.cam.z * factor));
+    const sx = clientX - r.left, sy = clientY - r.top;
+    this.cam.x = sx - (sx - this.cam.x) * (z / this.cam.z);
+    this.cam.y = sy - (sy - this.cam.y) * (z / this.cam.z);
+    this.cam.z = z;
+    this.applyCam();
+  }
+
+  zoomCenter(factor) {
+    const r = this.view.getBoundingClientRect();
+    this.zoomAt(r.left + r.width / 2, r.top + r.height / 2, factor);
+  }
+
+  fit() {
+    if (!this.scene) return;
+    const r = this.view.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const z = Math.min(r.width / this.scene.width, r.height / this.scene.height) * 0.95;
+    this.cam = { z, x: (r.width - this.scene.width * z) / 2, y: (r.height - this.scene.height * z) / 2 };
+    this.applyCam();
+  }
+
+  viewCenter() {
+    const r = this.view.getBoundingClientRect();
+    const c = this.toWorld(r.left + r.width / 2, r.top + r.height / 2);
+    if (!this.scene) return c;
+    return {
+      x: Math.min(this.scene.width, Math.max(0, c.x)),
+      y: Math.min(this.scene.height, Math.max(0, c.y)),
+    };
+  }
+
+  // ---------- desenho ----------
+  render() {
+    const st = this.app.state;
+    const sceneId = this.app.viewSceneId();
+    const scene = st.scenes.find(s => s.id === sceneId) || null;
+    this.scene = scene;
+
+    if (!scene) {
+      this.world.style.display = 'none';
+      this.empty.style.display = 'flex';
+      this.empty.replaceChildren(this.app.isMaster
+        ? h('div', {}, h('p', {}, 'Nenhum mapa na mesa ainda.'), h('button', { class: 'btn primary', onclick: () => this.app.addMap() }, '+ Enviar um mapa'))
+        : h('p', {}, 'O mestre ainda não colocou um mapa na mesa.'));
+      this.banner.classList.add('hidden');
+      this.renderedSceneId = null;
+      this.select(null);
+      return;
+    }
+    this.world.style.display = '';
+    this.empty.style.display = 'none';
+
+    if (this.renderedSceneId !== scene.id) {
+      this.renderedSceneId = scene.id;
+      this.img.src = scene.image;
+      this.world.style.width = scene.width + 'px';
+      this.world.style.height = scene.height + 'px';
+      this.select(null);
+      requestAnimationFrame(() => this.fit());
+    }
+    this.img.style.width = scene.width + 'px';
+    this.img.style.height = scene.height + 'px';
+    this.grid.style.display = scene.showGrid ? '' : 'none';
+    this.grid.style.backgroundSize = `${scene.gridSize}px ${scene.gridSize}px`;
+    this.grid.style.setProperty('--gc', scene.gridColor || 'rgba(0,0,0,0.35)');
+
+    // Aviso para o mestre quando ele está olhando um mapa que os jogadores não veem.
+    if (this.app.isMaster && st.activeSceneId !== scene.id) {
+      const active = st.scenes.find(s => s.id === st.activeSceneId);
+      this.banner.replaceChildren(
+        h('span', {}, `Só você vê "${scene.name}". Os jogadores veem: ${active ? `"${active.name}"` : 'nenhum mapa'}.`),
+        h('button', { class: 'btn small primary', onclick: () => this.app.net.send('scene.activate', { id: scene.id }) }, 'Mostrar aos jogadores'),
+      );
+      this.banner.classList.remove('hidden');
+    } else this.banner.classList.add('hidden');
+
+    // tokens
+    const list = st.tokens.filter(t => t.sceneId === scene.id);
+    const seen = new Set();
+    for (const t of list) {
+      seen.add(t.id);
+      this.tokens.set(t.id, t);
+      let el = this.tokenEls.get(t.id);
+      if (!el) {
+        el = h('div', { class: 'token', 'data-id': t.id }, h('div', { class: 'token-img' }), h('div', { class: 'token-name' }));
+        this.tokenEls.set(t.id, el);
+        this.layer.append(el);
+      }
+      this.drawToken(el, t);
+    }
+    for (const [id, el] of this.tokenEls) {
+      if (!seen.has(id)) { el.remove(); this.tokenEls.delete(id); this.tokens.delete(id); }
+    }
+    if (this.selected && !this.tokens.has(this.selected)) this.select(null);
+    else if (this.selected) this.renderBar();
+  }
+
+  drawToken(el, t) {
+    const g = this.scene.gridSize;
+    const px = t.size * g;
+    const dragging = this.drag && this.drag.id === t.id;
+    const x = dragging ? this.drag.x : t.x, y = dragging ? this.drag.y : t.y;
+    el.style.width = el.style.height = px + 'px';
+    el.style.transform = `translate(${x - px / 2}px, ${y - px / 2}px)`;
+    el.classList.toggle('movable', !!t.movable);
+    el.classList.toggle('ghost', !!t.hidden);
+    el.classList.toggle('mine', t.ownerId === this.app.state.you);
+    el.classList.toggle('selected', this.selected === t.id);
+    const owner = this.app.state.players.find(p => p.id === t.ownerId);
+    el.style.setProperty('--ring', owner ? owner.color : '#d8c7a0');
+    const imgEl = el.firstChild;
+    const bg = t.image ? `url("${t.image}")` : '';
+    if (imgEl.dataset.bg !== bg) {
+      imgEl.dataset.bg = bg;
+      imgEl.style.backgroundImage = bg;
+      imgEl.textContent = t.image ? '' : (t.name || '?').trim().slice(0, 2).toUpperCase();
+    }
+    el.lastChild.textContent = t.name || '';
+    el.lastChild.style.fontSize = Math.max(11, Math.min(18, g * 0.22)) / Math.max(0.6, Math.min(1.5, this.cam.z)) + 'px';
+  }
+
+  moveTokenRemote(id, x, y) {
+    const t = this.tokens.get(id);
+    if (!t) return;
+    t.x = x; t.y = y;
+    const live = this.app.state.tokens.find(k => k.id === id);
+    if (live) { live.x = x; live.y = y; }
+    if (this.drag && this.drag.id === id) return;
+    const el = this.tokenEls.get(id);
+    if (el) { el.classList.add('glide'); this.drawToken(el, t); clearTimeout(el._g); el._g = setTimeout(() => el.classList.remove('glide'), 160); }
+  }
+
+  // ---------- seleção e barra do token ----------
+  select(id) {
+    this.selected = id;
+    for (const [tid, el] of this.tokenEls) el.classList.toggle('selected', tid === id);
+    this.renderBar();
+  }
+
+  renderBar() {
+    const t = this.selected && this.tokens.get(this.selected);
+    if (!t) { this.bar.classList.add('hidden'); return; }
+    const app = this.app;
+    const isM = app.isMaster;
+    const sheet = t.sheetId && app.state.sheets.find(s => s.id === t.sheetId);
+    const items = [h('b', {}, t.name || 'Token')];
+    if (sheet) items.push(h('button', { class: 'btn small', onclick: () => app.sheets.open(sheet.id) }, 'Ficha'));
+    if (isM) {
+      items.push(
+        h('button', { class: 'btn small', title: 'Diminuir', onclick: () => app.net.send('token.update', { id: t.id, patch: { size: Math.max(0.25, t.size <= 1 ? t.size / 2 : t.size - 1) } }) }, '−'),
+        h('span', { class: 'size' }, `${t.size}×`),
+        h('button', { class: 'btn small', title: 'Aumentar', onclick: () => app.net.send('token.update', { id: t.id, patch: { size: Math.min(12, t.size < 1 ? t.size * 2 : t.size + 1) } }) }, '+'),
+        h('button', { class: 'btn small', onclick: () => app.net.send('token.update', { id: t.id, patch: { hidden: !t.hidden } }) }, t.hidden ? 'Revelar' : 'Esconder'),
+      );
+    }
+    if (isM || (t.movable && t.ownerId === app.state.you)) {
+      items.push(h('button', { class: 'btn small danger', onclick: () => { app.net.send('token.remove', { id: t.id }); this.select(null); } }, 'Tirar do mapa'));
+    }
+    if (!isM && !t.movable) items.push(h('span', { class: 'muted' }, 'Só o mestre move'));
+    items.push(h('button', { class: 'btn small ghost', onclick: () => this.select(null) }, '✕'));
+    this.bar.replaceChildren(...items);
+    this.bar.classList.remove('hidden');
+  }
+
+  // ---------- entrada ----------
+  bind() {
+    const v = this.view;
+    v.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+    }, { passive: false });
+
+    v.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.token-bar, .map-tools, .scene-banner, .map-empty button')) return;
+      if (!this.scene) return;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      v.setPointerCapture(e.pointerId);
+
+      if (this.pointers.size === 2) {           // começou uma pinça: cancela arrasto
+        this.cancelDrag();
+        const [a, b] = [...this.pointers.values()];
+        this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+        this.pan = null;
+        return;
+      }
+      const tokEl = e.target.closest('.token');
+      if (tokEl) {
+        const t = this.tokens.get(tokEl.dataset.id);
+        if (t && t.movable) {
+          const w = this.toWorld(e.clientX, e.clientY);
+          this.drag = { id: t.id, el: tokEl, ox: w.x - t.x, oy: w.y - t.y, x: t.x, y: t.y, moved: false, sx: e.clientX, sy: e.clientY, last: 0 };
+          tokEl.classList.add('dragging');
+          return;
+        }
+        this.clickToken = t ? t.id : null;
+      } else this.clickToken = null;
+      this.pan = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y, moved: false };
+    });
+
+    v.addEventListener('pointermove', (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.pinch && this.pointers.size >= 2) {
+        const [a, b] = [...this.pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+        this.cam.x += cx - this.pinch.cx;
+        this.cam.y += cy - this.pinch.cy;
+        this.zoomAt(cx, cy, d / (this.pinch.d || d));
+        this.pinch = { d, cx, cy };
+        return;
+      }
+      if (this.drag) {
+        const d = this.drag;
+        if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+        d.moved = true;
+        const w = this.toWorld(e.clientX, e.clientY);
+        d.x = Math.min(this.scene.width, Math.max(0, w.x - d.ox));
+        d.y = Math.min(this.scene.height, Math.max(0, w.y - d.oy));
+        this.drawToken(d.el, this.tokens.get(d.id));
+        const now = performance.now();
+        if (now - d.last > 60) { d.last = now; this.app.net.send('token.move', { id: d.id, x: Math.round(d.x), y: Math.round(d.y) }); }
+        return;
+      }
+      if (this.pan) {
+        const dx = e.clientX - this.pan.x, dy = e.clientY - this.pan.y;
+        if (!this.pan.moved && Math.hypot(dx, dy) < 4) return;
+        this.pan.moved = true;
+        this.cam.x = this.pan.cx + dx;
+        this.cam.y = this.pan.cy + dy;
+        this.applyCam();
+      }
+    });
+
+    const end = (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      this.pointers.delete(e.pointerId);
+      if (this.pinch) { if (this.pointers.size < 2) this.pinch = null; this.pan = null; return; }
+      if (this.drag) {
+        const d = this.drag;
+        this.drag = null;
+        d.el.classList.remove('dragging');
+        const t = this.tokens.get(d.id);
+        if (!d.moved) { this.select(d.id); return; }
+        let { x, y } = d;
+        if (this.scene.snap && t) {
+          const g = this.scene.gridSize, half = (t.size * g) / 2;
+          const step = t.size < 1 ? g * t.size : g;
+          x = Math.round((x - half) / step) * step + half;
+          y = Math.round((y - half) / step) * step + half;
+          x = Math.min(this.scene.width, Math.max(0, x));
+          y = Math.min(this.scene.height, Math.max(0, y));
+        }
+        if (t) { t.x = x; t.y = y; this.drawToken(d.el, t); }
+        const live = this.app.state.tokens.find(k => k.id === d.id);
+        if (live) { live.x = x; live.y = y; }
+        this.app.net.send('token.move', { id: d.id, x: Math.round(x), y: Math.round(y), final: true });
+        this.select(d.id);
+        return;
+      }
+      if (this.pan && !this.pan.moved) this.select(this.clickToken || null);
+      this.pan = null;
+    };
+    v.addEventListener('pointerup', end);
+    v.addEventListener('pointercancel', (e) => { this.cancelDrag(); end(e); });
+
+    $('#zoomIn').onclick = () => this.zoomCenter(1.25);
+    $('#zoomOut').onclick = () => this.zoomCenter(0.8);
+    $('#zoomFit').onclick = () => this.fit();
+  }
+
+  cancelDrag() {
+    if (!this.drag) return;
+    const d = this.drag;
+    this.drag = null;
+    d.el.classList.remove('dragging');
+    const t = this.tokens.get(d.id);
+    if (t) this.drawToken(d.el, t);
+  }
+}
