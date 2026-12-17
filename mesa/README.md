@@ -19,6 +19,13 @@ e página próprios, nesta pasta.
   - Celular: um dedo move a miniatura ou a visão; pinça dá zoom; girar dois dedos gira a mesa; dois dedos juntos para
     cima ou para baixo inclinam a câmera.
   - Botões: ⟳ gira a mesa, ◩ alterna entre ver de cima e ver da cadeira, ⤢ enquadra o mapa.
+  - **Lugares na mesa:** cada pessoa tem uma cadeira, marcada com uma plaquinha com o nome (👑 no mestre) e um tapete
+    na cor dela. O mestre fica na cabeceira. A câmera de cada um começa olhando a mesa do próprio lugar. Para trocar
+    de lugar, use o seletor ao lado do nome na aba Jogadores. O jogador só escolhe lugares livres; o mestre muda
+    qualquer um e, se o lugar estiver ocupado, os dois trocam. Quem saiu fica com a plaquinha apagada.
+  - **Mãos ao vivo:** você vê a mão de cada jogador apontando para onde ele está mexendo, com o nome e a cor dele.
+    Quando alguém pega uma miniatura, a mão fecha e a miniatura sobe um pouco; enquanto isso ninguém mais consegue
+    pegá-la. A mão some quando a pessoa tira o mouse da mesa ou fica parada. No modo 2D as mãos não aparecem.
 - **Controle do mestre sobre os jogadores** (aba Jogadores):
   - **Bloquear os dados** de um jogador. Ele não consegue rolar nada por conta própria.
   - **Pedir uma rolagem:** um campo da ficha (ex.: Força) ou uma fórmula livre, com dificuldade opcional. O pedido
@@ -147,7 +154,8 @@ mesa/
   public/style.css     visual
   public/js/app.js     tela inicial, chat, dados, jogadores, mapas
   public/js/map.js     mapa 2D, zoom, arrastar tokens
-  public/js/table3d.js mesa 3D (mesmos dados e permissões do mapa 2D)
+  public/js/table3d.js mesa 3D (mesmos dados e permissões do mapa 2D), lugares e mãos
+  public/js/seats.js   posições e nomes dos lugares ao redor da mesa
   public/js/sheets.js  lista e janela das fichas
   public/js/systems.js modelos de ficha dos sistemas
   public/js/dice.js    motor de dados (usado pelo servidor e pela página)

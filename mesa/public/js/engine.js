@@ -28,8 +28,25 @@ export function createEngine(hooks) {
   const { uid } = hooks;
 
   // Salas criadas antes destas funções não têm os campos novos.
+  // Lugares ao redor da mesa: o mestre fica na cabeceira (0); cada jogador ganha o menor lugar livre.
+  const MAX_SEATS = 12;
+  function assignSeats(room) {
+    const ps = Object.values(room.players);
+    const taken = new Set();
+    const m = room.players[room.masterId];
+    if (m) { if (!Number.isInteger(m.seat)) m.seat = 0; taken.add(m.seat); }
+    for (const p of ps) {
+      if (p === m) continue;
+      if (Number.isInteger(p.seat) && !taken.has(p.seat)) { taken.add(p.seat); continue; }
+      let i = 1;
+      while (taken.has(i)) i++;
+      p.seat = i; taken.add(i);
+    }
+  }
+
   function normalize(room) {
     if (!room.requests) room.requests = {};
+    assignSeats(room);
     for (const s of Object.values(room.sheets)) if (!Array.isArray(s.effects)) s.effects = [];
     return room;
   }
@@ -83,7 +100,7 @@ export function createEngine(hooks) {
       masterId: room.masterId,
       system: room.system,
       you: pid,
-      players: Object.values(room.players).map(p => ({ id: p.id, name: p.name, color: p.color, online: hooks.isOnline(room.code, p.id), diceLocked: !!p.diceLocked })),
+      players: Object.values(room.players).map(p => ({ id: p.id, name: p.name, color: p.color, online: hooks.isOnline(room.code, p.id), diceLocked: !!p.diceLocked, seat: p.seat })),
       requests: Object.values(room.requests).filter(r => isM || r.to === pid).map(r => ({ ...r, fieldLabel: requestFieldLabel(room, r) })),
       round: room.round || 1,
       sheets,
@@ -457,6 +474,20 @@ export function createEngine(hooks) {
       delete room.tokens[m.id];
     },
 
+    // Trocar de lugar na mesa. O jogador troca o próprio lugar por um livre; o mestre move qualquer um
+    // (se o lugar estiver ocupado, os dois trocam).
+    'seat.set'(room, pid, m, isM) {
+      const p = room.players[str(m.id, 40) || pid];
+      if (!p) throw new Refuse('Jogador não encontrado');
+      if (!isM && p.id !== pid) throw new Refuse('Só o mestre muda o lugar dos outros');
+      const seat = Math.round(num(m.seat, -1, 0, MAX_SEATS - 1));
+      if (seat < 0) throw new Refuse('Lugar inválido');
+      const other = Object.values(room.players).find(o => o !== p && o.seat === seat);
+      if (other && !isM) throw new Refuse('Esse lugar está ocupado');
+      if (other) other.seat = p.seat;
+      p.seat = seat;
+    },
+
     'player.kick'(room, pid, m, isM) {
       need(isM, 'Só o mestre remove jogadores');
       need(m.id !== room.masterId && room.players[m.id], 'Jogador não encontrado');
@@ -469,10 +500,19 @@ export function createEngine(hooks) {
 
   // Movimento de token: rápido e frequente, vai direto para os outros sem reenviar o estado inteiro.
   // Devolve uma mensagem de erro quando não é permitido.
+  const holds = new Map();   // token -> { pid, until }: quem está segurando (não é salvo)
+  function holderOf(room, tokenId) {
+    const h = holds.get(tokenId);
+    if (!h || h.until < Date.now() || !room.players[h.pid]) { holds.delete(tokenId); return null; }
+    return h.pid;
+  }
+
   function moveToken(room, pid, m) {
     const isM = pid === room.masterId;
     const t = room.tokens[m.id];
     if (!t) return null;
+    const holder = holderOf(room, t.id);
+    if (holder && holder !== pid) return { held: room.players[holder].name };
     const s = t.sheetId ? room.sheets[t.sheetId] : null;
     if (!(isM || (s && s.ownerId === pid && s.tokenMovable && t.sceneId === room.activeSceneId))) {
       return 'O mestre não liberou mover esse token';
@@ -480,6 +520,8 @@ export function createEngine(hooks) {
     const sc = room.scenes[t.sceneId];
     t.x = num(m.x, t.x, 0, sc ? sc.width : 20000);
     t.y = num(m.y, t.y, 0, sc ? sc.height : 20000);
+    if (m.final) holds.delete(t.id);
+    else holds.set(t.id, { pid, until: Date.now() + 1500 });
     hooks.sendTok(room, t, pid);
     if (m.final) hooks.save();
     return null;

@@ -5,6 +5,7 @@ import { Sheets } from './sheets.js';
 import { SYSTEMS } from './systems.js';
 import { rollFormula } from './dice.js';
 import { LocalNet } from './local.js';
+import { MAX_SEATS, seatName } from './seats.js';
 
 const LOCAL = !!globalThis.MESA_LOCAL;   // versão de teste do artefato: tudo roda neste navegador
 
@@ -174,6 +175,7 @@ function onMessage(m) {
     return;
   }
   if (m.t === 'tok') { app.map.moveTokenRemote(m.id, m.x, m.y); return; }
+  if (m.t === 'hand') { if (app.map === app.map3d) app.map3d.remoteHand(m); return; }
   if (m.t === 'kicked') {
     const s = app.net.session;
     if (s) forgetRoom(s.code, s.playerId);
@@ -267,6 +269,15 @@ function renderPeople() {
     const reqList = isM && reqs.length ? h('div', { class: 'p-reqs' }, reqs.map(r => h('div', { class: 'p-req' },
       h('span', {}, '⏳ ', r.label, r.dc != null ? ` (dif. ${r.dc})` : '', r.hidden ? ' · secreta' : ''),
       h('button', { class: 'btn small ghost', title: 'Cancelar pedido', onclick: () => app.net.send('request.cancel', { id: r.id }) }, '✕')))) : null;
+    // lugar na mesa: cada um troca o próprio; o mestre troca o de qualquer um
+    const seatSel = (isM || p.id === st.you) && Number.isInteger(p.seat) ? h('label', { class: 'seat-pick' }, '🪑 ',
+      h('select', {
+        title: 'Lugar na mesa 3D',
+        onchange: async (e) => { try { await app.net.request('seat.set', { id: p.id, seat: Number(e.target.value) }); } catch (err) { toast(err.message, 'error'); renderPeople(); } },
+      }, Array.from({ length: MAX_SEATS }, (_, i) => {
+        const who = st.players.find(o => o.seat === i && o.id !== p.id);
+        return h('option', { value: String(i), selected: i === p.seat, disabled: !!who && !isM }, seatName(i) + (who ? ` (${who.name})` : ''));
+      }))) : null;
     return h('div', { class: 'card person' },
       h('div', { class: 'person-row' },
         h('span', { class: 'big-dot' + (p.online ? ' on' : ''), style: { background: p.color } }),
@@ -275,7 +286,7 @@ function renderPeople() {
           h('div', { class: 'card-sub' }, isPlayer ? 'Jogador' : 'Mestre', ' · ', p.online ? 'online' : 'offline',
             isM && isPlayer ? ` · ${nSheets} ficha${nSheets === 1 ? '' : 's'}` : '',
             p.diceLocked ? ' · 🔒 dados bloqueados' : ''))),
-      controls, reqList);
+      seatSel, controls, reqList);
   });
   $('#peopleList').replaceChildren(...[head, ...cards].filter(Boolean));
 }

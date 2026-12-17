@@ -170,7 +170,22 @@ function handle(ws, raw) {
 
   if (m.t === 'token.move') {
     const err = engine.moveToken(room, ws.pid, m);
+    if (err?.held) {      // outra pessoa está segurando: avisa só ao soltar, para não encher de mensagens
+      if (m.final) { send(ws, { t: 'error', msg: `${err.held} está segurando essa miniatura` }); send(ws, { t: 'state', state: engine.viewFor(room, ws.pid) }); }
+      return;
+    }
     if (err) { send(ws, { t: 'error', msg: err }); send(ws, { t: 'state', state: engine.viewFor(room, ws.pid) }); }
+    return;
+  }
+  // Mão na mesa 3D: só repassa para os outros da sala (não é salva nem vai para o histórico).
+  if (m.t === 'hand') {
+    if (!m.off && now - (ws.lastHand || 0) < 45) return;
+    ws.lastHand = now;
+    const n = (v) => (Number.isFinite(v) ? Math.max(-300, Math.min(300, Math.round(v * 100) / 100)) : 0);
+    const out = m.off ? { t: 'hand', id: ws.pid, off: true }
+      : { t: 'hand', id: ws.pid, x: n(m.x), z: n(m.z), s: typeof m.s === 'string' ? m.s.slice(0, 40) : null,
+          g: typeof m.g === 'string' && room.tokens[m.g] && !room.tokens[m.g].hidden ? m.g : null };
+    for (const other of peers(room.code)) if (other !== ws) send(other, out);
     return;
   }
   try {

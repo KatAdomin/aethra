@@ -8,9 +8,10 @@
 //   celular:    um dedo move a miniatura ou a visão; dois dedos: pinça dá zoom, girar os dedos gira a mesa
 //               e arrastar os dois dedos juntos para cima ou para baixo inclina a câmera.
 import * as THREE from './vendor/three.module.min.js';
-import { h, $ } from './util.js';
+import { h, $, toast } from './util.js';
 import { woodTexture } from './wood.js';
 import { MapView } from './map.js';
+import { seatYaw } from './seats.js';
 
 const COARSE = matchMedia('(pointer: coarse)').matches;
 const BOARD = 20;               // lado maior do tabuleiro (unidades da cena)
@@ -96,6 +97,12 @@ export class Table3D {
     this.board = { s: 1, w: BOARD, d: BOARD * 0.7 };
     this.table = { w: 34, d: 26 };
     this.ray = new THREE.Raycaster();
+    this.seats = new Map();     // jogador -> placa e tapete do lugar
+    this.hands = new Map();     // jogador -> mão 3D (dos outros)
+    this.heldBy = new Map();    // miniatura -> jogador que está segurando
+    this.camTouched = false;    // a pessoa mexeu na câmera (aí não recentraliza sozinho)
+    this.lastSeat = undefined;
+    this.handLast = 0; this.handOn = false;
     this.setup();
     this.bind();
   }
@@ -212,6 +219,13 @@ export class Table3D {
       card: new THREE.BoxGeometry(CARD_W, CARD_H, 0.025),
     };
     this.baseMat = new THREE.MeshStandardMaterial({ color: 0x17110c, roughness: 0.45, metalness: 0.1 });
+    this.handGeo = {
+      palm: new THREE.SphereGeometry(0.5, 20, 14),
+      finger: new THREE.CapsuleGeometry(0.075, 0.34, 4, 10),
+      thumb: new THREE.CapsuleGeometry(0.085, 0.24, 4, 10),
+      cuff: new THREE.CylinderGeometry(0.23, 0.25, 0.2, 20),
+    };
+    this.seatGeo = new THREE.PlaneGeometry(7, 2.6);
     this.cardEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.9 });
 
     this.layoutTable();
@@ -326,17 +340,20 @@ export class Table3D {
   }
 
   fit(animate = true) {
+    this.camTouched = false;
     const to = { tx: 0, tz: 0, yaw: this.seatYaw(), pitch: PITCH_TABLE };
     to.dist = this.fitDist({ ...this.cam, ...to });
     if (animate && this.active) this.animateCam(to); else { Object.assign(this.cam, to); this.applyCam(); }
   }
 
-  // Nesta etapa todos olham do mesmo lado da mesa; os lugares ao redor vêm na próxima.
-  seatYaw() { return 0; }
+  // Cada pessoa olha a mesa do próprio lugar.
+  me() { const st = this.app.state; return st && st.players.find(p => p.id === st.you); }
+  seatYaw() { const me = this.me(); return me && Number.isInteger(me.seat) ? seatYaw(me.seat) : 0; }
 
-  zoomCenter(f) { this.animateCam({ dist: Math.min(DIST_MAX, Math.max(DIST_MIN, this.cam.dist / f)) }, 220); }
-  rotateStep(dir) { this.animateCam({ yaw: this.cam.yaw + dir * Math.PI / 4 }, 380); }
+  zoomCenter(f) { this.camTouched = true; this.animateCam({ dist: Math.min(DIST_MAX, Math.max(DIST_MIN, this.cam.dist / f)) }, 220); }
+  rotateStep(dir) { this.camTouched = true; this.animateCam({ yaw: this.cam.yaw + dir * Math.PI / 4 }, 380); }
   toggleTop() {
+    this.camTouched = true;
     const top = this.cam.pitch > 1.3;
     this.animateCam({ pitch: top ? PITCH_TABLE : PITCH_MAX, yaw: top ? this.cam.yaw : Math.round(this.cam.yaw / (Math.PI / 2)) * (Math.PI / 2) }, 450);
   }
@@ -359,7 +376,7 @@ export class Table3D {
     this.canvas.style.display = on ? '' : 'none';
     this.labels.style.display = on ? '' : 'none';
     if (on) { this.renderedSceneId = undefined; this.resize(); if (this.app.state) this.render(); }
-    else { this.drag = null; this.pointers.clear(); }
+    else { this.drag = null; this.pointers.clear(); this.handOff(); }
   }
 
   render() {
@@ -368,6 +385,13 @@ export class Table3D {
     const scene = st.scenes.find(s => s.id === this.app.viewSceneId()) || null;
     this.scene = scene;
     MapView.prototype.renderBanner.call(this, scene);
+    this.afterRender = () => {
+      this.renderSeats();
+      for (const [id] of this.hands) if (!st.players.some(p => p.id === id && p.online)) this.removeHand(id);
+      const seat = this.me()?.seat;
+      if (this.lastSeat !== undefined && seat !== this.lastSeat && !this.camTouched) this.fit();
+      this.lastSeat = seat;
+    };
 
     if (!scene) {
       MapView.prototype.renderEmpty.call(this);
@@ -377,6 +401,7 @@ export class Table3D {
       this.tokens.clear();
       this.renderedSceneId = null;
       this.select(null);
+      this.afterRender();
       this.dirty = true;
       return;
     }
@@ -419,7 +444,168 @@ export class Table3D {
     for (const id of [...this.minis.keys()]) if (!seen.has(id)) { this.removeMini(id); this.tokens.delete(id); }
     if (this.selected && !this.tokens.has(this.selected)) this.select(null);
     else if (this.selected) this.renderBar();
+    this.afterRender();
     this.dirty = true;
+  }
+
+  // ---------- lugares ao redor da mesa ----------
+  // ponto da borda da mesa na direção do lugar (inset: quanto para dentro)
+  seatPoint(yaw, inset = 0) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const hw = this.table.w / 2 - inset, hd = this.table.d / 2 - inset;
+    const tx = Math.abs(dx) > 1e-6 ? hw / Math.abs(dx) : Infinity, tz = Math.abs(dz) > 1e-6 ? hd / Math.abs(dz) : Infinity;
+    const t = Math.min(tx, tz);
+    return { x: dx * t, z: dz * t, edgeYaw: tx < tz ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : (dz > 0 ? 0 : Math.PI) };
+  }
+
+  renderSeats() {
+    const st = this.app.state;
+    const seen = new Set();
+    for (const p of st.players) {
+      if (!Number.isInteger(p.seat)) continue;
+      seen.add(p.id);
+      const isM = p.id === st.masterId;
+      const key = [p.name, p.color, p.seat, p.online, this.table.w, this.table.d, isM].join('|');
+      let s = this.seats.get(p.id);
+      if (s && s.key === key) continue;
+      if (!s) {
+        const plate = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+        const mat = new THREE.Mesh(this.seatGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+        mat.rotation.x = -Math.PI / 2;
+        const matG = new THREE.Group(); matG.add(mat);
+        this.s3.add(plate, matG);
+        s = { plate, mat, matG };
+        this.seats.set(p.id, s);
+      }
+      s.key = key;
+      // placa com o nome, em pé na borda (sempre de frente para quem olha)
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#1b130cee'; g.strokeStyle = p.color; g.lineWidth = 10;
+      g.beginPath(); g.roundRect ? g.roundRect(6, 6, 500, 116, 40) : g.rect(6, 6, 500, 116); g.fill(); g.stroke();
+      g.fillStyle = '#fff4e2'; g.font = 'bold 54px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let name = (isM ? '👑 ' : '') + p.name;
+      while (g.measureText(name).width > 440 && name.length > 3) name = name.slice(0, -2) + '…';
+      g.fillText(name, 256, 68);
+      s.plate.material.map?.dispose();
+      s.plate.material.map = new THREE.CanvasTexture(c);
+      s.plate.material.map.colorSpace = THREE.SRGBColorSpace;
+      s.plate.material.opacity = p.online ? 1 : 0.4;
+      s.plate.material.needsUpdate = true;
+      const yaw = seatYaw(p.seat);
+      const edge = this.seatPoint(yaw, 0.1);
+      s.plate.position.set(edge.x, 1.35, edge.z);
+      s.plate.scale.set(4.2, 1.05, 1);
+      // "tapete" na cor do jogador na frente do lugar
+      const mp = this.seatPoint(yaw, 1.7);
+      s.matG.position.set(mp.x, 0.004, mp.z);
+      s.matG.rotation.y = edge.edgeYaw;
+      s.mat.material.color.set(p.color);
+      s.mat.material.opacity = p.online ? 0.38 : 0.14;
+    }
+    for (const [id, s] of this.seats) {
+      if (seen.has(id)) continue;
+      this.s3.remove(s.plate, s.matG);
+      s.plate.material.map?.dispose(); s.plate.material.dispose(); s.mat.material.dispose();
+      this.seats.delete(id);
+    }
+    this.dirty = true;
+  }
+
+  // ---------- mãos ----------
+  makeHand(color) {
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 });
+    const cuffMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.45), roughness: 0.7 });
+    const root = new THREE.Group(), tilt = new THREE.Group();
+    tilt.rotation.x = 0.32;              // dedos apontando um pouco para baixo
+    root.add(tilt);
+    const palm = new THREE.Mesh(this.handGeo.palm, mat);
+    palm.scale.set(0.62, 0.22, 0.7);
+    const fingers = [];
+    [0.3, 0.38, 0.36, 0.28].forEach((len, i) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(-0.22 + i * 0.145, 0, 0.3);
+      const f = new THREE.Mesh(this.handGeo.finger, mat);
+      f.rotation.x = Math.PI / 2; f.scale.set(1, len / 0.34, 1); f.position.z = len / 2 + 0.06;
+      pivot.add(f); tilt.add(pivot); fingers.push(pivot);
+    });
+    const thumb = new THREE.Group();
+    thumb.position.set(-0.3, 0, 0.02); thumb.rotation.y = -0.9;
+    const tm = new THREE.Mesh(this.handGeo.thumb, mat);
+    tm.rotation.x = Math.PI / 2; tm.position.z = 0.2;
+    thumb.add(tm);
+    const cuff = new THREE.Mesh(this.handGeo.cuff, cuffMat);
+    cuff.rotation.x = Math.PI / 2; cuff.position.z = -0.42;
+    tilt.add(palm, thumb, cuff);
+    root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    root.scale.setScalar(2.1);            // do tamanho de uma mão perto das miniaturas
+    root.visible = false;
+    this.s3.add(root);
+    return { root, fingers, thumb, mats: [mat, cuffMat] };
+  }
+
+  remoteHand(m) {
+    const st = this.app.state;
+    if (!st || m.id === st.you) return;
+    const owner = st.players.find(p => p.id === m.id);
+    if (!owner) return;
+    let hd = this.hands.get(m.id);
+    if (m.off) { if (hd) { hd.lastSeen = 0; this.dirty = true; } return; }
+    if (m.s && this.scene && m.s !== this.scene.id) return;     // está olhando outro mapa
+    if (!hd) {
+      hd = { ...this.makeHand(owner.color), color: owner.color, pos: null, target: null, pose: 0, grab: null, lastSeen: 0 };
+      hd.label = h('div', { class: 'hand-label' }, owner.name);
+      hd.label.style.setProperty('--c', owner.color);
+      this.labels.append(hd.label);
+      this.hands.set(m.id, hd);
+    }
+    if (hd.color !== owner.color) { hd.color = owner.color; hd.mats[0].color.set(owner.color); hd.label.style.setProperty('--c', owner.color); }
+    hd.label.textContent = owner.name;
+    hd.grab = m.g && this.tokens.has(m.g) ? m.g : null;
+    const mini = hd.grab && this.minis.get(hd.grab);
+    const y = hd.grab ? BOARD_TOP + (mini ? (BASE_H + CARD_H) * mini.D + 0.35 + 0.6 : 1.6) : BOARD_TOP + 2.2;
+    hd.target = new THREE.Vector3(m.x, y, m.z);
+    if (!hd.pos || !hd.root.visible) hd.pos = hd.target.clone();
+    // a mão sai do lugar de quem é
+    const from = this.seatPoint(seatYaw(owner.seat || 0), 0);
+    hd.yaw = Math.atan2(m.x - from.x, m.z - from.z);
+    hd.lastSeen = performance.now();
+    hd.root.visible = true;
+    this.dirty = true;
+  }
+
+  removeHand(id) {
+    const hd = this.hands.get(id);
+    if (!hd) return;
+    this.s3.remove(hd.root);
+    hd.mats.forEach(m => m.dispose());
+    hd.label.remove();
+    this.hands.delete(id);
+    this.dirty = true;
+  }
+
+  // manda a posição da minha mão para os outros (umas 14 vezes por segundo)
+  sendHand(clientX, clientY, force = false) {
+    const now = performance.now();
+    if (!force && now - this.handLast < 70) return;
+    const d = this.drag && this.drag.moved ? this.drag : null;
+    const tok = d ? this.tokens.get(d.id) : null;
+    if (tok && tok.hidden) { this.handOff(); return; }       // não entrega onde está um token escondido
+    let p;
+    if (d) { const m = this.minis.get(d.id); p = m && { x: m.pos.x, z: m.pos.z }; }
+    else p = this.groundAt(clientX, clientY);
+    if (!p || Math.abs(p.x) > this.table.w / 2 + 1 || Math.abs(p.z) > this.table.d / 2 + 1) { this.handOff(); return; }
+    this.handLast = now;
+    this.handOn = true;
+    this.lastHandXY = { x: clientX, y: clientY };
+    this.app.net.send('hand', { x: p.x, z: p.z, g: tok ? tok.id : null, s: this.scene?.id || null });
+  }
+
+  handOff() {
+    clearTimeout(this.handOffTimer);
+    if (!this.handOn) return;
+    this.handOn = false;
+    this.app.net.send('hand', { off: true });
   }
 
   previewGrid(px) {
@@ -569,9 +755,24 @@ export class Table3D {
       this.applyCam();
       if (k >= 1) this.camAnim = null;
     }
+    this.heldBy.clear();
+    for (const [id, hd] of this.hands) {
+      const alive = now - hd.lastSeen < 6000;
+      if (!alive) { if (hd.root.visible) { hd.root.visible = false; hd.label.style.display = 'none'; this.dirty = true; } continue; }
+      if (hd.grab && now - hd.lastSeen < 1500) this.heldBy.set(hd.grab, id);
+      const k = Math.min(1, dt * 14);
+      const diff = hd.target.clone().sub(hd.pos);
+      const poseTo = hd.grab ? 1 : 0;
+      if (diff.lengthSq() > 1e-6 || Math.abs(poseTo - hd.pose) > 1e-3) {
+        hd.pos.addScaledVector(diff, k);
+        hd.pose += (poseTo - hd.pose) * Math.min(1, dt * 10);
+        this.dirty = true;
+      }
+    }
     for (const m of this.minis.values()) {
       const dx = m.target.x - m.pos.x, dz = m.target.z - m.pos.z;
-      const liftTo = this.drag && this.drag.id === this.idOf(m) && this.drag.moved ? 0.35 : 0;
+      const id = this.idOf(m);
+      const liftTo = (this.drag && this.drag.id === id && this.drag.moved) || this.heldBy.has(id) ? 0.35 : 0;
       const dl = liftTo - m.lift;
       if (Math.abs(dx) + Math.abs(dz) > 1e-4 || Math.abs(dl) > 1e-3) {
         const k = Math.min(1, dt * 16);
@@ -593,6 +794,13 @@ export class Table3D {
       m.group.position.y = BOARD_TOP + BASE_H * m.D / 2 + m.lift * Math.max(1, m.D);
       m.pivot.rotation.y = camYaw;            // o papelão sempre de frente para quem olha
     }
+    for (const hd of this.hands.values()) {
+      if (!hd.root.visible) continue;
+      hd.root.position.copy(hd.pos);
+      hd.root.rotation.y = hd.yaw;
+      for (const f of hd.fingers) f.rotation.x = 0.15 + hd.pose * 1.35;     // aberta -> fechada
+      hd.thumb.rotation.x = hd.pose * 0.9;
+    }
     this.renderer.render(this.s3, this.camera);
     // rótulos
     const w = this.view.clientWidth, hh = this.view.clientHeight;
@@ -602,6 +810,13 @@ export class Table3D {
       if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { m.label.style.display = 'none'; continue; }
       m.label.style.display = '';
       m.label.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * hh).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    for (const hd of this.hands.values()) {
+      if (!hd.root.visible) { hd.label.style.display = 'none'; continue; }
+      v.copy(hd.pos).project(this.camera);
+      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { hd.label.style.display = 'none'; continue; }
+      hd.label.style.display = '';
+      hd.label.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * hh).toFixed(1)}px) translate(-50%, 14px)`;
     }
   }
 
@@ -627,6 +842,7 @@ export class Table3D {
       const f = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0012));
       const before = this.groundAt(e.clientX, e.clientY);
       this.camAnim = null;
+      this.camTouched = true;
       this.cam.dist = Math.min(DIST_MAX, Math.max(DIST_MIN, this.cam.dist * f));
       this.applyCam();
       const after = this.groundAt(e.clientX, e.clientY);
@@ -656,7 +872,11 @@ export class Table3D {
       if (!orbit && this.scene) {
         const id = this.pick(e.clientX, e.clientY);
         const t = id && this.tokens.get(id);
-        if (t && t.movable) {
+        const holder = t && this.heldBy.get(t.id);
+        if (t && t.movable && holder) {
+          const who = this.app.state.players.find(p => p.id === holder);
+          toast(`${who ? who.name : 'Outra pessoa'} está segurando essa miniatura`);
+        } else if (t && t.movable) {
           const w = this.toWorld(e.clientX, e.clientY);
           this.drag = { id, ox: w.x - t.x, oy: w.y - t.y, x: t.x, y: t.y, moved: false, sx: e.clientX, sy: e.clientY, last: 0 };
           return;
@@ -670,6 +890,7 @@ export class Table3D {
       if (!this.active || !this.pointers.has(e.pointerId)) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.gesture && this.pointers.size >= 2) {
+        this.camTouched = true;
         const g = this.twoFinger(), p = this.gesture;
         this.cam.dist *= p.d / (g.d || p.d);
         let da = g.a - p.a; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -693,12 +914,14 @@ export class Table3D {
         if (m) { const p = this.mapToWorld(d.x, d.y); m.target = p; m.pos = { ...p }; this.dirty = true; }
         const now = performance.now();
         if (now - d.last > 60) { d.last = now; this.app.net.send('token.move', { id: d.id, x: Math.round(d.x), y: Math.round(d.y) }); }
+        this.sendHand(e.clientX, e.clientY);
         return;
       }
       if (this.pan) {
         const dx = e.clientX - this.pan.x, dy = e.clientY - this.pan.y;
         if (!this.pan.moved && Math.hypot(dx, dy) < 4) return;
         this.pan.moved = true;
+        this.camTouched = true;
         this.pan.x = e.clientX; this.pan.y = e.clientY;
         if (this.pan.orbit) {
           this.cam.yaw -= dx * 0.008;
@@ -733,6 +956,8 @@ export class Table3D {
         if (m) m.target = this.mapToWorld(x, y);
         this.app.net.send('token.move', { id: d.id, x: Math.round(x), y: Math.round(y), final: true });
         this.select(d.id);
+        this.sendHand(e.clientX, e.clientY, true);       // a mão abre de novo para os outros
+        if (e.pointerType !== 'mouse') this.handOffTimer = setTimeout(() => this.handOff(), 1500);
         return;
       }
       if (this.pan && !this.pan.moved && !this.pan.orbit) this.select(this.clickToken || null);
@@ -740,6 +965,18 @@ export class Table3D {
     };
     v.addEventListener('pointerup', end);
     v.addEventListener('pointercancel', (e) => { this.cancelDrag(); end(e); });
+
+    // mão: o mouse passando por cima da mesa (sem clicar) também mostra a mão para os outros
+    v.addEventListener('pointermove', (e) => {
+      if (!this.active || this.gesture || this.drag || e.target.closest('.token-bar, .map-tools, .scene-banner, .requests')) return;
+      clearTimeout(this.handOffTimer);
+      this.sendHand(e.clientX, e.clientY);
+    });
+    v.addEventListener('pointerleave', (e) => { if (this.active && e.pointerType === 'mouse') this.handOff(); });
+    v.addEventListener('pointerup', (e) => {
+      if (this.active && e.pointerType !== 'mouse') { clearTimeout(this.handOffTimer); this.handOffTimer = setTimeout(() => this.handOff(), 1500); }
+    });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.handOff(); });
   }
 
   twoFinger() {

@@ -48,16 +48,26 @@ export class LocalNet {
 
   save() {
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      if (!this.room) return;
-      try { localStorage.setItem(KEY, JSON.stringify(this.room)); }
-      catch {
-        if (!this.warnedStorage) {
-          this.warnedStorage = true;
-          this.handlers.onMessage({ t: 'error', msg: 'As imagens são grandes demais para guardar neste navegador: se recarregar, a mesa de teste recomeça.' });
-        }
+    this.saveTimer = setTimeout(() => this.writeNow(), 800);
+    // recarregar ou fechar a página antes dos 0,8 s não pode perder a mesa
+    if (!this.unloadHooked) {
+      this.unloadHooked = true;
+      const flush = () => { if (this.saveTimer) { clearTimeout(this.saveTimer); this.writeNow(); } };
+      window.addEventListener('pagehide', flush);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+    }
+  }
+
+  writeNow() {
+    this.saveTimer = null;
+    if (!this.room) return;
+    try { localStorage.setItem(KEY, JSON.stringify(this.room)); }
+    catch {
+      if (!this.warnedStorage) {
+        this.warnedStorage = true;
+        this.handlers.onMessage({ t: 'error', msg: 'As imagens são grandes demais para guardar neste navegador: se recarregar, a mesa de teste recomeça.' });
       }
-    }, 800);
+    }
   }
 
   start(first) {
@@ -79,6 +89,7 @@ export class LocalNet {
       e.newPlayer(room, n);
       e.addLog(room, { type: 'system', text: `${n} entrou na mesa (jogador de teste).` });
     }
+    this.writeNow(); // guarda já: recarregar logo depois de criar não pode perder a mesa
     this.switchTo(master.id);
   }
 
@@ -110,10 +121,11 @@ export class LocalNet {
 
   run(msg) {
     if (!this.room) return { error: 'Sem mesa' };
+    if (msg.t === 'hand') return {};      // na versão de teste só há uma pessoa: não há mãos de outros
     if (msg.t === 'token.move') {
       const err = this.engine.moveToken(this.room, this.viewer, msg);
       if (err) {
-        this.deliver({ t: 'error', msg: err });
+        this.deliver({ t: 'error', msg: err.held ? `${err.held} está segurando essa miniatura` : err });
         this.deliver({ t: 'state', state: this.engine.viewFor(this.room, this.viewer) });
       }
       return {};
