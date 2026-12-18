@@ -7,18 +7,19 @@ import { buildMini } from './mini3d.js';
 import { h, $, toast } from './util.js';
 import { sfx } from './sounds.js';
 import { qualityConfig } from './settings.js';
+import { T, PROPS, sampleImage, buildTerrain } from './mapmodel.js';
+import { buildProps } from './mapprops.js';
+
+export { T };
 
 const CELL = 1.6;          // um quadrado da grade = 1,6 no mundo (o boneco tem ~1 de altura: o mapa fica grande)
-const SUB = 4;             // amostras da imagem por quadrado da grade
-const MAXRES = 320;        // no máximo 320 amostras no lado maior
 const WALL_H = 2.5;
+const HOUSE_H = 3.2;
 const WALK = 2.6 * CELL;   // velocidade andando (por segundo)
 const RANGED = ['arco', 'pistola', 'varinha', 'cajado'];
-export const T = { FLOOR: 0, GRASS: 1, FOREST: 2, WATER: 3, WALL: 4, SAND: 5, LAVA: 6, SNOW: 7 };
 const COARSE = matchMedia('(pointer: coarse)').matches;
 
 const lum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
-const satOf = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
 // número "aleatório" fixo por posição: todo mundo vê as mesmas árvores no mesmo lugar
 const hash = (x, y, k = 0) => { let n = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 function vnoise(x, y) {
@@ -26,64 +27,6 @@ function vnoise(x, y) {
   const s = (t) => t * t * (3 - 2 * t);
   const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
   return a + (b - a) * s(xf) + (c - a) * s(yf) + (a - b - c + d) * s(xf) * s(yf);
-}
-
-// Uma cor da imagem vira um tipo de terreno
-export function classify(r, g, b, v = 0) {
-  const l = lum(r, g, b), s = satOf(r, g, b);
-  if (l < 38 || (l < 60 && s < 0.3)) return T.WALL;
-  if (r > 170 && g > 50 && g < 175 && b < 90 && s > 0.55 && r > g * 1.35) return T.LAVA;
-  if (b > r + 18 && b > g - 12 && s > 0.2) return T.WATER;
-  if (g > r + 6 && g > b + 4) return l < 100 || (v > 600 && l < 140) ? T.FOREST : T.GRASS;
-  if (l > 225 && s < 0.12) return T.SNOW;
-  if (r > b + 35 && g > b + 18 && l > 140 && s > 0.22) return T.SAND;
-  return T.FLOOR;
-}
-
-// Lê a imagem do mapa numa grade de cores e tipos de terreno
-export function analyzeMap(img, sc) {
-  const cellsX = sc.width / sc.gridSize, cellsY = sc.height / sc.gridSize;
-  let cols = Math.round(cellsX * SUB), rows = Math.round(cellsY * SUB);
-  const k = Math.min(1, MAXRES / Math.max(cols, rows));
-  cols = Math.max(8, Math.round(cols * k)); rows = Math.max(8, Math.round(cols * cellsY / cellsX));
-  // reduz em etapas (fica uma média de verdade das cores)
-  let src = img, w = img.naturalWidth || img.width, hh = img.naturalHeight || img.height;
-  while (w / 2 >= cols * 2 && hh / 2 >= rows * 2) {
-    const c = document.createElement('canvas'); c.width = Math.round(w / 2); c.height = Math.round(hh / 2);
-    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); src = c; w = c.width; hh = c.height;
-  }
-  const fine = document.createElement('canvas'); fine.width = cols * 2; fine.height = rows * 2;
-  const fg = fine.getContext('2d', { willReadFrequently: true });
-  fg.imageSmoothingQuality = 'high';
-  fg.drawImage(src, 0, 0, fine.width, fine.height);
-  const fd = fg.getImageData(0, 0, fine.width, fine.height).data;
-  const n = cols * rows;
-  const color = new Float32Array(n * 3), cls = new Uint8Array(n);
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    let r = 0, g = 0, b = 0; const ls = [];
-    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
-      const i = ((y * 2 + dy) * fine.width + x * 2 + dx) * 4;
-      r += fd[i]; g += fd[i + 1]; b += fd[i + 2]; ls.push(lum(fd[i], fd[i + 1], fd[i + 2]));
-    }
-    r /= 4; g /= 4; b /= 4;
-    const m = ls.reduce((a, c) => a + c, 0) / 4, v = ls.reduce((a, c) => a + (c - m) ** 2, 0) / 4;
-    const j = y * cols + x;
-    color[j * 3] = r; color[j * 3 + 1] = g; color[j * 3 + 2] = b;
-    cls[j] = classify(r, g, b, v);
-  }
-  // limpa pontinhos soltos (um pixel escuro sozinho não é muro)
-  const out = cls.slice();
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const j = y * cols + x, c = cls[j];
-    let same = 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dx && !dy) continue;
-      const xx = x + dx, yy = y + dy;
-      if (xx >= 0 && yy >= 0 && xx < cols && yy < rows && cls[yy * cols + xx] === c) same++;
-    }
-    if (same < 2 && (c === T.WALL || c === T.WATER || c === T.LAVA)) out[j] = T.FLOOR;
-  }
-  return { cols, rows, cls: out, color };
 }
 
 // Altura do chão em cada amostra (a água afunda, a grama ondula de leve), suavizada
@@ -94,7 +37,7 @@ function heights(grid) {
     const c = cls[y * cols + x];
     hgt[y * cols + x] = c === T.WATER ? -0.55 : c === T.LAVA ? -0.2
       : c === T.GRASS || c === T.FOREST ? vnoise(x / 9, y / 9) * 0.35 + vnoise(x / 3, y / 3) * 0.06
-      : c === T.SNOW ? vnoise(x / 7, y / 7) * 0.25 : c === T.SAND ? vnoise(x / 11, y / 11) * 0.18 : 0;
+      : c === T.SNOW ? vnoise(x / 7, y / 7) * 0.25 : c === T.SAND ? vnoise(x / 11, y / 11) * 0.18 : c === T.ROAD ? -0.02 : 0;
   }
   for (let pass = 0; pass < 2; pass++) {
     const nh = new Float32Array(hgt.length);
@@ -231,7 +174,7 @@ export class Explore3D {
     this.loop();
   }
 
-  stop() {
+  stop(quiet = false) {
     if (!this.open) return;
     this.open = false;
     cancelAnimationFrame(this.raf);
@@ -246,13 +189,15 @@ export class Explore3D {
       for (const m of ms) { for (const k of ['map', 'emissiveMap', 'alphaMap']) m[k]?.dispose?.(); m.userData.tex?.dispose(); m.dispose(); }
     });
     this.groundTex?.dispose();
+    this.propsDispose?.(); this.propsDispose = null;
+    this.torchLights = null; this.colliders = [];
     this.renderer?.dispose();
     this.renderer?.forceContextLoss?.();
     this.renderer = null; this.scene = null;
     this.root?.remove();
     document.body.classList.remove('exploring');
     this.app.map.setActive(true);
-    this.app.onExploreClosed?.();
+    if (!quiet) this.app.onExploreClosed?.();
   }
 
   // ---------- montar o mundo ----------
@@ -262,8 +207,11 @@ export class Explore3D {
     this.sc = sc;
     this.S = CELL / sc.gridSize;                         // pixels do mapa -> mundo
     this.W = sc.width * this.S; this.D = sc.height * this.S;
-    const grid = this.grid = analyzeMap(img, sc);
-    const { cols, rows, cls, color } = grid;
+    const sample = sampleImage(img, sc);
+    const cls = buildTerrain(sample, sc.layout);
+    const grid = this.grid = { cols: sample.cols, rows: sample.rows, cls, color: sample.color };
+    const { cols, rows, color } = grid;
+    this.layoutKey = JSON.stringify(sc.layout || null);
     this.hgt = heights(grid);
     this.cw = this.W / cols; this.ch = this.D / rows;
 
@@ -381,8 +329,58 @@ export class Explore3D {
       this.blockers.push(wm);
     }
 
+    // casas: cada pedaço marcado como construção vira um bloco alto; o telhado é a própria imagem do mapa
+    const bruns = [];
+    for (let y = 0; y < rows; y++) {
+      let x = 0;
+      while (x < cols) {
+        if (cls[y * cols + x] !== T.BUILDING) { x++; continue; }
+        const x0 = x;
+        while (x < cols && cls[y * cols + x] === T.BUILDING) x++;
+        bruns.push({ x0, n: x - x0, y });
+      }
+    }
+    if (bruns.length) {
+      const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.houseMaterial(tex), bruns.length);
+      bruns.forEach((r, i) => {
+        tmp.position.set((r.x0 + r.n / 2) * this.cw, HOUSE_H / 2 - 0.15, (r.y + 0.5) * this.ch);
+        tmp.scale.set(r.n * this.cw + 0.002, HOUSE_H + 0.3, this.ch + 0.002);
+        tmp.rotation.set(0, 0, 0);
+        tmp.updateMatrix(); bm.setMatrixAt(i, tmp.matrix);
+      });
+      bm.castShadow = true; bm.receiveShadow = true;
+      scene.add(bm);
+      this.blockers.push(bm);
+    }
+
+    // objetos que a IA (ou o mestre) marcou: mesas, barris, poços, fogueiras…
+    const objs = (sc.layout?.objects || []).filter(o => PROPS.includes(o.k));
+    this.colliders = [];
+    const propTrees = [], propLights = [];
+    if (objs.length) {
+      const pc = new THREE.Color();
+      const props = buildProps(objs, {
+        W: this.W, D: this.D,
+        groundAt: (x, z) => this.groundAt(x, z),
+        colorAt: (x, z) => {
+          const j = Math.min(rows - 1, Math.max(0, Math.floor(z / this.ch))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(x / this.cw)));
+          return pc.setRGB(color[j * 3] / 255, color[j * 3 + 1] / 255, color[j * 3 + 2] / 255, THREE.SRGBColorSpace).clone();
+        },
+      });
+      scene.add(props.group);
+      this.propsDispose = props.dispose;
+      this.colliders = props.colliders;
+      for (const t of props.trees) {
+        const j = Math.min(rows - 1, Math.floor(t.z / this.ch)) * cols + Math.min(cols - 1, Math.floor(t.x / this.cw));
+        propTrees.push({ x: t.x, z: t.z, j, s: t.s, pine: false });
+        this.colliders.push({ x: t.x, z: t.z, r: 0.2 * t.s });
+      }
+      propLights.push(...props.lights);
+      this.propCount = objs.length;
+    } else this.propCount = 0;
+
     // árvores na floresta, grama e flores no campo, pedras perto dos muros
-    const trees = [], tufts = [], flowers = [], rocks = [];
+    const trees = [...propTrees], tufts = [], flowers = [], rocks = [];
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
       const j = y * cols + x, c = cls[j], r1 = hash(x, y, 1), r2 = hash(x, y, 2);
       const wx = (x + r1) * this.cw, wz = (y + r2) * this.ch;
@@ -452,7 +450,7 @@ export class Explore3D {
       if (cls[y * cols + x] !== T.WALL || hash(x, y, 21) > 0.09) continue;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const c2 = cls[(y + dy) * cols + x + dx];
-        if (c2 === T.WALL || c2 === T.WATER) continue;
+        if (c2 === T.WALL || c2 === T.WATER || c2 === T.BUILDING) continue;
         const tx = (x + 0.5 + dx * 0.62) * this.cw, tz = (y + 0.5 + dy * 0.62) * this.ch;
         if (torches.some(t => Math.hypot(t.x - tx, t.z - tz) < 4.5)) break;
         torches.push({ x: tx, z: tz, y: 1.45 });
@@ -471,7 +469,8 @@ export class Explore3D {
       scene.add(stick, flame);
       this.torchLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffa050, 0, 8, 1.6); scene.add(l); return l; });
     }
-    this.torches = torches;
+    this.torches = torches.concat(propLights.map(l => ({ x: l.x, z: l.z, y: l.y - 0.45 })));
+    if (!this.torchLights && this.torches.length) this.torchLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffa050, 0, 8, 1.6); scene.add(l); return l; });
 
     // poeirinha flutuando no ar (dá vida à cena)
     const motes = new Float32Array(240 * 3);
@@ -479,7 +478,7 @@ export class Explore3D {
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(motes, 3));
     this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: dungeon ? 0xffc870 : 0xffffff, size: 0.05, transparent: true, opacity: 0.55, depthWrite: false }));
     scene.add(this.motes);
-    this.counts = { torches: torches.length, walls: runs.length, trees: trees.length, tufts: tufts.length, flowers: flowers.length, rocks: rocks.length, lava: hasLava };
+    this.counts = { torches: torches.length, walls: runs.length, trees: trees.length, tufts: tufts.length, flowers: flowers.length, rocks: rocks.length, lava: hasLava, houses: bruns.length, props: this.propCount, roads: cls.reduce((a, c) => a + (c === T.ROAD), 0), wallCells: cls.reduce((a, c) => a + (c === T.WALL), 0) };
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.05, 260);
     this.buildHud();
@@ -488,6 +487,45 @@ export class Explore3D {
     this.resize();
     // começa olhando o próprio personagem (ou o meio do mapa)
     this.free = { x: this.W / 2, z: this.D / 2 };
+    if (this.reopenKeep) { Object.assign(this, { cam: this.reopenKeep.cam, controlId: this.reopenKeep.controlId, userPicked: this.reopenKeep.userPicked, free: this.reopenKeep.free }); this.reopenKeep = null; }
+  }
+
+  // material das casas: em cima, o telhado tirado da própria imagem do mapa; dos lados, parede de reboco com vigas
+  houseMaterial(mapTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#d9cbb0'; g.fillRect(0, 0, 128, 128);
+    for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(90,70,40,${Math.random() * 0.08})`; g.fillRect(Math.random() * 128, Math.random() * 128, 3, 2); }
+    g.fillStyle = '#5a3c22';
+    g.fillRect(0, 0, 128, 10); g.fillRect(0, 118, 128, 10); g.fillRect(0, 0, 9, 128);
+    g.save(); g.translate(64, 64); g.rotate(Math.PI / 4); g.fillRect(-90, -4, 180, 8); g.restore();
+    g.fillStyle = '#2d3a4a'; g.fillRect(48, 40, 30, 30); g.fillStyle = '#5a3c22'; g.fillRect(61, 40, 4, 30); g.fillRect(48, 53, 30, 4);
+    const side = new THREE.CanvasTexture(c);
+    side.colorSpace = THREE.SRGBColorSpace; side.wrapS = side.wrapT = THREE.RepeatWrapping;
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+    const W = this.W, D = this.D;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.sideMap = { value: side };
+      sh.uniforms.roofMap = { value: mapTex };
+      sh.uniforms.mapSize = { value: new THREE.Vector2(W, D) };
+      sh.vertexShader = 'varying vec3 vWP;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 wpH = vec4(transformed, 1.0);
+        vec3 wnH = normal;
+        #ifdef USE_INSTANCING
+          wpH = instanceMatrix * wpH; wnH = mat3(instanceMatrix) * wnH;
+        #endif
+        wpH = modelMatrix * wpH; vWP = wpH.xyz; vWN = normalize(mat3(modelMatrix) * wnH);`);
+      sh.fragmentShader = 'uniform sampler2D sideMap;\nuniform sampler2D roofMap;\nuniform vec2 mapSize;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 anH = abs(vWN);
+        if (anH.y > 0.5) {
+          diffuseColor.rgb *= texture2D(roofMap, vec2(vWP.x / mapSize.x, 1.0 - vWP.z / mapSize.y)).rgb;
+        } else {
+          vec2 uvH = anH.x > 0.5 ? vWP.zy : vWP.xy;
+          diffuseColor.rgb *= texture2D(sideMap, vec2(uvH.x * 0.45, (uvH.y + 0.15) / 3.2)).rgb;
+        }`);
+    };
+    m.userData.tex = side;
+    return m;
   }
 
   // altura do chão num ponto do mundo
@@ -508,7 +546,9 @@ export class Explore3D {
   // dá para ficar aqui? (o boneco tem um "raio" de 0,22)
   free_(x, z) {
     const r = 0.22;
-    return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => this.cellAt(x + dx, z + dz) !== T.WALL);
+    if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => { const c = this.cellAt(x + dx, z + dz); return c !== T.WALL && c !== T.BUILDING; })) return false;
+    for (const o of this.colliders || []) if ((x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + r) ** 2) return false;
+    return true;
   }
 
   // ---------- interface ----------
@@ -528,7 +568,8 @@ export class Explore3D {
     this.hud = h('div', { class: 'explore-hud' },
       h('div', { class: 'explore-top' },
         h('button', { class: 'btn small explore-exit', onclick: () => this.stop() }, '✕ Sair do 3D'),
-        this.ctlSel, this.combatBtn),
+        this.ctlSel, this.combatBtn,
+        h('button', { class: 'btn small master-only', title: 'Corrigir o que é muro, estrada, casa…', onclick: (e) => { e.currentTarget.blur(); this.keys.clear(); app.openMapEditor?.(this.sceneId); } }, '🧱 Montar')),
       this.banner, this.info, this.help,
       COARSE ? this.joyEl : null,
       h('div', { class: 'explore-btns' }, this.atkBtn, this.jumpBtn));
@@ -559,7 +600,7 @@ export class Explore3D {
     c.addEventListener('wheel', wheel, { passive: false });
     const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
     const kd = (e) => {
-      if (typing(e) || document.querySelector('#modal:not(.hidden), .ask-wrap')) return;
+      if (typing(e) || document.querySelector('#modal:not(.hidden), .ask-wrap, .mapedit')) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'f', 'q', 'e'].includes(k)) e.preventDefault();
       if (k === ' ' && !e.repeat) this.jump();
@@ -605,7 +646,11 @@ export class Explore3D {
     const st = this.app.state, isM = this.app.isMaster;
     const sc = st.scenes.find(s => s.id === this.sceneId);
     if (!sc || !sc.explore3d || (!isM && st.activeSceneId !== sc.id)) { toast('O mapa 3D foi fechado pelo mestre'); this.stop(); return; }
-    if (sc.image !== this.sc.image || sc.gridSize !== this.sc.gridSize) { const s2 = sc; this.stop(); this.app.openExplore?.(s2); return; }
+    if (sc.image !== this.sc.image || sc.gridSize !== this.sc.gridSize || JSON.stringify(sc.layout || null) !== this.layoutKey) {
+      // o mapa mudou (imagem, grade ou o que a IA/o mestre marcou): monta de novo, mantendo a câmera
+      const keep = { cam: { ...this.cam }, controlId: this.controlId, userPicked: this.userPicked, free: { ...this.free } };
+      this.stop(true); this.reopenKeep = keep; this.app.openExplore?.(sc); return;
+    }
     const toks = st.tokens.filter(t => t.sceneId === sc.id);
     const mine = toks.filter(t => t.movable && (isM || t.ownerId === st.you));
     if (this.controlId && !mine.some(t => t.id === this.controlId)) this.controlId = null;
@@ -884,7 +929,7 @@ export class Explore3D {
       const c = this.cam, cp = Math.cos(c.pitch);
       let cx = focus.x + Math.sin(c.yaw) * cp * c.dist, cz = focus.z + Math.cos(c.yaw) * cp * c.dist, cy = focus.y + Math.sin(c.pitch) * c.dist;
       // se um muro ou árvore fica entre a câmera e o boneco, a câmera chega mais perto
-      if (!me || this.cellAt(focus.x, focus.z) === T.WALL) this.camHit = 1;
+      if (!me || [T.WALL, T.BUILDING].includes(this.cellAt(focus.x, focus.z))) this.camHit = 1;
       else if ((this.frameN = (this.frameN || 0) + 1) % 2 === 0 || this.camHit === undefined) {
         const from = new THREE.Vector3(focus.x, focus.y, focus.z), dir = new THREE.Vector3(cx - focus.x, cy - focus.y, cz - focus.z);
         const len = dir.length(); dir.normalize();

@@ -561,6 +561,9 @@ function renderScenes() {
             onchange: (e) => upd({ gridSize: Number(e.target.value) }) })),
         sc.image ? h('label', { class: 'check explore-opt', title: 'O mapa vira um mundo 3D: cada jogador anda com o próprio boneco, olha em volta e ataca no combate' },
           h('input', { type: 'checkbox', checked: !!sc.explore3d, onchange: (e) => upd({ explore3d: e.target.checked }) }), ' 🏞 Mapa 3D explorável (andar com controles)') : null,
+        sc.image ? h('div', { class: 'explore-build' },
+          h('button', { class: 'btn small', title: 'Diga o que é muro, estrada, casa, água, árvore, mesa… (com IA ou com pincel)', onclick: () => app.openMapEditor(sc.id) }, '🧱 Montar o 3D'),
+          h('span', { class: 'muted' }, sc.layout ? ` ${sc.layout.objects.length} marcações${sc.layout.paint ? ' + pincel' : ''}` : ' automático pelas cores')) : null,
         h('div', { class: 'toggles' },
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sc.showGrid, onchange: (e) => upd({ showGrid: e.target.checked }) }), ' Mostrar grade'),
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sc.snap, onchange: (e) => upd({ snap: e.target.checked }) }), ' Encaixar tokens na grade'),
@@ -717,6 +720,10 @@ app.openExplore = async (sc) => {
   syncExplore();
 };
 app.onExploreClosed = () => syncExplore();
+app.openMapEditor = async (sceneId) => {
+  try { const mod = await import('./mapeditor.js'); await mod.openMapEditor(app, sceneId); }
+  catch (e) { console.warn(e); toast(e.message || 'Não deu para abrir o editor do mapa 3D', 'error'); }
+};
 
 async function setView(mode, save = true) {
   if (save) store('local', LS_VIEW, mode);

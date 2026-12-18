@@ -78,6 +78,20 @@ e página próprios, nesta pasta.
       A rolagem usa o campo de ataque da ficha (Ataque, Luta, Pontaria… com buffs) ou 1d20, e aparece no chat
       como "⚔ Elara ataca Goblin". O mestre decide o dano, como sempre.
     - O mestre pode controlar qualquer token (lista no alto) ou usar a câmera livre.
+  - **Montar o 3D (IA grátis + pincel do mestre):** só pelas cores, o navegador acerta o básico (grama, água,
+    lava, floresta) e só faz muro onde é quase preto. Para ficar fiel, o mestre toca em **🧱 Montar o 3D** (na aba
+    Mapas, embaixo da opção do mapa 3D, ou no alto da tela do 3D). Abre o mapa com cores por cima: vermelho = muro,
+    amarelo = chão livre/estrada, roxo = casa, azul = água, verde = floresta, laranja = lava.
+    - **🤖 Reconhecer com IA:** uma IA de visão olha o mapa e marca cada coisa com uma caixa: muros, portas,
+      estradas, rios, casas (viram casas de verdade, com o telhado tirado da própria imagem) e objetos (árvore,
+      mesa, cadeira, cama, barril, caixa, baú, estante, lareira, fogueira, poço, estátua, pilar, escada, carroça,
+      barco, tenda, cerca, tocha, altar, túmulo, cristal). Cada objeto vira um modelo 3D do tamanho e da cor do
+      desenho, e os sólidos não deixam passar. Leva de alguns segundos a 1 minuto. Limite: 30 vezes por sala por dia.
+    - **Pincel:** Muro, Chão livre, Água, Floresta, Casa, Lava e Borracha (volta ao automático), com tamanho.
+      O pincel sempre vence a IA e as cores. **➕ Marcar** arrasta uma caixa de qualquer tipo; **🗑 Apagar
+      marcação** tira uma caixa errada; **↶ Desfazer** (ou Ctrl+Z). **💾 Salvar** manda para todo mundo, e quem
+      estiver no 3D vê o mundo se remontar na hora.
+    - Sem a chave da IA o botão 🤖 fica apagado, mas o pincel e as caixas funcionam (inclusive na versão de teste).
   - **Celular deitado:** o painel (chat, fichas…) fica do lado direito. Na barra de cima, ⇥ deixa o painel mais
     estreito (⇤ volta), e "Painel »" esconde o painel para a mesa ocupar a tela toda ("« Painel" traz de volta).
     A escolha fica salva no aparelho.
@@ -180,7 +194,19 @@ Detalhes do pacote:
 - O ponto de entrada é o `start.js`. Ele ouve na porta 80, que é a porta usada por sites na Square Cloud, ou na
   porta que a plataforma informar pela variável `PORT`.
 - `MEMORY=512` sobra: o servidor parado usa cerca de 60 MB.
-- Não é preciso configurar nenhuma variável de ambiente.
+- Não é preciso configurar nenhuma variável de ambiente para a mesa funcionar.
+
+**Ligar a IA que reconhece o mapa (opcional, plano grátis do Google):**
+1. Entre em **Google AI Studio** (aistudio.google.com) com uma conta Google e clique em **Get API key → Create
+   API key** (os nomes dos botões podem mudar). Use o plano grátis: não ative cobrança.
+2. No painel da Square Cloud, na aplicação **da mesa**, abra **Variáveis de ambiente** e crie
+   `GEMINI_API_KEY` com a chave. **Nunca** cole a chave no chat, no código ou no zip.
+3. Reinicie a aplicação. O botão 🤖 em "🧱 Montar o 3D" acende.
+- Opcional: `MESA_MAPA_MODELO` troca o modelo (padrão `gemini-3.8-flash`). Se o Google aposentar esse nome, a mesa
+  avisa "o modelo não existe mais": é só pôr um nome novo de modelo "flash" nessa variável.
+- O limite e as regras do plano grátis são do Google e mudam; não consegui confirmar os números atuais. Quando a
+  cota acaba, a mesa avisa e o pincel continua funcionando. No plano grátis o Google pode usar as imagens enviadas
+  para melhorar os produtos dele: não mande mapas que você não quer compartilhar.
 
 ⚠️ **Os dados ficam no disco da aplicação** (pasta `data/`: salas, fichas e imagens). Não consegui confirmar se a
 Square Cloud mantém essa pasta quando você **reenvia** um zip novo. Para conferir antes de uma sessão importante:
@@ -287,7 +313,11 @@ mesa/
   public/js/minispec.js a receita do boneco 3D e a conferência dela
   public/js/minifree.js lê a foto da ficha no navegador e monta a receita do boneco
   public/js/mini3d.js  monta o boneco 3D a partir da receita
-  public/js/explore3d.js mapa 3D explorável: lê a imagem do mapa, monta o mundo, controles e ataque
+  public/js/explore3d.js mapa 3D explorável: monta o mundo, controles e ataque
+  public/js/mapmodel.js o que é cada parte do mapa (cores + IA + pincel), usado no servidor e no navegador
+  public/js/mapprops.js modelos 3D dos objetos reconhecidos (mesa, barril, poço, fogueira…)
+  public/js/mapeditor.js o "🧱 Montar o 3D" do mestre (IA, pincel e caixas)
+  mapai.js             a IA de visão que lê o mapa (só no servidor, chave GEMINI_API_KEY)
   public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
   public/js/local.js   versão de teste: a mesa rodando só no navegador
   tools/build-artifact.mjs  gera o arquivo único da versão de teste

@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { mapAiEnabled, detectMapObjects } from './mapai.js';
 import { createEngine, Refuse, str } from './public/js/engine.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -84,6 +85,7 @@ const engine = createEngine({
   randomInt: (sides) => crypto.randomInt(1, sides + 1),
   imgUrl,
   save,
+  mapAiEnabled,
   isOnline(code, pid) {
     for (const ws of peers(code)) if (ws.pid === pid) return true;
     return false;
@@ -188,6 +190,7 @@ function handle(ws, raw) {
     for (const other of peers(room.code)) if (other !== ws) send(other, out);
     return;
   }
+  if (m.t === 'map.ai') { mapAi(ws, room, m); return; }
   try {
     const res = engine.act(room, ws.pid, m);
     if (res !== undefined && m.req) send(ws, { t: 'ok', req: m.req, ...res });
@@ -195,6 +198,37 @@ function handle(ws, raw) {
     if (!(e instanceof Refuse)) console.error(e);
     send(ws, { t: 'error', msg: e instanceof Refuse ? e.message : 'Erro no servidor', req: m.req });
   }
+}
+
+// ---------- IA que lê o mapa para o 3D ----------
+const MAP_AI_PER_DAY = 30;            // por sala, para não estourar a cota grátis
+const mapBusy = new Set();
+async function mapAi(ws, room, m) {
+  const reply = (o) => send(ws, o.error ? { t: 'error', msg: o.error, req: m.req } : { t: 'ok', req: m.req, ...o });
+  if (ws.pid !== room.masterId) return reply({ error: 'Só o mestre usa a IA do mapa' });
+  if (!mapAiEnabled()) return reply({ error: 'A IA do mapa não está ligada neste servidor (falta GEMINI_API_KEY no painel).' });
+  const id = str(m.id, 40);
+  const sc = Object.prototype.hasOwnProperty.call(room.scenes, id) ? room.scenes[id] : null;
+  if (!sc || !sc.image || !IMG_RE.test(sc.image)) return reply({ error: 'Mapa não encontrado' });
+  const key = room.code + ':' + sc.id;
+  if (mapBusy.has(key)) return reply({ error: 'A IA já está olhando esse mapa' });
+  const day = new Date().toISOString().slice(0, 10);
+  if (room.mapAiDay?.d !== day) room.mapAiDay = { d: day, n: 0 };
+  if (room.mapAiDay.n >= MAP_AI_PER_DAY) return reply({ error: `Esta sala já usou a IA do mapa ${MAP_AI_PER_DAY} vezes hoje. Tente amanhã.` });
+  room.mapAiDay.n++;
+  mapBusy.add(key);
+  const img = sc.image;
+  try {
+    const objects = await detectMapObjects(path.join(DATA, img), path.extname(img).slice(1).toLowerCase());
+    if (!rooms[room.code] || room.scenes[sc.id] !== sc || sc.image !== img) return reply({ error: 'O mapa mudou enquanto a IA olhava' });
+    engine.act(room, room.masterId, { t: 'scene.layout', id: sc.id, layout: { objects, ai: true, at: Date.now() } });
+    engine.addLog(room, { type: 'system', text: `🤖 A IA reconheceu ${sc.layout.objects.length} coisas no mapa "${sc.name}" para o 3D.` });
+    reply({ n: sc.layout.objects.length });
+  } catch (e) {
+    room.mapAiDay.n--;
+    if (!(e instanceof Error)) console.error(e);
+    reply({ error: e.message || 'A IA do mapa falhou' });
+  } finally { mapBusy.delete(key); }
 }
 
 // ---------- HTTP ----------

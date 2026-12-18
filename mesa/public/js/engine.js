@@ -14,6 +14,7 @@ import { validTheme, themeName } from './themes.js';
 import { buildGame, gameName, BOARDS, G } from './games.js';
 import { tableObjects } from './objects-rules.js';
 import { cleanMini } from './minispec.js';
+import { cleanLayout } from './mapmodel.js';
 
 export const LOG_LIMIT = 300;
 const COLORS = ['#e6b450', '#5ab0f0', '#e06c75', '#98c379', '#c678dd', '#56b6c2', '#f08d49', '#d19a66', '#61afef', '#ff79c6'];
@@ -114,6 +115,7 @@ export function createEngine(hooks) {
       requests: Object.values(room.requests).filter(r => isM || r.to === pid).map(r => ({ ...r, fieldLabel: requestFieldLabel(room, r) })),
       round: room.round || 1,
       combat: !!room.combat,
+      mapAi: !!hooks.mapAiEnabled?.(),
       sheets,
       scenes,
       tokens,
@@ -516,6 +518,19 @@ export function createEngine(hooks) {
         sc.explore3d = !!p.explore3d;
         if (sc.explore3d && !was && sc.id === room.activeSceneId) addLog(room, { type: 'system', text: `🏞 O mestre abriu o mapa "${sc.name}" em 3D: toque em 🏞 para entrar e andar com o seu personagem.`, sfx: 'bell' });
       }
+    },
+
+    // o que tem no mapa para o 3D (objetos da IA e pincel do mestre)
+    'scene.layout'(room, pid, m, isM) {
+      need(isM, 'Só o mestre monta o mapa 3D');
+      const sc = typeof m.id === 'string' && Object.prototype.hasOwnProperty.call(room.scenes, m.id) ? room.scenes[m.id] : null;
+      need(sc && sc.image, 'Mapa não encontrado');
+      const old = sc.layout || {};
+      const nl = m.layout && typeof m.layout === 'object' ? m.layout : {};
+      const okPaint = typeof nl.paint === 'string' && /^([.WFAMBL]\d*)*$/.test(nl.paint);
+      const l = cleanLayout({ ai: old.ai, at: old.at, ...nl, paint: okPaint ? nl.paint : old.paint }, sc);
+      need(l, 'Dados do mapa 3D inválidos');
+      sc.layout = l;
     },
 
     // combate no mapa 3D: liga o botão de atacar
