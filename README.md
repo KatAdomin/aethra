@@ -86,6 +86,15 @@ profissões no máximo e 1.000.000 de ouro. Ferramentas no menu ☰ → **Sandbo
 - **Criaturas**: criar qualquer criatura ou chefe (1 ou 5) no nível escolhido; derrotar todas; remover as criadas.
 O Sandbox fica salvo separado dos 3 personagens e **nunca** é usado no modo online (o online só usa o personagem do servidor).
 
+## Laboratório de movimentação (personagens novos e capa com física)
+
+Página à parte, fora do jogo, para testar movimentação e física: abra **`/lab`** no servidor (ou `laboratorio.html` direto).
+- **Personagens:** "Atleta" e "Sem rosto" (`assets/models/lab/`). Os dois usam o mesmo esqueleto, então o **soco** (que veio só no Atleta) vale para os dois.
+- **Cenário:** plataforma flutuante com escada, rampas, blocos de alturas diferentes, viga estreita, plataforma móvel, pilares, trampolim (azul) e borda para cair (renasce sozinho).
+- **Celular:** arraste no lado esquerdo para andar (de leve = caminhar, até o fim = correr), segure **Correr** para disparar, **Pular**, **Soco**; arraste no lado direito para girar a câmera e use pinça para zoom. **PC:** WASD, Shift, Ctrl (caminhar), Espaço, F, mouse e roda.
+- **Capa com física:** simulação de tecido leve (Verlet) em ~390 partículas que deformam a malha da capa na placa de vídeo. De propósito, não é 100% realista: a gola fica presa no pescoço, o alto da capa é puxado de leve para a forma original e cada parte tem uma distância máxima, então ela balança, voa ao correr/pular e não estica nem enrola. Para **não atravessar o corpo**, cápsulas medidas da própria malha do personagem (tronco, quadril, coxas, canelas, pés, braços, mãos, ombros, pescoço) empurram o tecido para fora, e a parte de trás não passa para a frente do tronco.
+- Botões de cima: trocar personagem, ligar/desligar a capa, ver os **colisores**, **câmera lenta** e ⚙ (rigidez da capa e vento).
+
 ## Novidades da 4.8 — Animações feitas à mão para a personagem de teste
 
 - **20 animações novas** feitas pose a pose para o esqueleto do modelo de teste (`js/content/heroClips.js`), com

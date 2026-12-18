@@ -1718,7 +1718,8 @@ const httpServer = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, base); return res.end(); }
   let rel; try { rel = decodeURIComponent(u.pathname); } catch { res.writeHead(400, base); return res.end(); }
   if (rel === '/') rel = '/index.html';
-  const okPath = /^\/(index\.html|style\.css|(js|assets)\/[A-Za-z0-9_\-./]+)$/.test(rel) && !rel.includes('..') && !/\/\./.test(rel);
+  if (rel === '/lab') rel = '/laboratorio.html'; // laboratório de movimentação e física da capa
+  const okPath = /^\/(index\.html|laboratorio\.html|style\.css|(js|assets)\/[A-Za-z0-9_\-./]+)$/.test(rel) && !rel.includes('..') && !/\/\./.test(rel);
   const file = path.resolve(WEB_ROOT, '.' + rel);
   const type = MIME[path.extname(file).toLowerCase()];
   if (!okPath || !type || !file.startsWith(WEB_ROOT + path.sep)) { res.writeHead(404, base); return res.end('Não encontrado'); }
