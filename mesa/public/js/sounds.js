@@ -125,5 +125,18 @@ export const sfx = {
     const c = ready('bell', 400); if (!c) return;
     [0, 0.22].forEach(at => { tone(c, { f: 1568, at, dur: 0.9, vol: 0.12 }); tone(c, { f: 3136, at, dur: 0.5, vol: 0.04 }); tone(c, { f: 784, at, dur: 0.6, vol: 0.06 }); });
   },
+  // dente do jacaré: um clique de plástico
+  tooth() {
+    const c = ready('tooth', 60); if (!c) return;
+    noise(c, { dur: 0.03, vol: 0.3, f: 3500, q: 4 });
+    tone(c, { f: 900, f2: 600, type: 'square', dur: 0.04, vol: 0.05 });
+  },
+  // jacaré fechando a boca: estalo forte e um rosnado
+  bite() {
+    const c = ready('bite', 300); if (!c) return;
+    noise(c, { dur: 0.06, vol: 0.5, f: 1800, q: 1.5 });
+    tone(c, { f: 140, f2: 60, type: 'sawtooth', at: 0.03, dur: 0.35, vol: 0.16 });
+    noise(c, { at: 0.05, dur: 0.3, vol: 0.12, type: 'lowpass', f: 500 });
+  },
   test() { sfx.ping(); },
 };

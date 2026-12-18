@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 OUT="$(pwd)/mesa-squarecloud.zip"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-cp -r squarecloud.app start.js server.js public "$TMP/"
+cp -r squarecloud.app start.js server.js ai.js public "$TMP/"
 # package.json só com o que o servidor precisa (sem ferramentas de desenvolvimento)
 node -e "
 const p = require('./package.json');

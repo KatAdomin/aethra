@@ -10,6 +10,7 @@
     "build:artifact": "node tools/build-artifact.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "ws": "^8.18.0"
   },
   "engines": {

@@ -3,11 +3,11 @@
 // As regras ficam em objects-rules.js; aqui só se mostra e se pede ao servidor.
 import { h, $, toast, ask, pickImage, uploadImage } from './util.js';
 import { faceCanvas, faceUrl, pieceUrl } from './gameart.js';
-import { GAMES } from './games.js';
+import { GAMES, CROC_TEETH, CROC_SIZE } from './games.js';
 
 // Tamanho na mesa, em casas da grade do mapa.
 const SIZE = { card: [1.5, 2.1], deck: [1.5, 2.1], counter: [1.3, 1.3], note: [2.3, 2.3] };
-const PIECE = { checker: [0.82, 0.82], pawn: [0.42, 0.42], house: [0.34, 0.34], hotel: [0.5, 0.36] };
+const PIECE = { checker: [0.82, 0.82], pawn: [0.42, 0.42], house: [0.34, 0.34], hotel: [0.5, 0.36], tile: [0.86, 1.2], car: [0.56, 0.34], croc: CROC_SIZE };
 export function objSize(kind, g, o) {
   const [w, d] = kind === 'piece' ? PIECE[o?.shape] || [0.78, 0.78] : SIZE[kind] || [1, 1];
   return { w: w * g, h: d * g };
@@ -256,6 +256,26 @@ export function objectBar(app, o, view) {
   } else if (o.kind === 'piece') {
     items.push(h('b', {}, pieceName(o)));
     if (o.shape === 'checker' && o.editable) items.push(b(o.crown ? 'Voltar a ser peça' : '👑 Virar dama', () => send(app, 'obj.update', { id: o.id, patch: { crown: !o.crown } })));
+    if (o.shape === 'tile' && o.editable) {
+      items.push(b(o.down ? '⬆ Levantar' : '⬇ Abaixar', () => send(app, 'obj.update', { id: o.id, patch: { down: !o.down } }), 'primary', 'Tocar de novo no rosto também abaixa ou levanta'));
+      items.push(b('Levantar todos', () => send(app, 'tiles.raise', { id: o.id }), '', 'Levanta todos os rostos deste lado'));
+    }
+    if (o.shape === 'car') {
+      items.push(h('span', { class: 'counter-val', title: 'Pinos (pessoas) no carro' }, `👤 ${o.pegs || 1}`));
+      if (o.editable) {
+        items.push(b('− pino', () => send(app, 'obj.update', { id: o.id, patch: { pegs: (o.pegs || 1) - 1 } }), '', 'Tirar uma pessoa do carro'));
+        items.push(b('+ pino', () => send(app, 'obj.update', { id: o.id, patch: { pegs: (o.pegs || 1) + 1 } }), '', 'Casou ou teve bebê: mais uma pessoa no carro'));
+      }
+    }
+    if (o.shape === 'croc') {
+      if (o.bit) items.push(h('span', { class: 'croc-bit' }, `🐊 Mordeu ${o.biter || 'alguém'}!`));
+      else if (o.editable) {
+        items.push(h('span', { class: 'croc-teeth' }, ...Array.from({ length: CROC_TEETH }, (_, i) => h('button', {
+          class: 'btn small tooth' + (o.teeth?.[i] ? ' pressed' : ''), disabled: !!o.teeth?.[i], title: `Apertar o dente ${i + 1}`,
+          onclick: () => send(app, 'croc.press', { id: o.id, tooth: i }) }, String(i + 1)))));
+      }
+      if (o.editable) items.push(b('🔄 Abrir a boca', () => send(app, 'croc.reset', { id: o.id }), o.bit ? 'primary' : '', 'Levanta os dentes e sorteia um novo dente secreto'));
+    }
     if (isM) items.push(b(o.shared ? '🔓 Todos mexem' : '🔒 Só o mestre', () => send(app, 'obj.update', { id: o.id, patch: { shared: !o.shared } })));
   } else if (o.kind === 'card') {
     items.push(h('b', {}, showsFace(o) ? o.title : 'Carta virada'));
@@ -275,6 +295,16 @@ export function objectBar(app, o, view) {
   return items;
 }
 
+// O mestre tira todas as cartas da mão de todo mundo (volta tudo para os baralhos, embaralhado)
+export async function recallCards(app) {
+  const counts = app.state?.handCount || {};
+  const total = Object.values(counts).reduce((a, n) => a + n, 0);
+  if (!total) return toast('Ninguém está com cartas na mão');
+  if (!(await ask(`Recolher as ${total} ${total === 1 ? 'carta' : 'cartas'} da mão de todos os jogadores? Elas voltam para os baralhos e são embaralhadas.`, { ok: 'Recolher' }))) return;
+  const r = await req(app, 'cards.recall', {});
+  if (r) toast(`${r.n} ${r.n === 1 ? 'carta recolhida' : 'cartas recolhidas'}`);
+}
+
 // ---------- jogos prontos ----------
 export function openGames(app) {
   const pick = async (gm) => {
@@ -292,8 +322,11 @@ export function openGames(app) {
 }
 
 // ---------- peças dos jogos prontos ----------
-const PIECE_NAME = { checker: 'Peça de damas', k: 'Rei', q: 'Dama', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão', pawn: 'Peão', house: 'Casa', hotel: 'Hotel' };
+const PIECE_NAME = { checker: 'Peça de damas', k: 'Rei', q: 'Dama', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão', pawn: 'Peão', house: 'Casa', hotel: 'Hotel', tile: 'Rosto', car: 'Carro', croc: 'Jacaré' };
 export function pieceName(o) {
+  if (o.shape === 'tile') return o.down ? `${o.label} (abaixado)` : o.label || 'Rosto';
+  if (o.shape === 'car') return o.label ? `Carro de ${o.label}` : 'Carro';
+  if (o.shape === 'croc') return 'Jacaré Mordedor';
   const n = o.shape === 'checker' && o.crown ? 'Dama (damas)' : PIECE_NAME[o.shape] || 'Peça';
   const side = o.color === 'white' ? ' branca' : o.color === 'black' ? ' preta' : '';
   return o.label ? `${n} de ${o.label}` : ['k', 'b', 'n', 'p'].includes(o.shape) && side ? n + (side === ' branca' ? ' branco' : ' preto') : n + side;
@@ -416,6 +449,7 @@ export class Library {
     this.box.replaceChildren(
       h('div', { class: 'panel-tools' },
         h('button', { class: 'btn primary', onclick: () => openGames(app) }, '🎲 Jogos prontos'),
+        h('button', { class: 'btn', onclick: () => recallCards(app) , title: 'Tira as cartas da mão de todos e devolve aos baralhos' }, '🃏 Recolher cartas'),
         h('button', { class: 'btn', onclick: () => deckEditor(app, null) }, '+ Baralho'),
         h('button', { class: 'btn', onclick: () => (app.map.scene ? newCounter(app) : toast('Coloque um mapa na mesa primeiro', 'error')) }, '+ Marcador'),
         h('button', { class: 'btn', onclick: () => (app.map.scene ? editNote(app, null) : toast('Coloque um mapa na mesa primeiro', 'error')) }, '+ Anotação')),

@@ -3,6 +3,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { h } from './util.js';
 import { objSize, paintCard, paintBack, paintCounter, paintNote } from './objects.js';
+import { faceCanvas } from './gameart.js';
+import { CROC_TEETH, crocTooth } from './games.js';
 
 const TOP = 0.1;                 // altura do tabuleiro (igual a BOARD_TOP da mesa)
 
@@ -52,6 +54,24 @@ function pieceParts(shape) {
   return parts;
 }
 const PIECE_COLORS = { white: 0xefe5cf, black: 0x2b2420 };
+
+// ---------- peças especiais: rosto (Quem é?), carro (Caminhos da Vida) e jacaré ----------
+const SPECIAL = new Set(['tile', 'car', 'croc']);
+let SG = null;          // geometrias compartilhadas (criadas uma vez)
+function specialGeo() {
+  if (SG) return SG;
+  SG = {
+    tile: new THREE.BoxGeometry(0.86, 1.2, 0.06),
+    carBody: new THREE.BoxGeometry(0.56, 0.1, 0.32), glass: new THREE.BoxGeometry(0.035, 0.09, 0.28),
+    wheel: new THREE.CylinderGeometry(0.055, 0.055, 0.045, 14), pegBody: new THREE.CylinderGeometry(0.026, 0.03, 0.07, 10), pegHead: new THREE.SphereGeometry(0.032, 10, 8),
+    sphere: new THREE.SphereGeometry(1, 24, 16), tail: new THREE.ConeGeometry(0.36, 1.05, 14), bump: new THREE.ConeGeometry(0.07, 0.12, 6),
+    jaw: new THREE.BoxGeometry(1.85, 0.2, 1.12), mouth: new THREE.BoxGeometry(1.6, 0.02, 0.8), skull: new THREE.BoxGeometry(1.85, 0.24, 1.12),
+    tooth: new THREE.ConeGeometry(0.075, 0.17, 8), upTooth: new THREE.ConeGeometry(0.05, 0.11, 6),
+  };
+  return SG;
+}
+const PEGS = [[-0.08, -0.07], [-0.08, 0.07], [0.02, -0.07], [0.02, 0.07], [0.12, -0.07], [0.12, 0.07]].map(([x, z]) => [x - 0.04, z]);
+const CROC_OPEN = 0.78;
 const imgCache = new Map();
 function loadImg(src) {
   if (!src) return Promise.resolve(null);
@@ -145,6 +165,11 @@ export class Objects3D {
       const key = JSON.stringify([o.value, o.name, o.color]);
       if (it.key !== key) { it.key = key; this.setMap(it.face, paintCounter(o)); }
       sel.set(w * 1.2, 1, w * 1.2);
+    } else if (o.kind === 'piece' && SPECIAL.has(o.shape)) {
+      it.baseY = TOP;
+      it.model.scale.setScalar(gw);
+      this.updateSpecial(it, o);
+      sel.set(w * 1.08, 1, d * 1.08);
     } else if (o.kind === 'piece') {
       it.baseY = TOP;
       it.model.scale.setScalar(gw);
@@ -200,6 +225,9 @@ export class Objects3D {
       it.pivot.add(it.panel);
       group.add(it.disc, it.pivot);
       it.mats = [it.discMat, it.face];
+    } else if (o.kind === 'piece' && SPECIAL.has(o.shape)) {
+      this.createSpecial(o, it, mark);
+      group.add(it.model);
     } else if (o.kind === 'piece') {
       const glossy = ['checker', 'k', 'q', 'r', 'b', 'n', 'p'].includes(o.shape);
       it.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: glossy ? 0.32 : 0.55, metalness: 0.05 });
@@ -238,6 +266,89 @@ export class Objects3D {
     group.add(it.sel);
     t.s3.add(group);
     return it;
+  }
+
+  createSpecial(o, it, mark) {
+    const G = specialGeo();
+    const M = (color, rough = 0.55, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra }); it.mats.push(m); return m; };
+    const add = (parent, geo, mat, x = 0, y = 0, z = 0, pick = true) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+      if (pick) { mark(m); it.parts.push(m); }
+      parent.add(m); return m;
+    };
+    it.model = new THREE.Group(); it.parts = []; it.mats = [];
+    it.crown = new THREE.Group(); it.crown.visible = false;
+    if (o.shape === 'tile') {
+      // rosto em pé (sempre de frente para quem olha); abaixado, tomba de cara para baixo
+      it.face = M(0xffffff, 0.6); it.backMat = M(0x1f6fd1, 0.45);
+      const tile = mark(new THREE.Mesh(G.tile, [this.edgeMat, this.edgeMat, this.edgeMat, this.edgeMat, it.face, it.backMat]));
+      tile.position.y = 0.6; tile.position.z = -0.03; tile.castShadow = true; tile.receiveShadow = true; it.parts.push(tile);
+      it.hinge = new THREE.Group(); it.hinge.add(tile);
+      it.pivot = new THREE.Group(); it.pivot.add(it.hinge);
+      it.model.add(it.pivot);
+      it.fall = o.down ? Math.PI / 2 : 0;
+    } else if (o.shape === 'car') {
+      it.body = M(0xc0392b, 0.35, { metalness: 0.15 });
+      const dark = M(0x161616, 0.8), glass = M(0xbfe4f5, 0.1, { transparent: true, opacity: 0.6 });
+      add(it.model, G.carBody, it.body, 0, 0.1, 0);
+      add(it.model, G.glass, glass, 0.17, 0.19, 0);
+      for (const [x, z] of [[0.17, 0.165], [0.17, -0.165], [-0.17, 0.165], [-0.17, -0.165]]) { const w = add(it.model, G.wheel, dark, x, 0.055, z); w.rotation.x = Math.PI / 2; }
+      const blue = M(0x5aa2e6, 0.5), pink = M(0xf28ab2, 0.5);
+      it.pegs = PEGS.map(([x, z], k) => {
+        const p = new THREE.Group(); p.position.set(x, 0.15, z);
+        add(p, G.pegBody, k % 2 ? pink : blue, 0, 0.035, 0); add(p, G.pegHead, k % 2 ? pink : blue, 0, 0.09, 0);
+        it.model.add(p); return p;
+      });
+    } else {
+      // jacaré: corpo, cauda e patas; mandíbula de baixo com 12 dentes; cabeça (mandíbula de cima) presa numa dobradiça
+      it.skin = M(0x3f8f3a, 0.5); const darkSkin = M(0x2f6e2b, 0.6), pink = M(0xe8838f, 0.7), white = M(0xfffdf5, 0.3), black = M(0x111111, 0.4);
+      it.toothOn = M(0x8f8778, 0.6);
+      const body = add(it.model, G.sphere, it.skin, -0.55, 0.3, 0); body.scale.set(1.02, 0.36, 0.68);
+      const tail = add(it.model, G.tail, it.skin, -1.62, 0.2, 0); tail.rotation.z = Math.PI / 2; tail.scale.set(0.55, 1, 0.75);
+      for (const [x, z] of [[-0.1, -0.72], [-0.1, 0.72], [-1.15, -0.64], [-1.15, 0.64]]) { const l = add(it.model, G.sphere, darkSkin, x, 0.1, z); l.scale.set(0.2, 0.12, 0.17); }
+      for (let k = 0; k < 6; k++) add(it.model, G.bump, darkSkin, -1.15 + k * 0.22, 0.65 - Math.abs(k - 2.5) * 0.025, (k % 2 ? 0.14 : -0.14));
+      add(it.model, G.jaw, it.skin, 1.12, 0.12, 0);
+      add(it.model, G.mouth, pink, 1.18, 0.225, 0);
+      const tongue = add(it.model, G.sphere, M(0xc45a68, 0.7), 1.0, 0.235, 0); tongue.scale.set(0.42, 0.04, 0.16);
+      it.teeth = [];
+      for (let i = 0; i < CROC_TEETH; i++) {
+        const t = crocTooth(i);
+        const m = add(it.model, G.tooth, white, t.x, 0.31, t.z);
+        m.userData.tooth = i;
+        it.teeth.push(m);
+      }
+      it.white = white;
+      it.jaw = new THREE.Group(); it.jaw.position.set(0.25, 0.4, 0);
+      add(it.jaw, G.skull, it.skin, 0.87, 0.13, 0);
+      add(it.jaw, G.mouth, pink, 0.93, 0.005, 0);
+      for (let k = 0; k < 6; k++) for (const z of [-0.42, 0.42]) { const u = add(it.jaw, G.upTooth, white, 1.52 - k * 0.255, -0.05, z); u.rotation.x = Math.PI; }
+      for (const z of [-0.32, 0.32]) {
+        add(it.jaw, G.sphere, it.skin, 0.1, 0.27, z).scale.setScalar(0.17);
+        add(it.jaw, G.sphere, white, 0.16, 0.31, z).scale.setScalar(0.11);
+        add(it.jaw, G.sphere, black, 0.24, 0.32, z).scale.setScalar(0.05);
+        add(it.jaw, G.sphere, black, 1.72, 0.25, z * 0.38).scale.setScalar(0.03);
+      }
+      it.model.add(it.jaw);
+      it.jawA = o.bit ? 0.02 : CROC_OPEN;
+      it.shake = 0;
+    }
+  }
+
+  updateSpecial(it, o) {
+    if (o.shape === 'tile') {
+      it.backMat.color.set(o.color || '#1f6fd1');
+      if (it.faceKey !== o.face) { it.faceKey = o.face; if (o.face) this.setMap(it.face, faceCanvas(o.face)); }
+      it.fallTo = o.down ? Math.PI / 2 : 0;
+    } else if (o.shape === 'car') {
+      it.body.color.set(o.color || '#c0392b');
+      it.pegs.forEach((p, k) => { p.visible = k < (o.pegs || 1); });
+    } else if (o.shape === 'croc') {
+      it.skin.color.set(o.color || '#3f8f3a');
+      it.teeth.forEach((m, i) => { const on = !!o.teeth?.[i]; m.material = on ? it.toothOn : it.white; m.position.y = on ? 0.2 : 0.31; });
+      if (o.bit && !it.bitWas) it.shake = 0.6;
+      it.bitWas = !!o.bit;
+      it.jawTo = o.bit ? 0.02 : CROC_OPEN;
+    }
   }
 
   remove(id) {
@@ -281,6 +392,16 @@ export class Objects3D {
         it.pos.x += dx * k; it.pos.z += dz * k; it.lift += (liftTo - it.lift) * Math.min(1, dt * 14);
         moved = true;
       }
+      if (it.hinge && Math.abs(it.fallTo - it.fall) > 1e-3) {
+        it.fall += Math.sign(it.fallTo - it.fall) * Math.min(dt * 7, Math.abs(it.fallTo - it.fall));
+        moved = true;
+      }
+      if (it.jaw && (Math.abs(it.jawTo - it.jawA) > 1e-3 || it.shake > 0)) {
+        const closing = it.jawTo < it.jawA;
+        it.jawA += (it.jawTo - it.jawA) * Math.min(1, dt * (closing ? 28 : 4));
+        it.shake = Math.max(0, it.shake - dt);
+        moved = true;
+      }
       if (it.kind === 'card' && Math.abs(it.flipTo - it.flip) > 1e-3) {
         const step = dt * 9;
         it.flip += Math.sign(it.flipTo - it.flip) * Math.min(step, Math.abs(it.flipTo - it.flip));
@@ -303,6 +424,8 @@ export class Objects3D {
       } else if (it.kind === 'piece') {
         it.model.position.y = it.baseY + it.lift;
         it.crown.position.y = it.baseY + it.lift;
+        if (it.pivot) { it.pivot.rotation.y = camYaw; it.hinge.rotation.x = it.fall; }
+        if (it.jaw) { it.jaw.rotation.z = it.jawA; it.model.rotation.y = it.shake > 0 ? Math.sin(it.shake * 70) * 0.06 * it.shake : 0; }
       } else {
         if (it.mesh) it.mesh.position.y = it.baseY + it.lift;
       }

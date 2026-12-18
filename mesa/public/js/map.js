@@ -4,6 +4,7 @@ import { h, $ } from './util.js';
 import { woodTexture, WOOD_TILE } from './wood.js';
 import { sfx } from './sounds.js';
 import { objSize, cardNode, objectBar, openCard, pieceNode, openGames } from './objects.js';
+import { CROC_TEETH, crocTooth } from './games.js';
 
 // tamanho de desenho de cada objeto (depois é escalado para o tamanho na grade)
 const OBJ_BASE = { card: 100, deck: 100, counter: 90, note: 160, piece: 100 };
@@ -223,7 +224,7 @@ export class MapView {
     const inner = el.firstChild;
     const base = OBJ_BASE[o.kind];
     inner.style.transform = o.kind === 'piece' ? '' : `scale(${w / base})`;
-    const key = JSON.stringify([o.kind, o.title, o.text, o.image, o.color, o.faceUp, o.peek, o.value, o.name, o.count, o.back, o.vis, o.face, o.shape, o.crown, o.label]);
+    const key = JSON.stringify([o.kind, o.title, o.text, o.image, o.color, o.faceUp, o.peek, o.value, o.name, o.count, o.back, o.vis, o.face, o.shape, o.crown, o.label, o.down, o.pegs, o.teeth, o.bit]);
     if (inner.dataset.key === key) return;
     inner.dataset.key = key;
     if (o.kind === 'card') inner.replaceChildren(cardNode(o));
@@ -435,6 +436,7 @@ export class MapView {
           if (!d.moved) {
             // tocar de novo numa carta já selecionada abre a carta
             if (this.selected === d.id && o?.kind === 'card' && (o.faceUp || o.peek)) openCard(this.app, o, 'table');
+            tapPiece(this.app, o, this.selected === d.id, crocToothNear(o, d.ox, d.oy, this.scene.gridSize));
             this.select(d.id); return;
           }
           if (o?.kind === 'piece' && o.snap) Object.assign(d, snapPiece(this.scene, d.x, d.y));
@@ -482,6 +484,22 @@ export class MapView {
 }
 
 // peça de jogo pronto (damas, xadrez): encaixa no centro da casa
+// Toque numa peça: no jacaré, aperta o dente tocado; num rosto já selecionado, abaixa ou levanta
+export function tapPiece(app, o, wasSelected, tooth) {
+  if (!o || o.kind !== 'piece' || !o.editable) return;
+  if (o.shape === 'croc' && tooth != null && !o.bit && !o.teeth?.[tooth]) app.net.send('croc.press', { id: o.id, tooth });
+  else if (o.shape === 'tile' && wasSelected) app.net.send('obj.update', { id: o.id, patch: { down: !o.down } });
+}
+function crocToothNear(o, dx, dy, g) {
+  if (o?.shape !== 'croc') return null;
+  let best = null, bd = 0.2 * g;
+  for (let i = 0; i < CROC_TEETH; i++) {
+    const t = crocTooth(i), dd = Math.hypot(t.x * g - dx, t.z * g - dy);
+    if (dd < bd) { bd = dd; best = i; }
+  }
+  return best;
+}
+
 export function snapPiece(sc, x, y) {
   const g = sc.gridSize;
   return { x: Math.min(sc.width - g / 2, Math.max(g / 2, Math.floor(x / g) * g + g / 2)), y: Math.min(sc.height - g / 2, Math.max(g / 2, Math.floor(y / g) * g + g / 2)) };

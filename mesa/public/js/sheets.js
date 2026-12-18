@@ -179,6 +179,7 @@ export class Sheets {
         nameInput,
         h('div', { class: 'sheet-meta' }, s.system || 'Ficha personalizada',
           !isM && !editV ? h('span', { class: 'badge' }, 'somente leitura') : null),
+        this.miniControl(),
         isM ? this.masterControls() : null,
       ),
       h('button', { class: 'btn ghost close', title: 'Fechar', onclick: () => this.close() }, '✕'),
@@ -364,6 +365,49 @@ export class Sheets {
     });
   }
 
+  // Miniatura 3D por IA: a IA olha a imagem da ficha e monta um bonequinho 3D no lugar da plaquinha
+  miniControl() {
+    const s = this.local, st = this.app.state;
+    const ready = !!(s.mini && s.portrait && s.mini.src === s.portrait);
+    if (!this.canPortrait()) return s.mini3d && ready ? h('div', { class: 'mini-ai muted small' }, '🧙 Miniatura 3D: ', s.mini.descricao || 'pronta') : null;
+    const busy = this.miniBusy?.has(s.id);
+    const status = !st.ai ? 'A IA não está ligada neste servidor.'
+      : !s.portrait ? 'Coloque uma imagem na ficha primeiro.'
+      : busy ? 'A IA está olhando a imagem e montando o boneco…'
+      : !s.mini3d ? 'Desligada: o token aparece como plaquinha com a foto.'
+      : ready ? `Pronta: ${s.mini.descricao || 'boneco 3D'}`
+      : 'Ainda não foi criada.';
+    return h('div', { class: 'mini-ai' + (busy ? ' busy' : '') },
+      h('label', { class: 'check', title: 'Na mesa 3D, o token vira um bonequinho 3D parecido com a imagem (feito por IA)' },
+        h('input', { type: 'checkbox', checked: !!s.mini3d, disabled: !st.ai, onchange: (e) => this.setMini3d(e.target.checked) }), ' 🧙 Miniatura 3D feita por IA'),
+      h('span', { class: 'mini-status' }, status),
+      st.ai && s.mini3d && s.portrait && !busy ? h('button', { class: 'btn small', onclick: () => this.genMini() }, ready ? '↻ Refazer' : 'Criar agora') : null);
+  }
+
+  setMini3d(on) {
+    const s = this.local;
+    s.mini3d = on;
+    this.save.cancel();
+    this.flush();
+    if (on && this.app.state.ai && s.portrait && !(s.mini && s.mini.src === s.portrait)) this.genMini();
+    else this.renderModal();
+  }
+
+  async genMini() {
+    const id = this.local?.id;
+    if (!id) return;
+    this.miniBusy = this.miniBusy || new Set();
+    if (this.miniBusy.has(id)) return;
+    this.miniBusy.add(id);
+    this.renderModal();
+    try {
+      await this.app.net.request('mini.gen', { sheetId: id });
+      toast('🧙 Miniatura 3D pronta! Veja o token na mesa 3D.');
+    } catch (e) { toast(e.message, 'error'); }
+    this.miniBusy.delete(id);
+    if (this.local?.id === id) this.renderModal();
+  }
+
   async changePortrait() {
     const img = await pickImage(512);
     if (!img) return;
@@ -374,6 +418,7 @@ export class Sheets {
       this.save.cancel();
       this.flush();
       this.renderModal();
+      if (this.local.mini3d && this.app.state.ai) this.genMini();      // foto nova: a IA refaz o boneco
     } catch (e) { toast(e.message, 'error'); }
   }
 

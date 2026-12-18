@@ -1,6 +1,6 @@
 // Desenhos dos jogos prontos, feitos no navegador: tabuleiros (viram a "imagem do mapa"), faces das
 // cartas (Cores e truco) e as peças vistas de cima (mapa 2D). Tudo fica guardado depois da 1ª vez.
-import { G, BOARDS, CORES, SUIT, MAG_SPACES, MAG_GROUPS, magCell } from './games.js';
+import { G, BOARDS, CORES, SUIT, MAG_SPACES, MAG_GROUPS, magCell, QUEM, VIDA_SPACES, vidaCell, CROC_TEETH, CROC_SIZE, crocTooth } from './games.js';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
@@ -40,6 +40,8 @@ export function boardImage(board) {
   if (board === 'feltro') felt(g, W, H);
   else if (board === 'damas' || board === 'xadrez') checkerBoard(g, W, H, board);
   else if (board === 'magnata') magnata(g, W, H);
+  else if (board === 'quem') quemBoard(g, W, H);
+  else if (board === 'vida') vidaBoard(g, W, H);
   const url = c.toDataURL('image/jpeg', 0.9);
   cache.set(key, url);
   return url;
@@ -146,6 +148,175 @@ function cell(g, i) {
   g.restore();
 }
 
+// Quem é?: duas bandejas (azul e vermelha) para os rostos
+function quemBoard(g, W, H) {
+  woodBg(g, W, H, '#6a4424');
+  const trays = [[0.55 * G, '#1f5fb8', 'Lado azul'], [8.45 * G, '#b8322a', 'Lado vermelho']];
+  for (const [x, col, name] of trays) {
+    const w = 6.6 * G;
+    g.fillStyle = 'rgba(0,0,0,0.35)'; rr(g, x + 6, 0.62 * G + 8, w, 6.15 * G, 26); g.fill();
+    g.fillStyle = col; rr(g, x, 0.62 * G, w, 6.15 * G, 26); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.08)'; rr(g, x + 10, 0.62 * G + 10, w - 20, 6.15 * G - 20, 18); g.fill();
+    // trilhos de cada fileira (onde os rostos ficam em pé)
+    for (let r = 0; r < 4; r++) {
+      const y = (1.55 + r * 1.45 + 0.58) * G;
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 22, y, w - 44, 9);
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x + 22, y + 9, w - 44, 3);
+    }
+    g.fillStyle = '#fff'; g.font = `800 26px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(name.toUpperCase(), x + w / 2, 0.33 * G);
+  }
+  // logotipo no meio
+  g.save(); g.translate(7.75 * G, 3.7 * G);
+  g.fillStyle = '#f2cc1f'; g.beginPath(); g.arc(0, 0, 0.72 * G, 0, 7); g.fill();
+  g.strokeStyle = '#7a4c12'; g.lineWidth = 6; g.stroke();
+  g.fillStyle = '#5b3a8a'; g.font = `900 92px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 6);
+  g.rotate(-Math.PI / 2); g.fillStyle = 'rgba(255,240,210,0.8)'; g.font = `900 30px ${FONT}`; g.fillText('QUEM É?', -1.9 * G, 0);
+  g.restore();
+  g.fillStyle = 'rgba(255,230,190,0.6)'; g.font = `700 20px ${FONT}`; g.textAlign = 'center';
+  g.fillText('Personagens secretos', 8 * G, 9.55 * G);
+}
+
+// Caminhos da Vida: trilha em zigue-zague sobre um campo, com a área das cartas à direita
+const VIDA_STYLE = {
+  inicio: ['#2f9e44', '🎓'], pag: ['#4caf50', '💰'], ganha: ['#7cc8f0', '😀'], paga: ['#f2a65a', '💸'], carta: ['#f2cc1f', '⭐'],
+  casa: ['#a77bd8', '🏠'], bebe: ['#f28ab2', '👶'], pare: ['#d8322f', '✋'], fim: ['#8b5a2b', '🏖'],
+};
+function vidaBoard(g, W, H) {
+  const B = 13.5 * G;
+  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#8fd16a'); grd.addColorStop(1, '#5aa646');
+  g.fillStyle = grd; g.fillRect(0, 0, B, H);
+  noise(g, B, H, 9000, ['rgba(0,60,0,0.08)', 'rgba(255,255,255,0.07)'], 3);
+  // enfeites: árvores, casinhas e lagos nas faixas entre as linhas da trilha
+  let sd = 11; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  for (const row of [0, 2, 4, 6, 8, 10]) for (let c = 0; c < 13; c++) {
+    if (rnd() < 0.35) continue;
+    const x = (c + 0.2 + rnd() * 0.6) * G, y = (row + 0.25 + rnd() * 0.5) * G, k = rnd();
+    if (row !== 0 && row !== 10 && (c === 1 || c === 12)) continue;
+    if (k < 0.55) { g.fillStyle = 'rgba(0,0,0,0.2)'; g.beginPath(); g.ellipse(x + 6, y + 14, 18, 7, 0, 0, 7); g.fill();
+      g.fillStyle = '#6b4325'; g.fillRect(x - 3, y, 6, 14); g.fillStyle = rnd() < 0.5 ? '#2e7d32' : '#3f9a4a'; g.beginPath(); g.arc(x, y - 6, 15, 0, 7); g.fill(); }
+    else if (k < 0.85) { g.fillStyle = ['#f6e7c8', '#e7c6a1', '#d7e8f6'][Math.floor(rnd() * 3)]; g.fillRect(x - 14, y - 6, 28, 20);
+      g.fillStyle = '#b23a2e'; g.beginPath(); g.moveTo(x - 18, y - 6); g.lineTo(x, y - 22); g.lineTo(x + 18, y - 6); g.fill(); g.fillStyle = '#5a3a1e'; g.fillRect(x - 4, y + 4, 8, 10); }
+    else { g.fillStyle = '#4ba3d9'; g.beginPath(); g.ellipse(x, y, 26, 12, 0, 0, 7); g.fill(); }
+  }
+  // estrada ligando as casas
+  const pts = VIDA_SPACES.map((_, i) => { const [c, r] = vidaCell(i); return [(c + 0.5) * G, (r + 0.5) * G]; });
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const [w, col] of [[52, '#5d5d5d'], [44, '#7b7b7b']]) {
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+  }
+  g.setLineDash([12, 12]); g.strokeStyle = '#f2e6a0'; g.lineWidth = 3;
+  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.setLineDash([]);
+  // casas da trilha
+  VIDA_SPACES.forEach((sp, i) => {
+    const [x, y] = pts[i], [col, icon] = VIDA_STYLE[sp.type], s = 0.86 * G;
+    g.fillStyle = 'rgba(0,0,0,0.3)'; rr(g, x - s / 2 + 3, y - s / 2 + 4, s, s, 14); g.fill();
+    g.fillStyle = col; rr(g, x - s / 2, y - s / 2, s, s, 14); g.fill();
+    g.strokeStyle = sp.type === 'pare' || sp.type === 'fim' || sp.type === 'inicio' ? '#fff' : 'rgba(0,0,0,0.35)'; g.lineWidth = 3; g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `22px ${FONT}`; g.fillText(icon, x, y - 22);
+    const light = sp.type === 'pare' || sp.type === 'fim' || sp.type === 'inicio' || sp.type === 'pag';
+    g.fillStyle = light ? '#fff' : '#1d1a14';
+    let fs = sp.text.length > 26 ? 9.5 : 11;
+    g.font = `800 ${fs}px ${FONT}`;
+    while (fs > 7 && Math.max(...sp.text.split(' ').map(w => g.measureText(w).width)) > s - 8) { fs -= 0.5; g.font = `800 ${fs}px ${FONT}`; }
+    const ls = wrapLines(g, sp.text, s - 8).slice(0, 4);
+    ls.forEach((l, k) => g.fillText(l, x, y + 8 + (k - (ls.length - 1) / 2) * 11.5));
+  });
+  // setas de começo e fim
+  g.fillStyle = '#fff'; g.font = `900 16px ${FONT}`; g.textAlign = 'center';
+  g.fillText('COMEÇO', pts[0][0], pts[0][1] - 0.6 * G);
+  g.fillText('FIM', pts[63][0], pts[63][1] + 0.62 * G);
+  // área das cartas e do dinheiro
+  g.save(); g.translate(B, 0); woodBg(g, W - B, H, '#5a3519'); g.restore();
+  g.fillStyle = 'rgba(0,0,0,0.25)'; rr(g, B + 0.15 * G, 0.15 * G, W - B - 0.3 * G, 3.2 * G, 18); g.fill();
+  rr(g, B + 0.15 * G, 3.55 * G, W - B - 0.3 * G, 3.6 * G, 18); g.fill();
+  g.fillStyle = 'rgba(255,230,190,0.7)'; g.font = `700 19px ${FONT}`; g.textAlign = 'center';
+  [['Profissões', 14.1], ['Casas', 16.25], ['Cartas da Vida', 18.4]].forEach(([t, c]) => g.fillText(t, (c + 0.5) * G, 3.1 * G));
+  g.fillText('Dinheiro (em mil)', B + (W - B) / 2, 3.85 * G);
+}
+
+// ---------- Quem é?: os rostos ----------
+const SKIN = ['#f3d2b3', '#d9a77c', '#a8714a', '#6b4429'];
+const HAIR = { preto: '#1d1a18', castanho: '#5a3620', loiro: '#e3c065', ruivo: '#b8461f', grisalho: '#bdb9b2', '': '#3a2a20' };
+const EYES = { azul: '#3d7fd1', verde: '#3f9a4a', castanho: '#5a3a1e' };
+const BG = ['#cfe3f7', '#f7d9cf', '#d8f0cf', '#f3e8bf', '#e6d6f3', '#cdeee8'];
+const SHIRT = ['#2f6fb5', '#c0392b', '#2f9e44', '#e08a1e', '#7b4bb3', '#1a8a8a', '#c2417a', '#55606e'];
+function portrait(g, p, S) {
+  const cx = S / 2;
+  const skin = SKIN[p.skin], hair = HAIR[p.hairColor], hatCol = SHIRT[(p.i * 3 + 2) % SHIRT.length];
+  const shade = (a) => `rgba(0,0,0,${a})`;
+  g.fillStyle = BG[p.i % BG.length]; g.fillRect(0, 0, S, S);
+  // ombros
+  g.fillStyle = SHIRT[p.i % SHIRT.length]; g.beginPath(); g.ellipse(cx, S * 1.02, S * 0.4, S * 0.25, 0, 0, 7); g.fill();
+  g.fillStyle = skin; g.fillRect(cx - S * 0.07, S * 0.62, S * 0.14, S * 0.14);
+  g.fillStyle = shade(0.12); g.fillRect(cx - S * 0.07, S * 0.62, S * 0.14, S * 0.05);
+  // cabelo de trás
+  g.fillStyle = hair;
+  if (p.hair === 'longo') { rr(g, cx - S * 0.27, S * 0.2, S * 0.54, S * 0.62, S * 0.2); g.fill(); }
+  if (p.hair === 'cacheado') for (let k = 0; k < 14; k++) { const a = Math.PI * (0.85 + k / 13 * 1.3); g.beginPath(); g.arc(cx + Math.cos(a) * S * 0.26, S * 0.44 + Math.sin(a) * S * 0.27, S * 0.085, 0, 7); g.fill(); }
+  if (p.hair === 'rabo') { g.beginPath(); g.ellipse(cx + S * 0.3, S * 0.36, S * 0.07, S * 0.13, -0.5, 0, 7); g.fill(); }
+  // orelhas e brincos
+  g.fillStyle = skin;
+  for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(cx + sx * S * 0.215, S * 0.47, S * 0.04, S * 0.06, 0, 0, 7); g.fill(); }
+  if (p.earring) { g.fillStyle = '#f2c230'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx + sx * S * 0.22, S * 0.55, S * 0.022, 0, 7); g.fill(); } }
+  // rosto
+  g.fillStyle = skin; g.beginPath(); g.ellipse(cx, S * 0.45, S * 0.2, S * 0.25, 0, 0, 7); g.fill();
+  // barba
+  const beardCol = p.hair === 'careca' ? '#3a2a20' : hair;
+  if (p.beard === 'barba') { g.fillStyle = beardCol; g.beginPath(); g.ellipse(cx, S * 0.56, S * 0.19, S * 0.15, 0, 0.05, Math.PI - 0.05); g.fill();
+    g.fillStyle = skin; g.beginPath(); g.ellipse(cx, S * 0.58, S * 0.07, S * 0.035, 0, 0, 7); g.fill(); }
+  // cabelo da frente
+  g.fillStyle = hair;
+  if (p.hair === 'curto' || p.hair === 'longo' || p.hair === 'rabo') { g.beginPath(); g.ellipse(cx, S * 0.31, S * 0.215, S * 0.13, 0, Math.PI, 0); g.fill();
+    g.beginPath(); g.ellipse(cx - S * 0.05, S * 0.3, S * 0.17, S * 0.08, 0.25, 0, Math.PI); g.fill(); }
+  if (p.hair === 'longo') { g.fillRect(cx - S * 0.215, S * 0.3, S * 0.05, S * 0.3); g.fillRect(cx + S * 0.165, S * 0.3, S * 0.05, S * 0.3); }
+  if (p.hair === 'cacheado') for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(cx - S * 0.17 + k * S * 0.057, S * 0.24 + (k % 2) * S * 0.02, S * 0.065, 0, 7); g.fill(); }
+  if (p.hair === 'careca') { g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.ellipse(cx - S * 0.06, S * 0.27, S * 0.06, S * 0.03, -0.4, 0, 7); g.fill(); }
+  // olhos e sobrancelhas
+  for (const sx of [-1, 1]) {
+    const ex = cx + sx * S * 0.08, ey = S * 0.44;
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(ex, ey, S * 0.04, S * 0.028, 0, 0, 7); g.fill();
+    g.fillStyle = EYES[p.eyes]; g.beginPath(); g.arc(ex, ey, S * 0.021, 0, 7); g.fill();
+    g.fillStyle = '#111'; g.beginPath(); g.arc(ex, ey, S * 0.01, 0, 7); g.fill();
+    g.strokeStyle = p.hair === 'careca' || p.hairColor === 'loiro' ? '#6b4a2a' : hair; g.lineWidth = S * 0.018; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(ex - S * 0.04, ey - S * 0.05); g.lineTo(ex + S * 0.04, ey - S * 0.055 + sx * S * 0.006); g.stroke();
+  }
+  // nariz e boca
+  g.strokeStyle = shade(0.35); g.lineWidth = S * 0.012;
+  g.beginPath(); g.moveTo(cx, S * 0.47); g.quadraticCurveTo(cx - S * 0.025, S * 0.52, cx + S * 0.01, S * 0.525); g.stroke();
+  g.strokeStyle = '#8a3b33'; g.lineWidth = S * 0.016;
+  g.beginPath(); g.arc(cx, S * 0.55, S * 0.055, 0.3, Math.PI - 0.3); g.stroke();
+  if (p.beard === 'bigode') { g.fillStyle = beardCol; g.beginPath(); g.ellipse(cx - S * 0.04, S * 0.545, S * 0.05, S * 0.018, 0.2, 0, 7); g.ellipse(cx + S * 0.04, S * 0.545, S * 0.05, S * 0.018, -0.2, 0, 7); g.fill(); }
+  // óculos
+  if (p.glasses) {
+    g.strokeStyle = '#222'; g.lineWidth = S * 0.014;
+    for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx + sx * S * 0.08, S * 0.44, S * 0.055, 0, 7); g.stroke(); }
+    g.beginPath(); g.moveTo(cx - S * 0.025, S * 0.435); g.lineTo(cx + S * 0.025, S * 0.435); g.stroke();
+  }
+  // chapéu ou boné
+  if (p.hat === 'chapeu') {
+    g.fillStyle = hatCol; g.beginPath(); g.ellipse(cx, S * 0.25, S * 0.33, S * 0.06, 0, 0, 7); g.fill();
+    rr(g, cx - S * 0.17, S * 0.06, S * 0.34, S * 0.2, S * 0.06); g.fill();
+    g.fillStyle = shade(0.3); g.fillRect(cx - S * 0.17, S * 0.2, S * 0.34, S * 0.035);
+  } else if (p.hat === 'bone') {
+    g.fillStyle = hatCol; g.beginPath(); g.ellipse(cx, S * 0.28, S * 0.215, S * 0.15, 0, Math.PI, 0); g.fill();
+    g.beginPath(); g.ellipse(cx + S * 0.12, S * 0.28, S * 0.17, S * 0.04, 0, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, S * 0.15, S * 0.02, 0, 7); g.fill();
+  }
+}
+function quemFace(g, n) {
+  const p = QUEM[Number(n)] || QUEM[0];
+  g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, CW, CH);
+  g.fillStyle = '#5b3a8a'; rr(g, 6, 6, CW - 12, CH - 12, 16); g.fill();
+  g.save(); rr(g, 18, 18, CW - 36, CW - 36, 12); g.clip(); g.translate(18, 18); portrait(g, p, CW - 36); g.restore();
+  g.fillStyle = '#fff'; g.font = `900 40px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(p.name, CW / 2, CW + 22);
+  g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = `600 15px ${FONT}`;
+  const t = [p.glasses ? 'óculos' : '', p.hat ? (p.hat === 'bone' ? 'boné' : 'chapéu') : '', p.beard || '', p.earring ? 'brincos' : ''].filter(Boolean).join(' · ');
+  g.fillText(t || ' ', CW / 2, CW + 62);
+}
+
 // ---------- faces das cartas ----------
 const CW = 256, CH = 358;
 export function faceCanvas(face) {
@@ -155,6 +326,7 @@ export function faceCanvas(face) {
   const [kind, a, b] = face.split(':');
   if (kind === 'co') coresFace(g, a, b);
   else if (kind === 'fr') frenchFace(g, a, b);
+  else if (kind === 'qe') quemFace(g, a);
   else { g.fillStyle = '#fff'; g.fillRect(0, 0, CW, CH); }
   cache.set(key, c);
   return c;
@@ -234,6 +406,10 @@ function frenchFace(g, r, s) {
 // ---------- peças vistas de cima (mapa 2D) ----------
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 export function pieceUrl(o) {
+  if (o.shape === 'tile' && !o.down && o.face) return faceUrl(o.face);
+  if (o.shape === 'croc') return crocUrl(o);
+  if (o.shape === 'car') return carUrl(o);
+  if (o.shape === 'tile') return tileBackUrl(o.color);
   const key = 'p:' + [o.shape, o.color, o.crown ? 1 : 0, o.label || ''].join(':');
   if (cache.has(key)) return cache.get(key);
   const S = 128;
@@ -274,4 +450,77 @@ export function pieceUrl(o) {
   const url = c.toDataURL('image/png');
   cache.set(key, url);
   return url;
+}
+
+// rosto abaixado (visto de cima: o verso na cor do lado)
+function tileBackUrl(color) {
+  const key = 'tb:' + color;
+  if (cache.has(key)) return cache.get(key);
+  const [c, g] = canvas(128, 179);
+  g.fillStyle = color || '#1f6fd1'; rr(g, 4, 4, 120, 171, 12); g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.25)'; rr(g, 14, 14, 100, 151, 8); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = `900 70px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 94);
+  const url = c.toDataURL('image/png'); cache.set(key, url); return url;
+}
+
+// carro visto de cima, com os pinos (pessoas) nos bancos
+const PEG_SPOTS = [[0.36, 0.32], [0.36, 0.68], [0.55, 0.32], [0.55, 0.68], [0.72, 0.32], [0.72, 0.68]];
+function carUrl(o) {
+  const key = 'car:' + [o.color, o.pegs || 1].join(':');
+  if (cache.has(key)) return cache.get(key);
+  const W = 140, H = 85;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = 'rgba(0,0,0,0.3)'; rr(g, 8, 10, W - 12, H - 14, 26); g.fill();
+  g.fillStyle = '#111'; for (const [x, y] of [[26, 6], [26, H - 14], [W - 40, 6], [W - 40, H - 14]]) { rr(g, x, y, 24, 9, 3); g.fill(); }
+  g.fillStyle = o.color || '#c0392b'; rr(g, 4, 8, W - 12, H - 18, 24); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#bfe4f5'; rr(g, W - 32, 16, 14, H - 34, 5); g.fill();
+  for (let k = 0; k < 6; k++) {
+    const [u, v] = PEG_SPOTS[k], x = u * W, y = v * H - 4;
+    if (k < (o.pegs || 1)) { g.fillStyle = k % 2 ? '#f28ab2' : '#5aa2e6'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; g.stroke(); }
+    else { g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
+  }
+  const url = c.toDataURL('image/png'); cache.set(key, url); return url;
+}
+
+// jacaré visto de cima, com a boca aberta e os dentes numerados (apertados ficam escuros)
+function crocUrl(o) {
+  const teeth = o.teeth || [];
+  const key = 'croc:' + teeth.map(x => (x ? 1 : 0)).join('') + (o.bit ? 'b' : '');
+  if (cache.has(key)) return cache.get(key);
+  const [L, Wd] = CROC_SIZE, P = 100;            // P pixels por casa
+  const W = L * P, H = Wd * P;
+  const [c, g] = canvas(W, H);
+  const X = (x) => (x + L / 2) * P, Z = (z) => (z + Wd / 2) * P;
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(X(-0.4) + 6, Z(0) + 8, 2 * P, 0.8 * P, 0, 0, 7); g.fill();
+  const green = o.color || '#3f8f3a';
+  // patas e cauda
+  g.fillStyle = '#2f6e2b';
+  for (const [x, z] of [[-0.1, -0.78], [-0.1, 0.78], [-1.2, -0.72], [-1.2, 0.72]]) { g.beginPath(); g.ellipse(X(x), Z(z), 0.2 * P, 0.16 * P, 0, 0, 7); g.fill(); }
+  g.fillStyle = green; g.beginPath(); g.moveTo(X(-1.3), Z(-0.35)); g.quadraticCurveTo(X(-1.9), Z(-0.1), X(-2.08), Z(0.15)); g.quadraticCurveTo(X(-1.8), Z(0.2), X(-1.3), Z(0.35)); g.fill();
+  // corpo
+  g.beginPath(); g.ellipse(X(-0.55), Z(0), 1.0 * P, 0.68 * P, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.12)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(X(-1.2 + k * 0.25), Z(-0.1 + (k % 2) * 0.2), 0.08 * P, 0, 7); g.fill(); }
+  // mandíbula de baixo (boca aberta) ou focinho fechado
+  g.fillStyle = green; rr(g, X(0.2), Z(-0.58), 1.88 * P, 1.16 * P, 0.5 * P); g.fill();
+  if (!o.bit) {
+    g.fillStyle = '#e8838f'; rr(g, X(0.38), Z(-0.4), 1.6 * P, 0.8 * P, 0.38 * P); g.fill();
+    g.fillStyle = '#c45a68'; g.beginPath(); g.ellipse(X(0.95), Z(0), 0.45 * P, 0.16 * P, 0, 0, 7); g.fill();
+    for (let i = 0; i < CROC_TEETH; i++) {
+      const t = crocTooth(i), x = X(t.x), y = Z(t.z), on = !!teeth[i];
+      g.fillStyle = on ? '#8f8778' : '#fffdf5'; g.beginPath(); g.arc(x, y, 0.1 * P, 0, 7); g.fill();
+      g.strokeStyle = on ? '#5a544a' : '#b9ad92'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = on ? '#e9e3d6' : '#3a3428'; g.font = `800 ${0.11 * P}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, y + 1);
+    }
+  } else {
+    g.fillStyle = '#356f31'; g.fillRect(X(0.25), Z(-0.02), 1.8 * P, 4);
+    g.fillStyle = '#fff'; g.font = `900 ${0.32 * P}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('NHAC!', X(1.15), Z(0.02));
+  }
+  // olhos no alto da cabeça
+  for (const s of [-1, 1]) {
+    g.fillStyle = green; g.beginPath(); g.arc(X(0.15), Z(s * 0.32), 0.17 * P, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(X(0.18), Z(s * 0.32), 0.11 * P, 0, 7); g.fill();
+    g.fillStyle = '#111'; g.beginPath(); g.arc(X(0.21), Z(s * 0.32), 0.05 * P, 0, 7); g.fill();
+  }
+  const url = c.toDataURL('image/png'); cache.set(key, url); return url;
 }

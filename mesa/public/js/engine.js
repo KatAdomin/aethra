@@ -13,6 +13,7 @@ import { seatYaw } from './seats.js';
 import { validTheme, themeName } from './themes.js';
 import { buildGame, gameName, BOARDS, G } from './games.js';
 import { tableObjects } from './objects-rules.js';
+import { cleanMini } from './minispec.js';
 
 export const LOG_LIMIT = 300;
 const COLORS = ['#e6b450', '#5ab0f0', '#e06c75', '#98c379', '#c678dd', '#56b6c2', '#f08d49', '#d19a66', '#61afef', '#ff79c6'];
@@ -95,6 +96,8 @@ export function createEngine(hooks) {
           ...t,
           name: s ? s.name : t.name,
           image: (s && s.portrait) || t.image,
+          // miniatura 3D feita por IA (só vale enquanto a foto for a mesma que a IA viu)
+          mini: s && s.mini3d && s.mini && s.portrait && s.mini.src === s.portrait ? s.mini : null,
           ownerId: s ? s.ownerId : null,
           movable: isM || !!(s && s.ownerId === pid && s.tokenMovable),
           effects: s ? visibleEffects(s, isM).map(e => ({ name: e.name, kind: e.kind, secret: !!e.secret })) : [],
@@ -116,6 +119,7 @@ export function createEngine(hooks) {
       templates: isM ? room.templates : [],
       screen: room.screen !== false,
       theme: validTheme(room.theme),
+      ai: !!hooks.aiEnabled?.(),
       masterNotes: isM ? (room.masterNotes || '') : '',
       ...objs.viewObjects(room, pid, isM),
     };
@@ -172,6 +176,8 @@ export function createEngine(hooks) {
       playerCanEdit: !!s.playerCanEdit,
       tokenMovable: !!s.tokenMovable,
       public: !!s.public,
+      mini3d: !!s.mini3d,
+      mini: old ? old.mini || null : null,      // só o servidor muda (setMini), depois que a IA responde
       sections: arr(s.sections).slice(0, 40).map(sec => ({
         id: str(sec?.id, 24) || uid(),
         title: str(sec?.title, 80),
@@ -204,6 +210,7 @@ export function createEngine(hooks) {
   function mergeOwnerEdit(room, old, s) {
     const next = JSON.parse(JSON.stringify(old));
     if (s.portrait !== undefined) next.portrait = hooks.imgUrl(s.portrait, room.code);
+    if (s.mini3d !== undefined) next.mini3d = !!s.mini3d;
     if (old.playerCanEdit) {
       if (s.name !== undefined) next.name = str(s.name, 80) || old.name;
       const incoming = new Map();
@@ -472,8 +479,8 @@ export function createEngine(hooks) {
       const b = BOARDS[spec.board];
       const sc = { id: uid(), name: spec.sceneName, image: null, board: spec.board, width: b.cols * G, height: b.rows * G,
         gridSize: G, showGrid: false, snap: true, gridColor: 'rgba(0,0,0,0.35)' };
+      objs.addSetup(room, sc, spec, pid);        // confere o limite de objetos antes de mexer na sala
       room.scenes[sc.id] = sc;
-      objs.addSetup(room, sc, spec, pid);
       room.activeSceneId = sc.id;
       addLog(room, { type: 'system', text: `O mestre montou ${gameName(m.game)} na mesa.`, sfx: spec.decks.length ? 'shuffle' : 'drop' });
       return { sceneId: sc.id };
@@ -611,5 +618,17 @@ export function createEngine(hooks) {
     return res || {};
   }
 
-  return { newRoom, newPlayer, viewFor, canSeeEntry, addLog, act, moveToken };
+  // A IA descreveu o personagem da foto "src": guarda a receita da miniatura na ficha.
+  function setMini(room, sheetId, spec, src) {
+    const s = room.sheets[sheetId];
+    const mini = cleanMini(spec);
+    if (!s || !mini) return false;
+    s.mini = { ...mini, src: hooks.imgUrl(src, room.code) };
+    s.mini3d = true;
+    addLog(room, { type: 'system', text: `🧙 A miniatura 3D de ${s.name} ficou pronta${mini.descricao ? ': ' + mini.descricao : ''}.` });
+    hooks.broadcastState(room);
+    return true;
+  }
+
+  return { newRoom, newPlayer, viewFor, canSeeEntry, addLog, act, moveToken, setMini };
 }

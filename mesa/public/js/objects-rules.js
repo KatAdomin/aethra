@@ -6,7 +6,7 @@
 // room.objects  id -> objeto na mesa: marcador, anotação ou baralho (com a ordem das cartas)
 // room.cards    id -> carta: no baralho, na mão de alguém ou na mesa (virada para cima ou para baixo)
 
-import { PIECE_SHAPES } from './games.js';
+import { PIECE_SHAPES, CROC_TEETH } from './games.js';
 
 export const OBJ_LIMIT = 300;
 export const DECK_LIMIT = 120;
@@ -89,7 +89,10 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
         const { order, ...rest } = o;
         objects.push({ ...rest, count: order.length, movable: isM || !!o.shared, canDraw: isM || !!o.shared });
       } else if (o.kind === 'counter') objects.push({ ...o, movable: isM || !!o.shared, editable: isM || !!o.shared });
-      else if (o.kind === 'piece') objects.push({ ...o, movable: isM || !!o.shared, editable: isM || !!o.shared });
+      else if (o.kind === 'piece') {
+        const { bad, ...rest } = o;        // o dente que morde é segredo de todos (até do mestre)
+        objects.push({ ...rest, movable: isM || !!o.shared, editable: isM || !!o.shared });
+      }
       else objects.push({ ...o, movable: isM || o.author === pid, editable: isM || o.author === pid });
     }
     const hand = [];
@@ -241,6 +244,8 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       } else if (o.kind === 'piece') {
         need(isM || o.shared, 'O mestre não liberou mexer nessa peça');
         if (p.crown !== undefined) o.crown = !!p.crown;
+        if (p.down !== undefined && o.shape === 'tile') o.down = !!p.down;
+        if (p.pegs !== undefined && o.shape === 'car') o.pegs = Math.round(num(p.pegs, o.pegs || 1, 1, 6));
         if (isM && p.shared !== undefined) o.shared = !!p.shared;
       } else {
         need(isM, 'Só o mestre muda o baralho');
@@ -305,6 +310,58 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       addLog(room, { type: 'system', text: `O mestre recolheu todas as cartas de "${d.name}" e embaralhou.` , sfx: 'shuffle' });
     },
 
+    // o mestre tira as cartas da mão de todo mundo (inclusive a dele) e devolve aos baralhos
+    'cards.recall'(room, pid, m, isM) {
+      need(isM, 'Só o mestre recolhe as cartas de todos');
+      const decks = new Set();
+      let n = 0;
+      for (const c of Object.values(room.cards)) {
+        if (c.where !== 'hand') continue;
+        decks.add(c.deckId);
+        toDeck(room, c);
+        n++;
+      }
+      need(n, 'Ninguém está com cartas na mão');
+      for (const id of decks) if (room.objects[id]) shuffle(room.objects[id].order);
+      addLog(room, { type: 'system', text: `O mestre recolheu ${plural(n, 'carta', 'cartas')} da mão de todos e embaralhou.`, sfx: 'shuffle' });
+      return { n };
+    },
+
+    // ----- peças especiais dos jogos prontos -----
+    // Quem é?: levanta todos os rostos do mesmo tabuleiro (mesma cor) de uma vez
+    'tiles.raise'(room, pid, m, isM) {
+      const o = room.objects[m.id];
+      need(o && o.kind === 'piece' && o.shape === 'tile' && (isM || o.sceneId === room.activeSceneId), 'Peça não encontrada');
+      need(isM || o.shared, 'O mestre não liberou mexer nessa peça');
+      for (const t of Object.values(room.objects)) if (t.shape === 'tile' && t.sceneId === o.sceneId && t.color === o.color) t.down = false;
+    },
+    // Jacaré Mordedor: aperta um dente; o dente sorteado fecha a boca
+    'croc.press'(room, pid, m, isM) {
+      const o = room.objects[m.id];
+      need(o && o.shape === 'croc' && (isM || o.sceneId === room.activeSceneId), 'Jacaré não encontrado');
+      need(isM || o.shared, 'O mestre não liberou o jacaré');
+      need(!o.bit, 'O jacaré já mordeu! Abra a boca dele de novo.');
+      const t = Math.round(num(m.tooth, -1, -1, CROC_TEETH - 1));
+      need(t >= 0, 'Dente inválido');
+      if (o.teeth[t]) return { already: true };
+      o.teeth[t] = true;
+      if (t === o.bad) {
+        o.bit = true; o.biter = name(room, pid); o.bites = (o.bites || 0) + 1;
+        addLog(room, { type: 'system', text: `🐊 NHAC! O jacaré mordeu ${o.biter} no dente ${t + 1}!`, sfx: 'bite' });
+        return { bit: true };
+      }
+      const left = o.teeth.filter(x => !x).length;
+      addLog(room, { type: 'system', text: `${name(room, pid)} apertou o dente ${t + 1}… ufa! (${plural(left, 'dente sobrando', 'dentes sobrando')})`, sfx: 'tooth' });
+      return { bit: false };
+    },
+    'croc.reset'(room, pid, m, isM) {
+      const o = room.objects[m.id];
+      need(o && o.shape === 'croc' && (isM || o.sceneId === room.activeSceneId), 'Jacaré não encontrado');
+      need(isM || o.shared, 'O mestre não liberou o jacaré');
+      resetCroc(o);
+      addLog(room, { type: 'system', text: `${name(room, pid)} abriu a boca do jacaré. Um novo dente foi sorteado em segredo.`, sfx: 'flip' });
+    },
+
     // ----- cartas -----
     'card.play'(room, pid, m, isM) {
       const c = myCard(room, pid, m.id);
@@ -339,15 +396,26 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
     },
   };
 
+  function resetCroc(o) {
+    o.teeth = Array(CROC_TEETH).fill(false);
+    o.bad = hooks.randomInt(CROC_TEETH) - 1;
+    o.bit = false; o.biter = '';
+  }
+
   // Monta um jogo pronto (games.js) num mapa: peças, baralhos (embaralhados; pode distribuir e virar a
   // primeira), cartas já na mesa, marcadores e anotações.
   function addSetup(room, sc, spec, pid) {
     const inside = (o) => ({ x: num(o.x, sc.width / 2, 0, sc.width), y: num(o.y, sc.height / 2, 0, sc.height) });
     const base = (o) => ({ id: uid(), sceneId: sc.id, ...inside(o) });
+    const adding = (spec.pieces || []).length + (spec.decks || []).length + (spec.counters || []).length + (spec.notes || []).length + (spec.tableCards?.length ? 1 : 0);
+    need(countObjects(room) + adding <= OBJ_LIMIT, 'Objetos demais na mesa. Apague o mapa de algum jogo antigo (aba Mapas) e tente de novo.');
     for (const p of spec.pieces || []) {
       if (!PIECE_SHAPES.includes(p.shape)) continue;
       const o = { ...base(p), kind: 'piece', shape: p.shape, color: p.color === 'white' || p.color === 'black' ? p.color : color(p.color, '#c0392b'),
         label: str(p.label, 20), snap: !!p.snap, crown: false, shared: true, z: ++room.cardZ };
+      if (p.shape === 'tile') { o.face = typeof p.face === 'string' && FACE.test(p.face) ? p.face : ''; o.down = false; }
+      if (p.shape === 'car') o.pegs = Math.round(num(p.pegs, 1, 1, 6));
+      if (p.shape === 'croc') resetCroc(o);
       room.objects[o.id] = o;
     }
     const players = Object.keys(room.players);

@@ -15,12 +15,13 @@ import { Objects3D } from './objects3d.js';
 import { openCard } from './objects.js';
 import { h, $, toast } from './util.js';
 import { woodTexture } from './wood.js';
-import { MapView, snapPiece } from './map.js';
+import { MapView, snapPiece, tapPiece } from './map.js';
 import { sfx } from './sounds.js';
 import { qualityConfig } from './settings.js';
 import { Props3D } from './props3d.js';
 import { Room3D } from './room3d.js';
 import { seatYaw } from './seats.js';
+import { buildMini } from './mini3d.js';
 
 const COARSE = matchMedia('(pointer: coarse)').matches;
 const BOARD = 20;               // lado maior do tabuleiro (unidades da cena)
@@ -735,11 +736,19 @@ export class Table3D {
         this.dirty = true;
       });
     }
+    // miniatura 3D feita por IA no lugar do papelão (o papelão fica invisível, só para tocar e arrastar)
+    const miniKey = t.mini ? JSON.stringify(t.mini) : '';
+    if (m.miniKey !== miniKey) {
+      m.miniKey = miniKey;
+      if (m.model) { m.pivot.remove(m.model.group); m.model.dispose(); m.model = null; }
+      if (t.mini) { m.model = buildMini(t.mini, BASE_H / 2); m.pivot.add(m.model.group); }
+      m.card.visible = !t.mini;
+    }
     const ghost = !!t.hidden;
-    for (const mat of [m.faceMat, m.backMat]) {
+    for (const mat of [m.faceMat, m.backMat, ...(m.model ? m.model.materials() : [])]) {
       mat.transparent = ghost; mat.opacity = ghost ? 0.45 : 1; mat.depthWrite = !ghost;
     }
-    m.card.castShadow = !ghost;
+    m.card.castShadow = !ghost && !t.mini;
     m.halo.visible = this.selected === t.id;
 
     // nome e buffs/debuffs acima da miniatura
@@ -763,6 +772,7 @@ export class Table3D {
     if (!m) return;
     this.s3.remove(m.group);
     m.faceMat.map?.dispose(); m.faceMat.dispose(); m.backMat.dispose(); m.ring.material.dispose(); m.halo.material.dispose();
+    m.model?.dispose();
     m.label.remove();
     this.minis.delete(id);
     this.dirty = true;
@@ -895,7 +905,9 @@ export class Table3D {
     this.ray.setFromCamera(ndc, this.camera);
     const objs = this.o3.pickables();
     for (const m of this.minis.values()) objs.push(m.base, m.card);
-    const ids = [...new Set(this.ray.intersectObjects(objs, false).map(i => i.object.userData.id))];
+    const hits = this.ray.intersectObjects(objs, false);
+    this.lastTooth = hits.length && hits[0].object.userData.tooth != null ? hits[0].object.userData.tooth : null;    // dente do jacaré
+    const ids = [...new Set(hits.map(i => i.object.userData.id))];
     // com coisas empilhadas, fica com a primeira que a pessoa pode mover
     return ids.find(id => (this.tokens.get(id) || this.objs.get(id))?.movable) || ids[0] || null;
   }
@@ -964,7 +976,7 @@ export class Table3D {
           toast(`${who ? who.name : 'Outra pessoa'} está segurando essa miniatura`);
         } else if (t && t.movable) {
           const w = this.toWorld(e.clientX, e.clientY);
-          this.drag = { id, obj: isObj, ox: w.x - t.x, oy: w.y - t.y, x: t.x, y: t.y, moved: false, sx: e.clientX, sy: e.clientY, last: 0 };
+          this.drag = { id, obj: isObj, ox: w.x - t.x, oy: w.y - t.y, x: t.x, y: t.y, moved: false, sx: e.clientX, sy: e.clientY, last: 0, tooth: this.lastTooth };
           return;
         }
         this.clickToken = id;
@@ -1036,6 +1048,7 @@ export class Table3D {
           if (!d.moved) {
             // tocar de novo numa carta já selecionada abre a carta
             if (this.selected === d.id && o?.kind === 'card' && (o.faceUp || o.peek)) openCard(this.app, o, 'table');
+            tapPiece(this.app, o, this.selected === d.id, d.tooth);
             this.select(d.id); return;
           }
           if (o?.kind === 'piece' && o.snap) Object.assign(d, snapPiece(this.scene, d.x, d.y));

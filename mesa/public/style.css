@@ -666,3 +666,17 @@ body:not(.view3d) .throw-only { display: none; }
 .gi-txt b { font-size: 16px; }
 .gi-txt em { font-style: normal; font-size: 11px; color: var(--gold); margin-left: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .gi-txt small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+
+/* Jacaré Mordedor: dentes na barra da peça */
+.croc-teeth { display: inline-flex; flex-wrap: wrap; gap: 3px; max-width: 330px; }
+.croc-teeth .tooth { min-width: 30px; padding: 4px 6px; background: #fffdf5; color: #3a3428; border-color: #b9ad92; }
+.croc-teeth .tooth.pressed { background: #8f8778; color: #eee; opacity: 0.7; }
+.croc-bit { font-weight: 800; color: #ff8a7a; }
+.gm-recall { margin: 4px 0 2px; }
+
+/* Miniatura 3D por IA (na ficha) */
+.mini-ai { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 13px; }
+.mini-ai .check { font-weight: 600; }
+.mini-ai .mini-status { opacity: 0.75; font-size: 12px; }
+.mini-ai.busy .mini-status { opacity: 1; color: #e6b450; animation: miniPulse 1.2s ease-in-out infinite; }
+@keyframes miniPulse { 50% { opacity: 0.45; } }

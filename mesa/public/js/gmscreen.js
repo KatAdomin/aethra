@@ -2,6 +2,7 @@
 // Rolagens secretas rápidas, o grupo num relance (vida, mana…), anotações secretas e a rodada.
 import { h, $, toast, debounce } from './util.js';
 import { THEMES } from './themes.js';
+import { recallCards } from './objects.js';
 
 const DICE = [4, 6, 8, 10, 12, 20, 100];
 
@@ -57,6 +58,7 @@ export class GmScreen {
         h('div', { class: 'gm-sec' },
           h('div', { class: 'gm-title' }, 'Anotações secretas'),
           notes),
+        h('button', { class: 'btn small gm-recall', title: 'Tira as cartas da mão de todos e devolve aos baralhos', onclick: () => recallCards(app) }, '🃏 Recolher as cartas de todos'),
         h('label', { class: 'check gm-check' },
           h('input', { type: 'checkbox', checked: st.screen !== false, onchange: (e) => app.net.send('master.screen', { on: e.target.checked }) }),
           ' Mostrar o escudo na mesa 3D'),

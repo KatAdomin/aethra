@@ -44,6 +44,23 @@ e página próprios, nesta pasta.
     - **Magnata:** jogo de compra e venda de imóveis com tabuleiro de 40 casas, 28 escrituras (é só pegar quando
       comprar), cartas Surpresa e Destino, 24 casas, 8 hotéis, um peão e 1500 de dinheiro (marcador) para cada um.
       Os dados são os do chat (2d6).
+    - **Quem é?:** jogo de adivinhar o personagem do outro. Duas bandejas (azul e vermelha) com 24 rostos em pé,
+      cada um com cabelo, olhos, óculos, chapéu, barba e brincos diferentes. Cada jogador recebe uma carta secreta
+      na mão. Toque num rosto e use "⬇ Abaixar" (ou toque de novo) para derrubar quem não é; "Levantar todos"
+      começa de novo.
+    - **Caminhos da Vida:** tabuleiro com uma estrada de 64 casas (pagamento, ganhar, pagar, carta, casa, bebê,
+      pare) do COMEÇO à APOSENTADORIA. Cada um tem um carrinho com pinos para a família (+ pino / − pino),
+      dinheiro em mil e os baralhos Profissões, Casas e Cartas da Vida. Os dados são os do chat (1d10).
+    - **Jacaré Mordedor:** um jacaré com 12 dentes. Na vez de cada um, toque num dente (no jacaré ou nos botões
+      da barra). Um dente sorteado em segredo faz a boca fechar: NHAC! Ninguém sabe qual é, nem o mestre.
+      "🔄 Abrir a boca" sorteia outro dente e começa de novo.
+  - **Recolher cartas (só o mestre):** o botão "🃏 Recolher cartas" (aba Objetos) ou "🃏 Recolher as cartas de
+    todos" (escudo do mestre) tira todas as cartas da mão de todos os jogadores, devolve cada uma ao seu baralho
+    e embaralha. Pede confirmação antes.
+  - **Miniatura 3D feita por IA (opcional):** na ficha, marque "🧙 Miniatura 3D feita por IA". A IA olha a foto do
+    personagem e monta um bonequinho 3D parecido (corpo, cabelo, roupa, chapéu, armas, asas, chifres, cores), que
+    fica na mesa no lugar da plaquinha com a foto. Desmarcando, a plaquinha volta. Trocar a foto refaz o boneco;
+    "↻ Refazer" tenta de novo. Só funciona no servidor e com a chave da IA configurada (veja abaixo).
   - **Celular deitado:** o painel (chat, fichas…) fica do lado direito. Na barra de cima, ⇥ deixa o painel mais
     estreito (⇤ volta), e "Painel »" esconde o painel para a mesa ocupar a tela toda ("« Painel" traz de volta).
     A escolha fica salva no aparelho.
@@ -135,7 +152,7 @@ túnel, como `npx localtunnel --port 3000` ou o Cloudflare Tunnel, e passar o en
    `squarecloud.app` na raiz.
 2. No painel da Square Cloud, vá em **Nova aplicação → Upload** e envie o zip. Tem que ser uma aplicação **nova**:
    se enviar por cima do Aethra (em "Enviar arquivos"), os dois projetos se misturam e o Aethra para com o erro
-   `Cannot find package '@anthropic-ai/sdk'`. Para consertar, reenvie o `aethra-squarecloud.zip` no Aethra. A plataforma instala o `ws` sozinha,
+   `Cannot find package '@anthropic-ai/sdk'`. Para consertar, reenvie o `aethra-squarecloud.zip` no Aethra. A plataforma instala as dependências (`ws` e `@anthropic-ai/sdk`) sozinha,
    e isso leva cerca de 1 minuto.
 3. Abra `https://mesa-rpg-amigos.squareweb.app`. Esse é o link que você manda para os amigos.
    - Se o subdomínio `mesa-rpg-amigos` já estiver em uso, troque a linha `SUBDOMAIN=` no `squarecloud.app`, usando
@@ -146,7 +163,17 @@ Detalhes do pacote:
 - O ponto de entrada é o `start.js`. Ele ouve na porta 80, que é a porta usada por sites na Square Cloud, ou na
   porta que a plataforma informar pela variável `PORT`.
 - `MEMORY=512` sobra: o servidor parado usa cerca de 60 MB.
-- Não é preciso configurar nenhuma variável de ambiente.
+- Não é preciso configurar nenhuma variável de ambiente, a não ser para a miniatura 3D por IA (abaixo).
+
+**Ligar a miniatura 3D por IA (opcional):**
+1. Crie uma chave de API no console da Anthropic (console.anthropic.com). Cada boneco gerado custa um pouco
+   (é cobrado por uso, alguns centavos por foto).
+2. No painel da Square Cloud, na aplicação da **mesa**, abra as variáveis de ambiente e crie
+   `ANTHROPIC_API_KEY` com a chave. Nunca coloque a chave no código nem mande em chat.
+3. Reinicie a aplicação. A opção na ficha deixa de ficar cinza.
+- Limite: 40 bonecos por sala por dia (para não gastar demais).
+- `MESA_IA_MODELO` (opcional) troca o modelo usado.
+- `MESA_IA_FAKE=1` é só para testes: gera bonecos de mentira sem chamar a IA e sem custo.
 
 ⚠️ **Os dados ficam no disco da aplicação** (pasta `data/`: salas, fichas e imagens). Não consegui confirmar se a
 Square Cloud mantém essa pasta quando você **reenvia** um zip novo. Para conferir antes de uma sessão importante:
@@ -250,6 +277,9 @@ mesa/
   public/js/gmscreen.js painel do escudo do mestre
   public/js/sounds.js  sons gerados no navegador
   public/js/settings.js configurações do aparelho (qualidade gráfica e sons)
+  public/js/minispec.js a descrição do boneco 3D (o que a IA preenche) e a validação dela
+  public/js/mini3d.js  monta o boneco 3D a partir dessa descrição
+  ai.js                chamada à IA que olha a foto (só no servidor)
   public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
   public/js/local.js   versão de teste: a mesa rodando só no navegador
   tools/build-artifact.mjs  gera o arquivo único da versão de teste

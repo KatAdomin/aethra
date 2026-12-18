@@ -12,6 +12,9 @@ export const GAMES = [
   { id: 'damas', name: 'Damas', icon: '⛀', kind: 'Tabuleiro', blurb: 'Tabuleiro 8×8 com 24 peças. As peças encaixam nas casas.' },
   { id: 'xadrez', name: 'Xadrez', icon: '♞', kind: 'Tabuleiro', blurb: 'Tabuleiro 8×8 com as 32 peças na posição inicial.' },
   { id: 'magnata', name: 'Magnata', icon: '🏙', kind: 'Tabuleiro', blurb: 'Compra e venda de imóveis: tabuleiro de 40 casas, escrituras, cartas Surpresa e Destino, casas, hotéis, peões e dinheiro.' },
+  { id: 'quem', name: 'Quem é?', icon: '🕵', kind: 'Adivinhação', blurb: 'Dois tabuleiros com 24 rostos. Cada um tira um personagem secreto e faz perguntas de sim ou não, abaixando quem não pode ser.' },
+  { id: 'vida', name: 'Caminhos da Vida', icon: '🚗', kind: 'Tabuleiro', blurb: 'Uma trilha da formatura à aposentadoria: profissões, salário, casamento, bebês, casas e cartas da vida. Quem chegar mais rico ganha.' },
+  { id: 'jacare', name: 'Jacaré Mordedor', icon: '🐊', kind: 'Reflexo', blurb: 'Cada um aperta um dente do jacaré. Um deles, sorteado em segredo, faz a boca fechar: quem apertar perde!' },
 ];
 export const gameName = (id) => GAMES.find(g => g.id === id)?.name || 'Jogo';
 
@@ -21,6 +24,8 @@ export const BOARDS = {
   damas: { cols: 14, rows: 10 },
   xadrez: { cols: 14, rows: 10 },
   magnata: { cols: 19, rows: 11 },
+  quem: { cols: 16, rows: 10 },
+  vida: { cols: 20, rows: 11 },
 };
 
 const at = (c, r) => ({ x: Math.round((c + 0.5) * G), y: Math.round((r + 0.5) * G) });
@@ -121,6 +126,86 @@ const DESTINO = [
   ['Doação para a caridade', 'Pague 30.'], ['Imposto atrasado', 'Pague 150.'],
 ];
 
+// ---------- Quem é? (adivinhe o personagem secreto) ----------
+// Cada personagem: nome, tom de pele (0 a 3), cabelo, cor do cabelo, cor dos olhos, óculos, chapéu, barba, brinco.
+// Os traços são bem distribuídos para as perguntas de sim ou não renderem.
+export const QUEM = [
+  ['Ana', 0, 'longo', 'loiro', 'azul', 0, '', '', 1], ['Bruno', 2, 'curto', 'preto', 'castanho', 1, '', 'barba', 0],
+  ['Carla', 1, 'cacheado', 'ruivo', 'verde', 0, '', '', 0], ['Diego', 3, 'careca', '', 'castanho', 0, 'bone', 'bigode', 0],
+  ['Elisa', 2, 'rabo', 'castanho', 'castanho', 1, '', '', 1], ['Fábio', 0, 'curto', 'loiro', 'verde', 0, 'chapeu', '', 0],
+  ['Gabi', 3, 'cacheado', 'preto', 'castanho', 0, '', '', 1], ['Heitor', 1, 'curto', 'grisalho', 'azul', 1, '', 'barba', 0],
+  ['Iara', 2, 'longo', 'preto', 'verde', 0, 'chapeu', '', 0], ['João', 0, 'curto', 'ruivo', 'azul', 0, '', 'bigode', 0],
+  ['Kátia', 1, 'longo', 'grisalho', 'castanho', 1, '', '', 1], ['Leo', 3, 'curto', 'preto', 'castanho', 0, 'bone', '', 0],
+  ['Marta', 0, 'rabo', 'ruivo', 'verde', 0, '', '', 0], ['Nando', 2, 'careca', '', 'azul', 1, '', 'barba', 0],
+  ['Olívia', 3, 'longo', 'castanho', 'castanho', 0, '', '', 1], ['Paulo', 1, 'cacheado', 'castanho', 'verde', 0, 'chapeu', 'barba', 0],
+  ['Quitéria', 2, 'cacheado', 'grisalho', 'castanho', 1, '', '', 0], ['Rafa', 0, 'curto', 'castanho', 'azul', 0, 'bone', '', 0],
+  ['Sônia', 1, 'rabo', 'preto', 'azul', 0, '', '', 1], ['Tiago', 2, 'curto', 'loiro', 'castanho', 0, '', 'barba', 0],
+  ['Úrsula', 0, 'longo', 'ruivo', 'castanho', 1, 'chapeu', '', 0], ['Vítor', 3, 'curto', 'grisalho', 'verde', 0, '', 'bigode', 0],
+  ['Wanda', 1, 'longo', 'loiro', 'castanho', 0, 'bone', '', 0], ['Zeca', 2, 'careca', '', 'verde', 0, 'chapeu', 'bigode', 0],
+].map(([name, skin, hair, hairColor, eyes, glasses, hat, beard, earring], i) => ({ i, name, skin, hair, hairColor, eyes, glasses: !!glasses, hat, beard, earring: !!earring }));
+export function quemTraits(p) {
+  const t = [p.hair === 'careca' ? 'careca' : `cabelo ${p.hair === 'rabo' ? 'preso' : p.hair} ${p.hairColor}`, `olhos ${p.eyes}`];
+  if (p.glasses) t.push('óculos');
+  if (p.hat) t.push(p.hat === 'bone' ? 'boné' : 'chapéu');
+  if (p.beard) t.push(p.beard);
+  if (p.earring) t.push('brincos');
+  return t.join(', ');
+}
+
+// ---------- Caminhos da Vida (trilha da formatura à aposentadoria) ----------
+// Valores em mil. A trilha anda em zigue-zague: linhas 1, 3, 5, 7 e 9, colunas 1 a 12, com uma casa de ligação entre elas.
+const V = (type, text) => ({ type, text });
+export const VIDA_SPACES = [
+  V('inicio', 'Início'), V('paga', 'Matrícula: pague 2'), V('carta', 'Carta da Vida'), V('ganha', 'Bolsa de estudos: ganhe 2'), V('carta', 'Carta da Vida'),
+  V('paga', 'Livros caros: pague 1'), V('pare', 'FORMATURA! Pegue uma profissão'), V('pag', 'Dia de pagamento'), V('ganha', 'Estágio premiado: ganhe 3'),
+  V('carta', 'Carta da Vida'), V('paga', 'Carro novo: pague 3'), V('paga', 'Mudança: pague 1'), V('carta', 'Carta da Vida'),
+  V('pare', 'CASAMENTO! Cada um te dá 1. +1 pino'), V('pag', 'Dia de pagamento'), V('paga', 'Lua de mel: pague 2'), V('casa', 'Compre uma casa'),
+  V('carta', 'Carta da Vida'), V('bebe', 'Bebê! +1 pino'), V('paga', 'Reforma: pague 2'), V('ganha', 'Promoção! Ganhe 4'), V('pag', 'Dia de pagamento'),
+  V('carta', 'Carta da Vida'), V('bebe', 'Gêmeos! +2 pinos'), V('paga', 'Conta do hospital: pague 2'), V('ganha', 'Achou um tesouro: ganhe 5'),
+  V('carta', 'Carta da Vida'), V('casa', 'Compre uma casa'), V('pag', 'Dia de pagamento'), V('paga', 'Enchente: pague 3'), V('ganha', 'Prêmio de inovação: ganhe 4'),
+  V('bebe', 'Adotou um bebê: +1 pino'), V('carta', 'Carta da Vida'), V('paga', 'Viagem em família: pague 3'), V('pag', 'Dia de pagamento'),
+  V('ganha', 'Vendeu um quadro: ganhe 3'), V('carta', 'Carta da Vida'), V('paga', 'Imposto: pague 4'),
+  V('pare', 'CRISE! Role 1d10: de 1 a 3, troque de profissão'), V('pag', 'Dia de pagamento'), V('carta', 'Carta da Vida'), V('ganha', 'Herança: ganhe 6'),
+  V('bebe', 'Bebê! +1 pino'), V('paga', 'Faculdade dos filhos: pague 5'), V('carta', 'Carta da Vida'), V('casa', 'Troque de casa (venda e compre)'),
+  V('pag', 'Dia de pagamento'), V('ganha', 'Livro de sucesso: ganhe 5'), V('paga', 'Cirurgia do pet: pague 2'), V('carta', 'Carta da Vida'),
+  V('ganha', 'Ganhou na rifa: ganhe 2'), V('pag', 'Dia de pagamento'), V('paga', 'Casa na praia: pague 6'), V('carta', 'Carta da Vida'),
+  V('ganha', 'Bônus da empresa: ganhe 5'), V('paga', 'Festa de aniversário: pague 2'), V('pag', 'Dia de pagamento'), V('carta', 'Carta da Vida'),
+  V('ganha', 'Investimento deu certo: ganhe 8'), V('paga', 'Investimento deu errado: pague 5'), V('carta', 'Carta da Vida'), V('pag', 'Dia de pagamento'),
+  V('ganha', 'Festa de despedida: cada um te dá 1'), V('fim', 'APOSENTADORIA'),
+];
+// coluna e linha (no tabuleiro) de cada casa da trilha
+export function vidaCell(i) {
+  const lap = Math.floor(i / 13), k = i % 13;
+  const row = 1 + lap * 2;
+  if (k === 12) return [lap % 2 ? 1 : 12, row + 1];          // ligação para a linha de baixo
+  return [lap % 2 ? 12 - k : 1 + k, row];
+}
+const PROFISSOES = [
+  ['Médica(o)', 10, 'Precisa de faculdade.'], ['Programador(a)', 9, 'Precisa de faculdade.'], ['Engenheira(o)', 8, 'Precisa de faculdade.'],
+  ['Atleta', 7, ''], ['Policial', 6, ''], ['Professor(a)', 5, 'Precisa de faculdade.'], ['Cozinheira(o)', 5, ''], ['Artista', 4, 'Na carta da vida "Exposição", ganhe o dobro.'],
+];
+const CASAS = [
+  ['Cabana na serra', 6, 8], ['Apartamento', 8, 10], ['Casa de vila', 10, 13], ['Sobrado', 14, 18], ['Casa de praia', 18, 24], ['Mansão', 25, 32],
+];
+const VIDA_CARTAS = [
+  ['Exposição de arte', 'Ganhe 3.'], ['Ganhou um concurso de dança', 'Ganhe 2.'], ['Aplicativo famoso', 'Ganhe 6.'], ['Bolo premiado', 'Ganhe 1.'],
+  ['Restituição do imposto', 'Ganhe 2.'], ['Vendeu o carro antigo', 'Ganhe 3.'], ['Seu time ganhou o campeonato', 'Cada jogador te dá 1.'],
+  ['Encontrou um amigo de infância', 'Ande 2 casas.'], ['Ajudou um vizinho', 'Ganhe 1 e uma boa ação.'], ['Viralizou na internet', 'Ganhe 4.'],
+  ['Pneu furou', 'Pague 1.'], ['Celular quebrou', 'Pague 2.'], ['Multa de trânsito', 'Pague 1.'], ['Goteira no telhado', 'Pague 2 (ou 0 se não tem casa).'],
+  ['Dentista', 'Pague 2.'], ['Festa surpresa para a família', 'Pague 3.'], ['Perdeu a carteira', 'Pague 2.'], ['Cachorro comeu o sofá', 'Pague 3.'],
+  ['Hora extra', 'Receba seu salário de novo.'], ['Férias coletivas', 'Fique uma rodada sem jogar, mas ganhe 2.'],
+];
+
+// ---------- Jacaré Mordedor ----------
+export const CROC_TEETH = 12;
+export const CROC_SIZE = [4.2, 2.4];          // comprimento e largura, em casas
+// posição de cada dente (em casas, a partir do centro do jacaré; a boca fica para a direita):
+// dentes 1 a 6 na fileira de cima, 7 a 12 na de baixo, do focinho para o fundo da boca
+export function crocTooth(i) {
+  const k = i % 6;
+  return { x: 1.9 - k * 0.255, z: i < 6 ? -0.42 : 0.42 };
+}
+
 // ---------- montagem de cada jogo ----------
 // players: [{ id, name, color }]  → { board, sceneName, pieces, decks, tableCards, counters, notes }
 export function buildGame(id, players) {
@@ -188,8 +273,47 @@ export function buildGame(id, players) {
       text: 'Todos começam com 1500. Role 2d6 no chat e ande com seu peão. Caiu num lugar sem dono? Pode comprar: pegue a escritura e pague ao banco (mude seu marcador). Caiu no de alguém? Pague o aluguel da escritura. Com o grupo inteiro da mesma cor, construa casas (até 4) e depois hotel. Passou pela Partida, receba 200. Dados iguais 3 vezes: cadeia. Quem falir sai; o último com dinheiro ganha.' });
     return out;
   }
+  if (id === 'quem') {
+    Object.assign(out, { board: 'quem', sceneName: 'Quem é?' });
+    // dois tabuleiros de 6×4 rostos (lado azul à esquerda, lado vermelho à direita)
+    for (const [x0, color] of [[1.05, '#1f6fd1'], [8.95, '#d8322f']]) {
+      QUEM.forEach((p, i) => out.pieces.push({ shape: 'tile', color, face: `qe:${p.i}`, label: p.name,
+        x: Math.round((x0 + (i % 6) * 1.04) * G), y: Math.round((1.55 + Math.floor(i / 6) * 1.45) * G) }));
+    }
+    out.decks.push({ name: 'Personagens secretos', back: '#5b3a8a', ...at(7.5, 7.9), dealAll: 1,
+      cards: QUEM.map(p => ({ title: p.name, text: quemTraits(p), color: '#5b3a8a', face: `qe:${p.i}` })) });
+    out.notes.push({ ...at(12.6, 7.9), title: 'Quem é? · como jogar', color: '#f4e3a1',
+      text: 'Cada um recebe um personagem secreto (está na sua mão). Escolham um lado do tabuleiro. Na sua vez, faça UMA pergunta de sim ou não ("Usa óculos?") e abaixe quem não pode ser (toque no rosto e em Abaixar). Acha que sabe? Chute o nome: errou, perdeu!' });
+    out.notes.push({ ...at(2.4, 7.9), title: 'Dica', color: '#d9ecff',
+      text: 'Para jogar de novo: Levantar todos (na barra de um rosto) e o mestre recolhe as cartas das mãos.' });
+    return out;
+  }
+  if (id === 'vida') {
+    Object.assign(out, { board: 'vida', sceneName: 'Caminhos da Vida' });
+    const [c0, r0] = vidaCell(0);
+    players.slice(0, 8).forEach((p, i) => out.pieces.push({ shape: 'car', color: p.color, label: p.name, pegs: 1,
+      x: Math.round((c0 + 0.27 + (i % 2) * 0.46) * G), y: Math.round((r0 + 0.2 + Math.floor(i / 2) * 0.2) * G) }));
+    out.decks.push({ name: 'Profissões', back: '#1f6fd1', ...at(14.1, 1.6),
+      cards: PROFISSOES.map(([t, sal, extra]) => ({ title: t, text: `Salário: ${sal} mil em cada Dia de pagamento. ${extra}`.trim(), color: '#1f6fd1' })) });
+    out.decks.push({ name: 'Casas', back: '#2f9e44', ...at(16.25, 1.6),
+      cards: CASAS.map(([t, buy, sell]) => ({ title: t, text: `Compra: ${buy} mil. Na aposentadoria vende por ${sell} mil.`, color: '#2f9e44' })) });
+    out.decks.push({ name: 'Cartas da Vida', back: '#e07a1f', ...at(18.4, 1.6),
+      cards: VIDA_CARTAS.map(([t, x]) => ({ title: t, text: x, color: '#e07a1f' })) });
+    players.slice(0, 8).forEach((p, i) => out.counters.push({ name: p.name.slice(0, 14), value: 10, color: p.color, shared: true,
+      x: Math.round((14.4 + (i % 4) * 1.45) * G), y: Math.round((4.55 + Math.floor(i / 4) * 1.5) * G) }));
+    out.notes.push({ ...at(16.25, 8.6), title: 'Caminhos da Vida · como jogar', color: '#f4e3a1',
+      text: 'Todos começam com 10 mil (os marcadores). Na sua vez, role 1d10 no chat e ande com o carro. Faça o que a casa manda. Casas vermelhas (PARE): pare nelas mesmo que sobre número. Na formatura, compre uma Profissão. Em cada Dia de pagamento, receba seu salário. Bebê ou casamento: toque no carro e em + pino. Na aposentadoria, venda a casa; quem tiver mais dinheiro ganha.' });
+    return out;
+  }
+  if (id === 'jacare') {
+    Object.assign(out, { board: 'feltro', sceneName: 'Jacaré Mordedor' });
+    out.pieces.push({ shape: 'croc', color: '#3f8f3a', ...at(6, 4) });
+    out.notes.push({ ...at(12, 2), title: 'Jacaré Mordedor', color: '#f4e3a1',
+      text: 'Na sua vez, aperte um dente do jacaré (toque nele, ou no jacaré e escolha o número). Um dos dentes, sorteado em segredo (nem o mestre sabe), faz a boca fechar: quem apertar esse perde a rodada! Depois, toque em "Abrir a boca" para sortear de novo.' });
+    return out;
+  }
   return null;
 }
 
 // Formas de peça aceitas
-export const PIECE_SHAPES = ['checker', 'k', 'q', 'r', 'b', 'n', 'p', 'pawn', 'house', 'hotel'];
+export const PIECE_SHAPES = ['checker', 'k', 'q', 'r', 'b', 'n', 'p', 'pawn', 'house', 'hotel', 'tile', 'car', 'croc'];

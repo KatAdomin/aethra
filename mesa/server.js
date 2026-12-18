@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createEngine, Refuse, str } from './public/js/engine.js';
+import { aiEnabled, describeCharacter } from './ai.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -84,6 +85,7 @@ const engine = createEngine({
   randomInt: (sides) => crypto.randomInt(1, sides + 1),
   imgUrl,
   save,
+  aiEnabled,
   isOnline(code, pid) {
     for (const ws of peers(code)) if (ws.pid === pid) return true;
     return false;
@@ -188,6 +190,7 @@ function handle(ws, raw) {
     for (const other of peers(room.code)) if (other !== ws) send(other, out);
     return;
   }
+  if (m.t === 'mini.gen') { genMini(ws, room, m); return; }
   try {
     const res = engine.act(room, ws.pid, m);
     if (res !== undefined && m.req) send(ws, { t: 'ok', req: m.req, ...res });
@@ -195,6 +198,36 @@ function handle(ws, raw) {
     if (!(e instanceof Refuse)) console.error(e);
     send(ws, { t: 'error', msg: e instanceof Refuse ? e.message : 'Erro no servidor', req: m.req });
   }
+}
+
+// ---------- miniatura 3D por IA ----------
+const AI_PER_DAY = 40;                 // por sala, para a conta da IA não disparar
+const aiBusy = new Set();
+async function genMini(ws, room, m) {
+  const reply = (o) => send(ws, o.error ? { t: 'error', msg: o.error, req: m.req } : { t: 'ok', req: m.req, ...o });
+  const s = room.sheets[str(m.sheetId, 40)];
+  if (!aiEnabled()) return reply({ error: 'A IA não está ligada neste servidor (falta a chave ANTHROPIC_API_KEY no painel).' });
+  if (!s) return reply({ error: 'Ficha não encontrada' });
+  if (ws.pid !== room.masterId && s.ownerId !== ws.pid) return reply({ error: 'Essa ficha não é sua' });
+  if (!s.portrait || !IMG_RE.test(s.portrait)) return reply({ error: 'Coloque uma imagem na ficha primeiro' });
+  const key = room.code + ':' + s.id;
+  if (aiBusy.has(key)) return reply({ error: 'A IA já está fazendo essa miniatura' });
+  const day = new Date().toISOString().slice(0, 10);
+  if (room.aiDay?.d !== day) room.aiDay = { d: day, n: 0 };
+  if (room.aiDay.n >= AI_PER_DAY) return reply({ error: `Esta sala já fez ${AI_PER_DAY} miniaturas hoje. Tente amanhã.` });
+  room.aiDay.n++;
+  aiBusy.add(key);
+  const src = s.portrait;
+  try {
+    const spec = await describeCharacter(path.join(DATA, src), path.extname(src).slice(1));
+    if (!rooms[room.code] || !room.sheets[s.id]) return reply({ error: 'A ficha foi apagada' });
+    engine.setMini(room, s.id, spec, src);
+    save();
+    reply({ mini: spec });
+  } catch (e) {
+    room.aiDay.n--;
+    reply({ error: e.message || 'A IA falhou' });
+  } finally { aiBusy.delete(key); }
 }
 
 // ---------- HTTP ----------
