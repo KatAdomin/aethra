@@ -75,6 +75,27 @@ diferente para cada modo.
 
 Todos os golpes e magias ficaram mais rápidos (`RAPIDEZ` e `RAPIDEZ_MAGIA` em `js/game.js`).
 
+## Online (matchmaking)
+
+Em **Modos → ONLINE** você escolhe seu lutador (skins valem) e cai na tela online:
+
+- **Partida rápida**: entra na fila e o servidor junta você com a próxima pessoa que estiver procurando.
+- **Criar sala privada**: o servidor dá um código de 4 letras; o amigo digita o código e clica **ENTRAR**.
+- Fim de luta: **REVANCHE** (começa outra quando os dois pedem), **NOVO OPONENTE** ou **MENU PRINCIPAL**.
+  Se o outro sair ou cair no meio da luta, você ganha por W.O.
+
+Como funciona: os dois navegadores rodam a mesma luta, quadro a quadro (60 por segundo), com a mesma semente
+de sorteio. Cada um manda só os próprios comandos, que valem alguns quadros depois de apertados (o "atraso",
+calculado pelo ping dos dois; aparece embaixo da tela). A cada meio segundo os dois comparam um resumo da luta e,
+se algo desviar, quem está à direita se ajusta a quem está à esquerda. No online a pausa não para a luta: só abre
+o botão **SAIR DA PARTIDA**.
+
+O servidor fica em `servidor/` (Node.js + pacote `ws`). Ele entrega o próprio jogo e faz o matchmaking.
+Para subir na SquareCloud, gere o ZIP com `python3 tools/pacote-squarecloud.py` e envie o
+`ResenhaFighters-SquareCloud.zip` (instruções em `servidor/LEIA-ME.txt`). O jogo fica em
+`https://SEU-SUBDOMINIO.squareweb.app` e o online conecta sozinho nesse mesmo endereço; de outra cópia do jogo,
+coloque o endereço em **ONLINE → Servidor**. Para testar em casa: `cd servidor && npm install && PORT=8080 npm start`.
+
 ## Elenco
 Gustavo, Marcos, Pietro e David, mais o quadrado "?" que sorteia. As vagas "EM BREVE" estão prontas para novos
 modelos: basta adicionar uma entrada em `ELENCO` e colocar o número dela em `GRADE` (`js/game.js`). O modelo precisa ter as mesmas animações

@@ -1494,7 +1494,7 @@ class Bot {
 }
 
 // ---------------------------------------------------------------- Interface
-const telas = ['carregando', 'menu', 'modos', 'galeria', 'ajuda', 'selecao', 'mapas', 'vs', 'hud', 'pausa', 'fim'];
+const telas = ['carregando', 'menu', 'modos', 'galeria', 'ajuda', 'selecao', 'mapas', 'vs', 'hud', 'pausa', 'fim', 'online'];
 function mostrar(...ids) { for (const t of telas) $(t).classList.toggle('ativa', ids.includes(t)); }
 function anunciar(texto, sub = '', fica = false) {
   const el = $('anuncio');
@@ -1506,10 +1506,10 @@ function limparAnuncio() { $('anuncio').classList.remove('mostra', 'fica'); }
 
 // ---------------------------------------------------------------- Modos de jogo
 // Etapas da escolha de lutadores em cada modo
-const PASSOS = { treino: ['p1'], '1v1': ['p1', 'p2'], '2v2': ['p1', 'p1b', 'p2', 'p2b'], helper: ['p1', 'ajuda', 'p2'] };
+const PASSOS = { online: ['p1'], treino: ['p1'], '1v1': ['p1', 'p2'], '2v2': ['p1', 'p1b', 'p2', 'p2b'], helper: ['p1', 'ajuda', 'p2'] };
 const TITULOS_PASSO = { p1: 'ESCOLHA SEU LUTADOR', p1b: 'ESCOLHA SEU PARCEIRO', ajuda: 'ESCOLHA SEU HELPER', p2: 'ESCOLHA O OPONENTE', p2b: 'ESCOLHA O PARCEIRO DO CPU' };
 const ROTULO_PASSO = { p1: '1P', p1b: 'PARCEIRO', ajuda: 'HELPER', p2: 'CPU', p2b: 'CPU 2' };
-const NOMES_MODO = { treino: 'TREINO', '1v1': 'BATALHA LIVRE · 1V1', '2v2': 'BATALHA LIVRE · 2V2', helper: '1V1 C/ HELPER' };
+const NOMES_MODO = { online: 'ONLINE', treino: 'TREINO', '1v1': 'BATALHA LIVRE · 1V1', '2v2': 'BATALHA LIVRE · 2V2', helper: '1V1 C/ HELPER' };
 const TINTAS = [0x3f86ff, 0xff3f4a, 0x3fff6a]; // cor de quem aparece repetido na partida
 const MAGIA_HELPER = { gustavo: 'lata', marcos: 'perna', pietro: 'faixa', david: 'barrigada' }; // o helper usa a magia de nível 1
 const HELPER_RECARGA = 10; // segundos para voltar uma carga do helper
@@ -1534,7 +1534,7 @@ const jogo = {
     if (this.aplicarGolpe(at, alvo, a, ponto)) {
       const antes = at.nivel();
       at.ganharEnergia(1);
-      if (at.nivel() > antes && at === this.p1) Som.nivel(at.nivel());
+      if (at.nivel() > antes && at === this.eu()) Som.nivel(at.nivel());
     }
   },
 
@@ -2219,6 +2219,7 @@ const jogo = {
 
   // ----- fluxo
   irMenu() {
+    Online.sair();
     this.fase = 'menu'; this.podeLutar = false; this.pausado = false;
     this.limparLutadores();
     $('controles').classList.remove('on');
@@ -2289,7 +2290,7 @@ const jogo = {
     if (lado === 'P1') {
       [...$('grade').children].forEach((s) => s.classList.remove('cpu'));
       this.definirP2(null);
-      const ant = this.escolhas[this.passos[i - 1]] ?? (p === 'p1' ? this.escolhaP1 : this.escolhaP1);
+      const ant = this.escolhas[this.passos[i - 1]] ?? (this.modo === 'online' ? Online.minhaEscolha : this.escolhaP1);
       this.moverCursor(Math.max(0, this.posNaLista(ant)), true);
     } else {
       const ant = p === 'p2' ? this.escolhaP2 : this.escolhas.p2;
@@ -2442,6 +2443,7 @@ const jogo = {
     this.atualizarTimes();
     this.selConfirmado = true;
     this.atualizarBotaoSkin();
+    if (this.modo === 'online') { Online.minhaEscolha = v; setTimeout(() => { if (this.fase === 'selecao') Online.abrir(); }, 600); return; }
     if (this.treino) { // treino: o boneco é o mesmo lutador (com outra cor), na arena de teste
       this.escolhas.p2 = this.escolhaP2 = v; this.mapa = 0;
       setTimeout(() => { if (this.fase === 'selecao') this.irVS(); }, 600);
@@ -2452,7 +2454,7 @@ const jogo = {
 
   voltarSelecao() {
     if (this.fase !== 'selecao' || this.selConfirmado) return;
-    if (this.passoI > 0) { this.irPasso(this.passoI - 1); Som.cursor(); } else this.irModos(false, this.modo !== 'treino');
+    if (this.passoI > 0) { this.irPasso(this.passoI - 1); Som.cursor(); } else this.irModos(false, this.modo !== 'treino' && this.modo !== 'online');
   },
 
   // ----- escolha do mapa
@@ -2521,6 +2523,12 @@ const jogo = {
   },
 
   iniciarPartida() {
+    const online = this.modo === 'online';
+    if (online) Online.antesDeIniciar();
+    try { this.iniciarPartidaSemente(); } finally { if (online) Online.depoisDeIniciar(); }
+  },
+
+  iniciarPartidaSemente() {
     this.limparLutadores(); this.pausado = false;
     ativarMapa(this.mapa ?? 0);
     const e = this.escolhas, usados = {};
@@ -2540,10 +2548,11 @@ const jogo = {
     }
     this.p1 = this.equipes[0][0]; this.p2 = this.equipes[1][0];
     cena.add(this.p1.raiz, this.p2.raiz);
-    this.p1.ctrl = controleJogador;
+    this.p1.ctrl = this.ctrlEsquerda();
     this.vitorias = [0, 0]; this.round = 1;
     this.atualizarNomes();
     document.body.classList.toggle('modo-dupla', this.modo === '2v2');
+    document.body.classList.toggle('modo-online', this.modo === 'online');
     document.body.classList.toggle('modo-helper', this.modo === 'helper');
     $('treinoPainel').classList.toggle('on', this.treino);
     $('tUltimo').textContent = '0 golpes · 0 dano';
@@ -2556,8 +2565,9 @@ const jogo = {
 
   atualizarNomes() {
     const n1 = this.p1.ficha.nome, n2 = this.treino ? 'BONECO' : this.p2.ficha.nome;
-    document.querySelector('.lado.p1 .nome').textContent = n1;
-    document.querySelector('.lado.p2 .nome').textContent = n2 + (this.treino ? '' : ' (CPU)');
+    const on = this.modo === 'online';
+    document.querySelector('.lado.p1 .nome').textContent = n1 + (on ? ` · ${Online.nomes[0]}${Online.lado === 0 ? ' (VOCÊ)' : ''}` : '');
+    document.querySelector('.lado.p2 .nome').textContent = n2 + (on ? ` · ${Online.nomes[1]}${Online.lado === 1 ? ' (VOCÊ)' : ''}` : this.treino ? '' : ' (CPU)');
     if (this.helpers) this.helpers.forEach((h, i) => { document.querySelector(`.lado.p${i + 1} .cargas small`).textContent = 'HELPER ' + h.luta.ficha.curto; });
   },
 
@@ -2577,7 +2587,7 @@ const jogo = {
     if (this.helpers) for (const h of this.helpers) { h.cargas = 2; h.recarga = 0; this.dispensarHelper(h); }
     this.atualizarNomes();
     this.p1.preparar(-1.7, 1); this.p2.preparar(1.7, -1);
-    this.p1.ctrl = controleJogador; controleJogador.limpar();
+    this.p1.ctrl = this.ctrlEsquerda(); this.p1.ctrl.limpar();
     this.tempo = 60; this.podeLutar = false; this.combo.n = 0; this.combo.t = 0;
     this.limparMagias();
     $('combo').classList.remove('on');
@@ -2595,6 +2605,12 @@ const jogo = {
     }
     else { this.fase = 'anuncio'; this.anuncioEtapa = -1; }
   },
+
+  // online: os dois lados são controlados pela rede; fora dele, o lado esquerdo é você
+  ctrlEsquerda() { return this.modo === 'online' ? Online.ctrl[0] : controleJogador; },
+  // o seu lutador (no online, quem entrou depois fica à direita)
+  eu() { return this.modo === 'online' && Online.lado === 1 ? this.p2 : this.p1; },
+  oponente() { return this.eu() === this.p1 ? this.p2 : this.p1; },
 
   alvoDe(dono) { return dono.time === 0 ? this.p2 : this.p1; },
   // vida que sobra de uma dupla (para o tempo esgotado)
@@ -2628,7 +2644,7 @@ const jogo = {
       f.preparar(x, Math.sign(outro.x - x) || 1);
       f.y = 6; f.noAr = true; f.vy = -2; f.vx = 0; f.mudar('pulo'); f.pose('Cautious_Crouch_Walk_Forward_inplace', 0.35, 0);
       cena.add(f.raiz); f.sincronizar();
-      if (time === 0) { this.p1 = f; f.ctrl = controleJogador; }
+      if (time === 0) { this.p1 = f; f.ctrl = this.ctrlEsquerda(); }
       else this.p2 = f;
       if (this.bot) { this.bot.eu = this.p2; this.bot.alvo = this.p1; this.p2.bot = true; }
       if (this.treino) this.p2.ctrl.firme = this.modoBoneco === 'defende';
@@ -2707,8 +2723,9 @@ const jogo = {
     if (v === this.p1) this.vitorias[0]++; else if (v === this.p2) this.vitorias[1]++;
     this.atualizarHud(true);
     if (v) { v.mudar('vitoria'); v.ctrl.limpar(); v.vx = 0; v.tocar('Scheming_Hand_Rub', { fade: 0.35 }); }
-    const quem = v === this.p1 ? 'VOCÊ VENCEU O ROUND' : v ? 'CPU VENCEU O ROUND' : 'EMPATE';
-    anunciar(v === this.p1 ? 'VITÓRIA' : v ? 'DERROTA' : 'EMPATE', quem, true);
+    const eu = this.eu(), outro = this.modo === 'online' ? 'OPONENTE' : 'CPU';
+    const quem = v === eu ? 'VOCÊ VENCEU O ROUND' : v ? `${outro} VENCEU O ROUND` : 'EMPATE';
+    anunciar(v === eu ? 'VITÓRIA' : v ? 'DERROTA' : 'EMPATE', quem, true);
     this.fase = 'fimRound'; this.faseT = 0;
   },
 
@@ -2717,11 +2734,14 @@ const jogo = {
     const [a, b] = this.vitorias;
     if (a >= 2 || b >= 2 || this.round >= 5) {
       this.fase = 'fim'; this.faseT = 0; this.podeLutar = false; this.fimMostrado = false;
-      $('fimTitulo').textContent = a > b ? 'VOCÊ VENCEU!' : a < b ? 'VOCÊ PERDEU!' : 'EMPATE!';
+      const meu = this.eu() === this.p1 ? a : b, dele = this.eu() === this.p1 ? b : a;
+      $('fimTitulo').textContent = meu > dele ? 'VOCÊ VENCEU!' : meu < dele ? 'VOCÊ PERDEU!' : 'EMPATE!';
+      if (this.modo === 'online') Online.prepararFim();
+      else { $('fRevanche').textContent = 'REVANCHE'; $('fPersonagem').textContent = 'TROCAR LUTADOR'; }
       $('controles').classList.remove('on');
       // o campeão dança; o painel aparece depois de alguns segundos
       this.campeao = a > b ? this.p1 : a < b ? this.p2 : null;
-      if (this.campeao) { this.campeao.dancar(); anunciar(this.campeao === this.p1 ? 'VOCÊ VENCEU!' : 'CPU VENCEU!', 'FIM DE LUTA', true); }
+      if (this.campeao) { this.campeao.dancar(); anunciar(this.campeao === this.eu() ? 'VOCÊ VENCEU!' : this.modo === 'online' ? 'OPONENTE VENCEU!' : 'CPU VENCEU!', 'FIM DE LUTA', true); }
       return;
     }
     this.round++;
@@ -2788,8 +2808,8 @@ const jogo = {
     const etapa = t < t1 ? 0 : t < t2 ? 1 : t < t3 ? 2 : 3;
     if (etapa !== this.introEtapa) {
       this.introEtapa = etapa;
-      if (etapa === 0) { p1.entrar(this.entradaP1, -1.7); anunciar(ELENCO[this.escolhaP1].nome, 'JOGADOR 1'); Som.anuncio(false); }
-      if (etapa === 1) { p2.entrar(this.entradaP2, 1.7); anunciar(this.treino ? 'BONECO' : ELENCO[this.escolhaP2].nome, this.treino ? 'TREINO' : 'CPU'); Som.anuncio(false); }
+      if (etapa === 0) { p1.entrar(this.entradaP1, -1.7); anunciar(ELENCO[this.escolhaP1].nome, this.modo === 'online' ? Online.nomes[0] : 'JOGADOR 1'); Som.anuncio(false); }
+      if (etapa === 1) { p2.entrar(this.entradaP2, 1.7); anunciar(this.treino ? 'BONECO' : ELENCO[this.escolhaP2].nome, this.treino ? 'TREINO' : this.modo === 'online' ? Online.nomes[1] : 'CPU'); Som.anuncio(false); }
     }
     const ar = Math.max(1, 1.5 / camera.aspect);
     if (etapa === 0 || etapa === 1) {
@@ -2804,7 +2824,7 @@ const jogo = {
 
   pularIntro() {
     for (const [f, x] of [[this.p1, -1.7], [this.p2, 1.7]]) { f.preparar(x, Math.sign(-x)); }
-    this.p1.ctrl = controleJogador;
+    this.p1.ctrl = this.ctrlEsquerda();
     this.introEtapa = 2; this.faseT = this.introTempos[1];
   },
 
@@ -3045,7 +3065,7 @@ const MODOS = [
     heroi: { modelo: 'gustavo', clipe: 'mage_soell_cast_3', de: 0, ate: 1.3, giro: -0.3, luz: 0xb04aff } },
   { id: 'treino', nome: 'TREINO', desc: 'Escolha um lutador e treine combos e magias à vontade contra um boneco.',
     heroi: { modelo: 'marcos', clipe: 'Archery_Shot_2', de: 0, ate: 1.0, giro: -1.25, luz: 0x2a8bff } },
-  { id: 'multi', nome: 'MULTIPLAYER', breve: true, desc: 'Resenha contra os amigos. Em breve!',
+  { id: 'multi', nome: 'ONLINE', desc: 'Lute contra outras pessoas pela internet: partida rápida (matchmaking) ou sala privada com código para jogar com os amigos.',
     heroi: { modelo: 'pietro', clipe: 'Charged_Spell_Cast_1', de: 0.3, ate: 2.45, giro: -0.5, luz: 0x2ae0e0 } },
   { id: 'livre', nome: 'BATALHA LIVRE', desc: 'Contra o CPU: 1v1, 2v2 ou 1v1 com Helper.',
     heroi: { modelo: 'david', clipe: 'Pulo_D_', de: 0.2, ate: 3.0, giro: -0.35, luz: 0xff2a4a } },
@@ -3189,6 +3209,7 @@ const Modos = {
     }
     Som.confirma();
     if (m.id === 'treino') piscarBranco(() => jogo.irSelecao('treino'));
+    else if (m.id === 'multi') piscarBranco(() => jogo.irSelecao('online'));
     else this.abrirLivre();
   },
 
@@ -3436,6 +3457,8 @@ const cima = new Set(['ArrowUp', 'KeyW']), baixo = new Set(['ArrowDown', 'KeyS']
 const acoes = { KeyJ: 'soco', Space: 'soco', KeyK: 'chute', KeyL: 'magia' };
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (e.target instanceof HTMLInputElement) { if (e.code === 'Enter' && e.target.id === 'onCodigo') Online.buscar('entrarSala'); return; }
+  if (jogo.fase === 'online') { if (e.code === 'Escape') Online.voltar(); return; }
   Som.ligar();
   const ok = e.code === 'Enter' || e.code === 'KeyJ' || e.code === 'Space';
   if (jogo.fase === 'menu') {
@@ -3530,10 +3553,11 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 $('vs').addEventListener('pointerdown', () => { if (jogo.fase === 'vs' && jogo.faseT > 0.6) jogo.iniciarPartida(); });
 // Pular a intro tocando na tela
-canvas.addEventListener('pointerdown', () => { if (jogo.fase === 'intro' && jogo.faseT > 0.4 && jogo.introEtapa < 2) jogo.pularIntro(); });
+canvas.addEventListener('pointerdown', () => { if (jogo.modo !== 'online' && jogo.fase === 'intro' && jogo.faseT > 0.4 && jogo.introEtapa < 2) jogo.pularIntro(); });
 
 function alternarPausa(forcar) {
   if (!['anuncio', 'luta', 'ko', 'fimRound', 'intro', 'cinema'].includes(jogo.fase)) return;
+  if (jogo.modo === 'online') { $('pausa').classList.toggle('ativa', forcar ?? !$('pausa').classList.contains('ativa')); return; }
   jogo.pausado = forcar ?? !jogo.pausado;
   controleJogador.limpar();
   $('pausa').classList.toggle('ativa', jogo.pausado);
@@ -3562,8 +3586,8 @@ $('pContinuar').onclick = () => alternarPausa(false);
 $('pReiniciar').onclick = () => { alternarPausa(false); jogo.iniciarPartida(); };
 $('pPersonagem').onclick = () => { jogo.pausado = false; jogo.irSelecao(); };
 $('pMenu').onclick = () => { jogo.pausado = false; jogo.irMenu(); };
-$('fRevanche').onclick = () => jogo.iniciarPartida();
-$('fPersonagem').onclick = () => jogo.irSelecao();
+$('fRevanche').onclick = () => { if (jogo.modo === 'online') Online.pedirRevanche(); else jogo.iniciarPartida(); };
+$('fPersonagem').onclick = () => { if (jogo.modo === 'online') { Online.sair(); jogo.irSelecao('online'); } else jogo.irSelecao(); };
 $('fMenu').onclick = () => jogo.irMenu();
 $('girarOk').onclick = () => document.body.classList.add('retrato-ok');
 $('tModo').onclick = () => {
@@ -3573,13 +3597,322 @@ $('tModo').onclick = () => {
 };
 $('tReset').onclick = () => { jogo.p1.preparar(-1.7, 1); jogo.p2.preparar(1.7, -1); jogo.p1.ctrl = controleJogador; };
 
+// ---------------------------------------------------------------- Online
+// Os dois navegadores rodam a MESMA luta, quadro a quadro (60 por segundo). Cada um manda só os
+// próprios comandos (setas e botões) e cada quadro só roda quando os comandos dos dois chegaram.
+// Os comandos valem alguns quadros depois de apertados (o "atraso"), tempo de chegarem do outro
+// lado pelo servidor. O sorteio (Math.random) usa a mesma semente nos dois, então tudo bate.
+// O servidor (pasta servidor/) faz o matchmaking e repassa as mensagens.
+const PROTOCOLO_ONLINE = 1;
+const PASSO_ONLINE = 1 / 60;
+const randomOriginal = Math.random;
+function rngSemente(s) { // mulberry32
+  let a = s >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0; let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const ENTRADA_VAZIA = [0, 0, 0];
+
+const Online = {
+  ws: null, ok: false, minhaEscolha: 0, rtt: 80, lado: 0, atraso: 6, nomes: ['', ''],
+  partida: false,   // existe uma partida com outra pessoa (inclui a tela de fim, para a revanche)
+  rodando: false,   // a luta sincronizada está andando
+  esperando: false, // na fila ou com sala aberta
+  ctrl: [new Controle(), new Controle()],
+  entradas: [new Map(), new Map()], tick: 0, acc: 0, espera: 0, saida: [], hist: new Map(), chkHost: new Map(), desvios: 0,
+  esperaPong: null, timerPing: 0, querRevanche: false,
+
+  // ----- tela
+  servidorPadrao() {
+    const salvo = localStorage.getItem('resenhaServidor');
+    if (salvo) return salvo;
+    return /^https?:$/.test(location.protocol) && !/claude/.test(location.host) ? location.host : '';
+  },
+  abrir() {
+    jogo.fase = 'online'; jogo.podeLutar = false;
+    $('controles').classList.remove('on');
+    const v = this.minhaEscolha;
+    $('onBusto').src = artes.busto[v] || ''; $('onLutador').textContent = ELENCO[v].nome;
+    $('onNome').value = localStorage.getItem('resenhaNome') || 'Jogador' + Math.floor(100 + randomOriginal() * 900);
+    $('onServidor').value = this.servidorPadrao();
+    $('online').classList.remove('esperando'); this.esperando = false;
+    this.info(this.ok ? 'Conectado ao servidor.' : '', true);
+    mostrar('online');
+    if (!$('onServidor').value) $('online').querySelector('details').open = true;
+  },
+  info(txt, bom = false) { const el = $('onInfo'); el.textContent = txt; el.classList.toggle('ok', bom); },
+  voltar() {
+    if (this.esperando) { this.cancelar(); return; }
+    Som.cursor(); jogo.irModos(false);
+  },
+  cancelar() {
+    if (this.esperando) this.enviar({ t: 'cancelar' });
+    this.esperando = false; $('online').classList.remove('esperando'); $('onSala').textContent = '';
+    Som.cursor();
+  },
+
+  // ----- conexão
+  urlServidor() {
+    let s = $('onServidor').value.trim().replace(/\/+$/, '');
+    if (!s) throw new Error('Coloque o endereço do servidor (em "Servidor", embaixo).');
+    if (/^wss?:\/\//i.test(s)) return /\/ws$/.test(s) ? s : s + '/ws';
+    if (/^https?:\/\//i.test(s)) return s.replace(/^http/i, 'ws') + '/ws';
+    const mesmo = s === location.host;
+    return (mesmo && location.protocol === 'http:' ? 'ws://' : 'wss://') + s + '/ws';
+  },
+  conectar() {
+    if (this.ws && this.ok && this.ws.readyState === 1) return Promise.resolve();
+    if (this.ws) { try { this.ws.close(); } catch { /* já fechou */ } this.ws = null; }
+    const url = this.urlServidor();
+    this.info('Conectando...', true);
+    return new Promise((ok, falha) => {
+      let feito = false;
+      const fim = (erro) => { if (feito) return; feito = true; clearTimeout(tempo); erro ? falha(erro) : ok(); };
+      const tempo = setTimeout(() => fim(new Error('O servidor não respondeu. Confira o endereço.')), 9000);
+      let ws;
+      try { ws = new WebSocket(url); } catch { fim(new Error('Endereço do servidor inválido.')); return; }
+      this.ws = ws; this.ok = false;
+      ws.onopen = () => this.enviar({ t: 'oi', protocolo: PROTOCOLO_ONLINE, nome: $('onNome').value });
+      ws.onerror = () => fim(new Error('Não deu para conectar no servidor.'));
+      ws.onclose = () => { fim(new Error('A conexão com o servidor fechou.')); if (this.ws === ws) this.aoFechar(); };
+      ws.onmessage = (ev) => {
+        let m; try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.t === 'bemvindo') { this.ok = true; fim(); }
+        else if (m.t === 'erro' && !this.ok) fim(new Error(m.msg));
+        else this.receber(m);
+      };
+    });
+  },
+  enviar(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
+  ping() { this.enviar({ t: 'ping', c: performance.now() }); },
+  async medir() {
+    const r = [];
+    for (let i = 0; i < 4; i++) {
+      const v = await new Promise((ok) => { this.esperaPong = ok; this.ping(); setTimeout(() => ok(null), 1500); });
+      this.esperaPong = null; if (v != null) r.push(v);
+    }
+    if (r.length) { r.sort((a, b) => a - b); this.rtt = Math.round(r[Math.min(1, r.length - 1)]); }
+  },
+  aoFechar() {
+    this.ws = null; this.ok = false;
+    if (this.partida) this.oponenteSaiu('A CONEXÃO CAIU');
+    if (this.esperando) { this.esperando = false; $('online').classList.remove('esperando'); this.info('A conexão com o servidor caiu.'); }
+  },
+
+  // ----- matchmaking
+  async buscar(tipo) {
+    if (this.esperando) return;
+    Som.ligar(); Som.confirma();
+    const nome = $('onNome').value.trim().slice(0, 16) || 'Jogador';
+    localStorage.setItem('resenhaNome', nome);
+    if ($('onServidor').value.trim()) localStorage.setItem('resenhaServidor', $('onServidor').value.trim());
+    const codigo = $('onCodigo').value.trim().toUpperCase();
+    if (tipo === 'entrarSala' && codigo.length !== 4) { this.info('O código da sala tem 4 letras.'); Som.negado(); return; }
+    try { await this.conectar(); } catch (e) { this.info(e.message); Som.negado(); return; }
+    this.esperando = true; $('online').classList.add('esperando'); $('onSala').textContent = '';
+    $('onStatus').textContent = 'Medindo a conexão...'; this.info('');
+    await this.medir();
+    if (!this.esperando) return;
+    $('onStatus').textContent = tipo === 'fila' ? 'Procurando oponente...' : tipo === 'criarSala' ? 'Criando a sala...' : 'Entrando na sala...';
+    this.enviar({ t: tipo, escolha: this.minhaEscolha, rtt: this.rtt, mapas: MAPAS.length, nome, codigo });
+  },
+
+  receber(m) {
+    switch (m.t) {
+      case 'in': for (const e of m.d) this.entradas[1 - this.lado].set(e[0], e.slice(1)); break;
+      case 'chk': this.receberChk(m.k, m.s); break;
+      case 'pong': {
+        const r = performance.now() - m.c;
+        if (this.esperaPong) this.esperaPong(r);
+        else if (this.partida) $('netPing').textContent = `${Math.round(r)} ms · atraso ${this.atraso} quadros` + (this.desvios ? ` · ${this.desvios} ajustes` : '');
+        break;
+      }
+      case 'esperando': if (this.esperando) $('onStatus').textContent = `Procurando oponente... (${m.online} online agora)`; break;
+      case 'sala': $('onStatus').textContent = 'Sala criada! Mande o código para seu amigo:'; $('onSala').textContent = m.codigo; break;
+      case 'erro': this.esperando = false; $('online').classList.remove('esperando'); this.info(m.msg); Som.negado(); break;
+      case 'partida': this.aoPartida(m); break;
+      case 'saiu': this.oponenteSaiu('O OPONENTE SAIU'); break;
+      case 'querRevanche': if (this.partida && jogo.fase === 'fim') { $('fRevanche').textContent = this.querRevanche ? 'AGUARDANDO...' : 'ACEITAR REVANCHE!'; Som.cursor(); } break;
+    }
+  },
+
+  // ----- partida
+  aoPartida(m) {
+    const valido = (i) => (Number.isInteger(i) && ELENCO[i] && !ELENCO[i].fora ? i : 0);
+    this.lado = m.lado; this.atraso = m.atraso; this.seed = m.seed; this.nomes = m.nomes.map((n) => String(n).slice(0, 16));
+    this.partida = true; this.rodando = false; this.esperando = false; this.querRevanche = false;
+    this.entradas = [new Map(), new Map()]; this.saida = []; this.hist.clear(); this.chkHost.clear(); this.desvios = 0;
+    for (let t = 0; t < this.atraso; t++) { this.entradas[0].set(t, ENTRADA_VAZIA); this.entradas[1].set(t, ENTRADA_VAZIA); }
+    $('online').classList.remove('esperando'); $('onSala').textContent = '';
+    jogo.modo = 'online'; jogo.treino = false;
+    jogo.escolhas = { p1: valido(m.escolhas[0]), p2: valido(m.escolhas[1]) };
+    jogo.escolhaP1 = jogo.escolhas.p1; jogo.escolhaP2 = jogo.escolhas.p2;
+    jogo.mapa = m.mapa > 0 && m.mapa < MAPAS.length ? m.mapa : 1;
+    document.body.classList.add('modo-online');
+    $('pMenu').textContent = 'SAIR DA PARTIDA';
+    $('netPing').textContent = `${this.rtt} ms`;
+    clearInterval(this.timerPing); this.timerPing = setInterval(() => this.ping(), 2000);
+    Som.anuncio(true);
+    piscarBranco(() => {
+      jogo.irVS();
+      $('vsNomeP1').textContent += ` · ${this.nomes[0]}`; $('vsNomeP2').textContent += ` · ${this.nomes[1]}`;
+    });
+  },
+  // chamado no começo e no fim de jogo.iniciarPartida (o sorteio da abertura já usa a semente)
+  antesDeIniciar() { this.rng = rngSemente(this.seed); Math.random = this.rng; },
+  depoisDeIniciar() {
+    Math.random = randomOriginal;
+    jogo.bot = null;
+    const eu = jogo.eu();
+    for (const f of jogo.todos) f.bot = f !== eu; // o "barra ainda não encheu" só toca para você
+    this.ctrl[0].limpar(); this.ctrl[1].limpar();
+    jogo.p1.ctrl = this.ctrl[0]; jogo.p2.ctrl = this.ctrl[1];
+    this.tick = 0; this.acc = 0; this.espera = 0; this.rodando = true;
+    controleJogador.limpar();
+  },
+
+  // lê o que você apertou desde o último quadro: [segurados, toques, baixos, ...direções tocadas]
+  capturar() {
+    const c = controleJogador;
+    const h = (c.esq ? 1 : 0) | (c.dir ? 2 : 0) | (c.cima ? 4 : 0) | (c.baixo ? 8 : 0);
+    const b = (c.soco ? 1 : 0) | (c.chute ? 2 : 0) | (c.magia ? 4 : 0) | (c.pulo ? 8 : 0);
+    const e = [h, b, c.baixos, ...c.toques];
+    c.soco = c.chute = c.magia = c.pulo = false; c.toques.length = 0; c.baixos = 0;
+    return e;
+  },
+  aplicar(c, e) {
+    const [h, b, baixos] = e;
+    c.esq = !!(h & 1); c.dir = !!(h & 2); c.cima = !!(h & 4); c.baixo = !!(h & 8); c.firme = false;
+    if (b & 1) c.soco = true; if (b & 2) c.chute = true; if (b & 4) c.magia = true; if (b & 8) c.pulo = true;
+    c.baixos += baixos;
+    for (let i = 3; i < e.length; i++) c.toques.push(e[i]);
+  },
+
+  // laço principal durante a luta: roda os quadros cujos comandos já chegaram
+  avancar(dt) {
+    this.acc = Math.min(this.acc + dt, 0.25);
+    let rodou = 0;
+    while (this.rodando && this.acc >= PASSO_ONLINE && rodou < 10) {
+      const meu = this.entradas[this.lado], dele = this.entradas[1 - this.lado];
+      const alvo = this.tick + this.atraso;
+      if (!meu.has(alvo)) { const e = this.capturar(); meu.set(alvo, e); this.saida.push([alvo, ...e]); }
+      if (!dele.has(this.tick)) break;
+      this.executar();
+      rodou++; this.acc -= PASSO_ONLINE;
+    }
+    if (this.saida.length) { this.enviar({ t: 'in', d: this.saida }); this.saida = []; }
+    // esperando os comandos do outro: avisa e, se demorar demais, encerra
+    if (this.rodando && !rodou && this.acc >= PASSO_ONLINE) this.espera += dt; else this.espera = 0;
+    $('netAviso').classList.toggle('on', this.espera > 0.4);
+    $('netAviso').textContent = this.espera > 4 ? 'CONEXÃO INSTÁVEL...' : 'AGUARDANDO OPONENTE...';
+    if (this.espera > 15) this.oponenteSaiu('O OPONENTE CAIU');
+    if (!this.rodando) jogo.atualizar(dt); // fim da luta: o resto (dança, câmera) não precisa ser igual
+  },
+  executar() {
+    const t = this.tick;
+    this.aplicar(this.ctrl[0], this.entradas[0].get(t));
+    this.aplicar(this.ctrl[1], this.entradas[1].get(t));
+    this.entradas[0].delete(t); this.entradas[1].delete(t);
+    jogo.p1.ctrl = this.ctrl[0]; jogo.p2.ctrl = this.ctrl[1];
+    Math.random = this.rng;
+    try { jogo.atualizar(PASSO_ONLINE); } finally { Math.random = randomOriginal; }
+    this.tick++;
+    if (t % 30 === 0) this.conferir(t);
+    if (jogo.fase === 'fim') { this.rodando = false; $('netAviso').classList.remove('on'); }
+  },
+
+  // ----- conferência: a cada meio segundo os dois comparam um resumo da luta; se algo
+  // desviou (conta com vírgula que deu diferente em outro aparelho), quem está à direita
+  // ajusta para ficar igual a quem está à esquerda.
+  resumo() {
+    const j = jogo, a = j.p1, b = j.p2, r = (v) => Math.round(v * 1000) / 1000;
+    return [a.x, a.y, a.vida, a.energia, b.x, b.y, b.vida, b.energia, j.tempo, j.round, j.vitorias[0], j.vitorias[1]].map(r);
+  },
+  conferir(t) {
+    const s = this.resumo();
+    this.hist.set(t, s);
+    if (this.hist.size > 40) this.hist.delete(this.hist.keys().next().value);
+    if (this.lado === 0) { this.enviar({ t: 'chk', k: t, s }); return; }
+    if (this.chkHost.has(t)) { this.corrigir(this.chkHost.get(t), s); this.chkHost.delete(t); }
+  },
+  receberChk(k, s) {
+    if (this.lado !== 1 || !Array.isArray(s)) return;
+    const meu = this.hist.get(k);
+    if (meu) this.corrigir(s, meu); else if (k >= this.tick) this.chkHost.set(k, s);
+  },
+  corrigir(dele, meu) {
+    const j = jogo, d = dele.map((v, i) => v - meu[i]);
+    if (d.every((v) => Math.abs(v) < 0.002)) return;
+    this.desvios++;
+    console.warn('[online] ajuste de sincronia', d);
+    const ajusta = (f, i) => {
+      f.x += d[i]; f.y = Math.max(0, f.y + d[i + 1]);
+      f.vida = Math.max(f.ko ? 0 : 0.5, Math.min(VIDA_MAX, f.vida + d[i + 2]));
+      f.energia = Math.max(0, Math.min(ENERGIA_MAX, f.energia + d[i + 3]));
+      f.sincronizar(0);
+    };
+    ajusta(j.p1, 0); ajusta(j.p2, 4);
+    j.tempo = Math.max(0, j.tempo + d[8]);
+    if (d[9] || d[10] || d[11]) { j.round = dele[9]; j.vitorias = [dele[10], dele[11]]; j.atualizarHud(true); }
+  },
+
+  // ----- fim, revanche, saída
+  prepararFim() {
+    $('fRevanche').textContent = 'REVANCHE'; $('fPersonagem').textContent = 'NOVO OPONENTE';
+  },
+  pedirRevanche() {
+    if (!this.partida) { Som.negado(); return; }
+    this.querRevanche = true; this.enviar({ t: 'revanche' });
+    $('fRevanche').textContent = 'AGUARDANDO...'; Som.confirma();
+  },
+  oponenteSaiu(motivo) {
+    if (!this.partida) return;
+    this.partida = false; this.rodando = false; clearInterval(this.timerPing);
+    $('netAviso').classList.remove('on');
+    const lutando = ['intro', 'anuncio', 'luta', 'ko', 'fimRound', 'cinema'].includes(jogo.fase);
+    if (jogo.fase === 'vs') { jogo.irSelecao('online'); setTimeout(() => { this.abrir(); this.info(motivo === 'A CONEXÃO CAIU' ? 'A conexão caiu antes da luta.' : 'O oponente saiu antes da luta.'); }, 50); return; }
+    if (lutando) {
+      jogo.abortarCinema();
+      jogo.fase = 'fim'; jogo.faseT = 0; jogo.podeLutar = false; jogo.fimMostrado = false; jogo.lento = 1; jogo.congelar = 0;
+      const eu = jogo.eu();
+      jogo.campeao = motivo === 'A CONEXÃO CAIU' ? null : eu;
+      $('fimTitulo').textContent = jogo.campeao ? 'VOCÊ VENCEU!' : 'CONEXÃO PERDIDA';
+      $('controles').classList.remove('on');
+      if (jogo.campeao) { eu.dancar(); anunciar('VITÓRIA POR W.O.', motivo, true); } else anunciar('SEM CONEXÃO', motivo, true);
+    }
+    this.prepararFim();
+    $('fRevanche').textContent = motivo === 'A CONEXÃO CAIU' ? 'SEM CONEXÃO' : 'OPONENTE SAIU';
+  },
+  sair() {
+    if (this.partida) this.enviar({ t: 'sair' });
+    if (this.esperando) this.enviar({ t: 'cancelar' });
+    this.partida = this.rodando = this.esperando = false;
+    clearInterval(this.timerPing);
+    document.body.classList.remove('modo-online');
+    $('netAviso').classList.remove('on');
+    $('pMenu').textContent = 'MENU PRINCIPAL';
+  },
+};
+
+$('onRapida').onclick = () => Online.buscar('fila');
+$('onCriar').onclick = () => Online.buscar('criarSala');
+$('onEntrar').onclick = () => Online.buscar('entrarSala');
+$('onCancelar').onclick = () => Online.cancelar();
+$('onVoltar').onclick = () => Online.voltar();
+$('onTrocar').onclick = () => { Som.cursor(); jogo.irSelecao('online'); };
+$('onCodigo').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+
 // ---------------------------------------------------------------- Laço principal
 const relogio = new THREE.Clock();
 const TELAS_OPACAS = new Set(['menu', 'modos', 'galeria', 'selecao', 'mapas', 'vs']);
 function quadro() {
   requestAnimationFrame(quadro);
   const dt = Math.min(relogio.getDelta(), 1 / 20);
-  if (jogo.fase !== 'carregando') jogo.atualizar(dt);
+  if (Online.rodando) Online.avancar(dt);
+  else if (jogo.fase !== 'carregando') jogo.atualizar(dt);
   if (mapaAtual && mapaAtual.atualizar && !TELAS_OPACAS.has(jogo.fase)) mapaAtual.atualizar(dt, relogio.elapsedTime);
   const k = 1 - Math.pow(0.0008, dt);
   camPos.lerp(camPosDesejada, jogo.fase === 'menu' ? k * 0.5 : k);
@@ -3660,7 +3993,7 @@ Promise.all([
     }
     jogo.irMenu();
     camPos.set(3, 2, 6);
-    window.__jogo = jogo; window.__modos = Modos; window.__galeria = Galeria; // ajuda a testar pelo console
+    window.__jogo = jogo; window.__online = Online; window.__modos = Modos; window.__galeria = Galeria; // ajuda a testar pelo console
   }, 30);
 }).catch((e) => {
   $('textoCarga').textContent = 'Não foi possível carregar o lutador. Abra por um servidor (veja o LEIA-ME).';

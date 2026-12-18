@@ -189,6 +189,8 @@
     </div>
   </div>
   <button id="btnPausa" class="btn-pausa">II</button>
+  <div id="netAviso" class="net-aviso"></div>
+  <div id="netPing" class="net-ping"></div>
   <div id="combo" class="combo"></div>
   <div id="treinoPainel" class="treino-painel">
     <div><small>Último combo</small><b id="tUltimo">0 golpes · 0 dano</b></div>
@@ -210,6 +212,32 @@
     <button class="tecla helper" id="btnHelper" data-cargas="2">HELPER</button>
     <button class="tecla chute" id="btnChute">CHUTE</button>
     <button class="tecla soco" id="btnSoco">SOCO</button>
+  </div>
+</div>
+
+<!-- Online: matchmaking e salas -->
+<div id="online" class="tela painel-escuro">
+  <div class="caixa online-caixa">
+    <h2>ONLINE</h2>
+    <div class="on-lutador"><img id="onBusto" alt=""><span><small>SEU LUTADOR</small><b id="onLutador">GUSTAVO</b></span>
+      <button class="on-trocar" id="onTrocar">TROCAR</button></div>
+    <label class="on-campo"><span>SEU APELIDO</span><input id="onNome" maxlength="16" autocomplete="off" spellcheck="false"></label>
+    <div id="onMenu" class="on-menu">
+      <button class="btn-menu" id="onRapida">PARTIDA RÁPIDA</button>
+      <button class="btn-menu" id="onCriar">CRIAR SALA PRIVADA</button>
+      <div class="on-entrar"><input id="onCodigo" maxlength="4" placeholder="CÓDIGO" autocomplete="off" spellcheck="false"><button class="btn-menu" id="onEntrar">ENTRAR</button></div>
+    </div>
+    <div id="onEspera" class="on-espera">
+      <div class="on-girando"></div>
+      <p id="onStatus">Procurando oponente...</p>
+      <b id="onSala" class="on-sala"></b>
+      <button class="btn-menu fraco" id="onCancelar">CANCELAR</button>
+    </div>
+    <p id="onInfo" class="on-info"></p>
+    <details class="on-avancado"><summary>Servidor</summary>
+      <label class="on-campo"><span>ENDEREÇO DO SERVIDOR</span><input id="onServidor" placeholder="seuapp.squareweb.app" autocomplete="off" spellcheck="false"></label>
+    </details>
+    <button class="btn-menu fraco" id="onVoltar">VOLTAR</button>
   </div>
 </div>
 

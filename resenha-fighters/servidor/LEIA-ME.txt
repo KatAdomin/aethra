@@ -1,0 +1,28 @@
+RESENHA FIGHTERS ONLINE - SERVIDOR PARA A SQUARECLOUD
+======================================================
+
+Este ZIP tem o jogo inteiro (pasta public/) e o servidor do online (index.js).
+O servidor entrega o jogo pelo navegador e faz o matchmaking.
+
+COMO SUBIR NA SQUARECLOUD
+1. Entre em squarecloud.app, faça login e clique em "Upload" / "Nova aplicação".
+2. Envie este ZIP do jeito que está (não descompacte). O arquivo squarecloud.app
+   precisa ficar na raiz do ZIP, como já está.
+3. Hospedar site exige um plano com pelo menos 512 MB de memória (MEMORY=512).
+4. Se o subdomínio "resenhafighters" já estiver em uso, troque o SUBDOMAIN
+   dentro do squarecloud.app antes de enviar (só letras e números).
+5. Pronto: o jogo fica em https://SEU-SUBDOMINIO.squareweb.app
+   Mande esse link para os amigos. Em ONLINE, "Partida rápida" junta você com
+   quem estiver procurando; "Criar sala privada" gera um código de 4 letras.
+
+DETALHES
+- O servidor ouve na porta da variável PORT (ou 80, a porta dos sites da SquareCloud).
+- As dependências (só o pacote "ws") são instaladas pela SquareCloud a partir do package.json.
+- https://SEU-SUBDOMINIO.squareweb.app/status mostra quantas pessoas estão online.
+- Para jogar online a partir de outra cópia do jogo (o arquivo único, por exemplo),
+  abra ONLINE > Servidor e coloque SEU-SUBDOMINIO.squareweb.app.
+
+RODAR NO SEU COMPUTADOR (opcional)
+  npm install
+  PORT=8080 npm start      (no Windows PowerShell: $env:PORT=8080; npm start)
+  e abra http://localhost:8080 em duas abas para testar.
