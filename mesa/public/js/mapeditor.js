@@ -2,7 +2,7 @@
 // pede para a IA reconhecer as coisas e corrige com pincel e caixas. Salvar manda para todo mundo.
 import { h, toast, ask } from './util.js';
 import {
-  T, KINDS, KIND_NAMES, AREAS, PAINT_NAMES, sampleImage, buildTerrain, encodePaint, decodePaint,
+  T, KINDS, KIND_NAMES, AREAS, ASK, PAINT_NAMES, sampleImage, buildTerrain, encodePaint, decodePaint,
 } from './mapmodel.js';
 
 const SHOW = {
@@ -10,7 +10,7 @@ const SHOW = {
   [T.BUILDING]: [190, 100, 255], [T.LAVA]: [255, 130, 0],
 };
 const BRUSH_COLOR = { W: '#e63232', F: '#ffd646', A: '#2896ff', M: '#149632', B: '#be64ff', L: '#ff8200', '.': '#ffffff' };
-const kindColor = (k) => (AREAS.includes(k) ? '#ffd646' : '#7cf0ff');
+const kindColor = (k) => (k === ASK ? '#ff5cf0' : AREAS.includes(k) ? '#ffd646' : '#7cf0ff');
 
 function loadImage(src) {
   return new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => fail(new Error('Não consegui abrir a imagem do mapa')); im.src = src; });
@@ -43,12 +43,15 @@ export async function openMapEditor(app, sceneId) {
   const over = document.createElement('canvas'); over.width = cols; over.height = rows;
   const og = over.getContext('2d');
   const status = h('div', { class: 'mapedit-status' });
+  const aiMsg = h('div', { class: 'mapedit-ai hidden' });
+  const showAi = (text, kind = 'info') => { aiMsg.textContent = text; aiMsg.className = 'mapedit-ai ' + kind; };
   const aiOn = !!app.state.mapAi;
   const aiBtn = h('button', {
-    class: 'btn primary', disabled: !aiOn,
-    title: aiOn ? 'A IA olha o mapa e diz onde tem muro, estrada, casa, árvore, mesa…' : 'A IA do mapa não está ligada neste servidor (quem hospeda precisa pôr a GEMINI_API_KEY no painel). O pincel funciona normalmente.',
+    class: 'btn primary' + (aiOn ? '' : ' off'),
+    title: aiOn ? 'A IA olha o mapa (ou só as áreas marcadas com ❓) e diz o que é cada coisa' : 'A IA do mapa não está ligada aqui. Toque para ver como ligar.',
     onclick: () => runAi(),
   }, '🤖 Reconhecer com IA');
+  const askBtn = h('button', { class: 'btn small mapedit-tool', 'data-tool': 'ask', title: 'Arraste uma caixa em volta de algo e a IA diz o que é', onclick: () => { kind = ASK; kindSel.value = ASK; tool = 'box'; paintTools(); } }, '❓ IA, o que é isto?');
   const toolBtns = {};
   const mkTool = (id, label, color) => {
     const b = h('button', { class: 'btn small mapedit-tool', 'data-tool': id, onclick: () => { tool = id; paintTools(); } },
@@ -67,7 +70,7 @@ export async function openMapEditor(app, sceneId) {
         h('span', { class: 'muted' }, ' — pinte por cima do mapa o que é cada coisa'),
         h('button', { class: 'btn small mapedit-close', onclick: () => close() }, '✕')),
       h('div', { class: 'mapedit-bar' },
-        aiBtn,
+        aiBtn, askBtn,
         h('span', { class: 'mapedit-sep' }),
         ...Object.keys(PAINT_NAMES).map(k => mkTool(k, PAINT_NAMES[k], BRUSH_COLOR[k])),
         h('label', { class: 'mapedit-size', title: 'Tamanho do pincel' }, '🖌', sizeIn)),
@@ -78,12 +81,16 @@ export async function openMapEditor(app, sceneId) {
         h('button', { class: 'btn small', onclick: () => clearAll() }, '🧹 Limpar tudo'),
         h('label', { class: 'check' }, marksChk, ' Mostrar cores'),
         h('span', { class: 'grow' }), saveBtn),
+      aiMsg,
       h('div', { class: 'mapedit-stage' }, cv),
       status));
   document.body.append(root);
 
   function paintTools() {
-    for (const [id, b] of Object.entries(toolBtns)) b.classList.toggle('on', id === tool);
+    for (const [id, b] of Object.entries(toolBtns)) b.classList.toggle('on', id === tool && !(id === 'box' && kind === ASK));
+    askBtn.classList.toggle('on', tool === 'box' && kind === ASK);
+    const nAsk = objects.filter(o => o.k === ASK).length;
+    aiBtn.textContent = nAsk ? `🤖 IA: ver ${nAsk === 1 ? 'a área marcada' : `as ${nAsk} áreas marcadas`}` : '🤖 Reconhecer com IA';
     cv.style.cursor = tool === 'del' ? 'pointer' : 'crosshair';
   }
   paintTools();
@@ -112,6 +119,7 @@ export async function openMapEditor(app, sceneId) {
     }
     og.putImageData(id, 0, 0);
     const pct = (t) => Math.round(((counts[t] || 0) / n) * 100);
+    paintTools();
     status.textContent = `${objects.length} marcações · muro ${pct(T.WALL)}% · chão livre ${pct(T.ROAD)}% · casas ${pct(T.BUILDING)}% · água ${pct(T.WATER)}%` + (dirty ? ' · ⚠ não salvo' : '');
   }
   function draw() {
@@ -128,7 +136,9 @@ export async function openMapEditor(app, sceneId) {
       for (const o of objects) {
         const [y0, x0, y1, x1] = o.b;
         const X = x0 / 1000 * w, Y = y0 / 1000 * hh, BW = (x1 - x0) / 1000 * w, BH = (y1 - y0) / 1000 * hh;
-        g.strokeStyle = kindColor(o.k); g.lineWidth = 1.5; g.strokeRect(X, Y, BW, BH);
+        g.strokeStyle = kindColor(o.k); g.lineWidth = o.k === ASK ? 2.5 : 1.5;
+        if (o.k === ASK) g.setLineDash([6, 4]);
+        g.strokeRect(X, Y, BW, BH); g.setLineDash([]);
         const label = KIND_NAMES[o.k] || o.k, tw = g.measureText(label).width + 6;
         if (BW > 18 || BH > 18) { g.fillStyle = '#000b'; g.fillRect(X, Y, tw, 14); g.fillStyle = kindColor(o.k); g.fillText(label, X + 3, Y + 1); }
       }
@@ -186,7 +196,9 @@ export async function openMapEditor(app, sceneId) {
         const cw = (sc.gridSize / sc.width) * 1000 / 2, ch = (sc.gridSize / sc.height) * 1000 / 2;
         box[0] = Math.max(0, box[0] - ch); box[2] = Math.min(1000, box[2] + ch); box[1] = Math.max(0, box[1] - cw); box[3] = Math.min(1000, box[3] + cw);
       }
-      objects.push({ k: kind, b: box.map(Math.round) }); dirty = true;
+      objects.push({ k: kind, b: box.map(Math.round), m: 1 }); dirty = true;
+      if (kind === ASK) showAi(aiOn ? 'Área marcada. Marque outras se quiser e toque em 🤖 para a IA dizer o que é.' : 'Área marcada, mas a IA não está ligada aqui (toque em 🤖 para ver como ligar).');
+      paintTools();
       drag = null; redraw(true); return;
     }
     drag = null;
@@ -217,17 +229,27 @@ export async function openMapEditor(app, sceneId) {
 
   async function runAi() {
     if (busy) return;
-    if (objects.length && !(await ask('A IA vai trocar as marcações atuais pelas que ela achar (o pincel continua). Continuar?', { ok: 'Reconhecer' }))) return;
+    if (!aiOn) {
+      const local = !!globalThis.MESA_LOCAL;
+      showAi(local
+        ? 'Na versão de teste a IA não funciona: ela roda no servidor da mesa (Square Cloud), com a chave GEMINI_API_KEY. O pincel e as marcações funcionam aqui.'
+        : 'A IA não está ligada neste servidor. Na Square Cloud, na aplicação da MESA, crie a variável de ambiente GEMINI_API_KEY com a chave grátis do Google AI Studio e reinicie. Enquanto isso, o pincel funciona.', 'error');
+      return;
+    }
+    const nAsk = objects.filter(o => o.k === ASK).length;
+    const aiMade = objects.filter(o => !o.m).length;
+    if (!nAsk && aiMade && !(await ask(`A IA vai refazer as ${aiMade} marcações que ela tinha feito. As suas marcações e o pincel ficam. Continuar?`, { ok: 'Reconhecer' }))) return;
     if (dirty && !(await save(true))) return;
     busy = true; aiBtn.disabled = true;
-    const was = aiBtn.textContent; aiBtn.textContent = '🤖 Olhando o mapa… (pode levar 1 minuto)';
+    const was = aiBtn.textContent; aiBtn.textContent = '🤖 Olhando… (pode levar 1 minuto)';
+    showAi(nAsk ? `A IA está olhando ${nAsk === 1 ? 'a área marcada' : `as ${nAsk} áreas marcadas`}…` : 'A IA está olhando o mapa inteiro…');
     try {
       const r = await app.net.request('map.ai', { id: sceneId });
       await new Promise(ok => setTimeout(ok, 50));
       snap(); fromState(); dirty = false; redraw(true);
-      toast(`A IA achou ${r.n} coisas. Confira e corrija com o pincel se precisar.`);
-    } catch (e) { toast(e.message || 'A IA do mapa falhou', 'error'); }
-    finally { busy = false; aiBtn.disabled = !aiOn; aiBtn.textContent = was; }
+      showAi(r.regions ? `Pronto: a IA achou ${r.n} coisa(s) nas áreas marcadas. Confira as caixas; se algo estiver errado, apague e marque à mão.` : `Pronto: a IA achou ${r.n} coisas. Confira e corrija com o pincel se precisar.`, 'ok');
+    } catch (e) { showAi('A IA não conseguiu: ' + (e.message || 'erro desconhecido'), 'error'); }
+    finally { busy = false; aiBtn.disabled = false; aiBtn.textContent = was; paintTools(); }
   }
 
   const ro = new ResizeObserver(() => fit());

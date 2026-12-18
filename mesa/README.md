@@ -96,6 +96,11 @@ e página próprios, nesta pasta.
       mesa, cadeira, cama, barril, caixa, baú, estante, lareira, fogueira, poço, estátua, pilar, escada, carroça,
       barco, tenda, cerca, tocha, altar, túmulo, cristal). Cada objeto vira um modelo 3D do tamanho e da cor do
       desenho, e os sólidos não deixam passar. Leva de alguns segundos a 1 minuto. Limite: 30 vezes por sala por dia.
+    - **❓ IA, o que é isto?:** arraste uma caixa em volta de algo e toque em 🤖. A IA olha só as áreas marcadas
+      e troca a caixa pelo que achou ali (casa, poço, mesa…). As marcações que o mestre fez nunca são apagadas
+      pela IA; reconhecer o mapa inteiro de novo só refaz o que a própria IA tinha marcado.
+    - Se a IA não estiver ligada, tocar em 🤖 explica o porquê. Na versão de teste (artefato) ela nunca funciona:
+      precisa do servidor com a chave.
     - **Pincel:** Muro, Chão livre, Água, Floresta, Casa, Lava e Borracha (volta ao automático), com tamanho.
       O pincel sempre vence a IA e as cores. **➕ Marcar** arrasta uma caixa de qualquer tipo; **🗑 Apagar
       marcação** tira uma caixa errada; **↶ Desfazer** (ou Ctrl+Z). **💾 Salvar** manda para todo mundo, e quem
@@ -197,7 +202,9 @@ túnel, como `npx localtunnel --port 3000` ou o Cloudflare Tunnel, e passar o en
 3. Abra `https://mesa-rpg-amigos.squareweb.app`. Esse é o link que você manda para os amigos.
    - Se o subdomínio `mesa-rpg-amigos` já estiver em uso, troque a linha `SUBDOMAIN=` no `squarecloud.app`, usando
      só letras minúsculas, números e hífen. Depois gere o zip de novo.
-4. Confira se está no ar abrindo `/health` no mesmo endereço. Deve aparecer `{"ok":true}`.
+4. Confira se está no ar abrindo `/health` no mesmo endereço. Deve aparecer `{"ok":true,"versao":"..."}`. A
+   `versao` muda a cada pacote novo: se continuar igual depois de enviar o zip, a versão nova não entrou (confira
+   se enviou na aplicação certa e reinicie).
 
 Detalhes do pacote:
 - O ponto de entrada é o `start.js`. Ele ouve na porta 80, que é a porta usada por sites na Square Cloud, ou na

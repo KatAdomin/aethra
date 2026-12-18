@@ -739,3 +739,7 @@ body.exploring .map-tools, body.exploring .hand-panel, body.exploring #tokenBar,
   .mapedit-head .muted { display: none; }
   .mapedit-bar .btn.small { padding: 4px 7px; font-size: 12px; }
 }
+.mapedit .btn.primary.off { opacity: 0.55; }
+.mapedit-ai { font-size: 13px; padding: 6px 10px; border-radius: 8px; background: #ffffff14; }
+.mapedit-ai.ok { background: #2e7d3233; }
+.mapedit-ai.error { background: #c6282833; color: #ffd2d2; }

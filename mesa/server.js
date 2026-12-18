@@ -223,11 +223,22 @@ async function mapAi(ws, room, m) {
   mapBusy.add(key);
   const img = sc.image;
   try {
-    const objects = await detectMapObjects(path.join(DATA, img), path.extname(img).slice(1).toLowerCase());
+    // o que o mestre marcou fica; as caixas "❓ o que é isto?" dizem onde a IA deve olhar
+    const before = sc.layout?.objects || [];
+    const regions = before.filter(o => o.k === 'descobrir').map(o => o.b);
+    const mine = before.filter(o => o.m && o.k !== 'descobrir');
+    const found = await detectMapObjects(path.join(DATA, img), path.extname(img).slice(1).toLowerCase(), { regions, hints: mine });
     if (!rooms[room.code] || room.scenes[sc.id] !== sc || sc.image !== img) return reply({ error: 'O mapa mudou enquanto a IA olhava' });
+    const now = sc.layout?.objects || [];
+    // só com "o que é isto?": troca essas caixas pelo que a IA achou e mantém todo o resto
+    // sem elas: refaz o que a IA tinha achado antes e mantém o que o mestre marcou
+    const keep = regions.length ? now.filter(o => o.k !== 'descobrir') : now.filter(o => o.m && o.k !== 'descobrir');
+    const objects = [...keep, ...found].slice(0, 400);
     engine.act(room, room.masterId, { t: 'scene.layout', id: sc.id, layout: { objects, ai: true, at: Date.now() } });
-    engine.addLog(room, { type: 'system', text: `🤖 A IA reconheceu ${sc.layout.objects.length} coisas no mapa "${sc.name}" para o 3D.` });
-    reply({ n: sc.layout.objects.length });
+    engine.addLog(room, { type: 'system', text: regions.length
+      ? `🤖 A IA olhou as ${regions.length} área(s) marcadas no mapa "${sc.name}" e achou ${found.length} coisa(s).`
+      : `🤖 A IA reconheceu ${found.length} coisas no mapa "${sc.name}" para o 3D${keep.length ? ` (as ${keep.length} marcações do mestre ficaram)` : ''}.` });
+    reply({ n: found.length, regions: regions.length });
   } catch (e) {
     room.mapAiDay.n--;
     if (!(e instanceof Error)) console.error(e);

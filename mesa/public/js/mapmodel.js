@@ -13,9 +13,11 @@ export const MAXRES = 320;     // no máximo 320 amostras no lado maior
 export const AREAS = ['parede', 'vazio', 'porta', 'estrada', 'piso', 'ponte', 'agua', 'lava', 'floresta', 'grama', 'areia', 'construcao'];
 export const PROPS = ['arvore', 'arbusto', 'pedra', 'mesa', 'cadeira', 'cama', 'barril', 'caixa', 'bau', 'estante', 'lareira', 'fogueira',
   'poco', 'estatua', 'pilar', 'escada', 'carroca', 'barco', 'tenda', 'cerca', 'tocha', 'altar', 'tumulo', 'cristal'];
-export const KINDS = [...AREAS, ...PROPS];
+// 'descobrir': o mestre marca uma área e a IA diz o que tem ali dentro
+export const ASK = 'descobrir';
+export const KINDS = [ASK, ...AREAS, ...PROPS];
 export const KIND_NAMES = {
-  parede: 'Muro / parede', vazio: 'Rocha (fora do mapa)', porta: 'Porta / passagem', estrada: 'Estrada / trilha', piso: 'Piso / chão',
+  descobrir: '❓ IA, o que é isto?', parede: 'Muro / parede', vazio: 'Rocha (fora do mapa)', porta: 'Porta / passagem', estrada: 'Estrada / trilha', piso: 'Piso / chão',
   ponte: 'Ponte', agua: 'Água', lava: 'Lava', floresta: 'Floresta', grama: 'Grama', areia: 'Areia', construcao: 'Casa / construção',
   arvore: 'Árvore', arbusto: 'Arbusto', pedra: 'Pedra', mesa: 'Mesa', cadeira: 'Cadeira', cama: 'Cama', barril: 'Barril', caixa: 'Caixa',
   bau: 'Baú', estante: 'Estante', lareira: 'Lareira', fogueira: 'Fogueira', poco: 'Poço', estatua: 'Estátua', pilar: 'Pilar / coluna',
@@ -70,7 +72,7 @@ export function cleanLayout(l, sc) {
     if (y1 < y0) [y0, y1] = [y1, y0];
     if (x1 < x0) [x0, x1] = [x1, x0];
     if (y1 - y0 < 1 && x1 - x0 < 1) continue;
-    objects.push({ k: o.k, b: [y0, x0, y1, x1], ...(typeof o.l === 'string' && o.l.trim() ? { l: o.l.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40) } : {}) });
+    objects.push({ k: o.k, b: [y0, x0, y1, x1], ...(typeof o.l === 'string' && o.l.trim() ? { l: o.l.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40) } : {}), ...(o.m ? { m: 1 } : {}) });
   }
   let paint = '';
   if (typeof l.paint === 'string' && l.paint.length <= 250000 && /^([.WFAMBL]\d*)*$/.test(l.paint) && sc) {
@@ -107,7 +109,7 @@ export function parseAiObjects(text) {
     let k = String(o.tipo ?? o.type ?? o.k ?? o.label ?? '').toLowerCase().trim();
     k = alias[k] || k;
     const box = o.box_2d ?? o.box ?? o.b;
-    if (!KINDS.includes(k) || !Array.isArray(box) || box.length !== 4) continue;
+    if (!KINDS.includes(k) || k === ASK || !Array.isArray(box) || box.length !== 4) continue;
     out.push({ k, b: box, l: typeof (o.rotulo ?? o.label) === 'string' ? (o.rotulo ?? o.label) : undefined });
   }
   return out;
