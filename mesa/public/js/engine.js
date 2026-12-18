@@ -27,6 +27,7 @@ export const num = (v, def = 0, min = -1e9, max = 1e9) => {
 const arr = (v) => (Array.isArray(v) ? v : []);
 
 export class Refuse extends Error {}
+const RANGED = ['arco', 'pistola', 'varinha', 'cajado'];
 const need = (cond, msg) => { if (!cond) throw new Refuse(msg); };
 
 export function createEngine(hooks) {
@@ -112,6 +113,7 @@ export function createEngine(hooks) {
       players: Object.values(room.players).map(p => ({ id: p.id, name: p.name, color: p.color, online: hooks.isOnline(room.code, p.id), diceLocked: !!p.diceLocked, seat: p.seat, diceColor: p.diceColor || null })),
       requests: Object.values(room.requests).filter(r => isM || r.to === pid).map(r => ({ ...r, fieldLabel: requestFieldLabel(room, r) })),
       round: room.round || 1,
+      combat: !!room.combat,
       sheets,
       scenes,
       tokens,
@@ -509,6 +511,61 @@ export function createEngine(hooks) {
       if (p.showGrid !== undefined) sc.showGrid = !!p.showGrid;
       if (p.snap !== undefined) sc.snap = !!p.snap;
       if (p.gridColor !== undefined && /^rgba?\([\d.,\s]+\)$|^#[0-9a-f]{3,8}$/i.test(p.gridColor)) sc.gridColor = p.gridColor;
+      if (p.explore3d !== undefined && sc.image) {
+        const was = !!sc.explore3d;
+        sc.explore3d = !!p.explore3d;
+        if (sc.explore3d && !was && sc.id === room.activeSceneId) addLog(room, { type: 'system', text: `🏞 O mestre abriu o mapa "${sc.name}" em 3D: toque em 🏞 para entrar e andar com o seu personagem.`, sfx: 'bell' });
+      }
+    },
+
+    // combate no mapa 3D: liga o botão de atacar
+    'combat.set'(room, pid, m, isM) {
+      need(isM, 'Só o mestre começa e termina o combate');
+      const on = !!m.on;
+      if (on === !!room.combat) return;
+      room.combat = on;
+      addLog(room, { type: 'system', text: on ? '⚔ O combate começou! No mapa 3D, chegue perto e ataque.' : '🏳 O combate terminou.', sfx: on ? 'bell' : 'ping' });
+    },
+
+    // ataque no mapa 3D: confere distância e rola o ataque da ficha (com buffs) ou 1d20
+    attack(room, pid, m, isM) {
+      need(room.combat, 'Ainda não começou um combate');
+      const t = typeof m.tokenId === 'string' && Object.prototype.hasOwnProperty.call(room.tokens, m.tokenId) ? room.tokens[m.tokenId] : null;
+      const v = typeof m.targetId === 'string' && Object.prototype.hasOwnProperty.call(room.tokens, m.targetId) ? room.tokens[m.targetId] : null;
+      need(t && v && t.id !== v.id, 'Alvo não encontrado');
+      need(t.sceneId === room.activeSceneId && v.sceneId === t.sceneId, 'Alvo em outro mapa');
+      const s = t.sheetId ? room.sheets[t.sheetId] : null;
+      need(isM || (s && s.ownerId === pid && s.tokenMovable), 'Esse personagem não é seu');
+      need(isM || !v.hidden, 'Alvo não encontrado');
+      need(isM || !room.players[pid]?.diceLocked, 'O mestre bloqueou seus dados por enquanto');
+      const now = Date.now();
+      need(now - (attackAt.get(t.id) || 0) > 900, 'Calma! Espere um instante para atacar de novo');
+      const sc = room.scenes[t.sceneId];
+      const ranged = !!(s && s.mini3d && s.mini && RANGED.includes(s.mini.arma));
+      const reach = (ranged ? 12 : 1.9) * (sc ? sc.gridSize : 70);
+      need(Math.hypot(t.x - v.x, t.y - v.y) <= reach, ranged ? 'Alvo longe demais' : 'Chegue mais perto para atacar');
+      attackAt.set(t.id, now);
+      const vs = v.sheetId ? room.sheets[v.sheetId] : null;
+      const an = s ? s.name : t.name || 'Alguém', vn = vs ? vs.name : v.name || 'alvo';
+      let formula = '1d20', applied = [], field = '';
+      if (s) {
+        const want = ranged ? /pontaria|ataque à distância|distância|arco|tiro|acerto/i : /ataque|luta|corpo a corpo|acerto|briga|combate/i;
+        let f = null;
+        for (const sec of s.sections) for (const x of sec.fields) if (!f && x.type === 'number' && x.roll && want.test(x.label)) f = x;
+        if (f) { const sr = sheetRoll(s, f.id); formula = sr.formula; applied = sr.applied; field = f.label; }
+      }
+      let r;
+      try { r = rollFormula(formula, hooks.randomInt); }
+      catch (e) { throw new Refuse(e.message); }
+      const player = room.players[pid];
+      addLog(room, {
+        type: 'roll', from: pid, name: player.name, color: player.color, diceColor: player.diceColor || undefined,
+        label: `⚔ ${an} ataca ${vn}${field ? ' (' + field + ')' : ''}`, formula: r.formula, total: r.total, detail: r.detail, dice: r.dice,
+        outcome: r.outcome, private: false, to: null, throw: makeThrow(null, player.seat),
+        effects: applied.length ? applied : undefined,
+        attack: { from: t.id, to: v.id, ranged },
+      });
+      return { total: r.total };
     },
 
     'scene.activate'(room, pid, m, isM) {
@@ -591,6 +648,7 @@ export function createEngine(hooks) {
   // Movimento de token: rápido e frequente, vai direto para os outros sem reenviar o estado inteiro.
   // Devolve uma mensagem de erro quando não é permitido.
   const holds = new Map();   // token -> { pid, until }: quem está segurando (não é salvo)
+  const attackAt = new Map();   // token -> hora do último ataque (não é salvo)
   function holderOf(room, tokenId) {
     const h = holds.get(tokenId);
     if (!h || h.until < Date.now() || !room.players[h.pid]) { holds.delete(tokenId); return null; }

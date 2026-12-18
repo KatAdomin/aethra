@@ -691,3 +691,27 @@ body:not(.view3d) .throw-only { display: none; }
 .mini-field select { font-size: 16px; padding: 4px; min-width: 0; }
 .mini-field input[type=color] { width: 100%; height: 32px; padding: 0; border: none; background: none; }
 .mini-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; }
+
+/* ---------- mapa 3D explorável ---------- */
+.explore { position: absolute; inset: 0; z-index: 3; background: #120d09; touch-action: none; user-select: none; -webkit-user-select: none; }
+.explore-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.explore-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #fff4e2; font-size: 18px; font-weight: 700; animation: miniPulse 1.2s ease-in-out infinite; }
+.explore-hud { position: absolute; inset: 0; pointer-events: none; }
+.explore-hud > * { pointer-events: auto; }
+.explore-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: none; }
+.explore-top > * { pointer-events: auto; }
+.explore-ctl { font-size: 16px; padding: 5px 8px; border-radius: 8px; max-width: 220px; }
+.explore-combat { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); padding: 6px 18px; border-radius: 999px; font-weight: 800; letter-spacing: 2px;
+  color: #fff; background: linear-gradient(#c8322a, #8a1c16); box-shadow: 0 0 18px #ff3b2f88; pointer-events: none; animation: miniPulse 1.6s ease-in-out infinite; }
+.explore-info { position: absolute; top: 54px; left: 10px; max-width: min(420px, calc(100% - 20px)); padding: 6px 10px; border-radius: 8px; background: #000a; color: #fff4e2; font-size: 13px; pointer-events: none; }
+.explore-help { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 12px; border-radius: 8px; background: #000a; color: #fff4e2; font-size: 13px; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; transition: opacity 1.5s; }
+.explore-help.fade { opacity: 0; }
+.explore-joy { position: absolute; left: 22px; bottom: 22px; width: 120px; height: 120px; border-radius: 50%; background: #ffffff1f; border: 2px solid #ffffff55; display: grid; place-items: center; touch-action: none; }
+.joy-knob { width: 52px; height: 52px; border-radius: 50%; background: #fff4e2cc; box-shadow: 0 3px 10px #0008; pointer-events: none; }
+.explore-btns { position: absolute; right: 18px; bottom: 22px; display: flex; gap: 12px; align-items: flex-end; }
+.explore-btn { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #ffffff66; background: #2a1d12cc; color: #fff4e2; font-size: 28px; touch-action: none; cursor: pointer; }
+.explore-btn.atk { width: 78px; height: 78px; font-size: 34px; background: radial-gradient(#d8443a, #861a14); border-color: #ffb3a8; }
+.explore-btn:active { transform: scale(0.92); }
+.explore-opt { margin: 4px 0; font-weight: 600; }
+body.exploring .map-tools, body.exploring .hand-panel, body.exploring #tokenBar, body.exploring .gm-screen { display: none !important; }
+@media (pointer: fine) { .explore-btn.jump { display: none; } }

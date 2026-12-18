@@ -63,6 +63,21 @@ e página próprios, nesta pasta.
     Em "✏ Ajustar boneco" o dono da ficha (ou o mestre) escolhe o resto vendo a prévia girando: corpo (de pé,
     quatro patas ou flutuante), altura, porte, chapéu, roupa, arma, item na outra mão, asas, chifres, orelhas,
     capa, cauda e todas as cores. Desmarcando, a plaquinha volta. Trocar a foto refaz o boneco com as cores novas.
+  - **Mapa 3D explorável (opcional, grátis):** na aba Mapas, o mestre marca "🏞 Mapa 3D explorável" no mapa
+    enviado. O próprio navegador olha a imagem e monta um mundo 3D grande em cima dela: o chão é a própria
+    imagem (fica fiel ao mapa); partes bem escuras viram muros de pedra com tochas; azul vira água; verde-escuro
+    vira floresta; verde-claro vira grama com flores; laranja forte vira lava. Todo mundo toca em 🏞 (canto do
+    mapa) para entrar.
+    - Cada jogador anda com o próprio personagem (se o mestre liberou mover o token), aos pulinhos. Os outros
+      veem o movimento na hora, inclusive quem está no mapa 2D ou na mesa 3D.
+    - Computador: WASD ou setas para andar, Shift corre, arrastar olha em volta, rodinha aproxima, Espaço pula,
+      F ataca. Celular: bolinha da esquerda para andar, arrastar a tela para olhar, botões ⤒ (pular) e ⚔ (atacar).
+    - Muros não deixam passar; na água anda mais devagar.
+    - Combate: o mestre toca em "⚔ Começar combate". Aparece o aviso COMBATE e o botão ⚔. Atacar mira em quem
+      está mais perto e na frente (corpo a corpo até ~2 quadrados; arco, pistola, varinha e cajado até 12).
+      A rolagem usa o campo de ataque da ficha (Ataque, Luta, Pontaria… com buffs) ou 1d20, e aparece no chat
+      como "⚔ Elara ataca Goblin". O mestre decide o dano, como sempre.
+    - O mestre pode controlar qualquer token (lista no alto) ou usar a câmera livre.
   - **Celular deitado:** o painel (chat, fichas…) fica do lado direito. Na barra de cima, ⇥ deixa o painel mais
     estreito (⇤ volta), e "Painel »" esconde o painel para a mesa ocupar a tela toda ("« Painel" traz de volta).
     A escolha fica salva no aparelho.
@@ -272,6 +287,7 @@ mesa/
   public/js/minispec.js a receita do boneco 3D e a conferência dela
   public/js/minifree.js lê a foto da ficha no navegador e monta a receita do boneco
   public/js/mini3d.js  monta o boneco 3D a partir da receita
+  public/js/explore3d.js mapa 3D explorável: lê a imagem do mapa, monta o mundo, controles e ataque
   public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
   public/js/local.js   versão de teste: a mesa rodando só no navegador
   tools/build-artifact.mjs  gera o arquivo único da versão de teste

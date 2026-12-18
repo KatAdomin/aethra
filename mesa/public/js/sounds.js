@@ -138,5 +138,20 @@ export const sfx = {
     tone(c, { f: 140, f2: 60, type: 'sawtooth', at: 0.03, dur: 0.35, vol: 0.16 });
     noise(c, { at: 0.05, dur: 0.3, vol: 0.12, type: 'lowpass', f: 500 });
   },
+  // pulinho do boneco andando no mapa 3D: um "boing" bem baixinho
+  hop() {
+    const c = ready('hop', 120); if (!c) return;
+    tone(c, { f: 260 + Math.random() * 60, f2: 520, type: 'sine', dur: 0.09, vol: 0.035 });
+  },
+  // golpe no ar e pancada no alvo
+  swing() {
+    const c = ready('swing', 150); if (!c) return;
+    noise(c, { dur: 0.18, vol: 0.22, type: 'bandpass', f: 900, f2: 3200, q: 0.8 });
+  },
+  hit() {
+    const c = ready('hit', 120); if (!c) return;
+    noise(c, { dur: 0.08, vol: 0.4, type: 'lowpass', f: 900 });
+    tone(c, { f: 180, f2: 70, type: 'triangle', dur: 0.18, vol: 0.18 });
+  },
   test() { sfx.ping(); },
 };

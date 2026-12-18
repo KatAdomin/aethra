@@ -24,6 +24,7 @@ function webglOk() {
 function want3d() { return store('local', LS_VIEW) !== '2d' && webglOk(); }
 // começa a baixar a mesa 3D já na tela inicial, para ela estar pronta quando a pessoa entrar
 const load3d = () => import('./table3d.js');
+const loadExplore = () => import('./explore3d.js');
 if (want3d()) load3d().catch(() => {});
 
 const LS_NAME = 'mesa.name';
@@ -164,6 +165,7 @@ function onMessage(m) {
     app.log.push(m.entry);
     if (app.log.length > 300) app.log.shift();
     const e = m.entry;
+    if (e.attack) app.explore?.onLog(e);
     if (e.sfx && sfx[e.sfx]) sfx[e.sfx]();
     else if (e.type === 'chat' && e.from !== app.state?.you) sfx.ping();
     const notify = () => {
@@ -195,7 +197,7 @@ function onMessage(m) {
     notify();
     return;
   }
-  if (m.t === 'tok') { app.map.moveTokenRemote(m.id, m.x, m.y); return; }
+  if (m.t === 'tok') { app.map.moveTokenRemote(m.id, m.x, m.y); app.explore?.moveTokenRemote(m.id, m.x, m.y); return; }
   if (m.t === 'hand') { if (app.map === app.map3d) app.map3d.remoteHand(m); return; }
   if (m.t === 'kicked') {
     const s = app.net.session;
@@ -262,6 +264,7 @@ function renderAll() {
   renderRequests();
   renderDiceLock();
   app.map.render();
+  syncExplore();
   app.hand.render();
   app.library.render();
   app.gm.render();
@@ -556,6 +559,8 @@ function renderScenes() {
           h('input', { type: 'range', min: 15, max: 300, value: sc.gridSize,
             oninput: (e) => { sizeOut.textContent = e.target.value + 'px'; app.map.previewGrid(Number(e.target.value)); },
             onchange: (e) => upd({ gridSize: Number(e.target.value) }) })),
+        sc.image ? h('label', { class: 'check explore-opt', title: 'O mapa vira um mundo 3D: cada jogador anda com o próprio boneco, olha em volta e ataca no combate' },
+          h('input', { type: 'checkbox', checked: !!sc.explore3d, onchange: (e) => upd({ explore3d: e.target.checked }) }), ' 🏞 Mapa 3D explorável (andar com controles)') : null,
         h('div', { class: 'toggles' },
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sc.showGrid, onchange: (e) => upd({ showGrid: e.target.checked }) }), ' Mostrar grade'),
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sc.snap, onchange: (e) => upd({ snap: e.target.checked }) }), ' Encaixar tokens na grade'),
@@ -689,7 +694,29 @@ function initTable() {
   $('#camRotate').onclick = () => app.map.rotateStep?.(1);
   $('#camTop').onclick = () => app.map.toggleTop?.();
   $('#viewToggle').onclick = () => setView(app.map === app.map3d ? '2d' : '3d');
+  $('#exploreBtn').onclick = () => app.openExplore(app.state?.scenes.find(s => s.id === app.viewSceneId()));
 }
+
+// ---------- mapa 3D explorável ----------
+function syncExplore() {
+  const st = app.state;
+  const sc = st.scenes.find(s => s.id === app.viewSceneId());
+  const can = !!(sc && sc.image && sc.explore3d && (app.isMaster || sc.id === st.activeSceneId));
+  $('#exploreBtn').classList.toggle('hidden', !can || !!app.explore?.open);
+  app.explore?.render();
+}
+app.openExplore = async (sc) => {
+  if (!sc) return;
+  try {
+    if (!app.explore) { const mod = await loadExplore(); app.explore = new mod.Explore3D(app); }
+    await app.explore.start(sc);
+  } catch (e) {
+    console.warn('mapa 3D indisponível:', e);
+    toast('Este aparelho não conseguiu abrir o mapa 3D.', 'error');
+  }
+  syncExplore();
+};
+app.onExploreClosed = () => syncExplore();
 
 async function setView(mode, save = true) {
   if (save) store('local', LS_VIEW, mode);
