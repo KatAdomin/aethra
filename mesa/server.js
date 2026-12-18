@@ -18,6 +18,7 @@ const DB_FILE = path.join(DATA, 'rooms.json');
 const PORT = Number(process.env.PORT) || 3000;
 
 const MAX_UPLOAD = 12 * 1024 * 1024;          // por imagem
+const MAX_MODEL = 40 * 1024 * 1024;           // por modelo 3D (.glb)
 const ROOM_QUOTA = 300 * 1024 * 1024;         // por sala
 const ROOM_TTL = 60 * 24 * 3600 * 1000;       // sala parada por 60 dias é apagada
 
@@ -61,6 +62,8 @@ async function cleanupRooms() {
 // ---------- utilidades ----------
 const uid = () => crypto.randomBytes(6).toString('base64url');
 const IMG_RE = /^\/uploads\/[A-Z0-9]{6}\/[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/;
+const MODEL_RE = /^\/uploads\/[A-Z0-9]{6}\/[A-Za-z0-9_-]+\.glb$/;
+const modelUrl = (v, code) => (typeof v === 'string' && MODEL_RE.test(v) && v.startsWith(`/uploads/${code}/`) ? v : null);
 const imgUrl = (v, code) => (typeof v === 'string' && IMG_RE.test(v) && v.startsWith(`/uploads/${code}/`) ? v : null);
 const safeEqual = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length &&
   crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -84,6 +87,7 @@ const engine = createEngine({
   secret: () => crypto.randomBytes(18).toString('base64url'),
   randomInt: (sides) => crypto.randomInt(1, sides + 1),
   imgUrl,
+  modelUrl,
   save,
   mapAiEnabled,
   isOnline(code, pid) {
@@ -235,7 +239,7 @@ async function mapAi(ws, room, m) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
 
 function sniffImage(buf) {
@@ -244,6 +248,20 @@ function sniffImage(buf) {
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
   if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
   if (buf.toString('ascii', 0, 4) === 'GIF8') return 'gif';
+  if (buf.toString('ascii', 0, 4) === 'glTF') return 'glb';
+  return null;
+}
+
+// Confere um modelo .glb: versão 2, tamanho certo e sem compressão que o navegador não sabe abrir
+function checkGlb(buf) {
+  if (buf.length < 20 || buf.readUInt32LE(4) !== 2) return 'Esse arquivo .glb não é glTF 2.0';
+  if (buf.readUInt32LE(8) > buf.length) return 'O arquivo .glb está cortado';
+  const len = buf.readUInt32LE(12);
+  if (buf.toString('ascii', 16, 20) !== 'JSON' || 20 + len > buf.length) return 'O arquivo .glb está estragado';
+  let j;
+  try { j = JSON.parse(buf.toString('utf8', 20, 20 + len)); } catch { return 'O arquivo .glb está estragado'; }
+  const req = Array.isArray(j.extensionsRequired) ? j.extensionsRequired : [];
+  if (req.some(e => /draco|meshopt|basisu|ktx/i.test(String(e)))) return 'Esse modelo está comprimido (Draco/Meshopt/KTX). Exporte de novo sem compressão.';
   return null;
 }
 
@@ -259,12 +277,18 @@ async function handleUpload(req, res) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > MAX_UPLOAD) { req.destroy(); return json(res, 413, { error: 'Imagem grande demais (máx. 12 MB)' }); }
+    if (size > MAX_MODEL) { req.destroy(); return json(res, 413, { error: 'Arquivo grande demais (máx. 40 MB para modelo 3D, 12 MB para imagem)' }); }
     chunks.push(c);
   }
   const buf = Buffer.concat(chunks);
   const ext = sniffImage(buf);
-  if (!ext) return json(res, 415, { error: 'Envie uma imagem PNG, JPG, WEBP ou GIF' });
+  if (!ext) return json(res, 415, { error: 'Envie uma imagem PNG, JPG, WEBP ou GIF, ou um modelo 3D .glb' });
+  if (ext !== 'glb' && buf.length > MAX_UPLOAD) return json(res, 413, { error: 'Imagem grande demais (máx. 12 MB)' });
+  if (ext === 'glb') {
+    if (p.id !== room.masterId) return json(res, 403, { error: 'Só o mestre envia mapas 3D' });
+    const bad = checkGlb(buf);
+    if (bad) return json(res, 415, { error: bad });
+  }
   if ((room.uploadBytes || 0) + buf.length > ROOM_QUOTA) return json(res, 507, { error: 'A sala atingiu o limite de imagens' });
   const dir = path.join(UPLOADS, code);
   await fsp.mkdir(dir, { recursive: true });
@@ -322,7 +346,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/upload' && req.method === 'POST') return await handleUpload(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     if (p.startsWith('/uploads/')) {
-      if (!IMG_RE.test(p)) { res.writeHead(404); return res.end(); }
+      if (!IMG_RE.test(p) && !MODEL_RE.test(p)) { res.writeHead(404); return res.end(); }
       return serveFile(res, path.join(DATA, p), 'public, max-age=31536000, immutable');
     }
     if (p === '/' || p === '/index.html') {

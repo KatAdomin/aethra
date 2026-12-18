@@ -78,6 +78,15 @@ e página próprios, nesta pasta.
       A rolagem usa o campo de ataque da ficha (Ataque, Luta, Pontaria… com buffs) ou 1d20, e aparece no chat
       como "⚔ Elara ataca Goblin". O mestre decide o dano, como sempre.
     - O mestre pode controlar qualquer token (lista no alto) ou usar a câmera livre.
+  - **Mapa de modelo 3D (.glb):** na aba Mapas, o mestre toca em **🧊 Mapa de modelo 3D (.glb)** e escolhe o
+    arquivo (exportado do Blender, SketchUp, Dungeon Alchemist e afins, como **.glb / glTF binário**, sem
+    compressão Draco, até 40 MB). A mesa pergunta quantos quadrados de grade o modelo tem de largura (sugere
+    1 quadrado = 1,5 m). Pronto: o navegador tira uma "foto" do modelo visto de cima, que vira o mapa 2D e o da
+    mesa, e o 3D explorável já vem ligado usando **o próprio modelo** como mundo.
+    - Dá para andar por qualquer chão do modelo: sobe escadas e rampas (degraus de até meio metro), passa por
+      portas, anda embaixo de telhados e andares de cima; paredes, móveis altos e pilares não deixam passar.
+    - Os tokens continuam os mesmos do mapa 2D/mesa: andar no 3D move o token para todo mundo.
+    - Só o mestre envia modelos. Na versão de teste (artefato) o modelo fica só na memória e some ao recarregar.
   - **Montar o 3D (IA grátis + pincel do mestre):** só pelas cores, o navegador acerta o básico (grama, água,
     lava, floresta) e só faz muro onde é quase preto. Para ficar fiel, o mestre toca em **🧱 Montar o 3D** (na aba
     Mapas, embaixo da opção do mapa 3D, ou no alto da tela do 3D). Abre o mapa com cores por cima: vermelho = muro,
@@ -318,6 +327,9 @@ mesa/
   public/js/mapprops.js modelos 3D dos objetos reconhecidos (mesa, barril, poço, fogueira…)
   public/js/mapeditor.js o "🧱 Montar o 3D" do mestre (IA, pincel e caixas)
   mapai.js             a IA de visão que lê o mapa (só no servidor, chave GEMINI_API_KEY)
+  public/js/modelmap.js mapa a partir de um modelo 3D .glb (abrir, encaixar e foto de cima)
+  public/js/modelwalk.js por onde dá para andar dentro do modelo 3D (chãos, escadas, paredes)
+  public/js/vendor/GLTFLoader.min.js leitor de .glb do three.js (licença MIT)
   public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
   public/js/local.js   versão de teste: a mesa rodando só no navegador
   tools/build-artifact.mjs  gera o arquivo único da versão de teste

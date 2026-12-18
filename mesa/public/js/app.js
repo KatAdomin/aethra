@@ -1,4 +1,4 @@
-import { h, $, $$, toast, pickImage, uploadImage, timeLabel, ask, store } from './util.js';
+import { h, $, $$, toast, pickImage, uploadImage, uploadModel, pickFile, timeLabel, ask, store } from './util.js';
 import { Net } from './net.js';
 import { HandPanel, Library, editNote } from './objects.js';
 import { MapView } from './map.js';
@@ -526,6 +526,29 @@ async function addMap() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+// mapa a partir de um modelo 3D (.glb): vira o mundo do 3D explorável e a foto de cima vira o mapa 2D
+async function addModelMap() {
+  const file = await pickFile();
+  if (!file) return;
+  if (!/\.glb$/i.test(file.name || '')) toast('Dica: o arquivo precisa ser .glb (glTF binário)');
+  toast('Abrindo o modelo 3D…');
+  try {
+    const { prepareModelMap } = await import('./modelmap.js');
+    const prep = await prepareModelMap(file, async (meters, guess) => {
+      const v = await ask(`O modelo tem uns ${meters >= 10 ? Math.round(meters) : meters.toFixed(1)} m de largura. Quantos quadrados de grade ele tem de largura? (1 quadrado ≈ 1,5 m; o boneco tem a altura de mais ou menos meio quadrado)`, { input: String(guess), ok: 'Criar mapa' });
+      if (v === null) return null;
+      const n = Math.round(Number(String(v).replace(',', '.')));
+      return n >= 2 && n <= 400 ? n : guess;
+    });
+    if (!prep) return;
+    toast('Enviando o modelo 3D…');
+    const model = await uploadModel(app.net.session, prep.glb);
+    const image = await uploadImage(app.net.session, prep.image);
+    await app.net.request('scene.create', { name: prep.name, image, model, width: prep.width, height: prep.height, gridSize: prep.gridSize });
+    toast(`Mapa 3D "${prep.name}" criado! Toque em 🏞 para andar nele.`);
+  } catch (e) { toast(e.message || 'Não deu para usar esse modelo', 'error'); }
+}
+
 async function addFreeToken() {
   const sceneId = app.viewSceneId();
   if (!sceneId) return toast('Envie um mapa primeiro', 'error');
@@ -561,7 +584,8 @@ function renderScenes() {
             onchange: (e) => upd({ gridSize: Number(e.target.value) }) })),
         sc.image ? h('label', { class: 'check explore-opt', title: 'O mapa vira um mundo 3D: cada jogador anda com o próprio boneco, olha em volta e ataca no combate' },
           h('input', { type: 'checkbox', checked: !!sc.explore3d, onchange: (e) => upd({ explore3d: e.target.checked }) }), ' 🏞 Mapa 3D explorável (andar com controles)') : null,
-        sc.image ? h('div', { class: 'explore-build' },
+        sc.model ? h('div', { class: 'explore-build muted' }, '🧊 Mapa feito de um modelo 3D: o 3D explorável usa o próprio modelo.') : null,
+        sc.image && !sc.model ? h('div', { class: 'explore-build' },
           h('button', { class: 'btn small', title: 'Diga o que é muro, estrada, casa, água, árvore, mesa… (com IA ou com pincel)', onclick: () => app.openMapEditor(sc.id) }, '🧱 Montar o 3D'),
           h('span', { class: 'muted' }, sc.layout ? ` ${sc.layout.objects.length} marcações${sc.layout.paint ? ' + pincel' : ''}` : ' automático pelas cores')) : null,
         h('div', { class: 'toggles' },
@@ -688,6 +712,7 @@ function initTable() {
   $('#throwToggle').onchange = (e) => { store('local', LS_THROW, e.target.checked ? 'on' : 'off'); if (!e.target.checked) app.map3d?.cancelHold(); };
   syncDiceToggle();
   $('#addMapBtn').onclick = addMap;
+  $('#addModelBtn').onclick = addModelMap;
   $('#addFreeTokenBtn').onclick = addFreeToken;
   $('#zoomIn').onclick = () => app.map.zoomCenter(1.25);
   $('#zoomOut').onclick = () => app.map.zoomCenter(0.8);

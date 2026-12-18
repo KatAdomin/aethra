@@ -9,6 +9,8 @@ import { sfx } from './sounds.js';
 import { qualityConfig } from './settings.js';
 import { T, PROPS, sampleImage, buildTerrain } from './mapmodel.js';
 import { buildProps } from './mapprops.js';
+import { fetchGlb, fitModel } from './modelmap.js';
+import { buildWalk } from './modelwalk.js';
 
 export { T };
 
@@ -162,6 +164,7 @@ export class Explore3D {
     await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
     try {
       const img = await loadImage(sc.image);
+      this.modelObj = sc.model ? await fetchGlb(sc.model) : null;
       if (!this.open) return;
       this.build(sc, img);
     } catch (e) {
@@ -190,6 +193,7 @@ export class Explore3D {
     });
     this.groundTex?.dispose();
     this.propsDispose?.(); this.propsDispose = null;
+    this.walk = null; this.modelObj = null;
     this.torchLights = null; this.colliders = [];
     this.renderer?.dispose();
     this.renderer?.forceContextLoss?.();
@@ -231,7 +235,7 @@ export class Explore3D {
     // céu: a cor puxa a média do mapa (masmorra escura = céu de entardecer; campo = céu azul)
     let ar = 0, ag = 0, ab = 0, walls = 0;
     for (let i = 0; i < cols * rows; i++) { ar += color[i * 3]; ag += color[i * 3 + 1]; ab += color[i * 3 + 2]; if (cls[i] === T.WALL) walls++; }
-    const dungeon = walls / (cols * rows) > 0.28;
+    const dungeon = !this.modelObj && walls / (cols * rows) > 0.28;
     const sky = new THREE.Color(dungeon ? '#2a2233' : '#9fc9ee');
     const skyC = document.createElement('canvas'); skyC.width = 2; skyC.height = 256;
     const sg = skyC.getContext('2d'), grd = sg.createLinearGradient(0, 0, 0, 256);
@@ -248,6 +252,7 @@ export class Explore3D {
     const sh = sun.shadow.camera; sh.left = -20; sh.right = 20; sh.top = 20; sh.bottom = -20; sh.near = 1; sh.far = 80;
     sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
     scene.add(sun, sun.target);
+    if (this.modelObj) this.buildModel(scene, dungeon); else {
 
     // chão: a própria imagem do mapa, com relevo
     const tex = this.groundTex = new THREE.Texture(img);
@@ -472,13 +477,15 @@ export class Explore3D {
     this.torches = torches.concat(propLights.map(l => ({ x: l.x, z: l.z, y: l.y - 0.45 })));
     if (!this.torchLights && this.torches.length) this.torchLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffa050, 0, 8, 1.6); scene.add(l); return l; });
 
+    this.counts = { torches: torches.length, walls: runs.length, trees: trees.length, tufts: tufts.length, flowers: flowers.length, rocks: rocks.length, lava: hasLava, houses: bruns.length, props: this.propCount, roads: cls.reduce((a, c) => a + (c === T.ROAD), 0), wallCells: cls.reduce((a, c) => a + (c === T.WALL), 0) };
+    }
+
     // poeirinha flutuando no ar (dá vida à cena)
     const motes = new Float32Array(240 * 3);
     for (let i = 0; i < 240; i++) { motes[i * 3] = Math.random() * 24 - 12; motes[i * 3 + 1] = Math.random() * 4; motes[i * 3 + 2] = Math.random() * 24 - 12; }
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(motes, 3));
     this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: dungeon ? 0xffc870 : 0xffffff, size: 0.05, transparent: true, opacity: 0.55, depthWrite: false }));
     scene.add(this.motes);
-    this.counts = { torches: torches.length, walls: runs.length, trees: trees.length, tufts: tufts.length, flowers: flowers.length, rocks: rocks.length, lava: hasLava, houses: bruns.length, props: this.propCount, roads: cls.reduce((a, c) => a + (c === T.ROAD), 0), wallCells: cls.reduce((a, c) => a + (c === T.WALL), 0) };
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.05, 260);
     this.buildHud();
@@ -528,8 +535,30 @@ export class Explore3D {
     return m;
   }
 
-  // altura do chão num ponto do mundo
-  groundAt(x, z) {
+  // mundo feito do modelo 3D que o mestre enviou
+  buildModel(scene, dungeon) {
+    const { holder } = fitModel(this.modelObj, this.W);
+    const drop = [];
+    holder.traverse((o) => {
+      if (o.isLight || o.isCamera) drop.push(o);
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+    for (const o of drop) o.parent?.remove(o);
+    scene.add(holder);
+    this.walk = buildWalk(holder, this.W, this.D);
+    this.blockers = [];
+    this.colliders = [];
+    // chão escuro em volta, para o modelo não flutuar no nada
+    const skirt = new THREE.Mesh(new THREE.PlaneGeometry(this.W + 400, this.D + 400), new THREE.MeshStandardMaterial({ color: dungeon ? 0x1c1714 : 0x3e4a2c, roughness: 1 }));
+    skirt.rotation.x = -Math.PI / 2; skirt.position.set(this.W / 2, -0.05, this.D / 2); skirt.receiveShadow = true;
+    scene.add(skirt);
+    this.torches = [];
+    this.counts = { model: true, tris: this.walk.tris, walkCells: this.walk.cells, grid: [this.walk.cols, this.walk.rows] };
+  }
+
+  // altura do chão num ponto do mundo (no modelo 3D: o chão alcançável a partir da altura fromY)
+  groundAt(x, z, fromY) {
+    if (this.walk) return this.walk.floor(x, z, fromY ?? Infinity) ?? 0;
     const { cols, rows } = this.grid;
     const fx = Math.min(cols - 1, Math.max(0, x / this.cw - 0.5)), fz = Math.min(rows - 1, Math.max(0, z / this.ch - 0.5));
     const x0 = Math.floor(fx), z0 = Math.floor(fz), x1 = Math.min(cols - 1, x0 + 1), z1 = Math.min(rows - 1, z0 + 1);
@@ -538,14 +567,16 @@ export class Explore3D {
     return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
   }
   cellAt(x, z) {
+    if (this.walk) return x < 0 || z < 0 || x > this.W || z > this.D ? T.WALL : T.FLOOR;
     const { cols, rows, cls } = this.grid;
     const cx = Math.floor(x / this.cw), cz = Math.floor(z / this.ch);
     if (cx < 0 || cz < 0 || cx >= cols || cz >= rows) return T.WALL;
     return cls[cz * cols + cx];
   }
   // dá para ficar aqui? (o boneco tem um "raio" de 0,22)
-  free_(x, z) {
+  free_(x, z, fy) {
     const r = 0.22;
+    if (this.walk) return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => this.walk.canStand(x + dx, z + dz, fy ?? Infinity));
     if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => { const c = this.cellAt(x + dx, z + dz); return c !== T.WALL && c !== T.BUILDING; })) return false;
     for (const o of this.colliders || []) if ((x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + r) ** 2) return false;
     return true;
@@ -646,7 +677,7 @@ export class Explore3D {
     const st = this.app.state, isM = this.app.isMaster;
     const sc = st.scenes.find(s => s.id === this.sceneId);
     if (!sc || !sc.explore3d || (!isM && st.activeSceneId !== sc.id)) { toast('O mapa 3D foi fechado pelo mestre'); this.stop(); return; }
-    if (sc.image !== this.sc.image || sc.gridSize !== this.sc.gridSize || JSON.stringify(sc.layout || null) !== this.layoutKey) {
+    if (sc.image !== this.sc.image || sc.model !== this.sc.model || sc.gridSize !== this.sc.gridSize || JSON.stringify(sc.layout || null) !== this.layoutKey) {
       // o mapa mudou (imagem, grade ou o que a IA/o mestre marcou): monta de novo, mantendo a câmera
       const keep = { cam: { ...this.cam }, controlId: this.controlId, userPicked: this.userPicked, free: { ...this.free } };
       this.stop(true); this.reopenKeep = keep; this.app.openExplore?.(sc); return;
@@ -869,10 +900,10 @@ export class Explore3D {
           this.lastInput = now;
           const wet = this.cellAt(me.pos.x, me.pos.z) === T.WATER ? 0.6 : 1;
           const sp = WALK * run * wet * dt * Math.min(1, il);
-          const stuck = !this.free_(me.pos.x, me.pos.z);       // começou dentro do muro: deixa sair
+          const stuck = !this.free_(me.pos.x, me.pos.z, me.fy);       // começou dentro do muro: deixa sair
           const nx = Math.min(this.W - 0.2, Math.max(0.2, me.pos.x + dx * sp)), nz = Math.min(this.D - 0.2, Math.max(0.2, me.pos.z + dz * sp));
-          if (stuck || this.free_(nx, me.pos.z)) me.pos.x = nx;
-          if (stuck || this.free_(me.pos.x, nz)) me.pos.z = nz;
+          if (stuck || this.free_(nx, me.pos.z, me.fy)) me.pos.x = nx;
+          if (stuck || this.free_(me.pos.x, nz, me.fy)) me.pos.z = nz;
           me.target = { ...me.pos };
           me.yaw = turn(me.yaw, Math.atan2(dx, dz), dt * 12);
           me.moving = true;
@@ -889,7 +920,7 @@ export class Explore3D {
         const mine = id === this.controlId;
         if (!mine || !this.driving()) {
           const dx = a.target.x - a.pos.x, dz = a.target.z - a.pos.z, d = Math.hypot(dx, dz);
-          if (d > 8 * CELL) { a.pos = { ...a.target }; a.moving = false; }
+          if (d > 8 * CELL) { a.pos = { ...a.target }; a.moving = false; a.fy = null; }
           else if (d > 0.02) {
             const step = Math.min(d, WALK * 1.25 * dt * (d > 2 ? 2 : 1));
             a.pos.x += dx / d * step; a.pos.z += dz / d * step;
@@ -905,7 +936,13 @@ export class Explore3D {
         const hb = Math.abs(Math.sin(a.hop));
         if (a.jump > 0) a.jump = Math.max(0, a.jump - dt * 1.6);
         const jy = a.jump > 0 ? Math.sin((1 - a.jump) * Math.PI) * 1.1 : 0;
-        const gy = this.groundAt(a.pos.x, a.pos.z);
+        let gy;
+        if (this.walk) {
+          if (a.fy == null) a.fy = this.walk.start(a.pos.x, a.pos.z);
+          const f = this.walk.floor(a.pos.x, a.pos.z, a.fy);
+          if (f !== null) a.fy = f;
+          gy = a.fy;
+        } else gy = this.groundAt(a.pos.x, a.pos.z);
         a.group.position.set(a.pos.x, Math.max(gy, this.cellAt(a.pos.x, a.pos.z) === T.WATER ? -0.25 : gy), a.pos.z);
         a.body.position.y = hb * 0.3 + jy;
         const sq = a.moving || a.jump > 0 ? hb : 0;
@@ -930,6 +967,16 @@ export class Explore3D {
       let cx = focus.x + Math.sin(c.yaw) * cp * c.dist, cz = focus.z + Math.cos(c.yaw) * cp * c.dist, cy = focus.y + Math.sin(c.pitch) * c.dist;
       // se um muro ou árvore fica entre a câmera e o boneco, a câmera chega mais perto
       if (!me || [T.WALL, T.BUILDING].includes(this.cellAt(focus.x, focus.z))) this.camHit = 1;
+      else if (this.walk) {
+        // modelo 3D: anda pelo raio da câmera e para antes da primeira parede ou laje
+        const len = Math.hypot(cx - focus.x, cy - focus.y, cz - focus.z), steps = Math.ceil(len / 0.15);
+        let k = 1;
+        for (let i = 2; i <= steps; i++) {
+          const t = i / steps;
+          if (this.walk.solid(focus.x + (cx - focus.x) * t, focus.y + (cy - focus.y) * t, focus.z + (cz - focus.z) * t)) { k = Math.max(0.15, t - 0.25 / len); break; }
+        }
+        this.camHit = k;
+      }
       else if ((this.frameN = (this.frameN || 0) + 1) % 2 === 0 || this.camHit === undefined) {
         const from = new THREE.Vector3(focus.x, focus.y, focus.z), dir = new THREE.Vector3(cx - focus.x, cy - focus.y, cz - focus.z);
         const len = dir.length(); dir.normalize();
@@ -941,7 +988,7 @@ export class Explore3D {
       this.camK = this.camK == null || this.camHit < this.camK ? this.camHit : this.camK + (this.camHit - this.camK) * Math.min(1, dt * 3);
       const kk = this.camK;
       cx = focus.x + (cx - focus.x) * kk; cy = focus.y + (cy - focus.y) * kk; cz = focus.z + (cz - focus.z) * kk;
-      cy = Math.max(cy, this.groundAt(cx, cz) + 0.35);
+      cy = Math.max(cy, this.groundAt(cx, cz, this.walk ? cy : undefined) + 0.35);
       this.camera.position.set(cx, cy, cz);
       this.camera.lookAt(focus.x, focus.y, focus.z);
       // sol e sombras acompanham quem está jogando

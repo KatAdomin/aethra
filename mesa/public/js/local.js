@@ -29,6 +29,7 @@ export class LocalNet {
       secret: uid,
       randomInt: (sides) => 1 + rand(sides),
       imgUrl: (v) => (typeof v === 'string' && v.length < 16e6 && DATA_IMG.test(v) ? v : null),
+      modelUrl: (v) => (typeof v === 'string' && /^blob:[a-z0-9:/._%-]+$/i.test(v) ? v : null),
       save: () => this.save(),
       isOnline: () => true,
       broadcastState: (room) => deliver({ t: 'state', state: this.engine.viewFor(room, this.viewer) }),

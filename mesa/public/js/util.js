@@ -101,6 +101,29 @@ export async function uploadImage(session, blob) {
   return data.url;
 }
 
+// Modelo 3D (.glb) do mapa. Na versão de teste fica só na memória (some ao recarregar a página).
+export async function uploadModel(session, blob) {
+  if (globalThis.MESA_LOCAL) return URL.createObjectURL(blob);
+  const res = await fetch('/api/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'model/gltf-binary', 'X-Room': session.code, 'X-Player': session.playerId, 'X-Secret': session.secret },
+    body: blob,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Falha ao enviar o modelo 3D');
+  return data.url;
+}
+
+// Escolher um arquivo qualquer (o iPhone não deixa escolher .glb se o filtro for por tipo)
+export function pickFile() {
+  return new Promise((resolve) => {
+    const input = h('input', { type: 'file', style: { display: 'none' } });
+    input.onchange = () => { resolve(input.files[0] || null); input.remove(); };
+    document.body.append(input);
+    input.click();
+  });
+}
+
 export function debounce(fn, ms) {
   let t, last = null;
   const d = (...a) => { last = a; clearTimeout(t); t = setTimeout(() => { const x = last; last = null; fn(...x); }, ms); };

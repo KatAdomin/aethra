@@ -4,7 +4,7 @@
 //
 // hooks = {
 //   uid(), secret(), randomInt(sides) -> 1..sides,
-//   imgUrl(value, code) -> url válida ou null,
+//   imgUrl(value, code) -> url válida ou null, modelUrl(value, code) -> url de modelo .glb ou null,
 //   isOnline(code, pid), broadcastState(room), sendLog(room, entry), sendTok(room, token, fromPid),
 //   kick(room, pid), save()
 // }
@@ -482,6 +482,13 @@ export function createEngine(hooks) {
         width: num(m.width, 1000, 1, 20000), height: num(m.height, 1000, 1, 20000),
         gridSize: 70, showGrid: true, snap: true, gridColor: 'rgba(0,0,0,0.35)',
       };
+      // mapa a partir de um modelo 3D: a imagem é a foto de cima dele e o 3D explorável já vem ligado
+      const model = m.model !== undefined ? hooks.modelUrl?.(m.model, room.code) : null;
+      need(m.model === undefined || model, 'Modelo 3D inválido');
+      if (model) {
+        sc.model = model; sc.explore3d = true;
+        sc.gridSize = num(m.gridSize, 70, 8, 600);
+      }
       room.scenes[sc.id] = sc;
       if (!room.activeSceneId) room.activeSceneId = sc.id;
     },
