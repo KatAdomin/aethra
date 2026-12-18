@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { mapAiEnabled, detectMapObjects } from './mapai.js';
+import { describeCharacter } from './miniai.js';
 import { createEngine, Refuse, str } from './public/js/engine.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -195,6 +196,7 @@ function handle(ws, raw) {
     return;
   }
   if (m.t === 'map.ai') { mapAi(ws, room, m); return; }
+      if (m.t === 'mini.ai') { miniAi(ws, room, m); return; }
   try {
     const res = engine.act(room, ws.pid, m);
     if (res !== undefined && m.req) send(ws, { t: 'ok', req: m.req, ...res });
@@ -244,6 +246,35 @@ async function mapAi(ws, room, m) {
     if (!(e instanceof Error)) console.error(e);
     reply({ error: e.message || 'A IA do mapa falhou' });
   } finally { mapBusy.delete(key); }
+}
+
+// IA que lê a foto da ficha para o boneco 3D (mesma chave da IA do mapa). Só devolve a descrição:
+// o navegador junta com as cores da foto e manda pela ação mini.set, que confere tudo.
+const MINI_AI_PER_DAY = 60;
+const miniBusy = new Set();
+async function miniAi(ws, room, m) {
+  const reply = (o) => send(ws, o.error ? { t: 'error', msg: o.error, req: m.req } : { t: 'ok', req: m.req, ...o });
+  if (!mapAiEnabled()) return reply({ error: 'A IA não está ligada neste servidor (falta GEMINI_API_KEY no painel).' });
+  const id = str(m.sheetId, 40);
+  const s = Object.prototype.hasOwnProperty.call(room.sheets, id) ? room.sheets[id] : null;
+  if (!s) return reply({ error: 'Ficha não encontrada' });
+  if (ws.pid !== room.masterId && s.ownerId !== ws.pid) return reply({ error: 'Essa ficha não é sua' });
+  if (!s.portrait || !IMG_RE.test(s.portrait)) return reply({ error: 'Coloque uma imagem na ficha primeiro' });
+  const key = room.code + ':' + id;
+  if (miniBusy.has(key)) return reply({ error: 'A IA já está olhando essa foto' });
+  const day = new Date().toISOString().slice(0, 10);
+  if (room.miniAiDay?.d !== day) room.miniAiDay = { d: day, n: 0 };
+  if (room.miniAiDay.n >= MINI_AI_PER_DAY) return reply({ error: `Esta sala já usou a IA dos bonecos ${MINI_AI_PER_DAY} vezes hoje. Tente amanhã.` });
+  room.miniAiDay.n++;
+  miniBusy.add(key);
+  try {
+    const ai = await describeCharacter(path.join(DATA, s.portrait), path.extname(s.portrait).slice(1).toLowerCase());
+    reply({ ai, src: s.portrait });
+  } catch (e) {
+    room.miniAiDay.n--;
+    if (!(e instanceof Error)) console.error(e);
+    reply({ error: e.message || 'A IA falhou' });
+  } finally { miniBusy.delete(key); }
 }
 
 // ---------- HTTP ----------

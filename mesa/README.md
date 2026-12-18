@@ -57,12 +57,19 @@ e página próprios, nesta pasta.
   - **Recolher cartas (só o mestre):** o botão "🃏 Recolher cartas" (aba Objetos) ou "🃏 Recolher as cartas de
     todos" (escudo do mestre) tira todas as cartas da mão de todos os jogadores, devolve cada uma ao seu baralho
     e embaralha. Pede confirmação antes.
-  - **Miniatura 3D (grátis, opcional):** na ficha, marque "🧙 Miniatura 3D". O próprio navegador lê a foto do
-    personagem (cor da pele, do cabelo, dos olhos e da roupa, cabelo curto, longo ou careca, barba) e monta um
-    bonequinho 3D, que fica na mesa no lugar da plaquinha com a foto. Não usa IA paga nem precisa de chave.
-    Em "✏ Ajustar boneco" o dono da ficha (ou o mestre) escolhe o resto vendo a prévia girando: corpo (de pé,
-    quatro patas ou flutuante), altura, porte, chapéu, roupa, arma, item na outra mão, asas, chifres, orelhas,
-    capa, cauda e todas as cores. Desmarcando, a plaquinha volta. Trocar a foto refaz o boneco com as cores novas.
+  - **Miniatura 3D (grátis, opcional):** na ficha, marque "🧙 Miniatura 3D". A mesa monta um bonequinho 3D
+    parecido com a foto do personagem, que fica na mesa e no mapa 3D no lugar da plaquinha:
+    - **o rosto da foto** vai pintado na frente da cabeça e **a roupa da foto** (estampa, brasão, cores) vai no
+      peito; cabelo, barba e cores são lidos da própria foto;
+    - **com a IA ligada** (a mesma chave GEMINI_API_KEY da IA do mapa), ela olha a foto e escolhe o resto: corpo,
+      porte, cabelo, barba, orelhas, chifres, asas, chapéu, armadura/roupa, arma, item na outra mão, acessório,
+      capa e onde está o rosto. Limite: 60 vezes por sala por dia. Sem a chave (ou na versão de teste) o próprio
+      navegador lê a foto de graça e o resto fica no padrão;
+    - em "✏ Ajustar boneco" o dono da ficha (ou o mestre) muda tudo vendo a prévia girando: corpo (de pé, quatro
+      patas ou flutuante), altura, porte, chapéu, roupa, arma, outra mão, acessório (aljava, mochila, bolsa, colar,
+      cachecol, ombreiras), asas, chifres, orelhas, rosto (o da foto ou desenhado com olhões), estampa da foto na
+      roupa, capa, cauda e todas as cores. "🤖 Refazer com a IA" (ou "🎨 Ler a foto de novo") recomeça.
+    - Desmarcando, a plaquinha volta. Trocar a foto refaz o boneco.
   - **Mapa 3D explorável (opcional, grátis):** na aba Mapas, o mestre marca "🏞 Mapa 3D explorável" no mapa
     enviado. O próprio navegador olha a imagem e monta um mundo 3D grande em cima dela: o chão é a própria
     imagem (fica fiel ao mapa); partes bem escuras viram muros de pedra com tochas; azul vira água; verde-escuro
@@ -334,6 +341,7 @@ mesa/
   public/js/mapprops.js modelos 3D dos objetos reconhecidos (mesa, barril, poço, fogueira…)
   public/js/mapeditor.js o "🧱 Montar o 3D" do mestre (IA, pincel e caixas)
   mapai.js             a IA de visão que lê o mapa (só no servidor, chave GEMINI_API_KEY)
+  miniai.js            a IA de visão que lê a foto da ficha para o boneco 3D (mesma chave)
   public/js/modelmap.js mapa a partir de um modelo 3D .glb (abrir, encaixar e foto de cima)
   public/js/modelwalk.js por onde dá para andar dentro do modelo 3D (chãos, escadas, paredes)
   public/js/vendor/GLTFLoader.min.js leitor de .glb do three.js (licença MIT)

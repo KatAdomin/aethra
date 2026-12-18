@@ -69,13 +69,17 @@ function colorName(c) {
 }
 
 // Lê a foto e devolve a receita do boneco (já conferida por cleanMini)
-export async function miniFromPhoto(src) {
+// hint (opcional, da IA): { rostoBox: [x0,y0,x1,y1] na imagem inteira, de 0 a 1 }
+export async function miniFromPhoto(src, hint = null) {
   const img = await loadImg(src);
   const cv = document.createElement('canvas');
   cv.width = cv.height = N;
   const g = cv.getContext('2d', { willReadFrequently: true });
   // recorta o meio da imagem num quadrado (como a plaquinha)
   const side = Math.min(img.naturalWidth, img.naturalHeight) || 1;
+  const W0 = img.naturalWidth || 1, H0 = img.naturalHeight || 1, ox = (W0 - side) / 2, oy = (H0 - side) / 2;
+  const toFull = (x0, y0, x1, y1) => [(ox + x0 * side) / W0, (oy + y0 * side) / H0, (ox + x1 * side) / W0, (oy + y1 * side) / H0];
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
   g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, N, N);
   const data = g.getImageData(0, 0, N, N).data;
   const at = (x, y) => { const i = (y * N + x) * 4; return [data[i], data[i + 1], data[i + 2]]; };
@@ -103,7 +107,7 @@ export async function miniFromPhoto(src) {
       const p = at(x, y);
       if (faceLike(p)) { skinPx.push(p); rows[y]++; }
     }
-  const human = skinPx.length > N * N * 0.03;
+  let human = skinPx.length > N * N * 0.03;
   if (human) {
     // a parte com mais pele por linha é o rosto; o pescoço e as mãos ficam de fora
     const best = rows.indexOf(Math.max(...rows));
@@ -121,6 +125,12 @@ export async function miniFromPhoto(src) {
     // rosto muito alto = pescoço junto; limita a ~1,3× a largura
     if (fy1 - fy0 > (fx1 - fx0) * 1.4) fy1 = fy0 + (fx1 - fx0) * 1.3;
   } else { fx0 = 0.3; fx1 = 0.7; fy0 = 0.15; fy1 = 0.5; }
+  // a IA disse onde está o rosto: vale mais que a conta das cores
+  if (hint?.rostoBox && !human) {
+    const [a, b, c, d] = hint.rostoBox;
+    fx0 = (a * W0 - ox) / side; fy0 = (b * H0 - oy) / side; fx1 = (c * W0 - ox) / side; fy1 = (d * H0 - oy) / side;
+    human = true;
+  }
   const fw = fx1 - fx0, fh = fy1 - fy0;
   const skinFace = region(fx0, fx1, fy0, fy1, faceLike);
   const pele = human ? avg(skinFace.length ? skinFace : skinPx) : (clusters(region(fx0, fx1, fy0, fy1, notBg), 2)[0]?.c || null);
@@ -181,8 +191,12 @@ export async function miniFromPhoto(src) {
   const shade = (c, f) => c.map(v => v * f);
   const roupa2 = corRoupa2 && corRoupa && dist(corRoupa2, corRoupa) > 40 ? corRoupa2 : corRoupa ? shade(corRoupa, 0.5) : null;
   const detalhe = corDetalhe && (!corRoupa || dist(corDetalhe, corRoupa) > 60) ? corDetalhe : null;
+  // onde ficam o rosto e a roupa na foto (para pintar no boneco)
+  const rostoBox = hint?.rostoBox ? hint.rostoBox.slice() : toFull(clamp01(fx0 - fw * 0.12), clamp01(fy0 - fh * 0.18), clamp01(fx1 + fw * 0.12), clamp01(fy1 + fh * 0.06));
+  const corpoBox = toFull(clamp01((fx0 + fx1) / 2 - fw * 1.1), clamp01(fy1 + fh * 0.15), clamp01((fx0 + fx1) / 2 + fw * 1.1), clamp01(fy1 + fh * 2.3));
   const spec = cleanMini({
-    forma: 'humanoide', altura: 'media', porte: 'medio',
+    rosto: human ? 'foto' : 'desenho', estampa: corpoBox[3] - corpoBox[1] > 0.08, rostoBox, corpoBox,
+    forma: 'humanoide', altura: 'media', porte: 'medio', acessorio: 'nenhum',
     cabelo, barba, orelhas: 'normais', chifres: 'nenhum', asas: 'nenhuma', chapeu: 'nenhum',
     roupa, arma: 'nenhuma', maoEsquerda: 'nenhuma', capa, cauda: false,
     pele: pele ? hex(pele) : MINI_COLORS.pele,

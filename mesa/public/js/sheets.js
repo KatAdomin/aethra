@@ -407,9 +407,28 @@ export class Sheets {
     this.renderModal();
     try {
       const { miniFromPhoto } = await import('./minifree.js');
-      const spec = await miniFromPhoto(s.portrait);
+      // com a IA ligada no servidor, ela diz o que a foto mostra (chapéu, arma, armadura, onde está o rosto…);
+      // as cores exatas vêm da própria foto, lidas aqui no navegador
+      let ai = null, aiErr = '';
+      if (this.app.state.mapAi && !globalThis.MESA_LOCAL) {
+        try { ai = (await this.app.net.request('mini.ai', { sheetId: id })).ai; } catch (e) { aiErr = e.message; }
+      }
+      const free = await miniFromPhoto(s.portrait, ai?.rostoBox ? { rostoBox: ai.rostoBox } : null);
+      const spec = { ...free };
+      if (ai) {
+        for (const [k, v] of Object.entries(ai)) {
+          if (k === 'rostoBox' || k === 'descricao') continue;
+          // cores: a da foto vale mais, menos as que a leitura grátis não acha bem (capa e detalhe)
+          if (/^cor|^pele$/.test(k) && !['corCapa', 'corDetalhe'].includes(k)) continue;
+          spec[k] = v;
+        }
+        if (ai.descricao) spec.descricao = ai.descricao;
+        if (ai.rostoBox) spec.rosto = 'foto';
+      }
       await this.app.net.request('mini.set', { sheetId: id, spec });
-      toast('🧙 Boneco pronto! Use "✏ Ajustar boneco" para escolher chapéu, arma e outros detalhes.');
+      toast(ai ? '🧙 Boneco pronto, montado pela IA com o rosto e a roupa da foto! Ajuste o que quiser em "✏ Ajustar boneco".'
+        : aiErr ? `🧙 Boneco pronto pelas cores da foto (a IA não conseguiu: ${aiErr})`
+          : '🧙 Boneco pronto com o rosto e a roupa da foto! Use "✏ Ajustar boneco" para escolher chapéu, arma e outros detalhes.');
     } catch (e) { toast(e.message, 'error'); }
     this.miniBusy.delete(id);
     if (this.local?.id === id) this.renderModal();
@@ -434,7 +453,7 @@ export class Sheets {
         list.map(v => h('option', { value: v, selected: spec[k] === v }, miniValueName(v))))));
     const colors = Object.keys(MINI_COLORS).map(k => field(MINI_LABELS[k],
       h('input', { type: 'color', value: spec[k], oninput: (e) => { spec[k] = e.target.value; this.miniPrev?.update(spec); }, onchange: (e) => change(k, e.target.value) })));
-    const checks = ['capa', 'cauda'].map(k => h('label', { class: 'check' },
+    const checks = ['capa', 'cauda', 'estampa'].map(k => h('label', { class: 'check' },
       h('input', { type: 'checkbox', checked: !!spec[k], onchange: (e) => change(k, e.target.checked) }), ' ' + MINI_LABELS[k]));
     if (!this.miniPrev) this.miniPrev = miniPreview();
     this.miniPrev.update(spec);
@@ -444,7 +463,7 @@ export class Sheets {
         h('div', { class: 'mini-grid' }, selects),
         h('div', { class: 'mini-grid colors' }, colors),
         h('div', { class: 'mini-checks' }, checks,
-          h('button', { class: 'btn small', onclick: () => { this.miniDraft = null; this.genMini(); } }, '🎨 Ler as cores da foto de novo'))));
+          h('button', { class: 'btn small', onclick: () => { this.miniDraft = null; this.genMini(); } }, this.app.state.mapAi && !globalThis.MESA_LOCAL ? '🤖 Refazer com a IA' : '🎨 Ler a foto de novo'))));
   }
 
   async changePortrait() {

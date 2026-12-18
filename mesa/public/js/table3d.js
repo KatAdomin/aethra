@@ -741,7 +741,7 @@ export class Table3D {
     if (m.miniKey !== miniKey) {
       m.miniKey = miniKey;
       if (m.model) { m.pivot.remove(m.model.group); m.model.dispose(); m.model = null; }
-      if (t.mini) { m.model = buildMini(t.mini, BASE_H / 2); m.pivot.add(m.model.group); }
+      if (t.mini) { m.model = buildMini(t.mini, BASE_H / 2, { onChange: () => { this.dirty = true; } }); m.pivot.add(m.model.group); }
       m.card.visible = !t.mini;
     }
     const ghost = !!t.hidden;
