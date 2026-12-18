@@ -6,10 +6,13 @@
 // room.objects  id -> objeto na mesa: marcador, anotação ou baralho (com a ordem das cartas)
 // room.cards    id -> carta: no baralho, na mão de alguém ou na mesa (virada para cima ou para baixo)
 
+import { PIECE_SHAPES } from './games.js';
+
 export const OBJ_LIMIT = 300;
 export const DECK_LIMIT = 120;
 export const LIB_LIMIT = 80;
 const HEX = /^#[0-9a-f]{6}$/i;
+const FACE = /^[a-z0-9:+-]{1,24}$/i;      // desenho pronto de carta (jogos prontos), feito no navegador
 
 export function tableObjects({ hooks, uid, str, num, need, addLog }) {
   const color = (v, def) => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : def);
@@ -21,6 +24,7 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
       text: str(c?.text, 400),
       image: hooks.imgUrl(c?.image, code) || null,
       color: color(c?.color, null),
+      ...(typeof c?.face === 'string' && FACE.test(c.face) ? { face: c.face } : {}),
     };
   }
 
@@ -85,6 +89,7 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
         const { order, ...rest } = o;
         objects.push({ ...rest, count: order.length, movable: isM || !!o.shared, canDraw: isM || !!o.shared });
       } else if (o.kind === 'counter') objects.push({ ...o, movable: isM || !!o.shared, editable: isM || !!o.shared });
+      else if (o.kind === 'piece') objects.push({ ...o, movable: isM || !!o.shared, editable: isM || !!o.shared });
       else objects.push({ ...o, movable: isM || o.author === pid, editable: isM || o.author === pid });
     }
     const hand = [];
@@ -120,9 +125,9 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
     const pad = Math.max(sc.width, sc.height) * 0.02;
     it.x = num(m.x, it.x, -pad, sc.width + pad);
     it.y = num(m.y, it.y, -pad, sc.height + pad);
-    if (c && m.final) c.z = ++room.cardZ;
+    if ((c || o.kind === 'piece') && m.final) it.z = ++room.cardZ;
     hooks.sendTok(room, { id: it.id, x: it.x, y: it.y, hidden: o && o.kind === 'note' && o.vis === 'me' }, pid);
-    if (m.final) { if (c) hooks.broadcastState(room); hooks.save(); }
+    if (m.final) { if (c || o.kind === 'piece') hooks.broadcastState(room); hooks.save(); }
     return null;
   }
 
@@ -233,6 +238,10 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
         if (p.text !== undefined) o.text = str(p.text, 1000);
         if (p.color !== undefined) o.color = color(p.color, o.color);
         if (p.vis !== undefined && o.author === pid) o.vis = p.vis === 'me' ? 'me' : 'all';
+      } else if (o.kind === 'piece') {
+        need(isM || o.shared, 'O mestre não liberou mexer nessa peça');
+        if (p.crown !== undefined) o.crown = !!p.crown;
+        if (isM && p.shared !== undefined) o.shared = !!p.shared;
       } else {
         need(isM, 'Só o mestre muda o baralho');
         if (p.name !== undefined) o.name = str(p.name, 60) || o.name;
@@ -330,5 +339,51 @@ export function tableObjects({ hooks, uid, str, num, need, addLog }) {
     },
   };
 
-  return { normalizeObjects, viewObjects, moveObject, actions };
+  // Monta um jogo pronto (games.js) num mapa: peças, baralhos (embaralhados; pode distribuir e virar a
+  // primeira), cartas já na mesa, marcadores e anotações.
+  function addSetup(room, sc, spec, pid) {
+    const inside = (o) => ({ x: num(o.x, sc.width / 2, 0, sc.width), y: num(o.y, sc.height / 2, 0, sc.height) });
+    const base = (o) => ({ id: uid(), sceneId: sc.id, ...inside(o) });
+    for (const p of spec.pieces || []) {
+      if (!PIECE_SHAPES.includes(p.shape)) continue;
+      const o = { ...base(p), kind: 'piece', shape: p.shape, color: p.color === 'white' || p.color === 'black' ? p.color : color(p.color, '#c0392b'),
+        label: str(p.label, 20), snap: !!p.snap, crown: false, shared: true, z: ++room.cardZ };
+      room.objects[o.id] = o;
+    }
+    const players = Object.keys(room.players);
+    for (const d of spec.decks || []) {
+      const deck = { ...base(d), kind: 'deck', name: str(d.name, 60) || 'Baralho', back: color(d.back, '#7a2e2e'), shared: true, order: [] };
+      room.objects[deck.id] = deck;
+      for (const card of (d.cards || []).slice(0, DECK_LIMIT)) {
+        const c = { id: uid(), deckId: deck.id, ...cleanCard(card, room.code), where: 'deck', owner: null, faceUp: false, sceneId: null, x: 0, y: 0 };
+        room.cards[c.id] = c;
+        deck.order.push(c.id);
+      }
+      shuffle(deck.order);
+      if (d.dealAll) for (let i = 0; i < d.dealAll; i++) for (const id of players) draw(room, deck, id, 1);
+      if (d.flipFirst && deck.order.length) {
+        const c = room.cards[deck.order.pop()];
+        Object.assign(c, { where: 'table', owner: null, faceUp: true, sceneId: sc.id, ...inside(d.flipFirst), z: ++room.cardZ });
+      }
+    }
+    if (spec.tableCards?.length) {
+      // cartas soltas na mesa (as escrituras): ficam num baralho próprio, que começa vazio
+      const deck = { id: uid(), sceneId: sc.id, x: num(spec.tableDeck?.x, 0, 0, sc.width), y: num(spec.tableDeck?.y, 0, 0, sc.height), kind: 'deck', name: str(spec.tableDeckName, 60) || 'Escrituras', back: '#5a4632', shared: true, order: [] };
+      room.objects[deck.id] = deck;
+      for (const card of spec.tableCards.slice(0, DECK_LIMIT)) {
+        const c = { id: uid(), deckId: deck.id, ...cleanCard(card, room.code), where: 'table', owner: null, faceUp: card.faceUp !== false, sceneId: sc.id, ...inside(card), z: ++room.cardZ };
+        room.cards[c.id] = c;
+      }
+    }
+    for (const k of spec.counters || []) {
+      const o = { ...base(k), kind: 'counter', name: str(k.name, 40) || 'Marcador', value: num(k.value, 0, -99999, 99999), color: color(k.color, '#c0392b'), shared: k.shared !== false };
+      room.objects[o.id] = o;
+    }
+    for (const n of spec.notes || []) {
+      const o = { ...base(n), kind: 'note', title: str(n.title, 60), text: str(n.text, 1000), color: color(n.color, '#f4e3a1'), vis: 'all', author: pid };
+      room.objects[o.id] = o;
+    }
+  }
+
+  return { normalizeObjects, viewObjects, moveObject, actions, addSetup };
 }

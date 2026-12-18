@@ -32,6 +32,18 @@ e página próprios, nesta pasta.
   papel de parede, teto com vigas, lustre em cima da mesa, lareira acesa, estantes de livros, janelas com a noite lá
   fora, quadros, plantas, baú e portas. Cada pessoa sentada ganha uma cadeira com almofada na cor dela. Quando a
   câmera se afasta, a parede que ficaria na frente some, como numa casa de bonecas.
+  - **Jogos prontos** (aba Objetos → "🎲 Jogos prontos", ou na tela de mesa vazia): o mestre monta um jogo inteiro
+    num mapa novo, que aparece para todos. O tabuleiro e as cartas são desenhados pelo próprio site (não gastam
+    upload). Peças e cartas podem ser mexidas por todos; o mestre pode travar uma peça.
+    - **Cores:** jogo de cartas de cores e números (108 cartas: 0–9, +2, Pular, Inverter, Coringa e Coringa +4).
+      Cada um recebe 7 e a primeira já fica virada.
+    - **Truco:** baralho de 40 cartas (sem 8, 9, 10 e coringas), 3 para cada, a vira na mesa, placar Nós/Eles e
+      a ordem das cartas numa anotação.
+    - **Damas** e **Xadrez:** tabuleiro 8×8 com bandejas para as capturadas; as peças encaixam no centro das casas.
+      Na damas, toque na peça e use "👑 Virar dama".
+    - **Magnata:** jogo de compra e venda de imóveis com tabuleiro de 40 casas, 28 escrituras (é só pegar quando
+      comprar), cartas Surpresa e Destino, 24 casas, 8 hotéis, um peão e 1500 de dinheiro (marcador) para cada um.
+      Os dados são os do chat (2d6).
   - **Celular deitado:** o painel (chat, fichas…) fica do lado direito. Na barra de cima, ⇥ deixa o painel mais
     estreito (⇤ volta), e "Painel »" esconde o painel para a mesa ocupar a tela toda ("« Painel" traz de volta).
     A escolha fica salva no aparelho.
@@ -232,6 +244,8 @@ mesa/
   public/js/room3d.js  a sala em volta da mesa 3D (móveis, paredes, lustre, cadeiras) e a troca de cenário
   public/js/themes3d.js os cenários taverna, navio pirata e floresta
   public/js/themes.js  a lista de cenários (usada no servidor e no navegador)
+  public/js/games.js   os jogos prontos: o que cada um coloca na mesa (servidor e navegador)
+  public/js/gameart.js desenho dos tabuleiros, das cartas e das peças dos jogos prontos
   public/js/props3d.js folhas de ficha e escudo do mestre na mesa 3D
   public/js/gmscreen.js painel do escudo do mestre
   public/js/sounds.js  sons gerados no navegador

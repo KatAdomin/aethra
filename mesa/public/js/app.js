@@ -11,6 +11,7 @@ import { sfx, sound, unlockSound } from './sounds.js';
 import { openSettings } from './settings.js';
 import { GmScreen } from './gmscreen.js';
 import { THEMES } from './themes.js';
+import { boardImage } from './gameart.js';
 
 const LOCAL = !!globalThis.MESA_LOCAL;   // versão de teste do artefato: tudo roda neste navegador
 
@@ -131,7 +132,14 @@ function enter(first) {
 }
 
 // ---------- mensagens do servidor ----------
+// mapas de jogos prontos não têm imagem enviada: o tabuleiro é desenhado aqui
+function withBoards(st) {
+  if (st?.scenes) st.scenes = st.scenes.map(s => (s.board && !s.image ? { ...s, image: boardImage(s.board) } : s));   // cópia: não mexe na sala
+  return st;
+}
+
 function onMessage(m) {
+  if (m.t === 'welcome' || m.t === 'state') withBoards(m.state);
   if (m.t === 'welcome') {
     app.state = m.state;
     app.log = m.log;

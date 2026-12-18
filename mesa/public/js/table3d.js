@@ -15,7 +15,7 @@ import { Objects3D } from './objects3d.js';
 import { openCard } from './objects.js';
 import { h, $, toast } from './util.js';
 import { woodTexture } from './wood.js';
-import { MapView } from './map.js';
+import { MapView, snapPiece } from './map.js';
 import { sfx } from './sounds.js';
 import { qualityConfig } from './settings.js';
 import { Props3D } from './props3d.js';
@@ -1038,6 +1038,7 @@ export class Table3D {
             if (this.selected === d.id && o?.kind === 'card' && (o.faceUp || o.peek)) openCard(this.app, o, 'table');
             this.select(d.id); return;
           }
+          if (o?.kind === 'piece' && o.snap) Object.assign(d, snapPiece(this.scene, d.x, d.y));
           const x = Math.round(d.x), y = Math.round(d.y);
           if (o) { o.x = x; o.y = y; }
           const lo = (this.app.state.objects || []).find(k => k.id === d.id);

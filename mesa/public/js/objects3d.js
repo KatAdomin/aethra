@@ -5,6 +5,53 @@ import { h } from './util.js';
 import { objSize, paintCard, paintBack, paintCounter, paintNote } from './objects.js';
 
 const TOP = 0.1;                 // altura do tabuleiro (igual a BOARD_TOP da mesa)
+
+// ---------- peças dos jogos prontos (em "casas": 1 = largura de uma casa do tabuleiro) ----------
+const V = (pts) => pts.map(([r, y]) => new THREE.Vector2(r, y));
+const PROFILES = {
+  p: [[0.3, 0], [0.3, 0.05], [0.22, 0.09], [0.13, 0.13], [0.09, 0.3], [0.15, 0.33], [0.09, 0.36], [0.14, 0.42], [0.15, 0.5], [0.1, 0.57], [0, 0.6]],
+  r: [[0.33, 0], [0.33, 0.06], [0.25, 0.1], [0.19, 0.16], [0.16, 0.5], [0.24, 0.55], [0.24, 0.72], [0.16, 0.72], [0.16, 0.66], [0, 0.66]],
+  b: [[0.32, 0], [0.32, 0.06], [0.24, 0.1], [0.15, 0.16], [0.1, 0.5], [0.18, 0.53], [0.1, 0.57], [0.16, 0.68], [0.13, 0.8], [0.04, 0.86], [0.06, 0.9], [0, 0.93]],
+  q: [[0.34, 0], [0.34, 0.06], [0.26, 0.1], [0.16, 0.17], [0.1, 0.58], [0.2, 0.62], [0.12, 0.66], [0.2, 0.86], [0.14, 0.9], [0.06, 0.93], [0.07, 0.98], [0, 1.0]],
+  k: [[0.35, 0], [0.35, 0.06], [0.27, 0.1], [0.17, 0.17], [0.11, 0.62], [0.21, 0.66], [0.13, 0.7], [0.19, 0.9], [0.1, 0.94], [0, 0.95]],
+  n: [[0.32, 0], [0.32, 0.06], [0.24, 0.1], [0.17, 0.16], [0.15, 0.3], [0, 0.3]],
+  pawn: [[0.19, 0], [0.19, 0.04], [0.12, 0.07], [0.06, 0.28], [0.11, 0.3], [0.06, 0.33], [0, 0.33]],
+};
+const pieceGeos = {};
+function pieceParts(shape) {
+  if (pieceGeos[shape]) return pieceGeos[shape];
+  const parts = [];       // [geometria, x, y, z, rx, ry, rz, material extra?]
+  if (shape === 'checker') {
+    parts.push([new THREE.CylinderGeometry(0.4, 0.4, 0.12, 32), 0, 0.06, 0]);
+    parts.push([new THREE.TorusGeometry(0.3, 0.025, 6, 32), 0, 0.12, 0, Math.PI / 2, 0, 0]);
+  } else if (PROFILES[shape]) {
+    parts.push([new THREE.LatheGeometry(V(PROFILES[shape]), 28), 0, 0, 0]);
+    if (shape === 'pawn') parts.push([new THREE.SphereGeometry(0.11, 16, 12), 0, 0.4, 0]);
+    if (shape === 'k') { parts.push([new THREE.BoxGeometry(0.06, 0.24, 0.06), 0, 1.05, 0]); parts.push([new THREE.BoxGeometry(0.18, 0.06, 0.06), 0, 1.08, 0]); }
+    if (shape === 'q') for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; parts.push([new THREE.SphereGeometry(0.035, 8, 6), Math.cos(a) * 0.17, 0.9, Math.sin(a) * 0.17]); }
+    if (shape === 'r') for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4; parts.push([new THREE.BoxGeometry(0.1, 0.08, 0.1), Math.cos(a) * 0.19, 0.76, Math.sin(a) * 0.19, 0, -a, 0]); }
+    if (shape === 'b') parts.push([new THREE.SphereGeometry(0.035, 8, 6), 0, 0.95, 0]);
+    if (shape === 'n') {
+      // cabeça do cavalo: perfil recortado (visto de lado) com volume e quina arredondada
+      const head = new THREE.Shape(V([[0.17, 0.28], [0.2, 0.45], [0.16, 0.62], [0.08, 0.78], [0.04, 0.9], [0.0, 0.84], [-0.06, 0.88],
+        [-0.12, 0.8], [-0.24, 0.66], [-0.3, 0.58], [-0.29, 0.5], [-0.2, 0.48], [-0.1, 0.52], [-0.02, 0.48], [-0.1, 0.36], [-0.14, 0.28]]));
+      const hg = new THREE.ExtrudeGeometry(head, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 3, curveSegments: 6 });
+      hg.translate(0, 0, -0.08);
+      parts.push([hg, 0, 0, 0, 0, -Math.PI / 2, 0]);
+      const eye = new THREE.SphereGeometry(0.022, 8, 6);
+      parts.push([eye, -0.115, 0.7, -0.12, 0, 0, 0, 'mane']);
+      parts.push([eye, 0.115, 0.7, -0.12, 0, 0, 0, 'mane']);
+    }
+  } else if (shape === 'house' || shape === 'hotel') {
+    const w = shape === 'hotel' ? 0.46 : 0.28, d = shape === 'hotel' ? 0.3 : 0.28, hgt = shape === 'hotel' ? 0.24 : 0.2;
+    parts.push([new THREE.BoxGeometry(w, hgt, d), 0, hgt / 2, 0]);
+    const roof = new THREE.CylinderGeometry(d * 0.62, d * 0.62, w, 3, 1);
+    parts.push([roof, 0, hgt + d * 0.3, 0, 0, 0, Math.PI / 2]);
+  }
+  pieceGeos[shape] = parts;
+  return parts;
+}
+const PIECE_COLORS = { white: 0xefe5cf, black: 0x2b2420 };
 const imgCache = new Map();
 function loadImg(src) {
   if (!src) return Promise.resolve(null);
@@ -51,7 +98,7 @@ export class Objects3D {
   upsert(o, scene, rank) {
     const t = this.t;
     const gw = scene.gridSize * t.board.s;           // uma casa da grade em unidades da cena
-    const { w, h: d } = objSize(o.kind, gw);
+    const { w, h: d } = objSize(o.kind, gw, o);
     let it = this.items.get(o.id);
     if (!it || it.kind !== o.kind) {
       if (it) this.remove(o.id);
@@ -78,7 +125,7 @@ export class Objects3D {
         else this.setMap(it.front, paintBack(o.back, o.deckName));
       }
     } else if (o.kind === 'deck') {
-      const thick = Math.max(0.012 * gw, (o.count || 0) * 0.008 * gw);
+      const thick = Math.max(0.012 * gw, Math.min(0.32 * gw, (o.count || 0) * 0.007 * gw));
       it.baseY = TOP + thick / 2;
       it.mesh.scale.set(w, thick, d);
       it.mesh.visible = o.count > 0;
@@ -98,6 +145,15 @@ export class Objects3D {
       const key = JSON.stringify([o.value, o.name, o.color]);
       if (it.key !== key) { it.key = key; this.setMap(it.face, paintCounter(o)); }
       sel.set(w * 1.2, 1, w * 1.2);
+    } else if (o.kind === 'piece') {
+      it.baseY = TOP;
+      it.model.scale.setScalar(gw);
+      it.mat.color.set(PIECE_COLORS[o.color] ?? o.color);
+      it.mats[1].color.copy(it.mat.color).multiplyScalar(o.color === 'black' ? 0.6 : 0.8);
+      it.crown.visible = !!o.crown;
+      if (o.crown) { it.crown.scale.setScalar(gw); it.crown.material.color.copy(it.mat.color); }
+      it.model.rotation.y = o.color === 'black' && o.shape === 'n' ? Math.PI : 0;
+      sel.set(w * 1.15, 1, d * 1.15);
     } else {
       it.baseY = TOP + 0.006;
       it.mesh.scale.set(w, 0.008, d);
@@ -144,6 +200,30 @@ export class Objects3D {
       it.pivot.add(it.panel);
       group.add(it.disc, it.pivot);
       it.mats = [it.discMat, it.face];
+    } else if (o.kind === 'piece') {
+      const glossy = ['checker', 'k', 'q', 'r', 'b', 'n', 'p'].includes(o.shape);
+      it.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: glossy ? 0.32 : 0.55, metalness: 0.05 });
+      const mane = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 });
+      it.model = new THREE.Group();
+      it.parts = [];
+      for (const [geo, x, y, z, rx = 0, ry = 0, rz = 0, extra] of pieceParts(o.shape)) {
+        const m = mark(new THREE.Mesh(geo, extra === 'mane' ? mane : it.mat));
+        m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+        m.castShadow = true; m.receiveShadow = true;
+        it.model.add(m); it.parts.push(m);
+      }
+      // damas: segunda peça empilhada quando vira "dama"
+      it.crown = new THREE.Group();
+      const top = mark(new THREE.Mesh(pieceParts('checker')[0][0], new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32 })));
+      top.position.y = 0.18; top.castShadow = true;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 6, 24), new THREE.MeshStandardMaterial({ color: 0xe3b23c, metalness: 0.7, roughness: 0.3 }));
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.25;
+      it.crown.add(top, ring); it.crown.visible = false;
+      it.crown.material = top.material;
+      it.parts.push(top);
+      group.add(it.model, it.crown);
+      it.mats = [it.mat, mane, top.material, ring.material];
+      it.disposeGeo = [ring.geometry];
     } else {
       it.top = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
       it.mesh = mark(new THREE.Mesh(this.box, [this.edgeMat, this.edgeMat, it.top, this.edgeMat, this.edgeMat, this.edgeMat]));
@@ -167,6 +247,7 @@ export class Objects3D {
     for (const m of it.mats) { m.map?.dispose(); m.dispose(); }
     if (it.empty) it.empty.geometry.dispose();
     if (it.disc) it.disc.geometry.dispose();
+    for (const g of it.disposeGeo || []) g.dispose();
     it.sel.geometry.dispose();
     it.label?.remove();
     this.items.delete(id);
@@ -177,6 +258,7 @@ export class Objects3D {
     const out = [];
     for (const it of this.items.values()) {
       if (it.kind === 'counter') out.push(it.disc, it.panel);
+      else if (it.kind === 'piece') out.push(...it.parts);
       else { out.push(it.mesh); if (it.empty?.visible) out.push(it.empty); }
     }
     return out;
@@ -218,6 +300,9 @@ export class Objects3D {
       } else if (it.kind === 'counter') {
         it.group.position.y = it.baseY + it.lift;
         it.pivot.rotation.y = camYaw;
+      } else if (it.kind === 'piece') {
+        it.model.position.y = it.baseY + it.lift;
+        it.crown.position.y = it.baseY + it.lift;
       } else {
         if (it.mesh) it.mesh.position.y = it.baseY + it.lift;
       }

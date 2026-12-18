@@ -2,10 +2,16 @@
 // a barra de ações do objeto selecionado, a janela da carta e a biblioteca do mestre.
 // As regras ficam em objects-rules.js; aqui só se mostra e se pede ao servidor.
 import { h, $, toast, ask, pickImage, uploadImage } from './util.js';
+import { faceCanvas, faceUrl, pieceUrl } from './gameart.js';
+import { GAMES } from './games.js';
 
 // Tamanho na mesa, em casas da grade do mapa.
 const SIZE = { card: [1.5, 2.1], deck: [1.5, 2.1], counter: [1.3, 1.3], note: [2.3, 2.3] };
-export function objSize(kind, g) { const [w, d] = SIZE[kind] || [1, 1]; return { w: w * g, h: d * g }; }
+const PIECE = { checker: [0.82, 0.82], pawn: [0.42, 0.42], house: [0.34, 0.34], hotel: [0.5, 0.36] };
+export function objSize(kind, g, o) {
+  const [w, d] = kind === 'piece' ? PIECE[o?.shape] || [0.78, 0.78] : SIZE[kind] || [1, 1];
+  return { w: w * g, h: d * g };
+}
 
 const send = (app, t, data) => { if (!app.net.send(t, data)) toast('Sem conexão', 'error'); };
 const req = (app, t, data) => app.net.request(t, data).catch((e) => { toast(e.message, 'error'); return null; });
@@ -36,6 +42,11 @@ export function cardNode(c, { back = false } = {}) {
   if (back || !showsFace(c)) {
     const el = h('div', { class: 'pcard back' }, h('span', {}, c.deckName || ''));
     el.style.setProperty('--back', c.back || '#7a2e2e');
+    return el;
+  }
+  if (c.face) {
+    const el = h('div', { class: 'pcard face-art' + (c.peek ? ' peek' : '') }, h('img', { src: faceUrl(c.face), alt: c.title || '', draggable: 'false' }),
+      c.peek ? h('span', { class: 'pc-peek', title: 'Virada para baixo: só você (mestre) vê' }, '👁') : null);
     return el;
   }
   const short = !c.text && !c.image && (c.title || '').length <= 4;
@@ -80,6 +91,7 @@ export function paintBack(color, name) {
 }
 
 export function paintCard(card, img) {
+  if (card.face) return faceCanvas(card.face);
   const [c, g] = canvas(256, 358);
   const col = card.color || card.back || '#7a2e2e';
   g.fillStyle = '#f6efe0'; g.fillRect(0, 0, 256, 358);
@@ -241,6 +253,10 @@ export function objectBar(app, o, view) {
       items.push(b('Recolher tudo', async () => { if (await ask(`Recolher todas as cartas de "${o.name}" (inclusive das mãos) e embaralhar?`, { ok: 'Recolher' })) send(app, 'deck.gather', { id: o.id }); }));
       items.push(b(o.shared ? '🔓 Jogadores compram' : '🔒 Só o mestre', () => send(app, 'obj.update', { id: o.id, patch: { shared: !o.shared } })));
     }
+  } else if (o.kind === 'piece') {
+    items.push(h('b', {}, pieceName(o)));
+    if (o.shape === 'checker' && o.editable) items.push(b(o.crown ? 'Voltar a ser peça' : '👑 Virar dama', () => send(app, 'obj.update', { id: o.id, patch: { crown: !o.crown } })));
+    if (isM) items.push(b(o.shared ? '🔓 Todos mexem' : '🔒 Só o mestre', () => send(app, 'obj.update', { id: o.id, patch: { shared: !o.shared } })));
   } else if (o.kind === 'card') {
     items.push(h('b', {}, showsFace(o) ? o.title : 'Carta virada'));
     if (showsFace(o)) items.push(b('Ver', () => openCard(app, o, 'table')));
@@ -258,6 +274,31 @@ export function objectBar(app, o, view) {
   items.push(b('✕', () => view.select(null), 'ghost'));
   return items;
 }
+
+// ---------- jogos prontos ----------
+export function openGames(app) {
+  const pick = async (gm) => {
+    close();
+    app.masterView = null;            // o mestre vai junto para o jogo novo
+    const r = await req(app, 'game.setup', { game: gm.id });
+    if (r) toast(`${gm.name} está na mesa`);
+  };
+  const close = popup(h('h3', {}, '🎲 Jogos prontos'),
+    h('p', { class: 'muted small' }, 'O jogo é montado num mapa novo e aparece para todos. Os mapas que já existem continuam guardados na aba Mapas.'),
+    h('div', { class: 'game-list' }, ...GAMES.map(gm => h('button', { class: 'game-item', 'data-game': gm.id, onclick: () => pick(gm) },
+      h('span', { class: 'gi-icon' }, gm.icon),
+      h('span', { class: 'gi-txt' }, h('b', {}, gm.name, h('em', {}, gm.kind)), h('small', {}, gm.blurb))))),
+    h('div', { class: 'ask-btns' }, h('button', { class: 'btn', onclick: () => close() }, 'Fechar')));
+}
+
+// ---------- peças dos jogos prontos ----------
+const PIECE_NAME = { checker: 'Peça de damas', k: 'Rei', q: 'Dama', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão', pawn: 'Peão', house: 'Casa', hotel: 'Hotel' };
+export function pieceName(o) {
+  const n = o.shape === 'checker' && o.crown ? 'Dama (damas)' : PIECE_NAME[o.shape] || 'Peça';
+  const side = o.color === 'white' ? ' branca' : o.color === 'black' ? ' preta' : '';
+  return o.label ? `${n} de ${o.label}` : ['k', 'b', 'n', 'p'].includes(o.shape) && side ? n + (side === ' branca' ? ' branco' : ' preto') : n + side;
+}
+export function pieceNode(o) { return h('img', { class: 'piece-img', src: pieceUrl(o), alt: pieceName(o), draggable: 'false' }); }
 
 // ---------- mão privada ----------
 export class HandPanel {
@@ -374,7 +415,8 @@ export class Library {
     const sub = (i) => (i.kind === 'deck' ? `${i.cards.length} cartas` : i.kind === 'counter' ? `marcador · começa em ${i.value}` : 'anotação');
     this.box.replaceChildren(
       h('div', { class: 'panel-tools' },
-        h('button', { class: 'btn primary', onclick: () => deckEditor(app, null) }, '+ Baralho'),
+        h('button', { class: 'btn primary', onclick: () => openGames(app) }, '🎲 Jogos prontos'),
+        h('button', { class: 'btn', onclick: () => deckEditor(app, null) }, '+ Baralho'),
         h('button', { class: 'btn', onclick: () => (app.map.scene ? newCounter(app) : toast('Coloque um mapa na mesa primeiro', 'error')) }, '+ Marcador'),
         h('button', { class: 'btn', onclick: () => (app.map.scene ? editNote(app, null) : toast('Coloque um mapa na mesa primeiro', 'error')) }, '+ Anotação')),
       h('p', { class: 'hint' }, 'Biblioteca: o que você guardar aqui pode ser colocado na mesa a qualquer hora, em qualquer mapa. Baralhos colocados chegam embaralhados. Marcadores e anotações da mesa viram modelo com "Guardar modelo".'),

@@ -3,10 +3,10 @@
 import { h, $ } from './util.js';
 import { woodTexture, WOOD_TILE } from './wood.js';
 import { sfx } from './sounds.js';
-import { objSize, cardNode, objectBar, openCard } from './objects.js';
+import { objSize, cardNode, objectBar, openCard, pieceNode, openGames } from './objects.js';
 
 // tamanho de desenho de cada objeto (depois é escalado para o tamanho na grade)
-const OBJ_BASE = { card: 100, deck: 100, counter: 90, note: 160 };
+const OBJ_BASE = { card: 100, deck: 100, counter: 90, note: 160, piece: 100 };
 
 export class MapView {
   constructor(app) {
@@ -115,7 +115,9 @@ export class MapView {
   renderEmpty() {
     this.empty.style.display = 'flex';
     this.empty.replaceChildren(this.app.isMaster
-      ? h('div', {}, h('p', {}, 'Nenhum mapa na mesa ainda.'), h('button', { class: 'btn primary', onclick: () => this.app.addMap() }, '+ Enviar um mapa'))
+      ? h('div', {}, h('p', {}, 'Nenhum mapa na mesa ainda.'), h('div', { class: 'empty-btns' },
+        h('button', { class: 'btn primary', onclick: () => this.app.addMap() }, '+ Enviar um mapa'),
+        h('button', { class: 'btn', onclick: () => openGames(this.app) }, '🎲 Jogos prontos')))
       : h('p', {}, 'O mestre ainda não colocou um mapa na mesa.'));
   }
 
@@ -190,7 +192,7 @@ export class MapView {
 
   // ---------- objetos (cartas, baralhos, marcadores, anotações) ----------
   renderObjects(scene) {
-    const order = { note: 0, deck: 1, counter: 2, card: 3 };
+    const order = { note: 0, deck: 1, counter: 2, card: 3, piece: 4 };
     const list = (this.app.state.objects || []).filter(o => o.sceneId === scene.id)
       .sort((a, b) => order[a.kind] - order[b.kind] || (a.z || 0) - (b.z || 0));
     const seen = new Set();
@@ -211,7 +213,7 @@ export class MapView {
 
   drawObj(el, o) {
     const g = this.scene.gridSize;
-    const { w, h: hh } = objSize(o.kind, g);
+    const { w, h: hh } = objSize(o.kind, g, o);
     const dragging = this.drag && this.drag.id === o.id;
     const x = dragging ? this.drag.x : o.x, y = dragging ? this.drag.y : o.y;
     el.style.width = w + 'px'; el.style.height = hh + 'px';
@@ -220,11 +222,12 @@ export class MapView {
     el.classList.toggle('selected', this.selected === o.id);
     const inner = el.firstChild;
     const base = OBJ_BASE[o.kind];
-    inner.style.transform = `scale(${w / base})`;
-    const key = JSON.stringify([o.kind, o.title, o.text, o.image, o.color, o.faceUp, o.peek, o.value, o.name, o.count, o.back, o.vis]);
+    inner.style.transform = o.kind === 'piece' ? '' : `scale(${w / base})`;
+    const key = JSON.stringify([o.kind, o.title, o.text, o.image, o.color, o.faceUp, o.peek, o.value, o.name, o.count, o.back, o.vis, o.face, o.shape, o.crown, o.label]);
     if (inner.dataset.key === key) return;
     inner.dataset.key = key;
     if (o.kind === 'card') inner.replaceChildren(cardNode(o));
+    else if (o.kind === 'piece') inner.replaceChildren(pieceNode(o));
     else if (o.kind === 'deck') {
       const top = cardNode({ back: o.back, deckName: o.name }, { back: true });
       inner.replaceChildren(h('div', { class: 'deck-stack', style: { '--depth': Math.min(8, Math.ceil(o.count / 6)) + 'px' } }, o.count ? top : h('div', { class: 'deck-empty' }, 'vazio')),
@@ -434,6 +437,7 @@ export class MapView {
             if (this.selected === d.id && o?.kind === 'card' && (o.faceUp || o.peek)) openCard(this.app, o, 'table');
             this.select(d.id); return;
           }
+          if (o?.kind === 'piece' && o.snap) Object.assign(d, snapPiece(this.scene, d.x, d.y));
           if (o) { o.x = Math.round(d.x); o.y = Math.round(d.y); this.drawObj(d.el, o); }
           const live = (this.app.state.objects || []).find(k => k.id === d.id);
           if (live) { live.x = Math.round(d.x); live.y = Math.round(d.y); }
@@ -475,4 +479,10 @@ export class MapView {
     const t = this.tokens.get(d.id);
     if (t) this.drawToken(d.el, t);
   }
+}
+
+// peça de jogo pronto (damas, xadrez): encaixa no centro da casa
+export function snapPiece(sc, x, y) {
+  const g = sc.gridSize;
+  return { x: Math.min(sc.width - g / 2, Math.max(g / 2, Math.floor(x / g) * g + g / 2)), y: Math.min(sc.height - g / 2, Math.max(g / 2, Math.floor(y / g) * g + g / 2)) };
 }

@@ -11,6 +11,7 @@
 import { rollFormula, fillFormula } from './dice.js';
 import { seatYaw } from './seats.js';
 import { validTheme, themeName } from './themes.js';
+import { buildGame, gameName, BOARDS, G } from './games.js';
 import { tableObjects } from './objects-rules.js';
 
 export const LOG_LIMIT = 300;
@@ -461,6 +462,23 @@ export function createEngine(hooks) {
       if (!room.activeSceneId) room.activeSceneId = sc.id;
     },
 
+    // jogo pronto: um mapa novo com o tabuleiro (desenhado no navegador) e tudo arrumado em cima
+    'game.setup'(room, pid, m, isM) {
+      need(isM, 'Só o mestre monta jogos');
+      need(Object.keys(room.scenes).length < 60, 'Limite de mapas atingido');
+      const players = Object.values(room.players).sort((a, b) => (a.seat ?? 99) - (b.seat ?? 99));
+      const spec = buildGame(str(m.game, 20), players);
+      need(spec, 'Jogo desconhecido');
+      const b = BOARDS[spec.board];
+      const sc = { id: uid(), name: spec.sceneName, image: null, board: spec.board, width: b.cols * G, height: b.rows * G,
+        gridSize: G, showGrid: false, snap: true, gridColor: 'rgba(0,0,0,0.35)' };
+      room.scenes[sc.id] = sc;
+      objs.addSetup(room, sc, spec, pid);
+      room.activeSceneId = sc.id;
+      addLog(room, { type: 'system', text: `O mestre montou ${gameName(m.game)} na mesa.`, sfx: spec.decks.length ? 'shuffle' : 'drop' });
+      return { sceneId: sc.id };
+    },
+
     'scene.update'(room, pid, m, isM) {
       need(isM, 'Só o mestre muda mapas');
       const sc = room.scenes[m.id];
@@ -484,6 +502,7 @@ export function createEngine(hooks) {
       delete room.scenes[m.id];
       for (const t of Object.values(room.tokens)) if (t.sceneId === m.id) delete room.tokens[t.id];
       if (room.activeSceneId === m.id) room.activeSceneId = null;
+      objs.normalizeObjects(room);      // tira junto as peças, cartas e baralhos desse mapa
     },
 
     'token.add'(room, pid, m, isM) {
