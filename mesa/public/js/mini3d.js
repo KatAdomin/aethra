@@ -195,3 +195,22 @@ export function buildMini(spec, y0 = 0) {
     materials: () => [...mats.values()],
   };
 }
+
+// Prévia do boneco (editor da ficha): um canvas pequeno com luz, base e o boneco girando devagar.
+export function createMiniPreview(W, H) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.setSize(W, H);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x554433, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(2, 4, 3); scene.add(sun);
+  const cam = new THREE.PerspectiveCamera(32, W / H, 0.1, 50);
+  cam.position.set(0, 0.9, 3.1); cam.lookAt(0, 0.55, 0);
+  scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.08, 32), new THREE.MeshStandardMaterial({ color: 0x3a2a1a })));
+  let model = null;
+  return {
+    canvas: renderer.domElement,
+    show(spec) { if (model) { scene.remove(model.group); model.dispose(); } model = buildMini(spec, 0.04); scene.add(model.group); },
+    render(t) { if (model) model.group.rotation.y = Math.sin(t / 1400) * 0.9; renderer.render(scene, cam); },
+  };
+}

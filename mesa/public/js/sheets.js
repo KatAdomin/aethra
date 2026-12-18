@@ -3,6 +3,7 @@
 // O jogador dono pode trocar a imagem e, se o mestre deixar, preencher os valores.
 import { h, $, toast, pickImage, uploadImage, debounce, ask, clone } from './util.js';
 import { SYSTEMS, sheetFromTemplate, newField, newSection } from './systems.js';
+import { MINI_ENUMS, MINI_COLORS, MINI_LABELS, miniValueName } from './minispec.js';
 
 const TYPE_NAMES = { text: 'Texto curto', textarea: 'Texto longo', number: 'Número', resource: 'Atual / máximo', check: 'Marcador' };
 
@@ -186,6 +187,7 @@ export class Sheets {
     );
 
     const body = h('div', { class: 'sheet-body' + (this.structure ? ' structure' : '') },
+      this.structure ? null : this.renderMiniEditor(),
       this.structure ? null : this.renderEffects(),
       s.sections.map((sec, si) => this.renderSection(sec, si, editV)),
       this.structure ? h('button', { class: 'btn add-section', onclick: () => { s.sections.push(newSection()); this.changed(true); } }, '+ Nova seção') : null,
@@ -365,47 +367,84 @@ export class Sheets {
     });
   }
 
-  // Miniatura 3D por IA: a IA olha a imagem da ficha e monta um bonequinho 3D no lugar da plaquinha
+  // Miniatura 3D (grátis): o navegador lê a foto da ficha e monta um bonequinho 3D no lugar da plaquinha;
+  // o dono (ou o mestre) ajusta os detalhes no editor
   miniControl() {
-    const s = this.local, st = this.app.state;
+    const s = this.local;
     const ready = !!(s.mini && s.portrait && s.mini.src === s.portrait);
     if (!this.canPortrait()) return s.mini3d && ready ? h('div', { class: 'mini-ai muted small' }, '🧙 Miniatura 3D: ', s.mini.descricao || 'pronta') : null;
     const busy = this.miniBusy?.has(s.id);
-    const status = !st.ai ? 'A IA não está ligada neste servidor.'
-      : !s.portrait ? 'Coloque uma imagem na ficha primeiro.'
-      : busy ? 'A IA está olhando a imagem e montando o boneco…'
+    const status = !s.portrait ? 'Coloque uma imagem na ficha primeiro.'
+      : busy ? 'Lendo a foto e montando o boneco…'
       : !s.mini3d ? 'Desligada: o token aparece como plaquinha com a foto.'
       : ready ? `Pronta: ${s.mini.descricao || 'boneco 3D'}`
       : 'Ainda não foi criada.';
     return h('div', { class: 'mini-ai' + (busy ? ' busy' : '') },
-      h('label', { class: 'check', title: 'Na mesa 3D, o token vira um bonequinho 3D parecido com a imagem (feito por IA)' },
-        h('input', { type: 'checkbox', checked: !!s.mini3d, disabled: !st.ai, onchange: (e) => this.setMini3d(e.target.checked) }), ' 🧙 Miniatura 3D feita por IA'),
+      h('label', { class: 'check', title: 'Na mesa 3D, o token vira um bonequinho 3D com as cores da foto (grátis)' },
+        h('input', { type: 'checkbox', checked: !!s.mini3d, onchange: (e) => this.setMini3d(e.target.checked) }), ' 🧙 Miniatura 3D'),
       h('span', { class: 'mini-status' }, status),
-      st.ai && s.mini3d && s.portrait && !busy ? h('button', { class: 'btn small', onclick: () => this.genMini() }, ready ? '↻ Refazer' : 'Criar agora') : null);
+      s.mini3d && s.portrait && !busy && !ready ? h('button', { class: 'btn small', onclick: () => this.genMini() }, 'Criar agora') : null,
+      s.mini3d && ready && !busy ? h('button', { class: 'btn small mini-edit-btn', onclick: () => { this.miniEdit = !this.miniEdit; this.renderModal(); } }, this.miniEdit ? 'Fechar editor' : '✏ Ajustar boneco') : null);
   }
 
   setMini3d(on) {
     const s = this.local;
     s.mini3d = on;
+    if (!on) this.miniEdit = false;
     this.save.cancel();
     this.flush();
-    if (on && this.app.state.ai && s.portrait && !(s.mini && s.mini.src === s.portrait)) this.genMini();
+    if (on && s.portrait && !(s.mini && s.mini.src === s.portrait)) this.genMini();
     else this.renderModal();
   }
 
+  // lê a foto (minifree.js) e manda a receita do boneco
   async genMini() {
-    const id = this.local?.id;
-    if (!id) return;
+    const s = this.local, id = s?.id;
+    if (!id || !s.portrait) return;
     this.miniBusy = this.miniBusy || new Set();
     if (this.miniBusy.has(id)) return;
     this.miniBusy.add(id);
     this.renderModal();
     try {
-      await this.app.net.request('mini.gen', { sheetId: id });
-      toast('🧙 Miniatura 3D pronta! Veja o token na mesa 3D.');
+      const { miniFromPhoto } = await import('./minifree.js');
+      const spec = await miniFromPhoto(s.portrait);
+      await this.app.net.request('mini.set', { sheetId: id, spec });
+      toast('🧙 Boneco pronto! Use "✏ Ajustar boneco" para escolher chapéu, arma e outros detalhes.');
     } catch (e) { toast(e.message, 'error'); }
     this.miniBusy.delete(id);
     if (this.local?.id === id) this.renderModal();
+  }
+
+  // Editor do boneco: listas e cores, com prévia 3D girando
+  renderMiniEditor() {
+    const s = this.local;
+    if (!this.miniEdit || !s.mini || !this.canPortrait()) return null;
+    if (this.miniDraft?.id !== s.id || this.miniDraft.src !== s.mini.src) this.miniDraft = { id: s.id, src: s.mini.src, spec: { ...s.mini } };
+    const spec = this.miniDraft.spec;
+    const change = (k, v) => {
+      spec[k] = v;
+      this.miniPrev?.update(spec);
+      clearTimeout(this.miniTimer);
+      const id = s.id;
+      this.miniTimer = setTimeout(() => this.app.net.request('mini.set', { sheetId: id, spec: { ...spec } }).catch(e => toast(e.message, 'error')), 350);
+    };
+    const field = (label, input) => h('label', { class: 'mini-field' }, h('span', {}, label), input);
+    const selects = Object.entries(MINI_ENUMS).map(([k, list]) => field(MINI_LABELS[k],
+      h('select', { onchange: (e) => change(k, e.target.value) },
+        list.map(v => h('option', { value: v, selected: spec[k] === v }, miniValueName(v))))));
+    const colors = Object.keys(MINI_COLORS).map(k => field(MINI_LABELS[k],
+      h('input', { type: 'color', value: spec[k], oninput: (e) => { spec[k] = e.target.value; this.miniPrev?.update(spec); }, onchange: (e) => change(k, e.target.value) })));
+    const checks = ['capa', 'cauda'].map(k => h('label', { class: 'check' },
+      h('input', { type: 'checkbox', checked: !!spec[k], onchange: (e) => change(k, e.target.checked) }), ' ' + MINI_LABELS[k]));
+    if (!this.miniPrev) this.miniPrev = miniPreview();
+    this.miniPrev.update(spec);
+    return h('div', { class: 'mini-editor' },
+      this.miniPrev.el,
+      h('div', { class: 'mini-fields' },
+        h('div', { class: 'mini-grid' }, selects),
+        h('div', { class: 'mini-grid colors' }, colors),
+        h('div', { class: 'mini-checks' }, checks,
+          h('button', { class: 'btn small', onclick: () => { this.miniDraft = null; this.genMini(); } }, '🎨 Ler as cores da foto de novo'))));
   }
 
   async changePortrait() {
@@ -418,7 +457,7 @@ export class Sheets {
       this.save.cancel();
       this.flush();
       this.renderModal();
-      if (this.local.mini3d && this.app.state.ai) this.genMini();      // foto nova: a IA refaz o boneco
+      if (this.local.mini3d) this.genMini();      // foto nova: refaz o boneco com as cores dela
     } catch (e) { toast(e.message, 'error'); }
   }
 
@@ -453,4 +492,28 @@ export class Sheets {
 
 function initials(name) {
   return (name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+}
+
+// Prévia 3D do boneco no editor (three.js só carrega quando o editor abre). O mesmo elemento é reusado
+// entre um desenho e outro da ficha; para de desenhar quando sai da tela.
+function miniPreview() {
+  const el = h('div', { class: 'mini-preview' }, h('span', { class: 'muted small' }, 'carregando…'));
+  let spec = null, ready = null;
+  const api = { el, update(sp) { spec = { ...sp }; ready?.(); } };
+  import('./mini3d.js').then(({ createMiniPreview }) => {
+    let pv;
+    try { pv = createMiniPreview(150, 170); } catch { el.replaceChildren(h('span', { class: 'muted small' }, 'Prévia 3D indisponível')); return; }
+    el.replaceChildren(pv.canvas);
+    let shown = null, raf = 0, gone = 0;
+    const draw = (t) => {
+      if (!el.isConnected) { if (++gone > 120) { raf = 0; return; } } else gone = 0;
+      const key = JSON.stringify(spec);
+      if (spec && key !== shown) { pv.show(spec); shown = key; }
+      if (el.isConnected) pv.render(t);
+      raf = requestAnimationFrame(draw);
+    };
+    ready = () => { if (!raf) { gone = 0; raf = requestAnimationFrame(draw); } };
+    ready();
+  });
+  return api;
 }

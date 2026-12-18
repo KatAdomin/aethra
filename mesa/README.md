@@ -57,10 +57,12 @@ e página próprios, nesta pasta.
   - **Recolher cartas (só o mestre):** o botão "🃏 Recolher cartas" (aba Objetos) ou "🃏 Recolher as cartas de
     todos" (escudo do mestre) tira todas as cartas da mão de todos os jogadores, devolve cada uma ao seu baralho
     e embaralha. Pede confirmação antes.
-  - **Miniatura 3D feita por IA (opcional):** na ficha, marque "🧙 Miniatura 3D feita por IA". A IA olha a foto do
-    personagem e monta um bonequinho 3D parecido (corpo, cabelo, roupa, chapéu, armas, asas, chifres, cores), que
-    fica na mesa no lugar da plaquinha com a foto. Desmarcando, a plaquinha volta. Trocar a foto refaz o boneco;
-    "↻ Refazer" tenta de novo. Só funciona no servidor e com a chave da IA configurada (veja abaixo).
+  - **Miniatura 3D (grátis, opcional):** na ficha, marque "🧙 Miniatura 3D". O próprio navegador lê a foto do
+    personagem (cor da pele, do cabelo, dos olhos e da roupa, cabelo curto, longo ou careca, barba) e monta um
+    bonequinho 3D, que fica na mesa no lugar da plaquinha com a foto. Não usa IA paga nem precisa de chave.
+    Em "✏ Ajustar boneco" o dono da ficha (ou o mestre) escolhe o resto vendo a prévia girando: corpo (de pé,
+    quatro patas ou flutuante), altura, porte, chapéu, roupa, arma, item na outra mão, asas, chifres, orelhas,
+    capa, cauda e todas as cores. Desmarcando, a plaquinha volta. Trocar a foto refaz o boneco com as cores novas.
   - **Celular deitado:** o painel (chat, fichas…) fica do lado direito. Na barra de cima, ⇥ deixa o painel mais
     estreito (⇤ volta), e "Painel »" esconde o painel para a mesa ocupar a tela toda ("« Painel" traz de volta).
     A escolha fica salva no aparelho.
@@ -152,7 +154,7 @@ túnel, como `npx localtunnel --port 3000` ou o Cloudflare Tunnel, e passar o en
    `squarecloud.app` na raiz.
 2. No painel da Square Cloud, vá em **Nova aplicação → Upload** e envie o zip. Tem que ser uma aplicação **nova**:
    se enviar por cima do Aethra (em "Enviar arquivos"), os dois projetos se misturam e o Aethra para com o erro
-   `Cannot find package '@anthropic-ai/sdk'`. Para consertar, reenvie o `aethra-squarecloud.zip` no Aethra. A plataforma instala as dependências (`ws` e `@anthropic-ai/sdk`) sozinha,
+   `Cannot find package '@anthropic-ai/sdk'`. Para consertar, reenvie o `aethra-squarecloud.zip` no Aethra. A plataforma instala o `ws` sozinha,
    e isso leva cerca de 1 minuto.
 3. Abra `https://mesa-rpg-amigos.squareweb.app`. Esse é o link que você manda para os amigos.
    - Se o subdomínio `mesa-rpg-amigos` já estiver em uso, troque a linha `SUBDOMAIN=` no `squarecloud.app`, usando
@@ -163,17 +165,7 @@ Detalhes do pacote:
 - O ponto de entrada é o `start.js`. Ele ouve na porta 80, que é a porta usada por sites na Square Cloud, ou na
   porta que a plataforma informar pela variável `PORT`.
 - `MEMORY=512` sobra: o servidor parado usa cerca de 60 MB.
-- Não é preciso configurar nenhuma variável de ambiente, a não ser para a miniatura 3D por IA (abaixo).
-
-**Ligar a miniatura 3D por IA (opcional):**
-1. Crie uma chave de API no console da Anthropic (console.anthropic.com). Cada boneco gerado custa um pouco
-   (é cobrado por uso, alguns centavos por foto).
-2. No painel da Square Cloud, na aplicação da **mesa**, abra as variáveis de ambiente e crie
-   `ANTHROPIC_API_KEY` com a chave. Nunca coloque a chave no código nem mande em chat.
-3. Reinicie a aplicação. A opção na ficha deixa de ficar cinza.
-- Limite: 40 bonecos por sala por dia (para não gastar demais).
-- `MESA_IA_MODELO` (opcional) troca o modelo usado.
-- `MESA_IA_FAKE=1` é só para testes: gera bonecos de mentira sem chamar a IA e sem custo.
+- Não é preciso configurar nenhuma variável de ambiente.
 
 ⚠️ **Os dados ficam no disco da aplicação** (pasta `data/`: salas, fichas e imagens). Não consegui confirmar se a
 Square Cloud mantém essa pasta quando você **reenvia** um zip novo. Para conferir antes de uma sessão importante:
@@ -277,9 +269,9 @@ mesa/
   public/js/gmscreen.js painel do escudo do mestre
   public/js/sounds.js  sons gerados no navegador
   public/js/settings.js configurações do aparelho (qualidade gráfica e sons)
-  public/js/minispec.js a descrição do boneco 3D (o que a IA preenche) e a validação dela
-  public/js/mini3d.js  monta o boneco 3D a partir dessa descrição
-  ai.js                chamada à IA que olha a foto (só no servidor)
+  public/js/minispec.js a receita do boneco 3D e a conferência dela
+  public/js/minifree.js lê a foto da ficha no navegador e monta a receita do boneco
+  public/js/mini3d.js  monta o boneco 3D a partir da receita
   public/js/engine.js  regras da sala e permissões (usado pelo servidor e pela versão de teste)
   public/js/local.js   versão de teste: a mesa rodando só no navegador
   tools/build-artifact.mjs  gera o arquivo único da versão de teste

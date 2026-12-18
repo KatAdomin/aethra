@@ -96,7 +96,7 @@ export function createEngine(hooks) {
           ...t,
           name: s ? s.name : t.name,
           image: (s && s.portrait) || t.image,
-          // miniatura 3D feita por IA (só vale enquanto a foto for a mesma que a IA viu)
+          // miniatura 3D (só vale enquanto a foto for a mesma de quando o boneco foi feito)
           mini: s && s.mini3d && s.mini && s.portrait && s.mini.src === s.portrait ? s.mini : null,
           ownerId: s ? s.ownerId : null,
           movable: isM || !!(s && s.ownerId === pid && s.tokenMovable),
@@ -119,7 +119,6 @@ export function createEngine(hooks) {
       templates: isM ? room.templates : [],
       screen: room.screen !== false,
       theme: validTheme(room.theme),
-      ai: !!hooks.aiEnabled?.(),
       masterNotes: isM ? (room.masterNotes || '') : '',
       ...objs.viewObjects(room, pid, isM),
     };
@@ -177,7 +176,7 @@ export function createEngine(hooks) {
       tokenMovable: !!s.tokenMovable,
       public: !!s.public,
       mini3d: !!s.mini3d,
-      mini: old ? old.mini || null : null,      // só o servidor muda (setMini), depois que a IA responde
+      mini: old ? old.mini || null : null,      // só muda pela ação mini.set
       sections: arr(s.sections).slice(0, 40).map(sec => ({
         id: str(sec?.id, 24) || uid(),
         title: str(sec?.title, 80),
@@ -436,6 +435,20 @@ export function createEngine(hooks) {
       }
     },
 
+    // Miniatura 3D: o navegador do dono lê a foto (minifree.js) ou o dono ajusta no editor; aqui só confere e guarda
+    'mini.set'(room, pid, m, isM) {
+      need(typeof m.sheetId === 'string' && Object.prototype.hasOwnProperty.call(room.sheets, m.sheetId), 'Ficha não encontrada');
+      const s = room.sheets[m.sheetId];
+      need(isM || s.ownerId === pid, 'Essa ficha não é sua');
+      need(s.portrait, 'Coloque uma imagem na ficha primeiro');
+      const mini = cleanMini(m.spec);
+      need(mini, 'Boneco inválido');
+      const first = !(s.mini3d && s.mini && s.mini.src === s.portrait);
+      s.mini = { ...mini, src: s.portrait };
+      s.mini3d = true;
+      if (first) addLog(room, { type: 'system', text: `🧙 A miniatura 3D de ${s.name} ficou pronta${mini.descricao ? ': ' + mini.descricao : ''}.` });
+    },
+
     'sheet.delete'(room, pid, m, isM) {
       need(isM, 'Só o mestre apaga fichas');
       delete room.sheets[m.id];
@@ -618,17 +631,5 @@ export function createEngine(hooks) {
     return res || {};
   }
 
-  // A IA descreveu o personagem da foto "src": guarda a receita da miniatura na ficha.
-  function setMini(room, sheetId, spec, src) {
-    const s = room.sheets[sheetId];
-    const mini = cleanMini(spec);
-    if (!s || !mini) return false;
-    s.mini = { ...mini, src: hooks.imgUrl(src, room.code) };
-    s.mini3d = true;
-    addLog(room, { type: 'system', text: `🧙 A miniatura 3D de ${s.name} ficou pronta${mini.descricao ? ': ' + mini.descricao : ''}.` });
-    hooks.broadcastState(room);
-    return true;
-  }
-
-  return { newRoom, newPlayer, viewFor, canSeeEntry, addLog, act, moveToken, setMini };
+  return { newRoom, newPlayer, viewFor, canSeeEntry, addLog, act, moveToken };
 }
