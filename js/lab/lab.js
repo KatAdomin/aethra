@@ -58,8 +58,24 @@ let chars = {}, cur = null, capeSrc = null;
 
 // ------------------------------------------------------------------ carregamento
 const loader = new GLTFLoader();
-function load(url, onp) {
-  return new Promise((res, rej) => loader.load(url, res, (e) => e.total && onp(e.loaded / e.total), rej));
+// Primeiro o arquivo .glb; onde ele não é servido (ex.: a página publicada no Claude), usa a cópia em texto
+// base64 ao lado (assets/models/lab/<nome>.glb.js, gerada por tools/glb-para-js.cjs).
+async function load(url, onp) {
+  try {
+    const r = await fetch(url);
+    if (r.ok) {
+      const total = +r.headers.get('content-length') || 0, parts = []; let got = 0;
+      const rd = r.body.getReader();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) onp(got / total); }
+      const buf = await new Blob(parts).arrayBuffer();
+      if (buf.byteLength > 1000 && new DataView(buf).getUint32(0, true) === 0x46546c67) return await loader.parseAsync(buf, '');
+    }
+  } catch { /* sem .glb aqui: segue para a cópia em texto */ }
+  const m = await import(new URL('../../' + url + '.js', import.meta.url).href);
+  onp(1);
+  const bin = atob(m.default), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return loader.parseAsync(u.buffer, '');
 }
 async function boot() {
   const prog = { a: 0, b: 0, c: 0 }, upd = () => { $('#load-bar i').style.width = Math.round((prog.a + prog.b + prog.c) / 3 * 100) + '%'; };
@@ -73,7 +89,8 @@ async function boot() {
   const all = new Map(); for (const g of [ga, gb]) for (const c of g.animations) if (!all.has(c.name)) all.set(c.name, c);
   chars.atleta = makeChar(ga, [...all.values()]);
   chars.semrosto = makeChar(gb, [...all.values()]);
-  setChar(localStorage.getItem('lab-char') === 'semrosto' ? 'semrosto' : 'atleta');
+  let saved = null; try { saved = localStorage.getItem('lab-char'); } catch { /* sem armazenamento */ }
+  setChar(saved === 'semrosto' ? 'semrosto' : 'atleta');
   $('#loading').classList.add('hide');
   last = performance.now(); requestAnimationFrame(frame);
 }
@@ -134,7 +151,7 @@ function calibrate(C, n) {
 
 function setChar(k) {
   if (cur) { scene.remove(cur.root); if (cur.cape) { scene.remove(cur.cape.mesh); cur.cape.debugMeshes(false, scene); } }
-  cur = chars[k]; cur.key = k; localStorage.setItem('lab-char', k);
+  cur = chars[k]; cur.key = k; try { localStorage.setItem('lab-char', k); } catch { /* sem armazenamento */ }
   scene.add(cur.root);
   syncRoot();
   if (!cur.cape) cur.cape = new Cape(capeSrc, cur, { stiffness: opts.stiff, wind: opts.wind });
