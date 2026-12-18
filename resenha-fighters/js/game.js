@@ -3601,9 +3601,13 @@ $('tReset').onclick = () => { jogo.p1.preparar(-1.7, 1); jogo.p2.preparar(1.7, -
 // Os dois navegadores rodam a MESMA luta, quadro a quadro (60 por segundo). Cada um manda só os
 // próprios comandos (setas e botões) e cada quadro só roda quando os comandos dos dois chegaram.
 // Os comandos valem alguns quadros depois de apertados (o "atraso"), tempo de chegarem do outro
-// lado pelo servidor. O sorteio (Math.random) usa a mesma semente nos dois, então tudo bate.
-// O servidor (pasta servidor/) faz o matchmaking e repassa as mensagens.
-const PROTOCOLO_ONLINE = 1;
+// lado. O sorteio (Math.random) usa a mesma semente nos dois, então tudo bate.
+// O servidor (pasta servidor/) faz o matchmaking e apresenta um jogador ao outro; a luta em si
+// vai direto de um aparelho para o outro (WebRTC), e só passa pelo servidor se o direto falhar.
+// O atraso é medido o tempo todo e acompanha a internet dos dois; cada pacote repete os comandos
+// que o outro ainda não confirmou (se um se perder, o próximo cobre); e quem está adiantado
+// desacelera de leve em vez de travar esperando.
+const PROTOCOLO_ONLINE = 2;
 const PASSO_ONLINE = 1 / 60;
 const randomOriginal = Math.random;
 function rngSemente(s) { // mulberry32
@@ -3614,7 +3618,6 @@ function rngSemente(s) { // mulberry32
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const ENTRADA_VAZIA = [0, 0, 0];
 
 const Online = {
   ws: null, ok: false, minhaEscolha: 0, rtt: 80, lado: 0, atraso: 6, nomes: ['', ''],
@@ -3622,8 +3625,12 @@ const Online = {
   rodando: false,   // a luta sincronizada está andando
   esperando: false, // na fila ou com sala aberta
   ctrl: [new Controle(), new Controle()],
-  entradas: [new Map(), new Map()], tick: 0, acc: 0, espera: 0, saida: [], hist: new Map(), chkHost: new Map(), desvios: 0,
+  entradas: [new Map(), new Map()], tick: 0, acc: 0, espera: 0, hist: new Map(), chkHost: new Map(), desvios: 0,
   esperaPong: null, timerPing: 0, querRevanche: false,
+  pc: null, dc: null, rtcFila: [], dcRecebeu: 0,
+  srtt: 0, rttvar: 0, pings: new Map(), dLocal: 4, ajusteD: 0, gerado: -1, ultimoH: 0, pendentes: new Map(),
+  contiguo: -1, ackDele: -1, tickDele: 0, tickDeleEm: 0, ultimoEnvio: 0, ultimoChk: -1, rotulo: 0,
+  travadas: 0, simLat: 0, simJit: 0, simPerda: 0, // só para testes: atraso artificial nas mensagens da luta
 
   // ----- tela
   servidorPadrao() {
@@ -3682,9 +3689,14 @@ const Online = {
         let m; try { m = JSON.parse(ev.data); } catch { return; }
         if (m.t === 'bemvindo') { this.ok = true; fim(); }
         else if (m.t === 'erro' && !this.ok) fim(new Error(m.msg));
-        else this.receber(m);
+        else this.chegou(m);
       };
     });
+  },
+  chegou(m) {
+    if (this.simPerda && /^(in|chk|pp|po)$/.test(m.t) && randomOriginal() < this.simPerda) return;
+    if (this.simLat && /^(in|chk|pp|po)$/.test(m.t)) setTimeout(() => this.receber(m), this.simLat + randomOriginal() * this.simJit);
+    else this.receber(m);
   },
   enviar(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
   ping() { this.enviar({ t: 'ping', c: performance.now() }); },
@@ -3722,12 +3734,14 @@ const Online = {
 
   receber(m) {
     switch (m.t) {
-      case 'in': for (const e of m.d) this.entradas[1 - this.lado].set(e[0], e.slice(1)); break;
-      case 'chk': this.receberChk(m.k, m.s); break;
+      case 'in': if (this.partida) this.receberIn(m); break;
+      case 'chk': if (this.partida) this.receberChk(m.k, m.s); break;
+      case 'pp': if (this.partida) this.enviarPar({ t: 'po', c: m.c }); break;
+      case 'po': if (this.pings.has(m.c)) { this.pings.delete(m.c); this.medirPar(performance.now() - m.c); } break;
+      case 'rtc': if (this.partida) this.sinalRtc(m.d); break;
       case 'pong': {
         const r = performance.now() - m.c;
         if (this.esperaPong) this.esperaPong(r);
-        else if (this.partida) $('netPing').textContent = `${Math.round(r)} ms · atraso ${this.atraso} quadros` + (this.desvios ? ` · ${this.desvios} ajustes` : '');
         break;
       }
       case 'esperando': if (this.esperando) $('onStatus').textContent = `Procurando oponente... (${m.online} online agora)`; break;
@@ -3744,8 +3758,11 @@ const Online = {
     const valido = (i) => (Number.isInteger(i) && ELENCO[i] && !ELENCO[i].fora ? i : 0);
     this.lado = m.lado; this.atraso = m.atraso; this.seed = m.seed; this.nomes = m.nomes.map((n) => String(n).slice(0, 16));
     this.partida = true; this.rodando = false; this.esperando = false; this.querRevanche = false;
-    this.entradas = [new Map(), new Map()]; this.saida = []; this.hist.clear(); this.chkHost.clear(); this.desvios = 0;
-    for (let t = 0; t < this.atraso; t++) { this.entradas[0].set(t, ENTRADA_VAZIA); this.entradas[1].set(t, ENTRADA_VAZIA); }
+    this.entradas = [new Map(), new Map()]; this.hist.clear(); this.chkHost.clear(); this.desvios = 0;
+    this.pendentes = new Map(); this.gerado = -1; this.ultimoH = 0; this.contiguo = -1; this.ackDele = -1;
+    this.tickDele = 0; this.tickDeleEm = 0; this.ultimoChk = -1; this.pings.clear();
+    this.dLocal = this.atraso; this.srtt = 0; this.rttvar = 0; this.ajusteD = 0;
+    this.iniciarRtc();
     $('online').classList.remove('esperando'); $('onSala').textContent = '';
     jogo.modo = 'online'; jogo.treino = false;
     jogo.escolhas = { p1: valido(m.escolhas[0]), p2: valido(m.escolhas[1]) };
@@ -3753,8 +3770,13 @@ const Online = {
     jogo.mapa = m.mapa > 0 && m.mapa < MAPAS.length ? m.mapa : 1;
     document.body.classList.add('modo-online');
     $('pMenu').textContent = 'SAIR DA PARTIDA';
-    $('netPing').textContent = `${this.rtt} ms`;
-    clearInterval(this.timerPing); this.timerPing = setInterval(() => this.ping(), 2000);
+    $('netPing').textContent = '';
+    clearInterval(this.timerPing);
+    this.timerPing = setInterval(() => {
+      const c = Math.round(performance.now() * 10) / 10; this.pings.set(c, 1);
+      if (this.pings.size > 20) this.pings.delete(this.pings.keys().next().value);
+      this.enviarPar({ t: 'pp', c });
+    }, 250);
     Som.anuncio(true);
     piscarBranco(() => {
       jogo.irVS();
@@ -3770,7 +3792,7 @@ const Online = {
     for (const f of jogo.todos) f.bot = f !== eu; // o "barra ainda não encheu" só toca para você
     this.ctrl[0].limpar(); this.ctrl[1].limpar();
     jogo.p1.ctrl = this.ctrl[0]; jogo.p2.ctrl = this.ctrl[1];
-    this.tick = 0; this.acc = 0; this.espera = 0; this.rodando = true;
+    this.tick = 0; this.acc = 0; this.espera = 0; this.rodando = true; this.ultimoEnvio = 0;
     controleJogador.limpar();
   },
 
@@ -3793,23 +3815,113 @@ const Online = {
 
   // laço principal durante a luta: roda os quadros cujos comandos já chegaram
   avancar(dt) {
-    this.acc = Math.min(this.acc + dt, 0.25);
+    const agora = performance.now(), quadroMs = PASSO_ONLINE * 1000;
+    this.ajustarAtraso(agora);
+    // sincronia de relógio: se estou à frente do outro, ando um pouco mais devagar (sem travar)
+    let ritmo = 1;
+    if (this.tickDeleEm) {
+      const dele = this.tickDele + (agora - this.tickDeleEm + this.srtt / 2) / quadroMs;
+      const vantagem = this.tick - dele;
+      if (vantagem > 1.5) ritmo = vantagem > 6 ? 0.8 : 0.93;
+    }
+    this.acc = Math.min(this.acc + dt * ritmo, 0.1);
     let rodou = 0;
-    while (this.rodando && this.acc >= PASSO_ONLINE && rodou < 10) {
-      const meu = this.entradas[this.lado], dele = this.entradas[1 - this.lado];
-      const alvo = this.tick + this.atraso;
-      if (!meu.has(alvo)) { const e = this.capturar(); meu.set(alvo, e); this.saida.push([alvo, ...e]); }
+    const meu = this.entradas[this.lado], dele = this.entradas[1 - this.lado];
+    while (this.rodando && this.acc >= PASSO_ONLINE && rodou < 4) {
+      const alvo = this.tick + this.dLocal;
+      if (this.gerado < alvo) {
+        // o atraso subiu: os quadros novos repetem o que está segurado
+        while (this.gerado < alvo - 1) { const e = [this.ultimoH, 0, 0]; this.gerado++; meu.set(this.gerado, e); this.pendentes.set(this.gerado, e); }
+        const e = this.capturar(); this.ultimoH = e[0];
+        this.gerado++; meu.set(this.gerado, e); this.pendentes.set(this.gerado, e);
+      }
       if (!dele.has(this.tick)) break;
       this.executar();
       rodou++; this.acc -= PASSO_ONLINE;
     }
-    if (this.saida.length) { this.enviar({ t: 'in', d: this.saida }); this.saida = []; }
+    // manda os comandos que o outro ainda não confirmou (a cada quadro, ou pelo menos a cada 50 ms)
+    if (this.partida && (rodou || agora - this.ultimoEnvio > 50)) {
+      const d = []; for (const [k, e] of this.pendentes) { d.push([k, ...e]); if (d.length >= 60) break; }
+      this.enviarPar({ t: 'in', d, a: this.contiguo, k: this.tick });
+      this.ultimoEnvio = agora;
+    }
     // esperando os comandos do outro: avisa e, se demorar demais, encerra
-    if (this.rodando && !rodou && this.acc >= PASSO_ONLINE) this.espera += dt; else this.espera = 0;
-    $('netAviso').classList.toggle('on', this.espera > 0.4);
+    if (this.rodando && !rodou && this.acc >= PASSO_ONLINE) { this.espera += dt; if (this.tick > 120) this.travadas++; } else this.espera = 0;
+    $('netAviso').classList.toggle('on', this.espera > 0.5);
     $('netAviso').textContent = this.espera > 4 ? 'CONEXÃO INSTÁVEL...' : 'AGUARDANDO OPONENTE...';
     if (this.espera > 15) this.oponenteSaiu('O OPONENTE CAIU');
+    if (agora - this.rotulo > 1000) {
+      this.rotulo = agora;
+      $('netPing').textContent = (this.srtt ? `${Math.round(this.srtt)} ms · ` : '') + `atraso ${this.dLocal} · ${this.direto() ? 'direto' : 'via servidor'}` + (this.desvios ? ` · ${this.desvios} ajustes` : '');
+    }
     if (!this.rodando) jogo.atualizar(dt); // fim da luta: o resto (dança, câmera) não precisa ser igual
+  },
+  // atraso = metade da ida e volta + folga para as oscilações da internet + 1 quadro (as mensagens
+  // saem uma vez por quadro). Sobe na hora, desce devagar.
+  ajustarAtraso(agora) {
+    if (!this.srtt) return;
+    const alvo = Math.max(2, Math.min(15, Math.ceil((this.srtt / 2 + this.rttvar * 2 + 4) / (PASSO_ONLINE * 1000)) + 1));
+    if (alvo > this.dLocal) { this.dLocal = alvo; this.ajusteD = agora; }
+    else if (alvo < this.dLocal && agora - this.ajusteD > 1500) { this.dLocal--; this.ajusteD = agora; }
+  },
+  medirPar(r) {
+    if (!this.srtt) { this.srtt = r; this.rttvar = r / 2; return; }
+    this.rttvar = this.rttvar * 0.75 + Math.abs(r - this.srtt) * 0.25;
+    this.srtt = this.srtt * 0.875 + r * 0.125;
+  },
+  receberIn(m) {
+    const dele = this.entradas[1 - this.lado];
+    for (const e of m.d) if (e[0] > this.contiguo && !dele.has(e[0])) dele.set(e[0], e.slice(1));
+    while (dele.has(this.contiguo + 1)) this.contiguo++;
+    if (m.a > this.ackDele) { this.ackDele = m.a; for (const k of this.pendentes.keys()) { if (k > m.a) break; this.pendentes.delete(k); } }
+    if (m.k > this.tickDele) { this.tickDele = m.k; this.tickDeleEm = performance.now(); }
+  },
+
+  // ----- canal direto (WebRTC). O servidor só repassa a "apresentação" (ofertas e endereços).
+  direto() { return !!this.dc && this.dc.readyState === 'open' && performance.now() - this.dcRecebeu < 600; },
+  enviarPar(m) {
+    const txt = JSON.stringify(m);
+    const dcOk = this.dc && this.dc.readyState === 'open';
+    if (dcOk) { try { this.dc.send(txt); } catch { /* fechando */ } }
+    if (!this.direto() && this.ws && this.ws.readyState === 1) this.ws.send(txt);
+  },
+  iniciarRtc() {
+    this.fecharRtc();
+    if (!window.RTCPeerConnection) return;
+    let pc;
+    try { pc = new RTCPeerConnection({ iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] }); } catch { return; }
+    this.pc = pc; this.rtcFila = [];
+    pc.onicecandidate = (e) => { if (e.candidate && this.pc === pc) this.enviar({ t: 'rtc', d: { c: e.candidate.toJSON() } }); };
+    const preparar = (dc) => {
+      this.dc = dc;
+      dc.onopen = () => { this.dcRecebeu = performance.now(); };
+      dc.onmessage = (ev) => { this.dcRecebeu = performance.now(); let m; try { m = JSON.parse(ev.data); } catch { return; } this.chegou(m); };
+      dc.onclose = () => { if (this.dc === dc) this.dc = null; };
+    };
+    if (this.lado === 0) {
+      preparar(pc.createDataChannel('luta', { ordered: false, maxRetransmits: 0 }));
+      pc.createOffer().then((o) => pc.setLocalDescription(o))
+        .then(() => { if (this.pc === pc) this.enviar({ t: 'rtc', d: { sdp: pc.localDescription } }); })
+        .catch((e) => console.warn('[online] rtc', e));
+    } else pc.ondatachannel = (e) => preparar(e.channel);
+  },
+  async sinalRtc(d) {
+    const pc = this.pc; if (!pc || !d) return;
+    try {
+      if (d.sdp) {
+        if (d.sdp.type === 'offer' && this.lado !== 1) return;
+        await pc.setRemoteDescription(d.sdp);
+        if (d.sdp.type === 'offer') { await pc.setLocalDescription(await pc.createAnswer()); this.enviar({ t: 'rtc', d: { sdp: pc.localDescription } }); }
+        for (const c of this.rtcFila.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+      } else if (d.c) {
+        if (pc.remoteDescription) await pc.addIceCandidate(d.c).catch(() => {}); else this.rtcFila.push(d.c);
+      }
+    } catch (e) { console.warn('[online] rtc', e); }
+  },
+  fecharRtc() {
+    try { this.dc?.close(); } catch { /* já fechou */ }
+    try { this.pc?.close(); } catch { /* já fechou */ }
+    this.dc = this.pc = null;
   },
   executar() {
     const t = this.tick;
@@ -3835,11 +3947,12 @@ const Online = {
     const s = this.resumo();
     this.hist.set(t, s);
     if (this.hist.size > 40) this.hist.delete(this.hist.keys().next().value);
-    if (this.lado === 0) { this.enviar({ t: 'chk', k: t, s }); return; }
+    if (this.lado === 0) { this.enviarPar({ t: 'chk', k: t, s }); return; }
     if (this.chkHost.has(t)) { this.corrigir(this.chkHost.get(t), s); this.chkHost.delete(t); }
   },
   receberChk(k, s) {
-    if (this.lado !== 1 || !Array.isArray(s)) return;
+    if (this.lado !== 1 || !Array.isArray(s) || k <= this.ultimoChk) return;
+    this.ultimoChk = k;
     const meu = this.hist.get(k);
     if (meu) this.corrigir(s, meu); else if (k >= this.tick) this.chkHost.set(k, s);
   },
@@ -3870,7 +3983,7 @@ const Online = {
   },
   oponenteSaiu(motivo) {
     if (!this.partida) return;
-    this.partida = false; this.rodando = false; clearInterval(this.timerPing);
+    this.partida = false; this.rodando = false; clearInterval(this.timerPing); this.fecharRtc();
     $('netAviso').classList.remove('on');
     const lutando = ['intro', 'anuncio', 'luta', 'ko', 'fimRound', 'cinema'].includes(jogo.fase);
     if (jogo.fase === 'vs') { jogo.irSelecao('online'); setTimeout(() => { this.abrir(); this.info(motivo === 'A CONEXÃO CAIU' ? 'A conexão caiu antes da luta.' : 'O oponente saiu antes da luta.'); }, 50); return; }
@@ -3890,7 +4003,7 @@ const Online = {
     if (this.partida) this.enviar({ t: 'sair' });
     if (this.esperando) this.enviar({ t: 'cancelar' });
     this.partida = this.rodando = this.esperando = false;
-    clearInterval(this.timerPing);
+    clearInterval(this.timerPing); this.fecharRtc();
     document.body.classList.remove('modo-online');
     $('netAviso').classList.remove('on');
     $('pMenu').textContent = 'MENU PRINCIPAL';

@@ -1,8 +1,8 @@
 // Servidor do Resenha Fighters: entrega o jogo (HTML, JS, modelos) e faz o online.
 // - Partida rápida: fila de matchmaking, junta os dois primeiros que estiverem esperando.
 // - Sala privada: um cria e recebe um código de 4 letras, o amigo entra com o código.
-// - Durante a luta o servidor só repassa os comandos de um jogador para o outro
-//   (os dois navegadores rodam a mesma simulação, quadro a quadro).
+// - Durante a luta os dois navegadores tentam se conectar direto (WebRTC); o servidor só repassa
+//   essa apresentação. Se o direto não abrir, os comandos passam pelo servidor.
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const PORTA = Number(process.env.PORT) || 80;
-const PROTOCOLO = 1; // muda quando o formato das mensagens mudar (cliente e servidor precisam bater)
+const PROTOCOLO = 2; // muda quando o formato das mensagens mudar (cliente e servidor precisam bater)
 // pasta do jogo: "public" ao lado deste arquivo (no ZIP); no repositório, a pasta de cima
 const PUBLICO = fs.existsSync(path.join(__dirname, 'public', 'index.html')) ? path.join(__dirname, 'public') : path.join(__dirname, '..');
 
@@ -108,6 +108,7 @@ function tentarFila() {
 }
 
 wss.on('connection', (ws, req) => {
+  try { req.socket.setNoDelay(true); } catch { /* ok */ }
   const j = { ws, nome: 'Jogador', escolha: 0, rtt: 80, mapas: 9, partida: null, lado: 0, sala: null, vivo: true, ok: false };
   conectados.add(j);
   ws.on('pong', () => { j.vivo = true; });
@@ -116,8 +117,9 @@ wss.on('connection', (ws, req) => {
     const txt = dados.toString();
     let m; try { m = JSON.parse(txt); } catch { return; }
     if (!m || typeof m.t !== 'string') return;
-    // durante a luta: repassa direto para o oponente (comandos e conferência de sincronia)
-    if (m.t === 'in' || m.t === 'chk') { const p = j.partida; if (p) enviar(p.j[1 - j.lado], txt); return; }
+    // durante a luta: repassa para o oponente (comandos, conferência de sincronia, ping entre os dois
+    // e a "apresentação" do WebRTC, para eles se conectarem direto um no outro)
+    if (m.t === 'in' || m.t === 'chk' || m.t === 'pp' || m.t === 'po' || m.t === 'rtc') { const p = j.partida; if (p) enviar(p.j[1 - j.lado], txt); return; }
     switch (m.t) {
       case 'oi':
         if (m.protocolo !== PROTOCOLO) { enviar(j, { t: 'erro', msg: 'Versão do jogo diferente da do servidor. Atualize a página.' }); return; }

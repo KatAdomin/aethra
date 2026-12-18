@@ -85,10 +85,17 @@ Em **Modos → ONLINE** você escolhe seu lutador (skins valem) e cai na tela on
   Se o outro sair ou cair no meio da luta, você ganha por W.O.
 
 Como funciona: os dois navegadores rodam a mesma luta, quadro a quadro (60 por segundo), com a mesma semente
-de sorteio. Cada um manda só os próprios comandos, que valem alguns quadros depois de apertados (o "atraso",
-calculado pelo ping dos dois; aparece embaixo da tela). A cada meio segundo os dois comparam um resumo da luta e,
-se algo desviar, quem está à direita se ajusta a quem está à esquerda. No online a pausa não para a luta: só abre
-o botão **SAIR DA PARTIDA**.
+de sorteio. Cada um manda só os próprios comandos, que valem alguns quadros depois de apertados (o "atraso").
+- **Conexão direta (WebRTC):** o servidor só apresenta um jogador ao outro; a luta vai direto de um aparelho
+  para o outro, sem dar a volta no servidor. Se a rede não deixar (alguns 4G/Wi-Fi de empresa), passa pelo servidor.
+- **Atraso que se ajusta:** o ping entre os dois é medido 4 vezes por segundo, e o atraso acompanha a internet dos
+  dois (subindo na hora quando piora e descendo devagar quando melhora).
+- **Sem travar por pacote perdido:** cada mensagem repete os comandos que o outro ainda não confirmou.
+- **Sem engasgo:** quem está adiantado desacelera de leve, em vez de congelar esperando e depois pular.
+- Embaixo da tela aparece: ping · atraso em quadros · "direto" ou "via servidor".
+- A cada meio segundo os dois comparam um resumo da luta; se algo desviar, quem está à direita se ajusta.
+
+No online a pausa não para a luta: só abre o botão **SAIR DA PARTIDA**.
 
 O servidor fica em `servidor/` (Node.js + pacote `ws`). Ele entrega o próprio jogo e faz o matchmaking.
 Para subir na SquareCloud, gere o ZIP com `python3 tools/pacote-squarecloud.py` e envie o
