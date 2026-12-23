@@ -103,7 +103,7 @@ export const CAIO2 = {
   resposta: ['kim', 'Vou dormir fora hoje.'],
   corte: ['pai', 'VOCÊ TÁ MORT-', { grita: true, corta: .3 }],
   portaAntes: 'Primeiro eu tenho que me sentir seguro.',
-  protege: 'Isso vai me proteger…',
+  protege: 'Isso vai me deixar seguro.',
 };
 
 // ---------- descrições dos objetos no Capítulo 2 ---------- [manhã, dia, —]; o que não está aqui não aparece
