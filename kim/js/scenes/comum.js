@@ -55,9 +55,9 @@ export async function confirmar(d, rotulo, sel) {
   let ok = false; const f = () => { ok = true; }, b = sel && ui.$(sel); b?.addEventListener('click', f); ui.livre(true); d.dicaFixa = true; entrada.pega('e'); if (b) entrada.destravar(); try { await d.ate(() => { ui.dica(rotulo); d._av = f; return ok || entrada.pega('e'); }); } finally { b?.removeEventListener('click', f); d.dicaFixa = false; d._av = null; ui.dica(null); ui.livre(false); entrada.travar(); }
 }
 // Kim vai sozinho por uma lista de pontos [x, z], virando o rosto para onde anda. corre = passadas de corrida
-export async function percurso(d, pts, vel = 1.7, { corre = false, vira = true, pitch = null, aoAndar = null } = {}) {
+export async function percurso(d, pts, vel = 1.7, { corre = false, vira = true, pitch = null, aoAndar = null, pare = null } = {}) { // pare(): interrompe o percurso no meio
   const p = jogador.p; jogador.modo = 'parado'; let i = 0, v = 0, pa = 0;
-  await d.ate((dt) => { const [x, z] = pts[i], dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz), ult = i === pts.length - 1; v = mix(v, ult && !corre ? Math.min(vel, l * 3 + .35) : vel, 1 - Math.exp(-dt * 6)); const s = Math.min(l, v * dt); if (l > .001) { p.x += dx / l * s; p.z += dz / l * s; } p.y = jogador.chao(d.w, p.x, p.y + .1, p.z);
+  await d.ate((dt) => { if (pare?.()) return true; const [x, z] = pts[i], dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz), ult = i === pts.length - 1; v = mix(v, ult && !corre ? Math.min(vel, l * 3 + .35) : vel, 1 - Math.exp(-dt * 6)); const s = Math.min(l, v * dt); if (l > .001) { p.x += dx / l * s; p.z += dz / l * s; } p.y = jogador.chao(d.w, p.x, p.y + .1, p.z);
     if (vira && l > .15) { let g = Math.atan2(-dx, -dz) - jogador.yaw; g = Math.atan2(Math.sin(g), Math.cos(g)); jogador.yaw += g * (1 - Math.exp(-dt * (corre ? 7 : 3.4))); } if (pitch !== null) jogador.pitch = mix(jogador.pitch, pitch, 1 - Math.exp(-dt * 4)); jogador.passo += s; jogador.bob = corre ? 1.1 : .5; pa += s; if (pa > (corre ? 1.05 : .74)) { pa = 0; audio.passo(d.w.superficie(p.x, p.y, p.z), corre ? 1 : .6); } aoAndar?.(p, dt); if (l - s < .12) i++; return i >= pts.length; });
 }
 // o celular toca até a pessoa atender; depois vai para o ouvido

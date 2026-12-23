@@ -60,7 +60,14 @@ function chiado(sec = 8) {
   for (let i = 0; i < d.length; i++) { const t = i / SR, n = R() * 2 - 1, h = n - a; a += h * .72; let s = h * .22; for (const [f, v] of T) s += Math.sin(6.28318 * f * t) * v; d[i] = s * (.86 + .14 * Math.sin(t * 2.3) * Math.sin(t * 5.1)); }
   let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m; return loopar(d, SR / 2);
 }
-const FONTES = { choro, briga, folego, tv, chiado };
+// rodinhas do skate no asfalto: ronco grave, chiado e o estalo das emendas
+function rolamento(sec = 5) {
+  const d = new Float32Array(sec * SR), R = rng(19); let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const t = i / SR, n = R() * 2 - 1; a += (n - a) * .05; b += (n - b) * .4; d[i] = a * 3.2 * (.8 + .2 * Math.sin(t * 61)) + (b - a) * .4; if (R() < .0004) for (let k = 0; k < 90 && i + k < d.length; k++) d[i + k] += (R() - .5) * .5 * (1 - k / 90); }
+  let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m; return loopar(d, SR / 2);
+}
+// ronronar: um motorzinho que vai e volta com a respiração
+function ronrom(sec = 6) { const d = new Float32Array(sec * SR), R = rng(29); let a = 0; for (let i = 0; i < d.length; i++) { const t = i / SR, r = .55 + .45 * Math.sin(t * 2.1), p = (t * 25) % 1; a += ((R() * 2 - 1) - a) * .09; d[i] = a * Math.exp(-p * 5) * r * 3; } let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m; return loopar(d, SR / 2); }
+const FONTES = { choro, briga, folego, tv, chiado, rolamento, ronrom };
 
 // corda dedilhada (Karplus-Strong)
 function corda(midi, abaf = .5) {
@@ -71,10 +78,20 @@ function corda(midi, abaf = .5) {
   return d;
 }
 // músicas: [batida, nota, força]
-const ACO = { Am: [45, 52, 57, 60, 64], F: [41, 53, 57, 60, 65], C: [48, 55, 60, 64, 67], G: [43, 50, 55, 59, 67], Em: [40, 52, 55, 59, 64], D: [50, 57, 62, 66, 69], Dm: [50, 57, 62, 65, 69], E: [40, 52, 56, 59, 64] };
+const ACO = { Am: [45, 52, 57, 60, 64], F: [41, 53, 57, 60, 65], C: [48, 55, 60, 64, 67], G: [43, 50, 55, 59, 67], Em: [40, 52, 55, 59, 64], D: [50, 57, 62, 66, 69], Dm: [50, 57, 62, 65, 69], E: [40, 52, 56, 59, 64], A: [45, 52, 57, 61, 64], Bm: [47, 54, 59, 62, 66] };
 const DED = [0, 2, 3, 4, 3, 2, 1, 3];
 const arp = (seq, vel = .5, pad = DED) => seq.flatMap((a, c) => pad.map((s, i) => [c * 4 + i * .5, ACO[a][s], vel * (i === 0 ? 1 : .62 + (i % 2) * .08)]));
+// batida de estrada: baixo no tempo forte e o acorde rasgado nos outros
+const ritmo = (seq, vel = .4) => seq.flatMap((a, c) => { const A = ACO[a], b = c * 4, rasga = (t, v) => [2, 3, 4].map((s, i) => [b + t + i * .035, A[s], vel * v]); return [[b, A[0], vel], ...rasga(1, .62), ...rasga(1.5, .4), [b + 2, A[1], vel * .85], ...rasga(3, .66), ...rasga(3.5, .42)]; });
 const MUS = {
+  // CAPÍTULO 1. viagem: abertura na estrada, com começo, meio e fim (20 compassos, 38 s)
+  viagem: { bpm: 126, notas: [...arp(['D', 'G'], .42), ...ritmo(['D', 'Bm', 'G', 'A', 'D', 'Bm', 'G', 'A', 'Em', 'G', 'D', 'A', 'Bm', 'G', 'D', 'A', 'G'], .4), [76, 50, .5], [76.04, 57, .4], [76.08, 62, .4], [76.12, 66, .4], [76.16, 74, .45], ...[[2, 74], [4, 71], [6, 69], [8, 78], [9.5, 76], [10, 74], [12, 74], [13.5, 71], [14, 74], [16, 71], [17.5, 74], [18, 76], [19, 79], [20, 76], [22, 73], [24, 78], [25.5, 76], [26, 74], [27, 78], [28, 81], [30, 78], [32, 79], [33.5, 78], [34, 76], [35, 74], [36, 76], [38, 69], [40, 71], [41, 76], [42, 79], [43, 78], [44, 74], [45.5, 71], [46, 74], [48, 78], [49, 76], [50, 74], [51, 69], [52, 73], [54, 76], [56, 78], [57.5, 79], [58, 81], [59, 78], [60, 79], [61.5, 78], [62, 74], [64, 78], [65, 76], [66, 74], [68, 73], [69, 76], [70, 73], [72, 71], [73, 74], [74, 79]].map(([t, n]) => [t, n, .46])], comp: 80, loop: false },
+  // passeio: a cidadezinha, bem espaçada para não cansar
+  passeio: { bpm: 58, notas: [...arp(['C', 'G', 'Am', 'F', 'C', 'Em', 'F', 'G'], .27, [0, 2, 3, 4, 2, 3, 1, 2]), [2, 76, .22], [4, 74, .2], [10, 72, .2], [12, 69, .22], [18, 76, .2], [20, 79, .22], [22, 76, .16], [26, 72, .2], [28, 74, .22]], comp: 40, loop: true },
+  // contemplativa: depois da cidade, o Kim tocando sem pressa
+  contemplativa: { bpm: 72, notas: [...arp(['G', 'D', 'Em', 'C', 'G', 'Bm', 'C', 'D'], .4, [0, 2, 3, 4, 3, 2, 3, 1]), ...[[1, 71], [3, 74], [4, 73], [6, 69], [8, 71], [10, 67], [12, 72], [13.5, 71], [14, 67], [17, 74], [18, 79], [20, 78], [22, 74], [24, 76], [26, 72], [28, 74], [30, 69]].map(([t, n]) => [t, n, .32])], comp: 32, loop: true },
+  // companhia: os gatos na bolsa
+  companhia: { bpm: 138, notas: [...ritmo(['C', 'F', 'C', 'G', 'Am', 'F', 'G', 'C'], .36), ...[[0, 76], [.5, 79], [1, 76], [2, 72], [3, 74], [4, 77], [4.5, 76], [5, 74], [6, 72], [8, 76], [8.5, 79], [9, 84], [10, 79], [11, 76], [12, 74], [13, 71], [14, 74], [16, 76], [16.5, 76], [17, 72], [18, 69], [19, 72], [20, 77], [20.5, 79], [21, 77], [22, 72], [24, 74], [24.5, 76], [25, 77], [26, 79], [27, 71], [28, 72], [29, 67], [30, 72]].map(([t, n]) => [t, n, .44])], comp: 32, loop: true },
   menu: { bpm: 66, notas: [...arp(['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'E'], .42), [2, 76, .3], [6.5, 72, .3], [10, 79, .28], [13, 74, .28], [18, 76, .3], [21, 77, .26], [26, 76, .3], [30, 71, .28]], comp: 32, loop: true },
   narracao: { bpm: 60, notas: [...arp(['F', 'C', 'G', 'Am'], .4)], comp: 16, loop: true },
   moto: { bpm: 104, notas: [...arp(['G', 'D', 'Em', 'C', 'G', 'D', 'C', 'D'], .55, [0, 2, 3, 2, 4, 3, 2, 3]), [0, 74, .35], [3, 71, .3], [4, 69, .35], [8, 71, .35], [11, 67, .3], [12, 64, .35], [16, 74, .35], [19, 76, .3], [20, 78, .35], [24, 76, .35], [28, 74, .4]], comp: 32, loop: true },
@@ -98,6 +115,7 @@ const PASSOS = {
   madeira: (k) => { raj({ d: .07, f: 240, q: 1.4, v: .34 * k }); raj({ t: .045, d: .05, f: 900, q: 1, v: .06 * k }); if (r() < .07) tom({ t: .04, d: .18, f: 330 + r() * 90, f2: 240, v: .012, tipo: 'sawtooth' }); },
   piso: (k) => { raj({ d: .045, f: 1250, q: .9, v: .16 * k }); raj({ d: .07, f: 260, v: .2 * k }); },
   concreto: (k) => { raj({ d: .06, f: 650, q: .7, v: .2 * k }); raj({ t: .04, d: .07, f: 2600, q: .6, v: .045 * k }); },
+  terra: (k) => { raj({ d: .1, f: 700, f2: 420, q: .6, v: .17 * k, a: .008 }); raj({ d: .08, f: 210, v: .16 * k }); },
   grama: (k) => { raj({ d: .14, f: 1900, f2: 900, q: .5, v: .11 * k, a: .02 }); raj({ d: .08, f: 200, v: .17 * k }); },
   tapete: (k) => { raj({ d: .09, f: 190, q: .9, v: .22 * k, tipo: 'lowpass' }); },
 };
@@ -133,6 +151,10 @@ const SFX = {
   buzinao: (o = {}) => { const { curta, ...e } = o; for (const [t, d] of curta ? [[0, .17], [.3, .2]] : [[0, 2.1]]) { for (const f of [233, 294, 370]) { tom({ t, d, f, v: curta ? .1 : .2, tipo: 'sawtooth', a: .012, sus: true, ...e }); tom({ t, d, f: f * 1.007, v: curta ? .05 : .11, tipo: 'square', a: .012, sus: true, ...e }); } raj({ t, d, f: 900, q: .6, v: curta ? .05 : .12, a: .01, ...e }); } },
   freada: (o) => { for (const f of [780, 1130, 1490]) tom({ d: 1.5, f: f * 1.12, f2: f * .82, v: .05, tipo: 'sawtooth', a: .05, ...o }); raj({ d: 1.7, f: 2400, f2: 900, q: 1.1, a: .05, v: .5, ...o }); raj({ d: 1.6, f: 210, v: .5, tipo: 'lowpass', a: .08, ...o }); raj({ t: 1.55, d: .8, f: 3600, f2: 5200, q: .6, a: .03, v: .16, ...o }); },
   grito: (o) => { tom({ d: .62, f: 520, f2: 660, v: .1, tipo: 'sawtooth', a: .03, ...o }); tom({ d: .62, f: 1050, f2: 1340, v: .05, tipo: 'triangle', a: .03, ...o }); raj({ d: .6, f: 1250, q: 1.4, a: .03, v: .3, ...o }); },
+  miau: (o = {}) => { const { k = 1, ...e } = o; tom({ d: .2, f: 540 * k, f2: 840 * k, v: .07, tipo: 'triangle', a: .03, ...e }); tom({ t: .17, d: .42, f: 840 * k, f2: 470 * k, v: .085, tipo: 'triangle', a: .02, ...e }); tom({ d: .2, f: 1090 * k, f2: 1700 * k, v: .022, tipo: 'sawtooth', a: .03, ...e }); tom({ t: .17, d: .36, f: 1690 * k, f2: 930 * k, v: .026, tipo: 'sawtooth', a: .02, ...e }); raj({ t: .02, d: .4, f: 2300 * k, q: 2, v: .025, a: .06, ...e }); },
+  injecao: () => { raj({ d: .05, f: 2600, q: 3, v: .14 }); tom({ t: .1, d: .5, f: 392, f2: 590, v: .045, tipo: 'triangle', a: .05 }); tom({ t: .3, d: .7, f: 590, f2: 784, v: .04, tipo: 'triangle', a: .08 }); },
+  folhagem: (o) => { for (let i = 0; i < 7; i++) raj({ t: i * .09 + r() * .05, d: .2, f: 2400 + r() * 2200, q: .5, a: .03, v: .13, ...o }); }, chocalho: (o) => { for (let i = 0; i < 4; i++) raj({ t: i * .06, d: .04, f: 3000 + r() * 2000, q: 2, v: .08, ...o }); },
+  sinal: (o) => { tom({ d: .7, f: 880, v: .05, tipo: 'triangle', ...o }); tom({ t: .22, d: .9, f: 698, v: .05, tipo: 'triangle', ...o }); }, caixa: (o) => { SFX.gaveta(o); tom({ t: .05, d: .5, f: 2350, v: .03, ...o }); },
   coracao: (o) => { tom({ d: .16, f: 62, f2: 40, v: .5, a: .012, ...o }); tom({ t: .2, d: .18, f: 54, f2: 36, v: .36, a: .012, ...o }); },
   rangido: (o) => { for (let i = 0; i < 22; i++) tom({ t: i * .105 + r() * .05, d: .09, f: 250 + Math.sin(i * .7) * 40 + i * 5 + r() * 30, v: .012 + r() * .008, tipo: 'sawtooth', a: .02, ...o }); },
   baque: (o) => { raj({ d: .35, f: 130, v: .9, tipo: 'lowpass', ...o }); tom({ d: .28, f: 74, f2: 38, v: .6, ...o }); raj({ t: .16, d: .3, f: 170, v: .35, tipo: 'lowpass', ...o }); },

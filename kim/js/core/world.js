@@ -6,7 +6,7 @@ export class Mundo {
   constructor(seed = 7) {
     this.scene = new THREE.Scene(); this.b = new Builder(seed); this.luz = new Builder(seed + 1); this.vidro = new Builder(seed + 2); this.fol = new Builder(seed + 3);
     this.solidos = []; this.circulos = []; this.inter = []; this.up = []; this.pers = []; this.antesRender = []; this.grade = {}; this.superficie = () => 'madeira';
-    this.bakeOpt = {}; this.descarte = [];
+    this.bakeOpt = {}; this.descarte = []; this.partes = []; this.ladrilho = 0;
   }
   ceu({ topo = 0x6d8ba6, meio = 0xb9c4c4, baixo = 0xcfc9b8, sol = null, nuvens = 0, corNuvem = 0xe8e4da, raio = 300 } = {}) {
     const g = new THREE.SphereGeometry(raio, 20, 12).toNonIndexed(), p = g.attributes.position, c = [];
@@ -26,12 +26,21 @@ export class Mundo {
   // folga da sombra proporcional ao tamanho do texel (evita listras em mapas pequenos)
   viesSombra() { const l = this.dl, t = 2 * l._tam / l.shadow.mapSize.x; l.shadow.normalBias = Math.max(.025, t * 1.6); l.shadow.bias = -Math.max(.0006, t * .6 / l._longe); }
   sombraRes(n) { this._sr = n; if (this.dl) { this.dl.shadow.mapSize.set(n, n); this.dl.shadow.map?.dispose(); this.dl.shadow.map = null; this.viesSombra(); } }
+  // construtor à parte para o que só importa de perto (móveis de uma casa): some quando a câmera passa de 'raio'
+  parte(x, z, raio, seed = 5) { const b = new Builder(seed); this.partes.push({ b, x, z, raio }); return b; }
+  // cenário grande: separa os triângulos em quadrados de n metros, para a placa de vídeo pular o que está fora da tela
+  dividir(b, mat, cfg) {
+    const n = this.ladrilho, G = new Map(); for (let i = 0; i < b.p.length; i += 9) { const k = Math.floor((b.p[i] + b.p[i + 3] + b.p[i + 6]) / 3 / n) + ',' + Math.floor((b.p[i + 2] + b.p[i + 5] + b.p[i + 8]) / 3 / n); let q = G.get(k); if (!q) G.set(k, q = new Builder(1)); for (let j = i; j < i + 9; j++) { q.p.push(b.p[j]); q.n.push(b.n[j]); q.c.push(b.c[j]); } }
+    return [...G.values()].map((q) => q.mesh(cfg, mat));
+  }
   // fecha a parte estática: gera malhas e grava a luz
   fechar({ bake = true } = {}) {
+    for (const { b: q } of this.partes) { this.b.occ.push(...q.occ); this.b.solid.push(...q.solid); this.b.circ.push(...q.circ); this.b.win.push(...q.win); this.b.lamps.push(...q.lamps); }
     const b = this.b, occ = b.occ; this.solidos.push(...b.solid, ...this.fol.solid, ...this.vidro.solid); this.circulos.push(...b.circ, ...this.fol.circ);
     this.bakeCfg = bake ? { occ, win: b.win, lamps: b.lamps, ...this.bakeOpt } : null; this.baker = bake ? new Baker(this.bakeCfg) : null;
-    if (b.p.length) { this.est = b.mesh(this.bakeCfg); this.scene.add(this.est); }
-    if (this.fol.p.length) { const m = this.fol.mesh(null, matCena2); this.scene.add(m); }
+    if (b.p.length) { if (this.ladrilho) this.scene.add(...this.dividir(b, matCena, this.bakeCfg)); else { this.est = b.mesh(this.bakeCfg); this.scene.add(this.est); } }
+    if (this.fol.p.length) { if (this.ladrilho) this.scene.add(...this.dividir(this.fol, matCena2, null)); else { const m = this.fol.mesh(null, matCena2); this.scene.add(m); } }
+    for (const q of this.partes) if (q.b.p.length) { q.m = q.b.mesh(this.bakeCfg); this.scene.add(q.m); } if (this.partes.length) this.up.push(() => { const c = this.cam?.position; if (c) for (const q of this.partes) if (q.m) q.m.visible = Math.hypot(c.x - q.x, c.z - q.z) < q.raio; });
     if (this.luz.p.length) { const m = this.luz.mesh(null, matLuz); m.castShadow = m.receiveShadow = false; this.scene.add(m); }
     if (this.vidro.p.length) { const m = new THREE.Mesh(this.vidro.geo(), matVidro); m.renderOrder = 5; this.scene.add(m); }
     if (this.baker) this.scene.traverse((m) => { if (!m.userData.placa) return; m.updateMatrixWorld(); const n = new THREE.Vector3(0, 0, 1).transformDirection(m.matrixWorld), p = m.position, [a, l] = this.baker.ponto(p.x, p.y, p.z, n.x, n.y, n.z), u = m.material.userData.u; u.uAo.value = a; u.uBk.value.setRGB(...l); });

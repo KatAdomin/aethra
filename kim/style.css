@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0a0c;color:var(--pa
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:2px solid var(--ouro);outline-offset:4px}
-#preto,#pontos,#mira,#narra,#fala,#tarefas,#dica,#crono,#colega,#cel,#cont,#item{pointer-events:none}
+#preto,#pontos,#mira,#narra,#fala,#tarefas,#dica,#crono,#colega,#cel,#cont,#item,#vida,#marcos,#titulo,#dskate{pointer-events:none}
 #preto{position:fixed;inset:0;background:#060507;opacity:1}
 /* mira e pontos */
 #mira{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff;opacity:0;transition:opacity .3s,transform .2s;mix-blend-mode:difference}
@@ -45,7 +45,20 @@ kbd{font:700 14px/22px "Alegreya Sans",sans-serif;display:inline-block;min-width
 #item>i,#li i{flex:none;width:58px;height:58px;display:grid;place-items:center;background:#2a262d;border-radius:3px}#item svg,#li svg{width:44px;height:44px;display:block}
 #item div,#li div{display:grid;min-width:0}#item small{color:var(--ouro);font-weight:700;font-size:14px;line-height:1.2}#item b,#li b{font:500 22px/1.15 Alegreya,serif}#item span,#li span{font-size:16px;line-height:1.28;color:#d3ccbf}#item em{font-style:normal;font-size:14px;color:var(--apag);margin-top:5px}#item em:empty{display:none}
 #b-inv{position:fixed;right:calc(64px + var(--sr));top:calc(12px + var(--st));width:46px;height:46px;display:none;place-items:center;opacity:.75}#b-inv svg{width:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #000a)}.jogando.temitens #b-inv{display:grid}@media(pointer:fine){body:not(.toque) #b-inv{opacity:.35}}
-#li{list-style:none;margin:0;padding:0 14px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px 30px;max-width:860px;min-height:0;overflow:auto}#li li{display:flex;gap:14px;align-items:center}#li .vazio{color:var(--apag);font:italic 400 20px/1.3 Alegreya,serif}#inv{overflow:hidden}#inv h2,#inv nav{flex:none}
+#inv-rol{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:14px;max-width:880px}#li{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px 30px}#li li{display:flex;gap:14px;align-items:center}#li .vazio{color:var(--apag);font:italic 400 20px/1.3 Alegreya,serif}#inv{overflow:hidden}#inv h2,#inv nav{flex:none}
+#li button{justify-self:start;margin-top:5px;min-height:36px;padding:0 14px;border-radius:3px;background:var(--ouro);color:var(--tinta);font-weight:700;font-size:16px}#li button:disabled{background:#2a262d;color:var(--apag);cursor:default}
+#ln h3{margin:22px 0 6px;font:500 24px/1.2 Alegreya,serif}#ln h3:empty{display:none}#ln button{min-height:44px;font-size:19px;border-bottom:1px solid #ebe4d655;margin-right:26px}#ln button:hover{color:var(--ouro);border-color:var(--ouro)}
+/* vida */
+.barra{width:150px;height:7px;border-radius:4px;background:#0f0d10b0;box-shadow:0 0 0 1px #ebe4d644;overflow:hidden}.barra i{display:block;height:100%;width:100%;background:#c4594a;transition:width 1.1s}
+#vida{position:fixed;left:50%;top:calc(24px + var(--st));transform:translateX(-50%);display:flex;gap:9px;align-items:center;opacity:0;transition:opacity .6s}#vida svg{width:19px;fill:#c4594a;filter:drop-shadow(0 1px 2px #000a)}.jogando.anda.ferido #vida{opacity:.95}
+#inv-vida{display:none;align-items:center;gap:14px;font-size:18px;flex:none}#inv-vida.on{display:flex}#inv-vida .barra{width:200px;height:9px}
+/* marcadores no mundo */
+#marcos div{position:fixed;left:0;top:0;opacity:0;transition:opacity .4s;width:0;height:0}.jogando #marcos div.on{opacity:1}.jogando:not(.anda) #marcos div.on{opacity:0}#marcos i{position:absolute;left:-19px;top:-38px;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#14111699;border:1.5px solid var(--ouro)}#marcos i:empty{left:-5px;top:-10px;width:10px;height:10px;background:var(--ouro);border:0}#marcos svg{width:23px;fill:none;stroke:var(--papel);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#marcos span{position:absolute;left:0;bottom:44px;transform:translateX(-50%);white-space:nowrap;font:500 22px/1 Alegreya,serif;text-shadow:0 1px 4px #000,0 0 12px #000a}#marcos i:empty+span{bottom:18px}#marcos .fora i{opacity:.8}
+/* título de passagem */
+#titulo{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:0 20px;font:500 clamp(28px,5.4vw,60px)/1.1 Alegreya,serif;letter-spacing:.05em;opacity:0;transition:opacity 1.8s}#titulo.on{opacity:1}
+/* skate */
+#dskate{position:fixed;right:calc(26px + var(--sr));bottom:calc(22px + var(--sb));display:flex;gap:9px;align-items:center;opacity:0;transition:opacity .4s;text-shadow:0 1px 4px #000}.temskate.anda #dskate{opacity:.8}.toque #dskate{display:none}
 /* quiz */
 #quiz{position:fixed;left:50%;bottom:calc(4vh + var(--sb));transform:translate(-50%,16px);width:min(720px,94vw);background:#0f0d10ec;border-radius:4px;padding:16px 22px 20px;opacity:0;visibility:hidden;transition:.3s}#quiz.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
 #quiz header b{color:var(--ouro);font-size:15px}#quiz h3{font:500 clamp(19px,2.4vw,24px)/1.3 Alegreya,serif;margin:2px 0 14px;text-wrap:balance}#quiz div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -53,7 +66,7 @@ kbd{font:700 14px/22px "Alegreya Sans",sans-serif;display:inline-block;min-width
 /* carta */
 #carta{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#0a080bb8;opacity:0;visibility:hidden;transition:.35s;padding:16px}#carta.on{opacity:1;visibility:visible}
 #carta .folha{width:min(430px,86vw);max-height:72vh;overflow:auto;padding:clamp(22px,5vh,44px) clamp(26px,6vw,46px) clamp(18px,4vh,34px);color:#2b2a3d;background:linear-gradient(#0000 calc(1.32em - 1px),#8c9fb455 0) 0 clamp(22px,5vh,44px)/100% 1.32em,#f0e9d6;font:500 clamp(24px,4.6vh,31px)/1.32 Caveat,cursive;transform:rotate(-1.6deg) translateY(16px);transition:transform .45s;box-shadow:0 18px 50px #000a;clip-path:polygon(0 0,100% 0,100% 95%,96% 100%,0 100%)}#carta.on .folha{transform:rotate(-1.6deg)}
-#carta p{margin:0}#carta p+p{margin-top:1.32em}#carta p:last-child{text-align:right}
+#carta p{margin:0}#carta p+p{margin-top:1.32em}#carta p+p:last-child{text-align:right}
 #carta-ok,.tela nav button,#fim button{min-height:44px;padding:0 4px;font-size:20px;border-bottom:1px solid #ebe4d655;transition:color .15s,border-color .15s}#carta-ok:hover,.tela nav button:hover,#fim button:hover{color:var(--ouro);border-color:var(--ouro)}
 /* colega de time */
 #colega{position:fixed;left:0;top:0;opacity:0;transition:opacity .25s}#colega.on{opacity:.9}#colega i{position:absolute;width:0;height:0;margin:-7px;border:7px solid #0000}#colega span{position:absolute;white-space:nowrap;top:-12px;font-size:15px;text-shadow:0 1px 4px #000}
@@ -65,6 +78,7 @@ kbd{font:700 14px/22px "Alegreya Sans",sans-serif;display:inline-block;min-width
 #joy{position:fixed;width:116px;height:116px;margin:-58px;border-radius:50%;border:1.5px solid #ebe4d655;background:#0002;opacity:0;left:calc(92px + var(--sl));top:calc(100% - 104px - var(--sb));pointer-events:none;transition:opacity .2s}.anda #joy{opacity:.45}.anda #joy.on{opacity:.9}#joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#ebe4d6aa}
 #toque button{position:fixed;display:none;place-items:center;border-radius:50%;background:#14111690;border:1.5px solid #ebe4d655;font-size:15px;line-height:1.05;text-align:center;text-shadow:0 1px 2px #000;touch-action:none}#toque button:active,#toque button.on:not(#b-acao){background:#d8b06a55}
 .anda #b-corre{display:grid;width:60px;height:60px;right:calc(26px + var(--sr));bottom:calc(26px + var(--sb))}#b-corre span{display:none}
+.anda.temskate #b-skate{display:grid;width:60px;height:60px;right:calc(26px + var(--sr));bottom:calc(98px + var(--sb))}#b-skate svg{width:30px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.gira #b-skate{display:none!important}
 .anda #b-acao.on{display:grid;width:88px;height:88px;padding:6px;right:calc(96px + var(--sr));bottom:calc(72px + var(--sb));border-color:var(--ouro);font-weight:700}
 .anda.bola #b-chute{display:grid;width:84px;height:84px;right:calc(98px + var(--sr));bottom:calc(34px + var(--sb))}.anda.bola #b-passe{display:grid;width:72px;height:72px;right:calc(34px + var(--sr));bottom:calc(112px + var(--sb))}
 .toque #dica{display:none}

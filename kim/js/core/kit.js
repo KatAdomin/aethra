@@ -155,14 +155,15 @@ export class Builder {
 
 // ---------- bake ----------
 const DIRS = (() => { const o = []; const n = 22; for (let i = 0; i < n; i++) { const y = 1 - (i + .5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; o.push([Math.cos(a) * r, y, Math.sin(a) * r]); } return o; })();
+// distância até a caixa ao longo do raio (−1 = não bate); sem listas temporárias, porque roda milhões de vezes na montagem da cidade
 function hit(b, ox, oy, oz, dx, dy, dz, tm) {
-  let t0 = 1e-3, t1 = tm;
-  const O = [ox, oy, oz], D = [dx, dy, dz];
-  for (let i = 0; i < 3; i++) {
-    if (Math.abs(D[i]) < 1e-7) { if (O[i] < b.mn[i] || O[i] > b.mx[i]) return -1; continue; }
-    let a = (b.mn[i] - O[i]) / D[i], c = (b.mx[i] - O[i]) / D[i]; if (a > c) { const q = a; a = c; c = q; }
-    if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 >= t1) return -1;
-  }
+  let t0 = 1e-3, t1 = tm, a, c, q; const mn = b.mn, mx = b.mx;
+  if (dx < 1e-7 && dx > -1e-7) { if (ox < mn[0] || ox > mx[0]) return -1; }
+  else { a = (mn[0] - ox) / dx; c = (mx[0] - ox) / dx; if (a > c) { q = a; a = c; c = q; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 >= t1) return -1; }
+  if (dy < 1e-7 && dy > -1e-7) { if (oy < mn[1] || oy > mx[1]) return -1; }
+  else { a = (mn[1] - oy) / dy; c = (mx[1] - oy) / dy; if (a > c) { q = a; a = c; c = q; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 >= t1) return -1; }
+  if (dz < 1e-7 && dz > -1e-7) { if (oz < mn[2] || oz > mx[2]) return -1; }
+  else { a = (mn[2] - oz) / dz; c = (mx[2] - oz) / dz; if (a > c) { q = a; a = c; c = q; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 >= t1) return -1; }
   return t0;
 }
 export class Baker {
@@ -177,12 +178,13 @@ export class Baker {
   }
   ponto(x, y, z, nx, ny, nz) {
     const c = this.near(x, y, z), ox = x + nx * .025, oy = y + ny * .025, oz = z + nz * .025;
+    const R = this.raio, perto = c.ao.filter((b) => b.mn[0] < ox + R && b.mx[0] > ox - R && b.mn[1] < oy + R && b.mx[1] > oy - R && b.mn[2] < oz + R && b.mx[2] > oz - R);
     // base ortonormal em volta da normal
     const s = nz >= 0 ? 1 : -1, a = -1 / (s + nz), b = nx * ny * a, tx = 1 + s * nx * nx * a, ty = s * b, tz = -s * nx, ux = b, uy = s + ny * ny * a, uz = -ny;
     let occ = 0, wt = 0;
     for (const [dx, dy, dz] of DIRS) {
       const X = tx * dx + nx * dy + ux * dz, Y = ty * dx + ny * dy + uy * dz, Z = tz * dx + nz * dy + uz * dz; let t = this.raio;
-      for (const q of c.ao) { const h = hit(q, ox, oy, oz, X, Y, Z, t); if (h >= 0) t = h; }
+      for (const q of perto) { const h = hit(q, ox, oy, oz, X, Y, Z, t); if (h >= 0) t = h; }
       wt += dy; occ += dy * (1 - t / this.raio);
     }
     const ao = mix(1, this.piso, Math.pow(clamp(occ / wt), .8)); const l = [0, 0, 0];

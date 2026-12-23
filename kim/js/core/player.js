@@ -6,8 +6,8 @@ import { audio } from './audio.js';
 
 const OLHO = 1.52, RAIO = .24, DEGRAU = .34;
 class Jogador {
-  constructor() { this.p = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.vy = 0; this.vel = new THREE.Vector3(); this.modo = 'livre'; this.passo = 0; this.bob = 0; this.camY = 0; this.alt = OLHO; this.roll = 0; this.freio = 1; this.lim = null; this.tremor = 0; }
-  colocar(x, y, z, yaw = 0, pitch = 0) { this.p.set(x, y, z); this.yaw = yaw; this.pitch = pitch; this.vel.set(0, 0, 0); this.vy = 0; this.camY = y; this.alt = OLHO; this.roll = 0; this.lim = null; this.modo = 'livre'; this.freio = 1; engine.ajustaFov(68); this.aplicar(0); }
+  constructor() { this.p = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.vy = 0; this.vel = new THREE.Vector3(); this.modo = 'livre'; this.passo = 0; this.bob = 0; this.camY = 0; this.alt = OLHO; this.roll = 0; this.freio = 1; this.lim = null; this.tremor = 0; this.skate = false; this.vs = 0; this.rumo = 0; this.giro = 0; }
+  colocar(x, y, z, yaw = 0, pitch = 0) { this.p.set(x, y, z); this.yaw = yaw; this.pitch = pitch; this.vel.set(0, 0, 0); this.vy = 0; this.camY = y; this.alt = OLHO; this.roll = 0; this.lim = null; this.modo = 'livre'; this.freio = 1; engine.ajustaFov(68); this.vs = 0; this.rumo = yaw; this.aplicar(0); }
   // sentado/preso: só olha, dentro de um limite {yaw,pitch,dy,dp}
   fixar(x, y, z, yaw, pitch = 0, dy = 1.2, dp = .6) { this.modo = 'olhar'; this.fx = [x, y, z]; this.p.set(x, y - OLHO, z); this.camY = y - OLHO; this.alt = OLHO; this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = pitch; this.lim = { y: yaw, p: pitch, dy, dp }; this.roll = 0; this.aplicar(0); }
   cutscene() { this.modo = 'cut'; }
@@ -33,19 +33,31 @@ class Jogador {
     }
     return [x, z];
   }
-  chao(w, x, y, z) { let g = w.piso ?? -50; for (const s of w.solidos) if (!s.off && s.mx[1] <= y + DEGRAU + .02 && s.mx[1] > g && x > s.mn[0] - .08 && x < s.mx[0] + .08 && z > s.mn[2] - .08 && z < s.mx[2] + .08) g = s.mx[1]; return g; }
+  chao(w, x, y, z) { let g = typeof w.piso === 'function' ? w.piso(x, z) : w.piso ?? -50; for (const s of w.solidos) if (!s.off && s.mx[1] <= y + DEGRAU + .02 && s.mx[1] > g && x > s.mn[0] - .08 && x < s.mx[0] + .08 && z > s.mn[2] - .08 && z < s.mx[2] + .08) g = s.mx[1]; return g; }
   atualizar(dt, w) {
     if (this.modo === 'cut') return;
-    if (this.modo === 'livre') {
+    if (this.modo === 'livre' && this.skate) this.deslizar(dt, w);
+    else if (this.modo === 'livre') {
       this.olhar(dt); const [ix, iy] = entrada.mover(), cor = entrada.correndo(), v = (cor ? 4.3 : 2.15) * this.freio, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
       const tx = (ix * c - iy * s) * v, tz = (-ix * s - iy * c) * v, k = 1 - Math.exp(-dt * 11); this.vel.x = mix(this.vel.x, tx, k); this.vel.z = mix(this.vel.z, tz, k);
       const ax = this.p.x, az = this.p.z, n = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / .12)); let x = ax, z = az, y = this.p.y;
       for (let i = 0; i < n; i++) { [x, z] = this.colide(w, x + this.vel.x * dt / n, y, z + this.vel.z * dt / n); const g = this.chao(w, x, y, z); if (g >= y - .05) { y = g; this.vy = 0; } else { this.vy -= 14 * dt / n; y = Math.max(g, y + Math.min(this.vy * dt / n, y - g < .45 ? -5 * dt / n : 0)); } }
-      if (w.limite) { x = clamp(x, w.limite[0], w.limite[2]); z = clamp(z, w.limite[1], w.limite[3]); }
+      if (w.cerca) [x, z] = w.cerca(x, z); if (w.limite) { x = clamp(x, w.limite[0], w.limite[2]); z = clamp(z, w.limite[1], w.limite[3]); }
       this.p.set(x, y, z); const d = Math.hypot(x - ax, z - az); this.passo += d; this.bob = mix(this.bob, clamp(d / Math.max(dt, .001) / 4.3), 1 - Math.exp(-dt * 8));
       const L = cor ? 1.05 : .74; if (this.passo > L) { this.passo -= L; audio.passo(w.superficie(x, y, z), cor ? 1 : .6); }
     } else { this.vel.set(0, 0, 0); this.bob = mix(this.bob, 0, 1 - Math.exp(-dt * 8)); if (this.modo === 'olhar') this.olhar(dt); else entrada.olhar(); }
     this.aplicar(dt);
+  }
+  // em cima do skate: ganha embalo aos poucos, faz a curva para onde a pessoa olha e perde velocidade na grama
+  montar(on) { this.skate = on; this.vs = on ? Math.min(3, Math.hypot(this.vel.x, this.vel.z)) : 0; this.rumo = this.yaw; this.giro = 0; }
+  deslizar(dt, w) {
+    this.olhar(dt); const [ix, iy] = entrada.mover(), liso = !['grama', 'terra'].includes(w.superficie(this.p.x, this.p.y, this.p.z)), max = (entrada.correndo() ? 8.2 : 5.6) * (liso ? 1 : .42) * this.freio;
+    this.yaw -= ix * dt * 1.5; if (iy > .1) this.vs += clamp(max * iy - this.vs, -6 * dt, 3.4 * dt); else this.vs = Math.max(0, this.vs - (iy < -.1 ? 7 : liso ? .7 : 3) * dt);
+    let d = this.yaw - this.rumo; d = Math.atan2(Math.sin(d), Math.cos(d)); const g = d * (1 - Math.exp(-dt * 3.6)); this.rumo += g; this.giro = mix(this.giro, clamp(g / Math.max(dt, .001), -2, 2), 1 - Math.exp(-dt * 7));
+    const ax = this.p.x, az = this.p.z, n = Math.max(1, Math.ceil(this.vs * dt / .12)), vx = -Math.sin(this.rumo) * this.vs, vz = -Math.cos(this.rumo) * this.vs; let x = ax, z = az, y = this.p.y;
+    for (let i = 0; i < n; i++) { [x, z] = this.colide(w, x + vx * dt / n, y, z + vz * dt / n); const g2 = this.chao(w, x, y, z); if (g2 >= y - .05) { y = g2; this.vy = 0; } else { this.vy -= 14 * dt / n; y = Math.max(g2, y + Math.min(this.vy * dt / n, y - g2 < .45 ? -5 * dt / n : 0)); } }
+    if (w.cerca) [x, z] = w.cerca(x, z); if (w.limite) { x = clamp(x, w.limite[0], w.limite[2]); z = clamp(z, w.limite[1], w.limite[3]); }
+    const real = Math.hypot(x - ax, z - az) / Math.max(dt, .001); if (real < this.vs - .6) this.vs = Math.max(0, mix(this.vs, real, .5)); this.p.set(x, y, z); this.vel.set((x - ax) / Math.max(dt, .001), 0, (z - az) / Math.max(dt, .001)); this.bob = mix(this.bob, 0, 1 - Math.exp(-dt * 8)); this.roll = mix(this.roll, this.giro * -.045 * clamp(this.vs / 4), 1 - Math.exp(-dt * 6));
   }
   aplicar(dt) {
     const c = engine.cam; if (this.modo === 'olhar' && this.fx) { c.position.set(...this.fx); }

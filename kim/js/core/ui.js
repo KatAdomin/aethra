@@ -28,7 +28,7 @@ export const ui = {
     let n = 0, sil = 0, espera = 0; const L = txt.length, vel = (grita ? 52 : 34) * (save.opcoes.texto || 1); $('#fala u').classList.remove('on');
     return {
       fim: false,
-      passo: (dt) => { if (n >= L) return; if (espera > 0) { espera -= dt; return; } const k = Math.floor(n); n = Math.min(L, n + dt * vel); const m = Math.floor(n); if (m > k) { a.textContent = txt.slice(0, m); c.textContent = txt.slice(m); const ch = txt[m - 1]; if (/[.!?…]/.test(ch) && m < L) espera = .28; else if (ch === ',') espera = .13; if (!pensa && /[a-zà-ú]/i.test(ch) && m - sil >= 3) { sil = m; audio.silaba(tom, grita ? .42 : .13, pos); } } },
+      passo: (dt) => { if (n >= L) return; if (espera > 0) { espera -= dt; return; } const k = Math.floor(n); n = Math.min(L, n + dt * vel); const m = Math.floor(n); if (m > k) { a.textContent = txt.slice(0, m); c.textContent = txt.slice(m); const ch = txt[m - 1]; if (/[.!?…]/.test(ch) && m < L) espera = .28; else if (ch === ',') espera = .13; if (!pensa && tom && /[a-zà-ú]/i.test(ch) && m - sil >= 3) { sil = m; audio.silaba(tom, grita ? .42 : .13, pos); } } },
       completa() { n = L; a.textContent = txt; c.textContent = ''; }, get cheio() { return n >= L; }, pronto() { $('#fala u').classList.add('on'); }, get falando() { return !pensa && n < L && espera <= 0; }, dur: L / vel + 1.4 + L * .022,
     };
   },
@@ -49,9 +49,26 @@ export const ui = {
   // ----- mensagens ----- lista: [{txt, hora, est}] já enviadas; rascunho aparece no campo de baixo
   mensagens({ nome, lista = [], rascunho = '', botao = false }) { const e = $('#msg'); e.querySelector('header b').textContent = nome; e.querySelector('header i').textContent = nome[0]; e.querySelector('.conv').innerHTML = lista.map((m) => `<p>${esc(m.txt)}<small>${esc(m.hora || '')}</small></p>${m.est ? `<em>${esc(m.est)}</em>` : ''}`).join(''); e.querySelector('footer span').textContent = rascunho; e.querySelector('footer span').classList.toggle('vazio', !rascunho); $('#msg-ok').classList.toggle('on', botao); this.mostra('#msg'); }, semMensagens() { this.mostra('#msg', false); },
   // ----- inventário ----- aviso de item novo (não segura o jogo) e a lista
-  item({ nome, txt, icone }) { const e = $('#item'); e.querySelector('i').innerHTML = icone; e.querySelector('b').textContent = nome; e.querySelector('span').textContent = txt; e.querySelector('em').innerHTML = toque ? '' : '<kbd>I</kbd> inventário'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }, semItem() { this.mostra('#item', false); },
+  item({ nome, txt, icone, tipo = 'Novo item' }) { const e = $('#item'); e.querySelector('small').textContent = tipo; e.querySelector('i').innerHTML = icone; e.querySelector('b').textContent = nome; e.querySelector('span').textContent = txt; e.querySelector('em').innerHTML = toque ? '' : '<kbd>I</kbd> inventário'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }, semItem() { this.mostra('#item', false); },
   temItens(on) { document.body.classList.toggle('temitens', on); },
-  inventario(lista) { this.semItem(); $('#li').innerHTML = lista.length ? lista.map((i) => `<li><i>${i.icone}</i><div><b>${esc(i.nome)}</b><span>${esc(i.txt)}</span></div></li>`).join('') : '<li class="vazio">Kim ainda não está levando nada.</li>'; },
+  // notas: papéis que o Kim guardou, na mesma tela; aoUsar(id) e aoLer(id) respondem aos botões
+  inventario(lista, { notas = [], vida = 100, aoUsar, aoLer } = {}) {
+    this.semItem(); $('#li').innerHTML = lista.length ? lista.map((i) => `<li><i>${i.icone}</i><div><b>${esc(i.nome)}</b><span>${esc(i.txt)}</span>${i.usar ? `<button data-u="${i.id}"${vida >= 100 ? ' disabled' : ''}>${esc(vida >= 100 ? 'Vida cheia' : i.usar)}</button>` : ''}</div></li>`).join('') : '<li class="vazio">Kim ainda não está levando nada.</li>';
+    $('#ln').innerHTML = notas.length ? `<h3>Notas</h3>${notas.map((n) => `<button data-n="${n.id}">${esc(n.nome)}</button>`).join('')}` : ''; $('#inv-vida').classList.toggle('on', vida < 100); this.vida(vida);
+    $('#li').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => aoUsar?.(b.dataset.u))); $('#ln').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => aoLer?.(b.dataset.n)));
+  },
+  // ----- vida ----- a barra só aparece enquanto o Kim está machucado
+  vida(v) { for (const e of document.querySelectorAll('.barra i')) e.style.width = v + '%'; if (v < 100) document.body.classList.add('ferido'); else if (document.body.classList.contains('ferido')) { clearTimeout(this._tv); this._tv = setTimeout(() => document.body.classList.remove('ferido'), 1600); } },
+  // ----- skate ----- botão no celular e lembrete da tecla no computador. null = sem skate por perto
+  skate(estado) { document.body.classList.toggle('temskate', estado !== null); if (estado === null) return; const t = estado ? 'Guardar o skate' : 'Usar o skate'; $('#b-skate').setAttribute('aria-label', t); $('#b-skate').classList.toggle('on', estado); $('#dskate span').textContent = t; },
+  // ----- marcadores no mundo ----- [{p, txt, icone}]: nome flutuando sobre um lugar; fora da tela, encosta na borda
+  marcos(lista) {
+    const h = $('#marcos'); while (h.children.length < lista.length) { const e = document.createElement('div'); e.innerHTML = '<i></i><span></span>'; h.appendChild(e); } const v = this._v3 ||= new THREE.Vector3(), W = innerWidth, H = innerHeight;
+    [...h.children].forEach((e, k) => { const o = lista[k]; e.classList.toggle('on', !!o); if (!o) return; const q = o.icone || ''; if (e._q !== q) { e._q = q; e.querySelector('i').innerHTML = q; } if (e._t !== o.txt) { e._t = o.txt; e.querySelector('span').textContent = o.txt || ''; } v.copy(o.p).project(engine.cam); const tras = v.z > 1; let x = v.x, y = v.y; if (tras) { x = -x; y = -.1; if (Math.abs(x) < 1) x = x < 0 ? -1 : 1; }
+      const mx = 1 - 74 / W * 2 * .9, fora = tras || Math.abs(x) > mx; x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-.45, Math.min(.72, y)); e.classList.toggle('fora', fora); e.style.transform = `translate(${((x * .5 + .5) * W).toFixed(1)}px,${((-y * .5 + .5) * H).toFixed(1)}px)`; });
+  },
+  // título que passa sobre o preto e a história continua
+  titulo(t) { const e = $('#titulo'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
   // instrução curta no pé da tela, enquanto o Kim segura alguma coisa
   legenda(t) { const e = $('#legenda'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
   hora(t) { const e = $('#hora'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
@@ -67,5 +84,5 @@ export const ui = {
     if (!fora) { e.className = so ? '' : 'on perto'; } else { if (tras) { x = -x; y = -.2; } const k = Math.max(Math.abs(x) / .9, .001); x = x / k; y = Math.max(-.35, Math.min(.35, y / k)); e.className = 'on ' + (x > 0 ? 'dir' : 'esq'); } e.querySelector('span').textContent = nome; e.style.transform = `translate(${(x * .5 + .5) * innerWidth}px,${(-y * .5 + .5) * innerHeight}px)`;
   },
   hud(on) { document.body.classList.toggle('jogando', on); }, livre(on) { document.body.classList.toggle('anda', on); }, bola(on) { document.body.classList.toggle('bola', on); entrada.bola = on; },
-  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.semItem(); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); $('#tarefas').dataset.t = ''; },
+  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.semItem(); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); this.skate(null); this.marcos([]); this.titulo(null); $('#tarefas').dataset.t = ''; },
 };

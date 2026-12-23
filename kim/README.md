@@ -1,6 +1,6 @@
 # Hora de dar tchau
 
-O prólogo completo, em uma história só: três dias e a manhã de sábado, sem telas no meio.
+O prólogo (três dias e a manhã de sábado) e o Capítulo 1, "A viagem e os gatos", em uma história só, sem telas no meio.
 
 Jogo narrativo low poly em primeira pessoa, para navegador (PC e celular).
 Não precisa instalar nem compilar: só servir a pasta por HTTP.
@@ -24,7 +24,8 @@ Abrir o `index.html` com duplo clique não funciona, porque o navegador bloqueia
 | Girar um objeto na mão | arrastar o mouse | arrastar o dedo |
 | Guitarra | setas ← ↓ ↑ → | tocar na trilha da nota |
 | Quiz | clique ou teclas 1–4 | toque |
-| Inventário | I | bolsa no canto |
+| Skate (usar / guardar, onde dá) | F | botão do skate |
+| Inventário e notas | I | bolsa no canto |
 | Pausar | ESC | botão no canto |
 
 Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
@@ -33,11 +34,15 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 
 | Quero mudar… | Arquivo |
 |---|---|
-| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/`: `dialogos.js` (primeiro dia), `capitulo1.js` (segundo), `capitulo2.js` (terceiro) e `final.js` (sábado) |
+| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/`: `dialogos.js` (primeiro dia), `capitulo1.js` (segundo), `capitulo2.js` (terceiro) `final.js` (sábado) e `viagem.js` (Capítulo 1) |
 | Itens do inventário (nome, descrição, desenho) | `ITENS` em `js/content/final.js` |
 | Perguntas do quiz (3 grupos, uma sorteada de cada) | `js/content/perguntas.js` |
 | Ordem das cenas e o que aparece no menu Cenas | `js/scenes/index.js` |
-| O que acontece em cada cena | `js/scenes/`: `c01…c13` (primeiro dia), `k1_*` (segundo), `k2_*` (terceiro) e `f1…f3` (sábado) |
+| O que acontece em cada cena | `js/scenes/`: `c01…c13` (primeiro dia), `k1_*` (segundo), `k2_*` (terceiro) `f1…f3` (sábado) e `v1…v4` (Capítulo 1; `v0_comum.js` tem o skate, a estrada e o encerramento) |
+| Cidadezinha: casas, posto, hospital e o que há em cada um | `js/world/cidade.js` (os prédios saem de `predio.js`) |
+| Estrada e floresta | `js/world/estrada.js` e `floresta.js` (plantas em `natureza.js`) |
+| Os gatos e a bolsa | `js/world/gatos.js` |
+| Kim no skate, visto de fora | `js/world/viajante.js` |
 | A casa revirada do sábado | `js/world/revirada.js` |
 | Partidas de futebol (tempo, times, dificuldade) | `js/core/futebol.js` (os números ficam em `DIFICULDADE`, no começo do arquivo) |
 | Música e notas da guitarra | `js/core/violao.js` |
@@ -52,6 +57,9 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 - **Diretor** (`core/director.js`) cuida de falas, transições, câmera e esperas, e respeita a pausa.
 - **Missões** (`core/missoes.js`): cada tarefa diz o que exige antes (`requer`), o que impede pular etapas.
 - **Progresso** (`core/save.js`) é salvo no navegador a cada cena e a cada tarefa concluída, junto com o inventário (`core/inventario.js`).
+- **Vida**: a barra só aparece quando Kim está machucado; a seringa recupera, pelo inventário. Não há morte.
+- **Notas**: textos encontrados (`anotar`, em `core/inventario.js`) ficam numa parte do inventário e podem ser relidos.
+- **Escolha da floresta**: `save.dados.rumo` guarda `voltar` ou `seguir`; a cena do outro caminho se encerra sozinha.
 - **Modelos** são gerados por código; não há arquivos de modelo, textura ou áudio.
 - `dev/modelos.html` mostra os personagens isolados (`?q=kim`, `?q=todos`).
 

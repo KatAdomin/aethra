@@ -7,7 +7,7 @@ import { ui } from './core/ui.js';
 import { save } from './core/save.js';
 import { Diretor } from './core/director.js';
 import { CENAS, DIAS, PARTES } from './scenes/index.js';
-import { ganhar, inventario } from './core/inventario.js';
+import { ganhar, inventario, notas, usar } from './core/inventario.js';
 import { menuMundo } from './scenes/menu.js';
 
 const $ = ui.$, d = new Diretor(); let estado = 'menu', ant = 0, voltaOp = 'menu', voltaCenas = 'menu', camMenu = null;
@@ -21,7 +21,7 @@ function menu() {
   const m = menuMundo(); d.mundo(m.mundo); camMenu = m.camera; ui.preto(d.pretoV = 1); audio.musica('menu'); audio.ambiente({ sala: .5, passaros: .35, vento: .2 }); let t = 0; const tk = d.vivo; d.processo((dt) => { t += dt; ui.preto(d.pretoV = Math.max(0, 1 - t / 2)); return t > 2 || tk !== d.vivo; }).catch(() => { });
 }
 async function jogar(i, retomar) {
-  await audio.iniciar(); audio.volumes(save.opcoes); if (toque) telaCheia(); tela(null); ui.limpar(); audio.musica(null); d.pretoV = 1; ui.preto(1); estado = 'jogo'; camMenu = null; ui.hud(true); ui.temItens(inventario().length > 0); entrada.zerar(); entrada.ativo = true; entrada.travar(); $('#cv').focus?.();
+  await audio.iniciar(); audio.volumes(save.opcoes); if (toque) telaCheia(); tela(null); ui.limpar(); audio.musica(null); d.pretoV = 1; ui.preto(1); estado = 'jogo'; camMenu = null; ui.hud(true); ui.temItens(inventario().length + notas().length > 0); ui.vida(save.vida); entrada.zerar(); entrada.ativo = true; entrada.travar(); $('#cv').focus?.();
   d.rodar(CENAS, i, fim, retomar);
 }
 function fim() { save.finalizar(); estado = 'fim'; entrada.ativo = false; entrada.destravar(); ui.hud(false); ui.mostra('#fim'); $('#f-menu').focus({ preventScroll: true }); }
@@ -31,7 +31,9 @@ function voltar() { if (estado !== 'pausa') return; tela(null); audio.suspender(
 entrada.aoPausar = pausar;
 // inventário: a tecla I (ou o botão da bolsa) abre por cima do jogo parado, e fecha de volta para ele
 let voltaInv = 'jogo';
-function abreInv(de) { voltaInv = de; ui.inventario(inventario()); tela('#inv'); $('#i-ok').focus({ preventScroll: true }); }
+function abreInv(de) { voltaInv = de; mostraInv(); tela('#inv'); $('#i-ok').focus({ preventScroll: true }); }
+function mostraInv() { ui.inventario(inventario(), { notas: notas(), vida: save.vida, aoUsar: (id) => { if (usar(id)) { mostraInv(); $('#i-ok').focus({ preventScroll: true }); } }, aoLer: lerNota }); }
+function lerNota(id) { const n = notas().find((x) => x.id === id), b = $('#carta-ok'), r = b.textContent; if (!n) return; audio.sfx('papel'); tela(null); ui.carta(n.papel); b.textContent = 'Voltar'; b.focus({ preventScroll: true }); b.addEventListener('click', () => { ui.semCarta(); b.textContent = r; tela('#inv'); $('#i-ok').focus({ preventScroll: true }); }, { once: true }); }
 entrada.aoInventario = () => { if (estado === 'jogo') { pausar(); abreInv('jogo'); } else if (estado === 'pausa' && $('#inv').classList.contains('on')) $('#i-ok').click(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (estado === 'jogo') pausar(); else audio.suspender(true); } else if (estado !== 'pausa') audio.suspender(false); });
 

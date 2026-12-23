@@ -21,10 +21,14 @@ import { chegou, madrugada as madrugada2 } from './k2_caio.js';
 import { sabado } from './f1_sabado.js';
 import { retorno, caminhada } from './f2_caminho.js';
 import { procura } from './f3_casa.js';
+import { viagem } from './v1_estrada.js';
+import { cidade } from './v2_cidade.js';
+import { gatoPreto } from './v3_gato.js';
+import { perseguicao, seguir, voltar } from './v4_floresta.js';
 
-// O prólogo é uma história só: as cenas abaixo se emendam na ordem em que estão, sem telas no meio.
+// O prólogo e o capítulo 1 são uma história só: as cenas abaixo se emendam na ordem em que estão, sem telas no meio.
 // DIAS serve apenas para achar uma cena no menu 'Cenas'.
-export const DIAS = ['Primeiro dia', 'Segundo dia', 'Terceiro dia', 'Sábado'];
+export const DIAS = ['Primeiro dia', 'Segundo dia', 'Terceiro dia', 'Sábado', 'Capítulo 1'];
 export const CENAS = [
   { dia: 0, id: 'manha', nome: 'Acordando', rodar: manha.rodar },
   { dia: 0, id: 'escola', nome: 'Indo para a escola', rodar: escola },
@@ -53,6 +57,13 @@ export const CENAS = [
   { dia: 3, id: 'retorno', nome: 'Voltando a pé', rodar: retorno },
   { dia: 3, id: 'procura', nome: 'Procure sua mãe', rodar: procura },
   { dia: 3, id: 'caminhada', nome: 'A última caminhada', rodar: caminhada },
+  { dia: 4, id: 'viagem', nome: 'A viagem', rodar: viagem },
+  { dia: 4, id: 'cidade', nome: 'A cidadezinha', rodar: cidade },
+  { dia: 4, id: 'gatopreto', nome: 'O gato preto', rodar: gatoPreto },
+  { dia: 4, id: 'perseguicao', nome: 'Atrás do gato', rodar: perseguicao },
+  // depois da escolha só uma das duas acontece: a outra termina na mesma hora, sem mostrar nada
+  { dia: 4, id: 'voltar', nome: 'Caminho: voltar', rodar: voltar },
+  { dia: 4, id: 'seguir', nome: 'Caminho: seguir', rodar: seguir },
 ];
 
 // partes do meio de uma cena que também aparecem no menu 'Cenas': tarefas dadas como feitas e onde o Kim começa [x, y, z, direção]
@@ -64,4 +75,7 @@ export const PARTES = {
   c2madrugada: [['a cozinha', ['ligouPai'], [1.5, 0, 2.42, -1.2]], ['antes de dormir', ['ligouPai', 'cozinha', 'porta', 'janela'], [2.6, 0, 1.6, .7]]],
   sabado: [['a casa do Caio', ['acordou'], [1.55, 0, 2.5, -.9]]],
   procura: [['dentro de casa', ['entrou'], [5.1, 0, 7.2, 0]], ['as coisas do Kim', ['entrou', 'procurar'], [7.2, 3, 1.75, 1.57]]],
+  cidade: [['o posto 24 horas', ['i-visto'], [7.5, 0, 42, -1.57]], ['o hospital', ['p-macas', 'posto'], [-23, 0, -36.5, 0]], ['explorar à vontade', ['p-macas', 'posto', 'hospital'], [3.6, 0, 6, -1]]],
+  perseguicao: [['a escolha', ['levantou', 'escolher'], [0, 0, -14, 0]]],
+  seguir: [['buscar a comida', ['achou'], [6, 0, -56, 3.14]], ['alimentar os gatos', ['achou', 'pegou'], [5.4, 0, -53, 0]]],
 };
