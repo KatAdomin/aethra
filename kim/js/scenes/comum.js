@@ -1,6 +1,6 @@
 // PEÇAS COMUNS ÀS CENAS — braço do Kim em primeira pessoa e objetos examináveis da casa.
 import { THREE, mix, novoMatPersonagem } from '../core/kit.js';
-import { engine } from '../core/engine.js';
+import { engine, toque } from '../core/engine.js';
 import { save } from '../core/save.js';
 import { audio } from '../core/audio.js';
 import { jogador } from '../core/player.js';
@@ -50,5 +50,35 @@ export async function caminhar(d, x, z, vel = 1.8, olha = null) {
 // espera a pessoa confirmar algo na tela (tecla, clique ou toque), com o nome da ação visível
 export async function confirmar(d, rotulo, sel) {
   let ok = false; const f = () => { ok = true; }, b = sel && ui.$(sel); b?.addEventListener('click', f); ui.livre(true); d.dicaFixa = true; entrada.pega('e'); if (b) entrada.destravar(); try { await d.ate(() => { ui.dica(rotulo); d._av = f; return ok || entrada.pega('e'); }); } finally { b?.removeEventListener('click', f); d.dicaFixa = false; d._av = null; ui.dica(null); ui.livre(false); entrada.travar(); }
+}
+// Kim vai sozinho por uma lista de pontos [x, z], virando o rosto para onde anda. corre = passadas de corrida
+export async function percurso(d, pts, vel = 1.7, { corre = false, vira = true, pitch = null, aoAndar = null } = {}) {
+  const p = jogador.p; jogador.modo = 'parado'; let i = 0, v = 0, pa = 0;
+  await d.ate((dt) => { const [x, z] = pts[i], dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz), ult = i === pts.length - 1; v = mix(v, ult && !corre ? Math.min(vel, l * 3 + .35) : vel, 1 - Math.exp(-dt * 6)); const s = Math.min(l, v * dt); if (l > .001) { p.x += dx / l * s; p.z += dz / l * s; } p.y = jogador.chao(d.w, p.x, p.y + .1, p.z);
+    if (vira && l > .15) { let g = Math.atan2(-dx, -dz) - jogador.yaw; g = Math.atan2(Math.sin(g), Math.cos(g)); jogador.yaw += g * (1 - Math.exp(-dt * (corre ? 7 : 3.4))); } if (pitch !== null) jogador.pitch = mix(jogador.pitch, pitch, 1 - Math.exp(-dt * 4)); jogador.passo += s; jogador.bob = corre ? 1.1 : .5; pa += s; if (pa > (corre ? 1.05 : .74)) { pa = 0; audio.passo(d.w.superficie(p.x, p.y, p.z), corre ? 1 : .6); } aoAndar?.(p, dt); if (l - s < .12) i++; return i >= pts.length; });
+}
+// o celular toca até a pessoa atender; depois vai para o ouvido
+export async function atender(d, br, cel, nome) {
+  audio.sfx('toque'); audio.sfx('vibra'); await d.espera(.9); d.controle(false); await cel.pega(); ui.celular(nome, 'Chamando…'); let foi = false, t = .4; ui.livre(true); d.dicaFixa = true; entrada.pega('e'); try { await d.ate((dt) => { ui.dica('Atender'); d._av = () => { foi = true; }; t -= dt; if (t <= 0) { t = 1.9; audio.sfx('toque'); audio.sfx('vibra'); } if (entrada.pega('e')) foi = true; return foi; }); } finally { d.dicaFixa = false; d._av = null; ui.dica(null); ui.livre(false); }
+  audio.sfx('atende'); ui.celular(nome, 'Em ligação'); await ouvido(d, br);
+}
+export const ouvido = (d, br, s = .7) => br.ir(d, s, [.24, -.02, -.12], [.9, .35, .1]);
+// pega um objeto do chão, traz para perto e deixa girar à vontade (mouse, dedo ou setas). aoVer(lado) avisa quando a frente ou o verso aparece
+export async function examinar(d, w, g, { dist = .4, rotulo = 'Devolver', aoVer = null } = {}) {
+  const cam = engine.cam, p0 = g.position.clone(), q0 = g.quaternion.clone(), fim = new THREE.Vector3(0, .015, -dist), Q1 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), n = new THREE.Vector3(); d.controle(false); await d.olharPara(p0, .7); audio.sfx('pega', p0.toArray()); await d.anima(.6, (k) => { jogador.alt = mix(1.52, 1.05, k); }); cam.updateMatrixWorld(); cam.attach(g);
+  const a = g.position.clone(), qa = g.quaternion.clone(); await d.anima(1.3, (k) => { g.position.lerpVectors(a, fim, k); g.quaternion.slerpQuaternions(qa, Q1, k); jogador.alt = mix(1.05, 1.52, k); });
+  let sai = false, fala = false, vx = 0, vy = 0; const visto = {}, conta = { frente: 0, verso: 0 }; entrada.limpar(); entrada.girando = true; document.body.classList.add('gira'); ui.livre(true); ui.legenda(toque ? 'Arraste para girar.' : 'Mova o mouse para girar.'); d.dicaFixa = true;
+  const avisa = async (l) => { fala = true; try { await aoVer?.(l); } catch { } fala = false; entrada.pega('e'); };
+  try { await d.ate((dt) => {
+    const [dx, dy] = entrada.olhar(), [ix, iy] = entrada.mover(), k = 1 - Math.exp(-dt * 14); vx = mix(vx, dx * 2.1 / Math.max(dt, .008) + ix * 2.2, k); vy = mix(vy, dy * 2.1 / Math.max(dt, .008) - iy * 2.2, k); vx = Math.max(-14, Math.min(14, vx)); vy = Math.max(-14, Math.min(14, vy)); g.quaternion.premultiply(Q1.setFromAxisAngle(Y, vx * dt)).premultiply(Q1.setFromAxisAngle(X, vy * dt)).normalize(); g.position.set(Math.sin(engine.t * .8) * .002, .015 + Math.sin(engine.t * 1.3) * .002, -dist);
+    n.set(0, 0, 1).applyQuaternion(g.quaternion); for (const [l, s] of [['frente', n.z], ['verso', -n.z]]) if (s > .72) { conta[l] += dt; if (conta[l] > .7 && !visto[l]) { visto[l] = true; avisa(l); } }
+    ui.dica(fala ? null : rotulo); if (!fala && entrada.pega('e')) sai = true; return sai; }); }
+  finally { entrada.girando = false; document.body.classList.remove('gira'); ui.legenda(null); d.dicaFixa = false; ui.dica(null); ui.livre(false); }
+  const b = g.position.clone(), qb = g.quaternion.clone(); await d.anima(.45, (k) => { jogador.alt = mix(1.52, 1.1, k); }); cam.updateMatrixWorld(); w.scene.attach(g); const c = g.position.clone(), qc = g.quaternion.clone(); void b; void qb; await d.anima(.7, (k) => { g.position.lerpVectors(c, p0, k); g.quaternion.slerpQuaternions(qc, q0, k); }); audio.sfx('pega', p0.toArray(), { v: .1 }); await d.anima(.45, (k) => { jogador.alt = mix(1.1, 1.52, k); }); d.controle(true); return visto;
+}
+// digita e envia uma mensagem no celular
+export async function enviarMensagem(d, cel, nome, txt, hora, antes = []) {
+  await cel.pega(); ui.mensagens({ nome, lista: antes }); await d.espera(1); let n = 0, k0 = 0; await d.ate((dt) => { n = Math.min(txt.length, n + dt * 17); const k = Math.floor(n); if (k !== k0) { if (k % 2) audio.sfx('tecla', null, { v: .03 }); k0 = k; ui.mensagens({ nome, lista: antes, rascunho: txt.slice(0, k), botao: k >= txt.length }); } return n >= txt.length; });
+  await confirmar(d, 'Enviar', '#msg-ok'); audio.sfx('envia'); ui.mensagens({ nome, lista: [...antes, { txt, hora, est: 'Enviada' }] });
 }
 export { save };

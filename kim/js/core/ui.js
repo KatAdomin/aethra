@@ -23,12 +23,12 @@ export const ui = {
   },
   // ----- falas -----
   // devolve um objeto que o diretor atualiza a cada quadro
-  fala(quem, txt, { pensa = false, tom = 1, pos = null } = {}) {
-    const el = $('#fala'); el.className = 'on' + (pensa ? ' pensa' : ''); el.querySelector('b').textContent = quem || ''; el.querySelector('b').style.display = quem ? '' : 'none'; const p = el.querySelector('p'); p.innerHTML = `<span></span><s>${esc(txt)}</s>`; const a = p.children[0], c = p.children[1];
-    let n = 0, sil = 0, espera = 0; const L = txt.length, vel = 34 * (save.opcoes.texto || 1); $('#fala u').classList.remove('on');
+  fala(quem, txt, { pensa = false, tom = 1, pos = null, grita = false } = {}) {
+    const el = $('#fala'); el.className = 'on' + (pensa ? ' pensa' : '') + (grita ? ' grita' : ''); el.querySelector('b').textContent = quem || ''; el.querySelector('b').style.display = quem ? '' : 'none'; const p = el.querySelector('p'); p.innerHTML = `<span></span><s>${esc(txt)}</s>`; const a = p.children[0], c = p.children[1];
+    let n = 0, sil = 0, espera = 0; const L = txt.length, vel = (grita ? 52 : 34) * (save.opcoes.texto || 1); $('#fala u').classList.remove('on');
     return {
       fim: false,
-      passo: (dt) => { if (n >= L) return; if (espera > 0) { espera -= dt; return; } const k = Math.floor(n); n = Math.min(L, n + dt * vel); const m = Math.floor(n); if (m > k) { a.textContent = txt.slice(0, m); c.textContent = txt.slice(m); const ch = txt[m - 1]; if (/[.!?…]/.test(ch) && m < L) espera = .28; else if (ch === ',') espera = .13; if (!pensa && /[a-zà-ú]/i.test(ch) && m - sil >= 3) { sil = m; audio.silaba(tom, .13, pos); } } },
+      passo: (dt) => { if (n >= L) return; if (espera > 0) { espera -= dt; return; } const k = Math.floor(n); n = Math.min(L, n + dt * vel); const m = Math.floor(n); if (m > k) { a.textContent = txt.slice(0, m); c.textContent = txt.slice(m); const ch = txt[m - 1]; if (/[.!?…]/.test(ch) && m < L) espera = .28; else if (ch === ',') espera = .13; if (!pensa && /[a-zà-ú]/i.test(ch) && m - sil >= 3) { sil = m; audio.silaba(tom, grita ? .42 : .13, pos); } } },
       completa() { n = L; a.textContent = txt; c.textContent = ''; }, get cheio() { return n >= L; }, pronto() { $('#fala u').classList.add('on'); }, get falando() { return !pensa && n < L && espera <= 0; }, dur: L / vel + 1.4 + L * .022,
     };
   },
@@ -49,6 +49,8 @@ export const ui = {
   // ----- mensagens ----- lista: [{txt, hora, est}] já enviadas; rascunho aparece no campo de baixo
   mensagens({ nome, lista = [], rascunho = '', botao = false }) { const e = $('#msg'); e.querySelector('header b').textContent = nome; e.querySelector('header i').textContent = nome[0]; e.querySelector('.conv').innerHTML = lista.map((m) => `<p>${esc(m.txt)}<small>${esc(m.hora || '')}</small></p>${m.est ? `<em>${esc(m.est)}</em>` : ''}`).join(''); e.querySelector('footer span').textContent = rascunho; e.querySelector('footer span').classList.toggle('vazio', !rascunho); $('#msg-ok').classList.toggle('on', botao); this.mostra('#msg'); }, semMensagens() { this.mostra('#msg', false); },
   cartela(a, b = '') { const e = $('#cartela'); if (a) { e.querySelector('b').textContent = a; e.querySelector('span').textContent = b; } e.classList.toggle('on', !!a); },
+  // instrução curta no pé da tela, enquanto o Kim segura alguma coisa
+  legenda(t) { const e = $('#legenda'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
   hora(t) { const e = $('#hora'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
   placar(t) { $('#crono span').textContent = t || ''; },
   crono(s) { const c = $('#crono'); if (s === null) { c.classList.remove('on'); this.placar(''); return; } c.classList.add('on'); const t = Math.max(0, Math.ceil(s)); if (c._t !== t) { c._t = t; c.querySelector('b').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; c.classList.toggle('fim', t <= 8); } },
@@ -62,5 +64,5 @@ export const ui = {
     if (!fora) { e.className = so ? '' : 'on perto'; } else { if (tras) { x = -x; y = -.2; } const k = Math.max(Math.abs(x) / .9, .001); x = x / k; y = Math.max(-.35, Math.min(.35, y / k)); e.className = 'on ' + (x > 0 ? 'dir' : 'esq'); } e.querySelector('span').textContent = nome; e.style.transform = `translate(${(x * .5 + .5) * innerWidth}px,${(-y * .5 + .5) * innerHeight}px)`;
   },
   hud(on) { document.body.classList.toggle('jogando', on); }, livre(on) { document.body.classList.toggle('anda', on); }, bola(on) { document.body.classList.toggle('bola', on); entrada.bola = on; },
-  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.cartela(null); this.hora(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); $('#tarefas').dataset.t = ''; },
+  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.cartela(null); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); $('#tarefas').dataset.t = ''; },
 };

@@ -19,7 +19,7 @@ export class Diretor {
       for (; i < cenas.length; i++) { const c = cenas[i]; this.cena = c; if (!retomar) { save.dados.cena = null; } save.cena(c.id, i); retomar = false; await c.rodar(this); if (this.vivo !== tk) return; if (cenas[i + 1]?.cap !== c.cap) { aoFim?.(c.cap, i + 1 < cenas.length ? i + 1 : -1); return; } }
     } catch (e) { if (!(e instanceof Abortado)) { console.error(e); window.__erro = e; throw e; } }
   }
-  abortar() { this.vivo++; const p = [...this.proc]; this.proc.clear(); for (const x of p) x.no(new Abortado()); this._av = null; this.dicaFixa = false; this.quem = {}; audio.pararMotores(); }
+  abortar() { this.vivo++; const p = [...this.proc]; this.proc.clear(); for (const x of p) x.no(new Abortado()); this._av = null; this.dicaFixa = false; entrada.girando = false; this.quem = {}; audio.pararMotores(); }
   atualizar(dt) { for (const p of [...this.proc]) { if (!this.proc.has(p)) continue; let r; try { r = p.f(dt); } catch (e) { this.proc.delete(p); p.no(e); continue; } if (r) { this.proc.delete(p); p.ok(r); } } }
   processo(f) { const p = new Promise((ok, no) => this.proc.add({ f, ok, no })); p.catch(() => { }); return p; }
   espera(s) { let t = 0; return this.processo((dt) => (t += dt) >= s); }
@@ -40,15 +40,20 @@ export class Diretor {
     await this.escurecer(1.2); await this.espera(.5);
     for (const t of txts) { const d = ui.narra(t); let n = 0, pulou = false; this._av = () => { if (n > .6) pulou = true; }; await this.processo((dt) => { n += dt; if (n > d + 1) ui.continuar(true); return pulou || n > d + 3.2 + t.length * .045; }); this._av = null; ui.continuar(false); audio.sfx('clique'); ui.semNarra(); await this.espera(.8); }
   }
+  // narração por cima da imagem, que continua andando: escurece só um pouco e depois fecha
+  async narrarSobre(txt, { meio = .5, fecha = 1.2 } = {}) {
+    const a = this.pretoV; await this.anima(.8, (k) => ui.preto(this.pretoV = mix(a, meio, k))); const s = ui.narra(txt); let n = 0, pulou = false; this._av = () => { if (n > .6) pulou = true; };
+    await this.processo((dt) => { n += dt; if (n > s + 1) ui.continuar(true); return pulou || n > s + 3.2 + txt.length * .045; }); this._av = null; ui.continuar(false); await this.escurecer(fecha); ui.semNarra();
+  }
   // cartela discreta no escuro (nome do capítulo)
   async cartela(a, b = '') { ui.preto(this.pretoV = 1); await this.espera(.7); ui.cartela(a, b); await this.espera(3.4); ui.cartela(null); await this.espera(1.1); }
   // ---- falas ---- linhas: [quem, texto, {pose}]; auto: segue sozinho (cutscene)
   async falar(linhas, { auto = false, fecha = true } = {}) {
     for (const [q, txt, ex = {}] of linhas) {
       const info = PERSONAGENS[q] || { nome: q, tom: 1 }, pensa = !!ex.pensa, p = this.quem[q]; const pos = p && p.root.visible ? p.posCabeca().toArray() : null;
-      const f = ui.fala(info.nome, txt, { pensa, tom: info.tom, pos: pos && !ex.semPos ? pos : null }); if (p && ex.gesto) p.gesto(ex.gesto); let t = 0, prox = false, pr = false;
+      const f = ui.fala(info.nome, txt, { pensa, tom: info.tom, pos: pos && !ex.semPos ? pos : null, grita: !!ex.grita }); if (p && ex.gesto) p.gesto(ex.gesto); let t = 0, tc = 0, prox = false, pr = false;
       this._av = () => { if (t < .15) return; if (!f.cheio) f.completa(); else prox = true; };
-      await this.processo((dt) => { t += dt; f.passo(dt); if (p) p.falando = f.falando; if (f.cheio && !pr) { pr = true; if (!auto) f.pronto(); } return prox || (auto && t > f.dur + (ex.pausa || 0)); }); this._av = null; if (p) p.falando = false; if (!auto) audio.sfx('clique');
+      await this.processo((dt) => { t += dt; f.passo(dt); if (p) p.falando = f.falando; if (f.cheio && !pr) { pr = true; if (!auto && !ex.corta) f.pronto(); } return prox || (ex.corta && f.cheio && (tc += dt) > (ex.corta === true ? 0 : ex.corta)) || (auto && t > f.dur + (ex.pausa || 0)); }); this._av = null; if (p) p.falando = false; if (!auto && !ex.corta) audio.sfx('clique');
       if (ex.depois) { ui.semFala(); await this.espera(ex.depois); }
     }
     if (fecha) ui.semFala();

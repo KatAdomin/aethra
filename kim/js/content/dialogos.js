@@ -22,6 +22,7 @@ export const PERSONAGENS = {
   mike: { nome: 'Mike', tom: 1.2 },
   paul: { nome: 'Paul', tom: 1.06 },
   caio: { nome: 'Caio', tom: 1.32 },
+  zelador: { nome: 'Zelador', tom: .82 },
 };
 
 export const TAREFAS = {

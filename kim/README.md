@@ -1,6 +1,6 @@
 # Hora de dar tchau
 
-Prólogo (Um dia como qualquer outro) e Capítulo 1. O capítulo começa sozinho depois do prólogo.
+Prólogo (Um dia como qualquer outro), Capítulo 1 e Capítulo 2. Cada um continua o anterior.
 
 Jogo narrativo low poly em primeira pessoa, para navegador (PC e celular).
 Não precisa instalar nem compilar: só servir a pasta por HTTP.
@@ -21,6 +21,7 @@ Abrir o `index.html` com duplo clique não funciona, porque o navegador bloqueia
 | Interagir / avançar fala | E (ou clique) | botão com o nome da ação / toque |
 | Correr | Shift | botão » |
 | Chutar / passar | botão esquerdo / direito | botões Chutar e Passar |
+| Girar um objeto na mão | arrastar o mouse | arrastar o dedo |
 | Guitarra | setas ← ↓ ↑ → | tocar na trilha da nota |
 | Quiz | clique ou teclas 1–4 | toque |
 | Pausar | ESC | botão no canto |
@@ -31,11 +32,11 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 
 | Quero mudar… | Arquivo |
 |---|---|
-| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/dialogos.js` (prólogo) e `js/content/capitulo1.js` |
+| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/dialogos.js` (prólogo), `capitulo1.js` e `capitulo2.js` na mesma pasta |
 | Perguntas do quiz (3 grupos, uma sorteada de cada) | `js/content/perguntas.js` |
 | Capítulos e ordem das cenas | `js/scenes/index.js` |
-| O que acontece em cada cena | `js/scenes/c01…c13` (prólogo) e `k1_*` (Capítulo 1) |
-| Partidas de futebol (tempo, times, dificuldade) | `js/core/futebol.js` |
+| O que acontece em cada cena | `js/scenes/c01…c13` (prólogo), `k1_*` (Capítulo 1) e `k2_*` (Capítulo 2) |
+| Partidas de futebol (tempo, times, dificuldade) | `js/core/futebol.js` (os números ficam em `DIFICULDADE`, no começo do arquivo) |
 | Música e notas da guitarra | `js/core/violao.js` |
 | Personagens (roupas, cabelo, cores) | `js/world/pessoas.js` |
 | Cenários e móveis | `js/world/` |

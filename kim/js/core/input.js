@@ -2,7 +2,7 @@
 import { toque } from './engine.js';
 const $ = (s) => document.querySelector(s);
 export const entrada = {
-  mx: 0, my: 0, dx: 0, dy: 0, corre: false, tecla: {}, sens: 1, ativo: false, bola: false, travou: false,
+  mx: 0, my: 0, dx: 0, dy: 0, corre: false, tecla: {}, sens: 1, ativo: false, bola: false, travou: false, girando: false,
   _e: false, _chute: false, _passe: false, aoPausar: null, aoAvancar: null,
   pega(n) { const k = '_' + n, v = this[k]; this[k] = false; return v; },
   limpar() { this.dx = this.dy = 0; this._e = this._chute = this._passe = false; },
@@ -43,7 +43,7 @@ export function iniciarEntrada(canvas) {
   canvas.addEventListener('touchstart', (ev) => {
     ev.preventDefault(); if (e.aoAvancar?.()) return; if (!e.ativo) return;
     for (const t of ev.changedTouches) {
-      if (t.clientX < innerWidth * .45 && joy.id === null) { joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY; joy.x = joy.y = 0; est.style.left = t.clientX + 'px'; est.style.top = t.clientY + 'px'; pino.style.transform = ''; est.classList.add('on'); }
+      if (!e.girando && t.clientX < innerWidth * .45 && joy.id === null) { joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY; joy.x = joy.y = 0; est.style.left = t.clientX + 'px'; est.style.top = t.clientY + 'px'; pino.style.transform = ''; est.classList.add('on'); }
       else if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; }
     }
   }, { passive: false });

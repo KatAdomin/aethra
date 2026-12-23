@@ -50,6 +50,9 @@ export class Personagem {
   }
   por(nome, op = {}) { this.pose = nome; this.po = op; return this; }
   gesto(n) { this.ges = n; this.gt = 0; return this; }
+  // expressão das sobrancelhas: 1 = raiva, -1 = medo ou tristeza, 0 = normal
+  humor(v) { this.hm = v; return this; }
+  expressao(dt) { const alvo = this.hm || 0; if (!this.fixos || Math.abs((this._hm || 0) - alvo) < .01) return; this._hm = mix(this._hm || 0, alvo, 1 - Math.exp(-dt * 6)); const p = this.fixos.geometry.attributes.position, B = this._sb ||= p.array.slice(), s = this.s, h = this._hm; for (const i0 of [6, 18]) { let m = 0; for (let i = i0; i < i0 + 6; i++) m += Math.abs(B[i * 3]) / 6; for (let i = i0; i < i0 + 6; i++) { const dentro = Math.abs(B[i * 3]) < m; p.array[i * 3 + 1] = B[i * 3 + 1] + (dentro ? -7 * h : h > 0 ? 2.5 * h : 1.5 * h) * s; } } p.needsUpdate = true; }
   olhar(alvo) { this.alvoCab = alvo; return this; }          // Vector3, função que devolve Vector3 ou null
   posCabeca(v = new THREE.Vector3()) { this.o.head.getWorldPosition(v); v.y += .1; return v; }
   prender(obj, osso, p = [0, 0, 0], r = [0, 0, 0]) { obj.position.set(...p); obj.rotation.set(...r); this.o[osso].add(obj); return obj; }
@@ -68,21 +71,23 @@ export class Personagem {
   mede(dt) { const p = this.root.position, y = this.root.rotation.y, a = this._ant ||= { x: p.x, z: p.z }, dx = p.x - a.x, dz = p.z - a.z; a.x = p.x; a.z = p.z; this.av = Math.hypot(dx, dz) > .7 ? 0 : dx * Math.sin(y) + dz * Math.cos(y); if (dt > 0) this.vr = mix(this.vr || 0, Math.abs(this.av) / dt, 1 - Math.exp(-dt * 10)); }
   vira(a, k) { const r = this.root.rotation; let d = a - r.y; d = Math.atan2(Math.sin(d), Math.cos(d)); r.y += d * clamp(k); return Math.abs(d); }
   atualizar(dt) {
-    if (!this.root.visible || !this.ativo) return; this.anda(dt); this.mede(dt); this.mastiga = false; const T = this.fase += dt; const A = {}, P = this.po; let hy = 0, hz = 0, hx = 0; this.ik = {}; const falar = this.falando ? 1 : 0;
+    if (!this.root.visible || !this.ativo) return; this.expressao(dt); this.anda(dt); this.mede(dt); this.mastiga = false; const T = this.fase += dt; const A = {}, P = this.po; let hy = 0, hz = 0, hx = 0; this.ik = {}; const falar = this.falando ? 1 : 0;
     let nome = this.pose; if (this.vr > .14 && nome === 'parado') nome = 'andar'; const resp = Math.sin(T * 1.7) * .012;
     const f = POSES[nome] || POSES.parado; const h = f(A, T, this, P) || [0, 0, 0]; hx = h[0]; hy = h[1]; hz = h[2];
     A.chest = A.chest || [0, 0, 0]; A.chest[0] += resp; A.head = A.head || [0, 0, 0]; if (falar) { A.head[0] += Math.sin(T * 5.3) * .035; A.head[1] += Math.sin(T * 2.1) * .05; A.chest[1] += Math.sin(T * 1.9) * .03; }
     if (this.riso > 0) { this.riso -= dt; const k = Math.min(1, this.riso * 2); A.chest[0] += (.1 + Math.sin(T * 21) * .035) * k; A.head[0] += (-.16 + Math.sin(T * 21 + 1) * .05) * k; }
     if (this.ges) { this.gt += dt; const g = GESTOS[this.ges]; if (!g || g(A, this.gt, this) === false) this.ges = null; }
+    // mãos presas a alguma coisa (o braço de alguém, um objeto): funções que devolvem um alvo de IK
+    if (P.maoL) this.ik.L = P.maoL(this, T); if (P.maoR) this.ik.R = P.maoR(this, T);
     // olhar da cabeça
     let ly = 0, lp = 0; if (this.alvoCab) { const a = typeof this.alvoCab === 'function' ? this.alvoCab() : this.alvoCab; if (a) { this.posCabeca(v1); v2.copy(a).sub(v1); let y = Math.atan2(v2.x, v2.z) - this.root.rotation.y - (A.spine?.[1] || 0) - (A.chest?.[1] || 0) - (A.hips?.[1] || 0); y = Math.atan2(Math.sin(y), Math.cos(y)); if (Math.abs(y) < 2) { ly = clamp(y, -1.05, 1.05); lp = clamp(-Math.atan2(v2.y, Math.hypot(v2.x, v2.z)), -.5, .6); } } }
     const kc = 1 - Math.exp(-dt * 4.5); this.cab[0] = mix(this.cab[0], ly, kc); this.cab[1] = mix(this.cab[1], lp, kc); A.head[1] += this.cab[0] * .65; A.neck = A.neck || [0, 0, 0]; A.neck[1] += this.cab[0] * .35; A.head[0] += this.cab[1] * .8 + Math.sin(T * .6) * .015;
     const k = this.primeira ? 1 : 1 - Math.exp(-dt * (nome === 'andar' ? 22 : P.k || 7)); this.primeira = false;
-    for (const n of OSSOS) { const e = A[n] || [0, 0, 0]; q1.copy(E3(...e)); if (this.ik[n[1]] && (n[0] === 'u' || n[0] === 'f')) continue; this.o[n].quaternion.slerp(q1, k); }
+    for (const n of OSSOS) { const e = A[n] || [0, 0, 0]; e.isQuaternion ? q1.copy(e) : q1.copy(E3(...e)); if (this.ik[n[1]] && (n[0] === 'u' || n[0] === 'f')) continue; this.o[n].quaternion.slerp(q1, k); }
     const H = this.o.hips.position; H.x = mix(H.x, hx, k); H.y = mix(H.y, this.y0 + hy, k); H.z = mix(H.z, hz, k);
     for (const l in this.ik) this.resolver(l, this.ik[l], P.kik ? 1 - Math.exp(-dt * P.kik) : k);
     // piscar e boca
-    this.pisca -= dt; if (this.pisca < -.13) this.pisca = 2 + this.r() * 4; if (this.olhos) this.olhos.scale.y = P.dormindo ? .12 : this.pisca < 0 ? .12 : 1; if (this.boca) { const t = falar ? .5 + .5 * Math.sin(T * 17) * Math.sin(T * 7.3) : this.riso > .2 ? 1 : this.mastiga ? .16 + .16 * Math.sin(T * 8.6) : 0; this.boca.scale.y = mix(this.boca.scale.y, 1 + t * 3.4, 1 - Math.exp(-dt * 25)); }
+    this.pisca -= dt; if (this.pisca < -.13) this.pisca = 2 + this.r() * 4; if (this.olhos) this.olhos.scale.y = P.dormindo ? .12 : this.pisca < 0 ? .12 : 1 - Math.min(0, this._hm || 0) * .22; if (this.boca) { const t = falar ? .5 + .5 * Math.sin(T * 17) * Math.sin(T * 7.3) : this.riso > .2 ? 1 : this.mastiga ? .16 + .16 * Math.sin(T * 8.6) : 0; this.boca.scale.y = mix(this.boca.scale.y, 1 + t * 3.4, 1 - Math.exp(-dt * 25)); }
   }
   // IK de dois ossos: alvo em coordenadas do personagem (ou do mundo se mundo=true)
   resolver(l, { p, polo = [0, -.6, -1], mundo = false, m = null }, k) {
@@ -104,6 +109,7 @@ const POSES = {
     const v = c.vr || 0, corre = smooth(clamp((v - 1.9) / 1.3)), L = 455 * c.s, a = mix(mix(.2, .43, clamp(v / 1.3)), .62, corre), fs = mix(.6, .4, corre); c._pf = (((c._pf ?? c.fase * .16) + (c.av || 0) * fs / (2 * L * Math.sin(a))) % 1 + 1) % 1; let hy = -1;
     for (const [l, o] of [['L', 0], ['R', .5]]) { const f = (c._pf + o) % 1; let q, j, pe; if (f < fs) { const u = f / fs; q = -Math.asin(Math.sin(a) * (1 - 2 * u)); j = .07 + Math.max(0, u - .72) * 1.3 + corre * Math.sin(u * 3.14) * .45; q -= j * .5; const sai = smooth(clamp((u - .65) / .35)); pe = -(q + j) + sai * .5 - (1 - smooth(clamp(u / .18))) * .16; hy = Math.max(hy, -L * (1 - Math.cos(q + j * .5)) * .85 - L * (1 - Math.cos(j * .5))); } else { const u = (f - fs) / (1 - fs); q = mix(a, -a, smooth(clamp(u * 1.08))); j = .3 * (1 - u) + Math.sin(Math.min(1, u * 1.12) * 3.14) * mix(.85, 1.65, corre); q -= Math.sin(u * 3.14) * mix(.2, .35, corre); pe = mix(.35, -.18, u); } A['t' + l] = [q, 0, 0]; A['s' + l] = [Math.max(0, j), 0, 0]; A['p' + l] = [clamp(pe, -.5, .7), 0, 0]; }
     const S = Math.cos(c._pf * 6.283), e = -.2 - corre * 1.15; A.uL = [S * a * .72, 0, -.08]; A.uR = [-S * a * .72, 0, .08]; A.fL = [e - Math.max(0, -S) * .2, 0, 0]; A.fR = [e - Math.max(0, S) * .2, 0, 0]; A.spine = [corre * .1, 0, 0]; A.chest = [.03 + corre * .08, S * .09, 0]; A.hips = [0, -S * .07, 0];
+    if (P.medo) { const m = Math.sin(T * 1.7) * .5 + Math.sin(T * 2.9 + 1) * .5; A.spine[0] += .14 + m * .04; A.chest[2] = m * .06; A.uL[2] -= .16 + m * .05; A.uR[2] += .16 - m * .05; A.fL[0] -= .35 + m * .12; A.fR[0] -= .35 - m * .12; A.neck = [-.14, 0, 0]; A.head = [-.05, 0, m * .06]; }
     if (P.leva) { const y = .98 * c.s / .00173; c.ik.L = { p: [.1, y, .3], polo: [1, -.8, -.2] }; c.ik.R = { p: [-.1, y, .3], polo: [-1, -.8, -.2] }; }
     return [0, (hy < -.5 ? -.04 : hy) + corre * Math.sin(c._pf * 12.566) * .025, 0];
   },
@@ -126,6 +132,25 @@ const POSES = {
   // reflexo do Kim escovando os dentes: a mão direita dele é a mesma do braço em primeira pessoa
   escovando: (A, T, c, P) => { const S = c.s / .00173; bra(A); A.head = [.04, 0, 0]; c.ik.R = { p: [(-.115 + (P.vai || 0)) * S, 1.36 * S, .2 * S], polo: [-1, -.55, .1], m: [-.35, 0, 0] }; },
   moto: (A, T, c, P) => { A.tL = [-1.12, .32, 0]; A.tR = [-1.12, -.32, 0]; A.sL = [1.35, 0, 0]; A.sR = [1.35, 0, 0]; A.spine = [P.inc ?? .16, 0, 0]; A.chest = [.1, 0, 0]; A.neck = [-.1, 0, 0]; if (P.guidao) { c.ik.L = { p: [P.guidao[0], P.guidao[1], P.guidao[2]], polo: [1, -.4, -.3] }; c.ik.R = { p: [-P.guidao[0], P.guidao[1], P.guidao[2]], polo: [-1, -.4, -.3] }; } if (P.abraca) { c.ik.L = { p: [P.abraca[0], P.abraca[1], P.abraca[2]], polo: [1, -.5, 0] }; c.ik.R = { p: [-P.abraca[0], P.abraca[1], P.abraca[2]], polo: [-1, -.5, 0] }; } return [0, (P.h ?? .8) - c.y0, 0]; },
+  // varrendo: as duas mãos no cabo; a vassoura (c.vassoura) acompanha. P.para = parado com ela em pé; P.ameaca = ergue
+  varrendo: (A, T, c, P) => {
+    bra(A); const S = c.s / .00173, k = c._vk = mix(c._vk ?? 0, P.para || P.ameaca ? 0 : 1, .08), am = c._va = mix(c._va ?? 0, P.ameaca ? 1 : 0, .1), w = Math.sin(T * 2.9), x = w * .3 * k; A.spine = [.2 * k, w * .1 * k, 0]; A.chest = [.08 * k, w * .1 * k, 0]; A.head = [.22 * k, 0, 0]; A.tL = [-.1 * k, .08, 0]; A.tR = [.08 * k, -.08, 0]; A.sL = [.16 * k, 0, 0];
+    const Vm = (a, b, q) => a.map((v, i) => mix(v, b[i], q)), cima = Vm(Vm([-.2, 1.42 * S, .3], [.12, 1.3 * S, .26], k), [-.3, 1.3 * S, .22], am), ponta = Vm(Vm([-.2, .03, .42], [-.18 + x, .03, .85], k), [-.05, 2.25 * S, .75], am), pt = (t) => Vm(cima, ponta, t);
+    c.ik.R = { p: k > .5 ? pt(.38) : pt(mix(.18, .3, am)), polo: [-1, -.7, -.2] }; if (k > .15 || am > .3) c.ik.L = { p: k > .5 ? pt(.06) : pt(mix(.42, -.06, am)), polo: [1, -.7, -.2] };
+    if (c.vassoura) { const v = c.vassoura, a = new THREE.Vector3(...cima), b = new THREE.Vector3(...ponta); v.position.copy(b); v.quaternion.setFromUnitVectors(v2.set(0, 1, 0), v1.copy(a).sub(b).normalize()); }
+  },
+  // deitado: cabeça para -z do corpo. h = altura do colchão; lado = quanto rola (0 = de costas); dobra = pernas encolhidas
+  deitado: (A, T, c, P) => {
+    const l = P.lado || 0, q = P.dobra ?? .35, S = c.s / .00173, h = P.h ?? .46, r = Math.sin(T * 1.15 + c.fase) * .02; A.hips = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -l).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -1.5708)); A.spine = [.05 + q * .1 + r, 0, 0]; A.chest = [r, 0, 0]; A.neck = [.1, 0, 0]; A.head = [.16, P.vira || 0, 0]; A.tL = [-q * 1.1, .06, 0]; A.sL = [q * 1.7, 0, 0]; A.tR = [-q * .8, -.06, 0]; A.sR = [q * 1.3, 0, 0]; A.pL = A.pR = [.5, 0, 0];
+    if (Math.abs(l) > .6) { const g = Math.sign(l), z = P.hz ?? -.12; c.ik.L = { p: [g * .26 * S, h + (g > 0 ? .12 : .06), z - .34 * S], polo: [g, -.3, .8] }; c.ik.R = { p: [g * .23 * S, h + (g > 0 ? .06 : .12), z - .27 * S], polo: [g, -.3, .8] }; } else { A.uL = [-.1, 0, -.22]; A.fL = [-.2, 0, 0]; c.ik.R = { p: [-.02, h + .27 * S + r * .5, -.22 + (P.hz ?? -.12)], polo: [-1, -.2, .4] }; }
+    return [0, h + (Math.abs(l) > .6 ? .15 : .1) * S - c.y0, P.hz ?? -.12];
+  },
+  // pedalando: pernas calculadas até cada pedal. P.pedal(lado) devolve [y, z] do tornozelo; P.guidao; P.h = altura do quadril
+  pedalando: (A, T, c, P) => {
+    const h = P.h ?? .86, z0 = P.z ?? -.2, S = c.s / .00173, L1 = c.o.sL.position.length(), L2 = c.o.pL.position.length(), hy = h + c.o.tL.position.y; A.spine = [P.inc ?? .22, 0, 0]; A.chest = [.12, 0, 0]; A.neck = [-.12, 0, 0]; A.head = [-.1, 0, 0];
+    for (const l of ['L', 'R']) { const [y, z, x = 0] = P.pedal(l), dy = hy - y, dz = z - z0, D = clamp(Math.hypot(dy, dz), .2, (L1 + L2) * .995), j = Math.acos(clamp((D * D - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1)), q = -(Math.atan2(dz, dy) + Math.atan2(L2 * Math.sin(j), L1 + L2 * Math.cos(j))); A['t' + l] = [q, 0, x * (l === 'L' ? 1 : -1)]; A['s' + l] = [j, 0, 0]; A['p' + l] = [clamp(-(q + j) + .12, -.7, .7), 0, 0]; }
+    const g = P.guidao; c.ik.L = { p: [g[0], g[1], g[2]], polo: [1, -.6, -.2] }; if (!P.solta) c.ik.R = { p: [-g[0], g[1], g[2]], polo: [-1, -.6, -.2] }; void S; return [Math.sin((P.fase?.() || 0)) * .012, h - c.y0, z0];
+  },
   abraco: (A, T, c, P) => { bra(A); A.spine = [.1, 0, 0]; A.chest = [.08, 0, 0]; A.head = [.05, P.lado || 0, (P.lado || 0) * .4]; const h = P.alt ?? 1.2; if (P.alto) { c.ik.L = { p: [.1, h, .4], polo: [1, .1, .3] }; c.ik.R = { p: [-.1, h - .12 + Math.max(0, Math.sin(T * 7)) * .02 * (P.tapinha ? 1 : 0), .42], polo: [-1, -.1, .3] }; } else { c.ik.L = { p: [.13, h, .37], polo: [1, -.5, .2] }; c.ik.R = { p: [-.13, h + .05, .37], polo: [-1, -.5, .2] }; } },
   escrevendo: (A, T, c) => { bra(A); const w = T * 2.2; c.ik.R = { p: [-.24 + Math.sin(w) * .12, 1.5 + Math.sin(w * 3.3) * .04, .42], polo: [-1, -.7, 0] }; A.head = [-.12, 0, 0]; },
   explicando: (A, T, c) => { bra(A); const k = Math.sin(T * .9) * .5 + .5; c.ik.R = { p: [-.26 - k * .1, 1.08 + k * .14 + Math.sin(T * 3) * .02, .28], polo: [-1, -.8, -.2] }; A.hips = [0, Math.sin(T * .4) * .15, 0]; },
@@ -135,6 +160,15 @@ const GESTOS = {
   comemora: (A, t, c) => { if (t > 2.2) return false; const k = env(t, 0, 1.7, .25), S = c.s / .00173, b = Math.abs(Math.sin(t * 7)) * .05; c.ik.L = { p: [.3, mix(1, 1.72 + b, k) * S, .12], polo: [1, -.3, -.2] }; c.ik.R = { p: [-.3, mix(1, 1.72 + b, k) * S, .12], polo: [-1, -.3, -.2] }; },
   soco: (A, t, c) => { if (t > 1.9) return false; const k = env(t, 0, 1.35, .4), m = c.alvoMao; if (!m || k < .04) return; const v = c.root.worldToLocal(new THREE.Vector3(...m)), S = c.s / .00173; c.ik.R = { p: [mix(-.24, v.x, k), mix(.85 * S, v.y, k), mix(.1, v.z, k)], polo: [-1, -.9, -.2], m: [0, 0, 0] }; },
   aceno: (A, t, c) => { if (t > 2.4) return false; const k = env(t, 0, 1.9); if (k > .02 && !c.po.guidao) c.ik.R = { p: [-.36 + Math.sin(t * 9) * .07 * k, mix(1, 1.62, k) * c.s / .00173, .22], polo: [-1, -.6, 0] }; else if (k > .02) c.ik.R = { p: [-.42 + Math.sin(t * 9) * .07 * k, c.o.hips.position.y + .72, .2], polo: [-1, -.6, 0] }; },
+  // goleiro se esticando para um lado (c.lado: 1 = esquerda dele)
+  defesa: (A, t, c) => { if (t > .95) return false; const k = env(t, 0, .6, .14), S = c.s / .00173, l = c.lado || 1; if (k > .03) { c.ik.L = { p: [(.3 + (l > 0 ? .4 : 0) * k) * S, mix(.9, l > 0 ? 1.05 : 1.2, k) * S, .28], polo: [1, -.3, -.2] }; c.ik.R = { p: [-(.3 + (l < 0 ? .4 : 0) * k) * S, mix(.9, l < 0 ? 1.05 : 1.2, k) * S, .28], polo: [-1, -.3, -.2] }; A.spine = [.12 * k, 0, -l * .28 * k]; A['t' + (l > 0 ? 'L' : 'R')] = [-.2 * k, 0, l * .5 * k]; } },
+  // discussão: braços abertos cobrando explicação, dedo em riste e um "para com isso" com a mão
+  discute: (A, t, c) => { if (t > 2.6) return false; const k = env(t, 0, 2.0, .28), S = c.s / .00173, b = Math.sin(t * 6.5) * .035 * k; if (k > .03) { c.ik.L = { p: [mix(.24, .42, k) * S, (mix(.92, 1.12, k) + b) * S, .3], polo: [1, -.8, -.3], m: [-.3, 0, .4] }; c.ik.R = { p: [-mix(.24, .42, k) * S, (mix(.92, 1.12, k) + b) * S, .3], polo: [-1, -.8, -.3], m: [-.3, 0, -.4] }; A.chest = [.1 * k, 0, 0]; } },
+  acusa: (A, t, c) => { if (t > 2.8) return false; const k = env(t, 0, 2.2, .24), S = c.s / .00173; if (k > .03) c.ik.R = { p: [mix(-.24, -.14, k) * S, (mix(.92, 1.24, k) + Math.sin(t * 8) * .03 * k) * S, mix(.12, .5, k) * S], polo: [-1, -.8, -.1] }; A.spine = [.1 * k, 0, 0]; A.chest = [.08 * k, .12 * k, 0]; },
+  nega: (A, t, c) => { if (t > 2.2) return false; const k = env(t, 0, 1.6, .26), S = c.s / .00173; if (k > .03) c.ik.L = { p: [(mix(.24, .16, k) + Math.sin(t * 7) * .1 * k) * S, mix(.92, 1.16, k) * S, mix(.12, .36, k)], polo: [1, -.8, -.1] }; A.head = A.head || [0, 0, 0]; A.head[1] += Math.sin(t * 8) * .16 * k; A.spine = [-.06 * k, 0, 0]; },
+  // mão no ombro de alguém: c.alvoMao = ponto no mundo; fica até soltar (c.solta)
+  ombro: (A, t, c) => { const k = c._ok = mix(c._ok ?? 0, c.solta ? 0 : 1, .07), m = c.alvoMao; if (c.solta && k < .03) { c._ok = 0; return false; } if (!m) return; const v = c.root.worldToLocal(new THREE.Vector3(...m)), S = c.s / .00173; c.ik.R = { p: [mix(-.24 * S, v.x, k), mix(.86 * S, v.y, k) + Math.sin(k * 3.14) * .1, mix(.08, v.z, k)], polo: [-.2, -1, -.2], m: [.5 * k, 0, 0] }; A.spine = [.2 * k, 0, 0]; A.chest = [.08 * k, 0, 0]; },
+  cabisbaixo: (A, t, c) => { if (c.solta) return false; A.head = A.head || [0, 0, 0]; A.head[0] += .32 * smooth(clamp(t / 1.2)); },
   sim: (A, t) => { if (t > 1.3) return false; A.head = A.head || [0, 0, 0]; A.head[0] += Math.sin(t * 9) * .13 * env(t, 0, .9); },
   encolhe: (A, t, c) => { if (t > 2.2) return false; const k = env(t, 0, 1.6); const y = 1.12 * c.s / .00173; if (k > .05) { c.ik.L = { p: [mix(.2, .33, k), y, .2], polo: [.6, -1, -.4] }; c.ik.R = { p: [-mix(.2, .33, k), y, .2], polo: [-.6, -1, -.4] }; } A.head = A.head || [0, 0, 0]; A.head[2] += .12 * k; },
   aponta: (A, t, c) => { if (t > 2.2) return false; const k = env(t, 0, 1.6); if (k > .05) c.ik.R = { p: [-.18, 1.25, .5 * k + .1], polo: [-1, -.7, 0] }; },

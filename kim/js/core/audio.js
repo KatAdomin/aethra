@@ -43,7 +43,18 @@ function briga(sec = 19) {
   for (const [b, v] of [[1.9, .8], [2.25, .6], [6.4, 1], [10.8, .7], [11.1, .95], [15.6, .85]]) { const i0 = b * SR | 0; let y = 0; for (let k = 0; k < SR * .5; k++) { const u = k / SR; y += ((R() * 2 - 1) - y) * .06; d[i0 + k] += (Math.sin(2 * Math.PI * (62 - u * 30) * u) * .9 * Math.exp(-u * 13) + y * 2.2 * Math.exp(-u * 19)) * v; } }
   let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m; return loopar(d, SR / 2);
 }
-const FONTES = { choro, briga };
+// respiração de quem correu ou levou um susto: puxa e solta o ar, com um pouco de voz
+function folego(sec = 9) {
+  const d = new Float32Array(sec * SR), R = rng(61); let t = .1; while (t < sec - 1.2) for (const [dur, f, v] of [[.26 + R() * .06, 2100, .6], [.32 + R() * .08, 1150, 1]]) { const i0 = t * SR | 0, L = dur * SR | 0, a = [0, 0], w = 2 * Math.PI * f / SR; for (let k = 0; k < L; k++) { const u = k / L, x = (R() - .5) * Math.sin(u * 3.14) ** 1.3 * v, o = x + 2 * .9 * Math.cos(w) * a[0] - .81 * a[1]; a[1] = a[0]; a[0] = o; d[i0 + k] += o * .3; } t += dur + .05 + R() * .07; }
+  let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m; return loopar(d, SR / 8 | 0);
+}
+// televisão: um locutor e uma vinheta de tempos em tempos, sem palavras
+function tv(sec = 16) {
+  const d = new Float32Array(sec * SR), R = rng(88); let t = .2; while (t < sec - 3) { const l = 1.4 + R() * 2.4; voz(d, t, l, R() < .6 ? 128 : 205, 'fala', .55, R); t += l + .25 + R() * .5; }
+  for (const b of [5.2, 11.4]) [0, 4, 7, 12].forEach((n, i) => { const f = 392 * 2 ** (n / 12), i0 = (b + i * .16) * SR | 0; for (let k = 0; k < SR * .5; k++) d[i0 + k] += Math.sin(2 * Math.PI * f * k / SR) * Math.exp(-k / SR * 7) * .35; });
+  let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m; return loopar(d, SR / 2);
+}
+const FONTES = { choro, briga, folego, tv };
 
 // corda dedilhada (Karplus-Strong)
 function corda(midi, abaf = .5) {
@@ -109,6 +120,16 @@ const SFX = {
   guitarra: () => { [40, 47, 52, 55, 59, 64].forEach((n, i) => nota(n, .5, i * .045)); }, geladeira: (o) => { raj({ d: .08, f: 300, v: .35, ...o }); raj({ t: .05, d: .5, f: 900, q: .5, a: .1, v: .06, ...o }); }, tecla: (o) => { for (let i = 0; i < 3; i++) raj({ t: i * .11, d: .025, f: 2100 + r() * 700, q: 2, v: .16, ...o }); },
   fruta: (o) => { raj({ d: .05, f: 520, v: .2, ...o }); }, livro: (o) => { raj({ d: .1, f: 330, v: .28, ...o }); raj({ t: .08, d: .12, f: 3300, q: .7, v: .08, ...o }); }, apito: (o) => { for (const [t, d] of [[0, .16], [.22, .5]]) { for (const f of [2780, 2860]) tom({ t, d, f, v: .035, tipo: 'triangle', sus: true, ...o }); raj({ t, d, f: 2900, q: 3, a: .01, v: .1, ...o }); } }, rede: (o) => { raj({ d: .3, f: 2600, f2: 1100, q: .5, a: .01, v: .22, ...o }); }, trave: (o) => { for (const f of [410, 1130, 1740]) tom({ d: .5, f, v: .06, ...o }); },
   mordida: (o) => { raj({ d: .06, f: 2300, q: .8, v: .34, ...o }); raj({ t: .035, d: .09, f: 1100, q: .8, v: .26, ...o }); raj({ t: .09, d: .05, f: 3000, q: 1, v: .12, ...o }); }, soquinho: (o) => { raj({ d: .05, f: 520, v: .5, tipo: 'lowpass', ...o }); tom({ d: .07, f: 190, f2: 120, v: .2, ...o }); }, envia: (o) => { tom({ d: .13, f: 620, f2: 980, v: .05, ...o }); tom({ t: .09, d: .16, f: 1240, v: .03, ...o }); },
+  // buzina de caminhão: acorde grave e muito alto; curta = os dois toques depois
+  buzinao: (o = {}) => { const { curta, ...e } = o; for (const [t, d] of curta ? [[0, .17], [.3, .2]] : [[0, 2.1]]) { for (const f of [233, 294, 370]) { tom({ t, d, f, v: curta ? .1 : .2, tipo: 'sawtooth', a: .012, sus: true, ...e }); tom({ t, d, f: f * 1.007, v: curta ? .05 : .11, tipo: 'square', a: .012, sus: true, ...e }); } raj({ t, d, f: 900, q: .6, v: curta ? .05 : .12, a: .01, ...e }); } },
+  freada: (o) => { for (const f of [780, 1130, 1490]) tom({ d: 1.5, f: f * 1.12, f2: f * .82, v: .05, tipo: 'sawtooth', a: .05, ...o }); raj({ d: 1.7, f: 2400, f2: 900, q: 1.1, a: .05, v: .5, ...o }); raj({ d: 1.6, f: 210, v: .5, tipo: 'lowpass', a: .08, ...o }); raj({ t: 1.55, d: .8, f: 3600, f2: 5200, q: .6, a: .03, v: .16, ...o }); },
+  grito: (o) => { tom({ d: .62, f: 520, f2: 660, v: .1, tipo: 'sawtooth', a: .03, ...o }); tom({ d: .62, f: 1050, f2: 1340, v: .05, tipo: 'triangle', a: .03, ...o }); raj({ d: .6, f: 1250, q: 1.4, a: .03, v: .3, ...o }); },
+  coracao: (o) => { tom({ d: .16, f: 62, f2: 40, v: .5, a: .012, ...o }); tom({ t: .2, d: .18, f: 54, f2: 36, v: .36, a: .012, ...o }); },
+  rangido: (o) => { for (let i = 0; i < 22; i++) tom({ t: i * .105 + r() * .05, d: .09, f: 250 + Math.sin(i * .7) * 40 + i * 5 + r() * 30, v: .012 + r() * .008, tipo: 'sawtooth', a: .02, ...o }); },
+  baque: (o) => { raj({ d: .35, f: 130, v: .9, tipo: 'lowpass', ...o }); tom({ d: .28, f: 74, f2: 38, v: .6, ...o }); raj({ t: .16, d: .3, f: 170, v: .35, tipo: 'lowpass', ...o }); },
+  batida: (o) => { raj({ d: .2, f: 210, v: 1, tipo: 'lowpass', ...o }); raj({ d: .07, f: 1600, v: .3, ...o }); tom({ d: .2, f: 98, f2: 60, v: .4, ...o }); },
+  varre: (o) => { raj({ d: .42, f: 3200, f2: 2200, q: .5, a: .12, v: .11, ...o }); }, gaveta: (o) => { raj({ d: .5, f: 620, f2: 900, q: .8, a: .1, v: .16, ...o }); for (let i = 0; i < 5; i++) tom({ t: .1 + i * .07 + r() * .03, d: .09, f: 2100 + r() * 1700, v: .012, ...o }); raj({ t: .46, d: .05, f: 420, v: .2, ...o }); },
+  sineta: (o) => { for (const t of [0, .16]) for (const f of [2480, 3730]) tom({ t, d: .5, f, v: .035, ...o }); }, corrente: (o) => { for (let i = 0; i < 3; i++) raj({ t: i * .045, d: .02, f: 3900, q: 5, v: .05, ...o }); }, clicaTv: (o) => { raj({ d: .02, f: 1900, q: 3, v: .2, ...o }); tom({ t: .04, d: .5, f: 7800, f2: 9600, v: .006, ...o }); },
   riso: (o = {}) => { toca(bufs.riso[(r() * 4) | 0], { v: .3, lp: 2600, ...o }); },
 };
 const cordas = new Map();
@@ -168,8 +189,8 @@ export const audio = { FONTES, // geradores expostos para os testes
   corda(m, v = .5, t = 0, abafada = false) { if (!this.ok) return; if (!abafada) { nota(m, v, t); return; } const s = nota(m, v * .5, t); s.stop(ac.currentTime + t + .09); raj({ t, d: .05, f: 700, q: 1.2, v: .06, bus: busMus }); },
   // som contínuo preso a um lugar (choro, briga): some com a distância e com o filtro da parede
   laco(n, { pos, v = .5, lp = 800, ref = 1.6, entra = 2 } = {}) {
-    if (!this.ok) return { vol() { }, parar() { } }; const b = bufs[n] ||= mkBuf(FONTES[n]()), s = src(b, { loop: true }), f = fil('lowpass', lp, .5), G = g(0, saida(pos, busSfx, ref)); s.connect(f).connect(G); s.start(); G.gain.setTargetAtTime(v, ac.currentTime, entra / 3);
-    const M = { vol: (x, t = 1) => { G.gain.cancelScheduledValues(ac.currentTime); G.gain.setTargetAtTime(x, ac.currentTime, t / 3); }, parar: (t = .5) => { if (M.fim) return; M.fim = 1; motores.delete(M); M.vol(0, t); s.stop(ac.currentTime + t * 1.6 + .1); } }; motores.add(M); return M;
+    if (!this.ok) return { vol() { }, filtro() { }, parar() { } }; const b = bufs[n] ||= mkBuf(FONTES[n]()), s = src(b, { loop: true }), f = fil('lowpass', lp, .5), G = g(0, saida(pos, busSfx, ref)); s.connect(f).connect(G); s.start(); G.gain.setTargetAtTime(v, ac.currentTime, entra / 3);
+    const M = { filtro: (q, t = .3) => { f.frequency.setTargetAtTime(q, ac.currentTime, t / 3); }, vol: (x, t = 1) => { G.gain.cancelScheduledValues(ac.currentTime); G.gain.setTargetAtTime(x, ac.currentTime, t / 3); }, parar: (t = .5) => { if (M.fim) return; M.fim = 1; motores.delete(M); M.vol(0, t); s.stop(ac.currentTime + t * 1.6 + .1); } }; motores.add(M); return M;
   },
   // motor de moto: devolve {giro(0..1), vol, pos, parar}
   motor(pos) {

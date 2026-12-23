@@ -47,6 +47,8 @@ export class Mundo {
   add(o, x = 0, y = 0, z = 0, ry = 0) { o.position.set(x, y, z); o.rotation.y = ry; this.scene.add(o); return o; }
   personagem(p, x, y, z, ry = 0) { p.root.position.set(x, y, z); p.root.rotation.y = ry; this.scene.add(p.root); this.pers.push(p); this.iluminar(p); return p; }
   iluminar(p) { if (!this.baker) return; const q = p.root.position, [a, l] = this.baker.sonda(q.x, q.y + 1.1, q.z); const u = p.mat.userData.u; u.uAo.value = a; u.uBk.value.setRGB(...l.map((v) => v * 1.15)); }
+  // peça criada em outro lugar e levada para (x,y,z): usa a luz de lá, igual em todas as faces
+  clarear(g, x, y, z, min = 0) { const [a, l] = this.baker ? this.baker.sonda(x, y, z) : [1, [0, 0, 0]], A = Math.max(a, .55); g.traverse((m) => { const t = m.geometry?.attributes; if (t?.ao && m.material !== matLuz) { t.ao.array.fill(A); for (let i = 0; i < t.bk.array.length; i++) t.bk.array[i] = Math.max(min, l[i % 3]); t.ao.needsUpdate = t.bk.needsUpdate = true; } else if (m.userData?.placa) { m.material.userData.u.uAo.value = A; m.material.userData.u.uBk.value.setRGB(...l.map((v) => Math.max(min, v))); } }); return g; }
   // interação: {id,pos:[x,y,z],raio,rotulo,ativo:()=>bool,acao:async()=>{}}
   interagir(o) { const i = Object.defineProperties({ raio: 2.1, tam: .25, ativo: () => true, p: new THREE.Vector3(...o.pos) }, Object.getOwnPropertyDescriptors(o)); this.inter.push(i); return i; }
   bloqueio(x0, y0, z0, x1, y1, z1) { const s = { mn: [x0, y0, z0], mx: [x1, y1, z1] }; this.solidos.push(s); return s; }

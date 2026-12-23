@@ -15,8 +15,9 @@ const telas = ['#menu', '#pausa', '#opcoes', '#cenas'], tela = (id) => telas.for
 
 function menu() {
   d.abortar(); ui.limpar(); ui.hud(false); entrada.ativo = false; entrada.destravar(); entrada.zerar(); estado = 'menu'; tela('#menu');
-  const s = save.dados; if (!s.cena && save.terminou('prologo') && !save.terminou('cap1')) save.finalizar('prologo', primeira('cap1').id);
-  const i = CENAS.findIndex((c) => c.id === s.cena), tem = i >= 0, cap = CAPITULOS[tem ? CENAS[i].cap : save.terminou('cap1') ? 'cap1' : 'prologo']; $('#m-cont').style.display = tem ? '' : 'none'; $('#m-cenas').style.display = s.fim ? '' : 'none'; $('#menu .tit p').innerHTML = `<b>${cap.nome}</b> ${cap.frase || ''}`;
+  // capítulo novo desde a última vez: 'Continuar' abre a primeira cena dele
+  const s = save.dados, CAPS = Object.keys(CAPITULOS), ult = CAPS.filter((c) => save.terminou(c)).pop(), novo = CAPS[CAPS.indexOf(ult) + 1]; if (!s.cena && ult && novo) save.finalizar(ult, primeira(novo).id);
+  const i = CENAS.findIndex((c) => c.id === s.cena), tem = i >= 0, cap = CAPITULOS[tem ? CENAS[i].cap : ult || 'prologo']; $('#m-cont').style.display = tem ? '' : 'none'; $('#m-cenas').style.display = s.fim ? '' : 'none'; $('#menu .tit p').innerHTML = `<b>${cap.nome}</b> ${cap.frase || ''}`;
   $('#m-nota').textContent = tem ? `Parou em: ${cap.nome}, ${CENAS[i].nome}` : toque ? 'Melhor com o celular deitado e com fones de ouvido.' : 'Melhor com fones de ouvido.';
   const m = menuMundo(); d.mundo(m.mundo); camMenu = m.camera; ui.preto(d.pretoV = 1); audio.musica('menu'); audio.ambiente({ sala: .5, passaros: .35, vento: .2 }); let t = 0; const tk = d.vivo; d.processo((dt) => { t += dt; ui.preto(d.pretoV = Math.max(0, 1 - t / 2)); return t > 2 || tk !== d.vivo; }).catch(() => { });
 }
@@ -26,7 +27,7 @@ async function jogar(i, retomar) {
 }
 const primeira = (cap) => CENAS.find((c) => c.cap === cap);
 let segue = -1; // cena que abre o próximo capítulo
-function fim(cap, prox) { segue = prox; save.finalizar(cap, prox >= 0 ? CENAS[prox].id : null); estado = 'fim'; entrada.ativo = false; entrada.destravar(); ui.hud(false); $('#fim h2').textContent = CAPITULOS[cap].fim; const b = $('#f-prox'); b.style.display = prox >= 0 ? '' : 'none'; if (prox >= 0) { b.textContent = `Continuar: ${CAPITULOS[CENAS[prox].cap].nome}`; setTimeout(() => b.focus({ preventScroll: true }), 50); } $('#f-novo').textContent = prox >= 0 ? 'Jogar o prólogo de novo' : 'Jogar este capítulo de novo'; $('#f-novo').dataset.i = CENAS.indexOf(primeira(cap)); ui.mostra('#fim'); }
+function fim(cap, prox) { segue = prox; save.finalizar(cap, prox >= 0 ? CENAS[prox].id : null); estado = 'fim'; entrada.ativo = false; entrada.destravar(); ui.hud(false); $('#fim h2').textContent = CAPITULOS[cap].fim; const b = $('#f-prox'); b.style.display = prox >= 0 ? '' : 'none'; if (prox >= 0) { b.textContent = `Continuar: ${CAPITULOS[CENAS[prox].cap].nome}`; setTimeout(() => b.focus({ preventScroll: true }), 50); } $('#f-novo').textContent = cap === 'prologo' ? 'Jogar o prólogo de novo' : 'Jogar este capítulo de novo'; $('#f-novo').dataset.i = CENAS.indexOf(primeira(cap)); ui.mostra('#fim'); }
 function telaCheia() { const e = document.documentElement; try { const p = (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e, { navigationUI: 'hide' }); p?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch(() => { }); } catch { } }
 function pausar() { if (estado !== 'jogo') { if (estado === 'pausa') voltar(); return; } estado = 'pausa'; entrada.zerar(); entrada.ativo = false; entrada.destravar(); audio.suspender(true); ui.hud(false); tela('#pausa'); $('#p-volta').focus({ preventScroll: true }); }
 function voltar() { if (estado !== 'pausa') return; tela(null); audio.suspender(false); estado = 'jogo'; ui.hud(true); entrada.ativo = true; if (!$('#quiz').classList.contains('on') && !$('#carta').classList.contains('on') && !$('#violao').classList.contains('on')) entrada.travar(); }
