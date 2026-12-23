@@ -10,7 +10,7 @@ cd kim
 python3 -m http.server 8000     # depois abra http://localhost:8000
 ```
 
-Abrir o `index.html` com duplo clique não funciona, porque o navegador bloqueia módulos em `file://`.
+Abrir o `index.html` com duplo clique não funciona, porque o navegador bloqueia módulos em `file://`. Para isso existe a versão para baixar (abaixo).
 
 ## Controles
 
@@ -50,6 +50,16 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 - **Progresso** (`core/save.js`) é salvo no navegador a cada cena e a cada tarefa concluída.
 - **Modelos** são gerados por código; não há arquivos de modelo, textura ou áudio.
 - `dev/modelos.html` mostra os personagens isolados (`?q=kim`, `?q=todos`).
+
+## Versão para baixar
+
+A cada entrega, gere também o jogo em um único arquivo HTML, que abre com dois cliques e sem internet:
+
+```bash
+cd kim
+npm i --no-save esbuild
+node dev/baixavel.mjs          # cria "Hora de dar tchau.html"
+```
 
 ## Criar o próximo capítulo
 
