@@ -19,7 +19,7 @@ export class Diretor {
       for (; i < cenas.length; i++) { const c = cenas[i]; this.cena = c; if (!retomar) { save.dados.cena = null; } save.cena(c.id, i); retomar = false; await c.rodar(this); if (this.vivo !== tk) return; if (cenas[i + 1]?.cap !== c.cap) { aoFim?.(c.cap, i + 1 < cenas.length ? i + 1 : -1); return; } }
     } catch (e) { if (!(e instanceof Abortado)) { console.error(e); window.__erro = e; throw e; } }
   }
-  abortar() { this.vivo++; const p = [...this.proc]; this.proc.clear(); for (const x of p) x.no(new Abortado()); this._av = null; this.dicaFixa = false; entrada.girando = false; this.quem = {}; audio.pararMotores(); }
+  abortar() { this.vivo++; const p = [...this.proc]; this.proc.clear(); for (const x of p) x.no(new Abortado()); this._av = null; this.dicaFixa = false; this.livre = false; jogador.parar(); jogador.freio = 1; entrada.girando = false; this.quem = {}; audio.pararMotores(); }
   atualizar(dt) { for (const p of [...this.proc]) { if (!this.proc.has(p)) continue; let r; try { r = p.f(dt); } catch (e) { this.proc.delete(p); p.no(e); continue; } if (r) { this.proc.delete(p); p.ok(r); } } }
   processo(f) { const p = new Promise((ok, no) => this.proc.add({ f, ok, no })); p.catch(() => { }); return p; }
   espera(s) { let t = 0; return this.processo((dt) => (t += dt) >= s); }

@@ -50,3 +50,12 @@ export const CENAS = [
   { cap: 'cap2', id: 'c2caio', nome: 'A casa do Caio', rodar: chegou },
   { cap: 'cap2', id: 'c2madrugada', nome: 'Sem sono', rodar: madrugada2 },
 ];
+
+// partes do meio de uma cena que também aparecem no menu 'Cenas': tarefas dadas como feitas e onde o Kim começa [x, y, z, direção]
+export const PARTES = {
+  c1noite: [['a guitarra', ['celular', 'subir'], [2.3, 3, 4, 0]]],
+  c2manha: [['o quarto dos pais', ['vestir', 'dentes'], [5.9, 3, 3.7, 0]]],
+  c2ligacao: [['juntar as coisas', ['ligou'], [4.85, 0, 6.7, .3]]],
+  c2pais: [['sair ou ficar', ['subiram'], [4.35, 0, 5, 0]]],
+  c2madrugada: [['a cozinha', ['ligouPai'], [1.5, 0, 2.42, -1.2]], ['antes de dormir', ['ligouPai', 'cozinha', 'porta', 'janela'], [2.6, 0, 1.6, .7]]],
+};

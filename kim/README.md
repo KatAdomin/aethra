@@ -34,7 +34,7 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 |---|---|
 | Diálogos, narrações, tarefas, descrições dos objetos | `js/content/dialogos.js` (prólogo), `capitulo1.js` e `capitulo2.js` na mesma pasta |
 | Perguntas do quiz (3 grupos, uma sorteada de cada) | `js/content/perguntas.js` |
-| Capítulos e ordem das cenas | `js/scenes/index.js` |
+| Capítulos, ordem das cenas e partes do menu Cenas | `js/scenes/index.js` |
 | O que acontece em cada cena | `js/scenes/c01…c13` (prólogo), `k1_*` (Capítulo 1) e `k2_*` (Capítulo 2) |
 | Partidas de futebol (tempo, times, dificuldade) | `js/core/futebol.js` (os números ficam em `DIFICULDADE`, no começo do arquivo) |
 | Música e notas da guitarra | `js/core/violao.js` |
