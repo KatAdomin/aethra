@@ -44,7 +44,7 @@ class Jogador {
       for (let i = 0; i < n; i++) { [x, z] = this.colide(w, x + this.vel.x * dt / n, y, z + this.vel.z * dt / n); const g = this.chao(w, x, y, z); if (g >= y - .05) { y = g; this.vy = 0; } else { this.vy -= 14 * dt / n; y = Math.max(g, y + Math.min(this.vy * dt / n, y - g < .45 ? -5 * dt / n : 0)); } }
       if (w.cerca) [x, z] = w.cerca(x, z); if (w.limite) { x = clamp(x, w.limite[0], w.limite[2]); z = clamp(z, w.limite[1], w.limite[3]); }
       this.p.set(x, y, z); const d = Math.hypot(x - ax, z - az); this.passo += d; this.bob = mix(this.bob, clamp(d / Math.max(dt, .001) / 4.3), 1 - Math.exp(-dt * 8));
-      const L = cor ? 1.05 : .74; if (this.passo > L) { this.passo -= L; audio.passo(w.superficie(x, y, z), cor ? 1 : .6); }
+      const L = cor ? 1.05 : .74; if (this.passo > L) { this.passo %= L; audio.passo(w.superficie(x, y, z), cor ? 1 : .6); }
     } else { this.vel.set(0, 0, 0); this.bob = mix(this.bob, 0, 1 - Math.exp(-dt * 8)); if (this.modo === 'olhar') this.olhar(dt); else entrada.olhar(); }
     this.aplicar(dt);
   }

@@ -32,7 +32,7 @@ export class Diretor {
   toque() { return new Promise((ok, no) => { const p = { f: () => p.foi, ok, no }; this._av = () => { p.foi = true; this._av = null; }; this.proc.add(p); }); }
 
   // ---- mundo ----
-  mundo(w) { engine.usar(w); this.w = w; w.fechado || (w.fechado = true); engine.lid = 0; engine.blur = 0; jogador.tremor = 0; ui.livre(false); return w; }
+  mundo(w) { engine.usar(w); this.w = w; w.fechado || (w.fechado = true); engine.lid = 0; engine.blur = 0; jogador.tremor = 0; jogador.montar(false); entrada.aoSkate = null; ui.livre(false); return w; }
   controle(on) { on ? jogador.livre() : jogador.parar(); ui.livre(on); if (on) entrada.limpar(); ui.dica(null); this.livre = on; }
   // ---- telas ----
   escurecer(s = 1.2) { const a = this.pretoV; if (a >= 1) return Promise.resolve(); return this.anima(s, (k) => ui.preto(this.pretoV = mix(a, 1, k))); }
