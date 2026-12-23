@@ -1,4 +1,4 @@
-// KIM — ponto de entrada: menu, pausa, opções e laço do jogo.
+// HORA DE DAR TCHAU — ponto de entrada: menu, pausa, opções e laço do jogo.
 import { engine, toque } from './core/engine.js';
 import { entrada, iniciarEntrada } from './core/input.js';
 import { jogador } from './core/player.js';
@@ -6,9 +6,8 @@ import { audio } from './core/audio.js';
 import { ui } from './core/ui.js';
 import { save } from './core/save.js';
 import { Diretor } from './core/director.js';
-import { CENAS } from './scenes/index.js';
+import { CENAS, CAPITULOS } from './scenes/index.js';
 import { menuMundo } from './scenes/menu.js';
-import { FIM } from './content/dialogos.js';
 
 const $ = ui.$, d = new Diretor(); let estado = 'menu', ant = 0, voltaOp = 'menu', camMenu = null;
 document.body.classList.toggle('toque', toque);
@@ -16,18 +15,21 @@ const telas = ['#menu', '#pausa', '#opcoes', '#cenas'], tela = (id) => telas.for
 
 function menu() {
   d.abortar(); ui.limpar(); ui.hud(false); entrada.ativo = false; entrada.destravar(); entrada.zerar(); estado = 'menu'; tela('#menu');
-  const s = save.dados, i = CENAS.findIndex((c) => c.id === s.cena), tem = i >= 0; $('#m-cont').style.display = tem ? '' : 'none'; $('#m-cenas').style.display = s.fim ? '' : 'none';
-  $('#m-nota').textContent = tem ? `Parou em: ${CENAS[i].nome}` : toque ? 'Melhor com o celular deitado e com fones de ouvido.' : 'Melhor com fones de ouvido.';
+  const s = save.dados; if (!s.cena && save.terminou('prologo') && !save.terminou('cap1')) save.finalizar('prologo', primeira('cap1').id);
+  const i = CENAS.findIndex((c) => c.id === s.cena), tem = i >= 0, cap = CAPITULOS[tem ? CENAS[i].cap : save.terminou('cap1') ? 'cap1' : 'prologo']; $('#m-cont').style.display = tem ? '' : 'none'; $('#m-cenas').style.display = s.fim ? '' : 'none'; $('#menu .tit p').innerHTML = `<b>${cap.nome}</b> ${cap.frase || ''}`;
+  $('#m-nota').textContent = tem ? `Parou em: ${cap.nome}, ${CENAS[i].nome}` : toque ? 'Melhor com o celular deitado e com fones de ouvido.' : 'Melhor com fones de ouvido.';
   const m = menuMundo(); d.mundo(m.mundo); camMenu = m.camera; ui.preto(d.pretoV = 1); audio.musica('menu'); audio.ambiente({ sala: .5, passaros: .35, vento: .2 }); let t = 0; const tk = d.vivo; d.processo((dt) => { t += dt; ui.preto(d.pretoV = Math.max(0, 1 - t / 2)); return t > 2 || tk !== d.vivo; }).catch(() => { });
 }
 async function jogar(i, retomar) {
   await audio.iniciar(); audio.volumes(save.opcoes); if (toque) telaCheia(); tela(null); ui.limpar(); audio.musica(null); d.pretoV = 1; ui.preto(1); estado = 'jogo'; camMenu = null; ui.hud(true); entrada.zerar(); entrada.ativo = true; entrada.travar(); $('#cv').focus?.();
   d.rodar(CENAS, i, fim, retomar);
 }
-function fim() { save.finalizar(); estado = 'fim'; entrada.ativo = false; entrada.destravar(); ui.hud(false); $('#fim h2').textContent = FIM; ui.mostra('#fim'); }
+const primeira = (cap) => CENAS.find((c) => c.cap === cap);
+let segue = -1; // cena que abre o próximo capítulo
+function fim(cap, prox) { segue = prox; save.finalizar(cap, prox >= 0 ? CENAS[prox].id : null); estado = 'fim'; entrada.ativo = false; entrada.destravar(); ui.hud(false); $('#fim h2').textContent = CAPITULOS[cap].fim; const b = $('#f-prox'); b.style.display = prox >= 0 ? '' : 'none'; if (prox >= 0) { b.textContent = `Continuar: ${CAPITULOS[CENAS[prox].cap].nome}`; setTimeout(() => b.focus({ preventScroll: true }), 50); } $('#f-novo').textContent = prox >= 0 ? 'Jogar o prólogo de novo' : 'Jogar este capítulo de novo'; $('#f-novo').dataset.i = CENAS.indexOf(primeira(cap)); ui.mostra('#fim'); }
 function telaCheia() { const e = document.documentElement; try { const p = (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e, { navigationUI: 'hide' }); p?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch(() => { }); } catch { } }
 function pausar() { if (estado !== 'jogo') { if (estado === 'pausa') voltar(); return; } estado = 'pausa'; entrada.zerar(); entrada.ativo = false; entrada.destravar(); audio.suspender(true); ui.hud(false); tela('#pausa'); $('#p-volta').focus({ preventScroll: true }); }
-function voltar() { if (estado !== 'pausa') return; tela(null); audio.suspender(false); estado = 'jogo'; ui.hud(true); entrada.ativo = true; if (!$('#quiz').classList.contains('on') && !$('#carta').classList.contains('on')) entrada.travar(); }
+function voltar() { if (estado !== 'pausa') return; tela(null); audio.suspender(false); estado = 'jogo'; ui.hud(true); entrada.ativo = true; if (!$('#quiz').classList.contains('on') && !$('#carta').classList.contains('on') && !$('#violao').classList.contains('on')) entrada.travar(); }
 entrada.aoPausar = pausar;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (estado === 'jogo') pausar(); else audio.suspender(true); } else if (estado !== 'pausa') audio.suspender(false); });
 
@@ -39,8 +41,8 @@ function opcoes(de) {
 }
 const clic = (id, f) => $(id).addEventListener('click', async () => { await audio.iniciar(); audio.sfx('clique'); f(); });
 clic('#m-novo', () => { save.novo(); jogar(0, false); }); clic('#m-cont', () => jogar(Math.max(0, CENAS.findIndex((c) => c.id === save.dados.cena)), true)); clic('#m-op', () => opcoes('menu')); clic('#p-op', () => opcoes('pausa')); clic('#p-volta', voltar); clic('#p-menu', () => { audio.suspender(false); menu(); }); clic('#o-ok', () => tela('#' + voltaOp)); clic('#c-ok', () => tela('#menu'));
-clic('#m-cenas', () => { $('#lc').innerHTML = CENAS.map((c, i) => `<button data-i="${i}">${c.nome}</button>`).join(''); $('#lc').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { save.novo(); jogar(+b.dataset.i, false); })); tela('#cenas'); });
-clic('#f-menu', menu); clic('#f-novo', () => { save.novo(); jogar(0, false); });
+clic('#m-cenas', () => { $('#lc').innerHTML = Object.entries(CAPITULOS).filter(([k]) => k === 'prologo' || save.terminou(k) || save.dados.max >= CENAS.indexOf(primeira(k))).map(([k, c]) => `<h3>${c.nome}</h3>` + CENAS.map((x, i) => x.cap !== k || (k !== 'prologo' && !save.terminou(k) && i > save.dados.max) ? '' : `<button data-i="${i}">${x.nome}</button>`).join('')).join(''); $('#lc').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { save.novo(); jogar(+b.dataset.i, false); })); tela('#cenas'); });
+clic('#f-menu', menu); clic('#f-novo', () => { save.novo(); jogar(+$('#f-novo').dataset.i || 0, false); }); clic('#f-prox', () => { if (segue >= 0) { save.novo(); jogar(segue, false); } });
 // o navegador só libera áudio depois do primeiro toque
 addEventListener('pointerdown', () => { if (!audio.ok) audio.iniciar().then(() => audio.volumes(save.opcoes)); }, { once: true });
 

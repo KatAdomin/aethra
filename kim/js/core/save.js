@@ -8,7 +8,9 @@ export const save = {
   cena(id, i) { const d = this.dados; if (d.cena !== id) { d.cena = id; d.marcas = {}; d.pos = null; } d.max = Math.max(d.max || 0, i); return gravar(CH, d); },
   marcar(m, pos) { this.dados.marcas[m] = 1; if (pos) this.dados.pos = pos; return gravar(CH, this.dados); },
   tem(m) { return !!this.dados.marcas[m]; },
-  finalizar() { this.dados.fim = true; this.dados.cena = null; this.dados.marcas = {}; gravar(CH, this.dados); },
-  novo() { this.dados = { cena: null, marcas: {}, max: this.dados.max || 0, fim: this.dados.fim }; gravar(CH, this.dados); },
+  // termina um capítulo; se houver outro, 'Continuar' no menu já abre a primeira cena dele
+  finalizar(cap, prox) { const d = this.dados; d.fim = true; d.caps = [...new Set([...(d.caps || []), cap])]; d.cena = prox || null; d.marcas = {}; d.pos = null; gravar(CH, d); },
+  terminou(cap) { const d = this.dados; return (d.caps || []).includes(cap) || (cap === 'prologo' && d.fim); },
+  novo() { this.dados = { cena: null, marcas: {}, max: this.dados.max || 0, fim: this.dados.fim, caps: this.dados.caps || [] }; gravar(CH, this.dados); },
   opcao(k, v) { this.opcoes[k] = v; gravar(OP, this.opcoes); },
 };

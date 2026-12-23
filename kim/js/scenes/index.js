@@ -7,14 +7,32 @@ import * as moto from './c10_moto.js';
 import * as burger from './c11_hamburgueria.js';
 import * as despedida from './c12_despedida.js';
 import * as carro from './c13_carro.js';
+import * as k1manha from './k1_manha.js';
+import { chegada, edfisica } from './k1_escola.js';
+import * as k1tarde from './k1_tarde.js';
+import * as k1parque from './k1_parque.js';
+import { noite, madrugada } from './k1_noite.js';
+
+// CAPÍTULOS. Para criar o próximo: um item aqui e as cenas dele, com o mesmo 'cap', no fim de CENAS.
+export const CAPITULOS = {
+  prologo: { nome: 'Prólogo', frase: 'Um dia como qualquer outro', fim: 'PRÓLOGO FINALIZADO' },
+  cap1: { nome: 'Capítulo 1', frase: '', fim: 'FIM DO CAPÍTULO 1' },
+};
 export const CENAS = [
-  { id: 'manha', nome: 'Acordando', rodar: manha.rodar },
-  { id: 'escola', nome: 'Indo para a escola', rodar: escola },
-  { id: 'aula', nome: 'Aula de matemática', rodar: aula },
-  { id: 'volta', nome: 'Voltando para casa', rodar: volta.rodar },
-  { id: 'parque', nome: 'O parque', rodar: parque.rodar },
-  { id: 'moto', nome: 'Viagem de moto', rodar: moto.rodar },
-  { id: 'hamburgueria', nome: 'Hamburgueria', rodar: burger.rodar },
-  { id: 'despedida', nome: 'Despedida', rodar: despedida.rodar },
-  { id: 'carro', nome: 'Volta para casa', rodar: carro.rodar },
+  { cap: 'prologo', id: 'manha', nome: 'Acordando', rodar: manha.rodar },
+  { cap: 'prologo', id: 'escola', nome: 'Indo para a escola', rodar: escola },
+  { cap: 'prologo', id: 'aula', nome: 'Aula de matemática', rodar: aula },
+  { cap: 'prologo', id: 'volta', nome: 'Voltando para casa', rodar: volta.rodar },
+  { cap: 'prologo', id: 'parque', nome: 'O parque', rodar: parque.rodar },
+  { cap: 'prologo', id: 'moto', nome: 'Viagem de moto', rodar: moto.rodar },
+  { cap: 'prologo', id: 'hamburgueria', nome: 'Hamburgueria', rodar: burger.rodar },
+  { cap: 'prologo', id: 'despedida', nome: 'Despedida', rodar: despedida.rodar },
+  { cap: 'prologo', id: 'carro', nome: 'Volta para casa', rodar: carro.rodar },
+  { cap: 'cap1', id: 'c1manha', nome: 'Um novo dia', rodar: k1manha.rodar },
+  { cap: 'cap1', id: 'c1escola', nome: 'Os amigos na escola', rodar: chegada },
+  { cap: 'cap1', id: 'c1edfisica', nome: 'Educação Física', rodar: edfisica },
+  { cap: 'cap1', id: 'c1tarde', nome: 'Uma tarde diferente', rodar: k1tarde.rodar },
+  { cap: 'cap1', id: 'c1parque', nome: 'Mais uma tarde no parque', rodar: k1parque.rodar },
+  { cap: 'cap1', id: 'c1noite', nome: 'Final do dia', rodar: noite },
+  { cap: 'cap1', id: 'c1madrugada', nome: '02:37', rodar: madrugada },
 ];

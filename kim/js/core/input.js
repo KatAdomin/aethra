@@ -25,6 +25,7 @@ export function iniciarEntrada(canvas) {
     if (ev.repeat) { if (ev.code === 'Space' || ev.code.startsWith('Arrow')) ev.preventDefault(); return; }
     if (ev.target.closest?.('input,select')) return;
     e.tecla[ev.code] = true; if (ev.code === 'Escape' || ev.code === 'KeyP') { e.aoPausar?.(); return; }
+    if (e.aoTecla?.(ev.code)) { ev.preventDefault(); return; }
     if (['KeyE', 'Enter', 'Space'].includes(ev.code)) { if (ev.target.closest?.('button')) return; ev.preventDefault(); if (!e.aoAvancar?.() && ev.code === 'KeyE') e._e = true; }
     if (/^Digit[1-4]$/.test(ev.code)) e.aoNumero?.(+ev.code.slice(5) - 1);
   });

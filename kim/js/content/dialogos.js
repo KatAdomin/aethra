@@ -16,9 +16,13 @@ export const PERSONAGENS = {
   irmao: { nome: 'Irmão', tom: .92 },
   professora: { nome: 'Professora', tom: 1.42 },
   amigo1: { nome: 'Amigo', tom: 1.2 },
+  amigo2: { nome: 'Amigo', tom: 1.06 },
+  amigo3: { nome: 'Amigo', tom: 1.32 },
+  // os mesmos três amigos, já com nome, a partir do Capítulo 1
+  mike: { nome: 'Mike', tom: 1.2 },
+  paul: { nome: 'Paul', tom: 1.06 },
+  caio: { nome: 'Caio', tom: 1.32 },
 };
-
-export const TITULO = { nome: 'KIM', sub: 'Prólogo', frase: 'Um dia como qualquer outro' };
 
 export const TAREFAS = {
   manha: { titulo: 'Tarefas', itens: [
@@ -76,6 +80,9 @@ export const PARQUE = {
   ligacao: [['mae', 'Kim, está no parque ainda, querido?'], ['kim', 'Sim, mãe. Por quê?'], ['mae', 'Seu irmão está indo aí te buscar. Vamos dar uma despedida especial pra ele hoje.'], ['kim', 'Ah, tinha esquecido…', { pensa: true }], ['kim', 'Ah, tá bom! Vou esperar ele.']],
   depois: 'Ele sempre anda com a moto dele, então vai chegar super rápido! Tenho que aproveitar o máximo que posso.',
   naoDeu: [['kim', 'Nem deu pra aproveitar direito…', { depois: .8 }], ['kim', 'Valeu, pessoal! Tenho que ir!']],
+  // depois do tropeço (falas curtas, passam sozinhas enquanto o cronômetro corre)
+  tombo: [['amigo1', 'Kim! Você tá bem, cara?!'], ['amigo3', 'Nossa, que tombo! Machucou?'], ['kim', 'Tô… tô bem. Só ralei a mão.'], ['amigo2', 'Vai com calma, respira um pouco.']],
+  perdeu: 'Perdi quase todo o tempo aqui no chão…',
   colega: 'Seu time',
 };
 
@@ -97,7 +104,6 @@ export const CARRO = {
   sono: ['Depois da despedida, vocês entraram no carro, com um silêncio um pouco desconfortável, o que te fez cair no sono.'],
   casa: ['Quando chegaram em casa, você foi direto para sua cama dormir. Estava cheio e com muito sono.'],
 };
-export const FIM = 'PRÓLOGO FINALIZADO';
 
 // ---------- descrições dos objetos ----------
 // chave do objeto -> [rótulo do botão, descrição de manhã, descrição na volta (opcional)]

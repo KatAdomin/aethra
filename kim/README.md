@@ -1,4 +1,6 @@
-# KIM — Prólogo: Um dia como qualquer outro
+# Hora de dar tchau
+
+Prólogo (Um dia como qualquer outro) e Capítulo 1. O capítulo começa sozinho depois do prólogo.
 
 Jogo narrativo low poly em primeira pessoa, para navegador (PC e celular).
 Não precisa instalar nem compilar: só servir a pasta por HTTP.
@@ -19,6 +21,7 @@ Abrir o `index.html` com duplo clique não funciona, porque o navegador bloqueia
 | Interagir / avançar fala | E (ou clique) | botão com o nome da ação / toque |
 | Correr | Shift | botão » |
 | Chutar / passar | botão esquerdo / direito | botões Chutar e Passar |
+| Guitarra | setas ← ↓ ↑ → | tocar na trilha da nota |
 | Quiz | clique ou teclas 1–4 | toque |
 | Pausar | ESC | botão no canto |
 
@@ -28,10 +31,12 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 
 | Quero mudar… | Arquivo |
 |---|---|
-| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/dialogos.js` |
+| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/dialogos.js` (prólogo) e `js/content/capitulo1.js` |
 | Perguntas do quiz (3 grupos, uma sorteada de cada) | `js/content/perguntas.js` |
-| Ordem das cenas | `js/scenes/index.js` |
-| O que acontece em cada cena | `js/scenes/c01…c13` |
+| Capítulos e ordem das cenas | `js/scenes/index.js` |
+| O que acontece em cada cena | `js/scenes/c01…c13` (prólogo) e `k1_*` (Capítulo 1) |
+| Partidas de futebol (tempo, times, dificuldade) | `js/core/futebol.js` |
+| Música e notas da guitarra | `js/core/violao.js` |
 | Personagens (roupas, cabelo, cores) | `js/world/pessoas.js` |
 | Cenários e móveis | `js/world/` |
 | Luz e cor de cada lugar | chamadas `ambiente`, `sol` e `grade` no arquivo do cenário |
@@ -45,5 +50,13 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 - **Progresso** (`core/save.js`) é salvo no navegador a cada cena e a cada tarefa concluída.
 - **Modelos** são gerados por código; não há arquivos de modelo, textura ou áudio.
 - `dev/modelos.html` mostra os personagens isolados (`?q=kim`, `?q=todos`).
+
+## Criar o próximo capítulo
+
+1. Em `js/scenes/index.js`, acrescente o capítulo em `CAPITULOS` e as cenas em `CENAS`, com o `cap` dele.
+2. Escreva os textos em `js/content/` e as cenas em `js/scenes/`. A tela de fim, o menu e o salvamento já leem essa lista.
+3. A casa aceita variações: `criarCasa(periodo, { semIrmao, paisBagunca, hora })`.
+
+Não troque os `id` de cenas e tarefas que já existem: os jogos salvos dependem deles.
 
 Terceiros: Three.js r160 (MIT) em `lib/`; fontes sob OFL em `fonts/`.
