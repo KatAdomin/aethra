@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Kim — Prólogo</title>
+<meta name="claude:search" content="Jogo narrativo 3D low poly em primeira pessoa: KIM, Prólogo, Um dia como qualquer outro. O jogador vive um dia do Kim: acorda, vai à escola, responde a um quiz de matemática, joga bola no parque, anda de moto com o irmão e janta com a família. Clima indie melancólico, cores suaves, funciona no PC e no celular. Low poly story game, walking simulator.">
+<meta name="claude:search" content="Jogo narrativo 3D low poly em primeira pessoa, em português. A pessoa vive um dia de Kim: acorda, vai à escola, responde um quiz, joga bola no parque, anda de moto e se despede do irmão. Visual escuro e discreto de jogo independente, para computador e celular.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" tabindex="-1"></canvas>
+<div id="pontos" aria-hidden="true"></div>
+<div id="mira" aria-hidden="true"></div>
+<div id="colega" aria-hidden="true"><i></i><span></span></div>
+<div id="preto"></div>
+<div id="narra" aria-live="polite"></div>
+<section id="tarefas" aria-live="polite"></section>
+<div id="crono"><b>0:30</b></div>
+<div id="dica"><kbd>E</kbd><span></span></div>
+<div id="cel"><div><small></small><b></b><em>Celular</em></div></div>
+<div id="fala" aria-live="polite"><b></b><p></p><u>▾</u></div>
+<div id="cont">continuar</div>
+<div id="quiz" role="dialog" aria-label="Pergunta"></div>
+<div id="carta" role="dialog" aria-label="Carta da mãe"><div class="folha"><div class="txt"></div></div><button id="carta-ok">Guardar a carta</button></div>
+<div id="toque">
+  <div id="joy"><i></i></div>
+  <button id="b-corre" aria-label="Correr"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>Correr</span></button>
+  <button id="b-acao"><span></span></button>
+  <button id="b-chute"><span>Chutar</span></button>
+  <button id="b-passe"><span>Passar</span></button>
+</div>
+<button id="b-pausa" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+<main id="menu" class="tela">
+  <div class="tit"><h1>KIM</h1><p><b>Prólogo</b> Um dia como qualquer outro</p></div>
+  <nav><button id="m-cont">Continuar</button><button id="m-novo">Novo jogo</button><button id="m-cenas">Cenas</button><button id="m-op">Opções</button></nav>
+  <p class="nota" id="m-nota"></p>
+</main>
+<section id="pausa" class="tela"><h2>Pausado</h2><nav><button id="p-volta">Voltar ao jogo</button><button id="p-op">Opções</button><button id="p-menu">Sair para o menu</button></nav><p class="nota">O progresso fica salvo a cada cena e a cada tarefa.</p></section>
+<section id="opcoes" class="tela"><h2>Opções</h2><div id="ops"></div><nav><button id="o-ok">Pronto</button></nav></section>
+<section id="cenas" class="tela"><h2>Cenas</h2><div id="lc"></div><nav><button id="c-ok">Voltar</button></nav></section>
+<section id="fim"><h2></h2><nav><button id="f-menu">Voltar ao menu</button><button id="f-novo">Jogar de novo</button></nav></section>
+<div id="erro"></div>
+<div id="carrega"><span>Carregando…</span></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

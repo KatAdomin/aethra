@@ -1,0 +1,61 @@
+// INTERFACE — tarefas, falas, narração, carta, celular, quiz, cronômetro e telas.
+import { entrada } from './input.js';
+import { audio } from './audio.js';
+import { toque, engine } from './engine.js';
+import { save } from './save.js';
+import { THREE } from './kit.js';
+const $ = (s) => document.querySelector(s), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const ui = {
+  $, vozes: {},
+  mostra(id, on = true) { $(id).classList.toggle('on', !!on); },
+  // ----- tarefas -----
+  tarefas(tit, lista) {
+    const el = $('#tarefas'); if (!lista?.length) { el.classList.remove('on'); return; }
+    const novo = el.dataset.t !== tit + lista.map((t) => t.txt).join(); el.dataset.t = tit + lista.map((t) => t.txt).join();
+    el.innerHTML = `<h2>${esc(tit)}</h2><ul>${lista.map((t) => `<li class="${t.ok ? 'ok' : ''}"><i></i><span>${esc(t.txt)}</span></li>`).join('')}</ul>`; el.classList.add('on');
+    if (novo) { el.classList.remove('nova'); void el.offsetWidth; el.classList.add('nova'); audio.sfx('nota'); }
+  },
+  // ----- dica de interação -----
+  dica(rot) {
+    if (this._d === rot) return; this._d = rot; const d = $('#dica'), b = $('#b-acao');
+    if (toque) { b.classList.toggle('on', !!rot); if (rot) b.querySelector('span').textContent = rot; d.classList.remove('on'); } else { if (rot) d.querySelector('span').textContent = rot; d.classList.toggle('on', !!rot); }
+    $('#mira').classList.toggle('foco', !!rot);
+  },
+  // ----- falas -----
+  // devolve um objeto que o diretor atualiza a cada quadro
+  fala(quem, txt, { pensa = false, tom = 1, pos = null } = {}) {
+    const el = $('#fala'); el.className = 'on' + (pensa ? ' pensa' : ''); el.querySelector('b').textContent = quem || ''; el.querySelector('b').style.display = quem ? '' : 'none'; const p = el.querySelector('p'); p.innerHTML = `<span></span><s>${esc(txt)}</s>`; const a = p.children[0], c = p.children[1];
+    let n = 0, sil = 0, espera = 0; const L = txt.length, vel = 34 * (save.opcoes.texto || 1); $('#fala u').classList.remove('on');
+    return {
+      fim: false,
+      passo: (dt) => { if (n >= L) return; if (espera > 0) { espera -= dt; return; } const k = Math.floor(n); n = Math.min(L, n + dt * vel); const m = Math.floor(n); if (m > k) { a.textContent = txt.slice(0, m); c.textContent = txt.slice(m); const ch = txt[m - 1]; if (/[.!?…]/.test(ch) && m < L) espera = .28; else if (ch === ',') espera = .13; if (!pensa && /[a-zà-ú]/i.test(ch) && m - sil >= 3) { sil = m; audio.silaba(tom, .13, pos); } } },
+      completa() { n = L; a.textContent = txt; c.textContent = ''; }, get cheio() { return n >= L; }, pronto() { $('#fala u').classList.add('on'); }, get falando() { return !pensa && n < L && espera <= 0; }, dur: L / vel + 1.4 + L * .022,
+    };
+  },
+  semFala() { $('#fala').className = ''; },
+  // ----- narração em tela escura -----
+  narra(txt) { const n = $('#narra'); n.innerHTML = txt.split(/\s+/).map((w, i) => `<span style="animation-delay:${(i * .075).toFixed(2)}s">${esc(w)}</span>`).join(' '); n.className = 'on'; return txt.split(/\s+/).length * .075 + .8; },
+  semNarra() { $('#narra').className = ''; }, continuar(on) { $('#cont').classList.toggle('on', on); },
+  preto(v) { $('#preto').style.opacity = v; },
+  // ----- carta -----
+  carta(txt) { $('#carta .txt').innerHTML = txt.map((p) => `<p>${esc(p)}</p>`).join(''); this.mostra('#carta'); }, semCarta() { this.mostra('#carta', false); },
+  // ----- celular -----
+  celular(nome, est) { $('#cel b').textContent = nome; $('#cel small').textContent = est; this.mostra('#cel'); }, semCelular() { this.mostra('#cel', false); },
+  // ----- quiz -----
+  quiz(q, n, tot, cb) {
+    const el = $('#quiz'); el.innerHTML = `<header><b>Pergunta ${n} de ${tot}</b></header><h3>${esc(q.pergunta)}</h3><div>${q.opcoes.map((o, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o)}</span></button>`).join('')}</div>`; el.classList.add('on');
+    const f = (i) => { if (this._qz !== f || !q.opcoes[i]) return; this._qz = null; entrada.aoNumero = null; [...el.querySelectorAll('button')].forEach((b, k) => { b.disabled = true; if (k === q.certa) b.classList.add('certa'); else if (k === i) b.classList.add('errada'); }); cb(i); }; this._qz = f; entrada.aoNumero = f; el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => f(+b.dataset.i)));
+  }, semQuiz() { $('#quiz').classList.remove('on'); entrada.aoNumero = null; this._qz = null; },
+  crono(s) { const c = $('#crono'); if (s === null) { c.classList.remove('on'); return; } c.classList.add('on'); const t = Math.max(0, Math.ceil(s)); if (c._t !== t) { c._t = t; c.querySelector('b').textContent = `0:${String(t).padStart(2, '0')}`; c.classList.toggle('fim', t <= 8); } },
+  // ----- pontos discretos sobre objetos e colega de time -----
+  pontos(lista) {
+    const h = $('#pontos'); while (h.children.length < lista.length) h.appendChild(document.createElement('i')); const v = this._v ||= new THREE.Vector3();
+    [...h.children].forEach((e, k) => { const o = lista[k]; if (!o) { e.style.display = 'none'; return; } v.copy(o.p).project(engine.cam); const fora = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1; if (fora) { e.style.display = 'none'; return; } e.style.display = ''; e.className = (o.alvo ? 'alvo ' : '') + (o.foco ? 'foco' : ''); e.style.opacity = o.a; e.style.transform = `translate(${((v.x * .5 + .5) * innerWidth).toFixed(1)}px,${((-v.y * .5 + .5) * innerHeight).toFixed(1)}px)`; });
+  },
+  colega(p, nome) {
+    const e = $('#colega'); if (!p) { e.classList.remove('on'); return; } const v = (this._v2 ||= new THREE.Vector3()).copy(p).project(engine.cam), tras = v.z > 1; let x = v.x, y = v.y; const fora = tras || Math.abs(x) > .92 || Math.abs(y) > .9;
+    if (!fora) { e.className = 'on perto'; } else { if (tras) { x = -x; y = -.2; } const k = Math.max(Math.abs(x) / .9, .001); x = x / k; y = Math.max(-.35, Math.min(.35, y / k)); e.className = 'on ' + (x > 0 ? 'dir' : 'esq'); } e.querySelector('span').textContent = nome; e.style.transform = `translate(${(x * .5 + .5) * innerWidth}px,${(-y * .5 + .5) * innerHeight}px)`;
+  },
+  hud(on) { document.body.classList.toggle('jogando', on); }, livre(on) { document.body.classList.toggle('anda', on); }, bola(on) { document.body.classList.toggle('bola', on); entrada.bola = on; },
+  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); $('#tarefas').dataset.t = ''; },
+};

@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#000}</style><canvas id=c></canvas>
+<script type=module>
+import {THREE} from '../js/core/kit.js'; import * as P from '../js/world/pessoas.js';
+const q=new URLSearchParams(location.search), W=+q.get('w')||1536,H=+q.get('h')||1024; const c=document.getElementById('c');
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true}); r.setSize(W,H); r.setClearColor(0x050505); r.toneMapping=THREE.NoToneMapping;
+const s=new THREE.Scene(); s.add(new THREE.HemisphereLight(0xffffff,0x8a7a78,1.5)); const d=new THREE.DirectionalLight(0xfff0e0,1.3); d.position.set(-1,2,3); s.add(d);
+const n=q.get('q')||'kim', mk={kim:P.criarKim,mae:P.criarMae,pai:P.criarPai,irmao:P.criarIrmao,prof:P.criarProfessora,a0:()=>P.criarAmigo(0),a1:()=>P.criarAmigo(1),a2:()=>P.criarAmigo(2)};
+const cs=[], vis=q.get('vis'); window.pronto=0;
+if(n==='todos'){ const L=['kim','mae','pai','irmao','a0','a1','a2','prof']; L.forEach((k,i)=>{const p=mk[k]();p.root.position.x=(i-3.5)*.78;s.add(p.root);cs.push(p)}); }
+else if(n==='fig'){ for(let i=0;i<9;i++){const p=P.figurante(+(q.get('i')||0)+i);p.root.position.x=(i-4)*.72;s.add(p.root);cs.push(p)} }
+else for(let i=0;i<4;i++){const p=mk[n]();p.root.position.x=(i-1.5)*(q.get('gap')?+q.get('gap'):.65);p.root.rotation.y=[0,Math.PI/2,Math.PI,Math.PI/2][i]+(+q.get('ry')||0);s.add(p.root);cs.push(p)}
+const h=+(q.get('alt')||1.78), y=+(q.get('y')||.86), a=W/H; const cam=new THREE.OrthographicCamera(-h*a/2,h*a/2,h/2,-h/2,.1,50); cam.position.set(0,y,10); 
+if(q.get('persp')){const k=new THREE.PerspectiveCamera(30,a,.1,50);k.position.set(1.4,1.6,4);k.lookAt(0,.9,0);window.cam2=k}
+if(q.get("frente"))for(const p of cs)p.root.rotation.y=+(q.get("fy")||0);const pose=q.get('pose'); for(const p of cs){ if(pose){p.por(pose,JSON.parse(q.get('po')||'{}')); if(pose==='andar'){p.pose='parado';p.vel=1.3;p.cam={pts:[[1e6,0]],vel:0,i:0,d:1,t:0}} for(let i=0;i<40;i++)p.atualizar(.03+(+q.get('t')||0)/40)} }
+r.render(s,window.cam2||cam); window.pronto=1; window.tris=cs[0].malha.geometry.attributes.position.count/3;
+</script>
