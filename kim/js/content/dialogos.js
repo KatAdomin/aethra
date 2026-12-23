@@ -15,10 +15,6 @@ export const PERSONAGENS = {
   pai: { nome: 'Pai', tom: .74 },
   irmao: { nome: 'Irmão', tom: .92 },
   professora: { nome: 'Professora', tom: 1.42 },
-  amigo1: { nome: 'Amigo', tom: 1.2 },
-  amigo2: { nome: 'Amigo', tom: 1.06 },
-  amigo3: { nome: 'Amigo', tom: 1.32 },
-  // os mesmos três amigos, já com nome, a partir do Capítulo 1
   mike: { nome: 'Mike', tom: 1.2 },
   paul: { nome: 'Paul', tom: 1.06 },
   caio: { nome: 'Caio', tom: 1.32 },
@@ -44,29 +40,31 @@ export const TAREFAS = {
 
 // ---------- cenas 1 a 3: manhã ----------
 export const MANHA = {
+  abre: ['Ah… já é de manhã?', 'Só mais cinco minutos…'],
+  desliga: 'Tá, tá… já entendi.',
   semRoupa: 'Não vou sair do quarto de pijama. Minha roupa tá dobrada ali no chão.',
-  vestiu: 'Pronto. Tudo preto, como sempre.',
-  quartoPais: 'Meu pai deve estar dormindo agora… Tenho que ir pra escola, então não quero incomodar.',
-  dentes: 'Melhor molhar o rosto e o cabelo também.',
-  molhado: 'Bem melhor. Agora sim eu acordei.',
+  quartoPais: 'Meu pai provavelmente ainda tá dormindo. Melhor não incomodar.',
+  dentes: 'Melhor molhar o rosto também.',
+  molhado: 'Pronto. Pelo menos isso já foi.',
   piaAntes: 'Primeiro os dentes, depois eu molho o rosto.',
   cafeAntes: 'Ainda tenho que escovar os dentes.',
   saiuSemDentes: 'Ainda não terminei de me arrumar.',
   saiuSemCafe: 'Não vou sair de barriga vazia. O café tá na cozinha.',
+  viuCarta: 'Uma carta?',
   carta: ['É, filho!', 'Saí hoje bem cedinho pra ir trabalhar, então deixei seu café da manhã prontinho.', 'Não esquece de comer tudo, viu?', 'Beijos, mamãe! ;)'],
-  comeu: 'Comi tudo, mãe. Agora é só sair.',
+  leuCarta: 'Ela sempre consegue deixar alguma coisa pronta… mesmo quando sai antes de todo mundo.',
 };
-export const IDA_ESCOLA = ['Saí de casa bem disposto. Hoje sinto que vai ser um dia divertido. Marquei com meus amigos depois da escola de ir ao parque jogar um pouquinho de bola.'];
+export const IDA_ESCOLA = ['Hoje promete. Combinei com os meninos de jogar bola depois da escola. Faz um tempo que a gente não consegue se reunir direito.'];
 
 // ---------- cena 5: aula ----------
 export const AULA = {
-  chama: [['professora', 'Kim! Você parece um pouquinho distraído hoje.', { depois: 1.3 }], ['professora', 'Vou te fazer algumas perguntas pra gente descobrir se você está prestando atenção na aula, tudo bem?']],
-  acertos: ['Olha só! Parece que alguém estava prestando atenção!', 'Isso mesmo, Kim! Muito bem.', 'Certinho! Tá vendo como você consegue?', 'Exatamente! Gostei de ver.'],
-  // [resposta] é trocado pela alternativa certa
-  erros: ['Ah, não! A resposta era [resposta]. Vamos prestar um pouquinho mais de atenção, Kim.', 'Quase! O certo era [resposta]. Dá uma revisada nisso depois, tá?', 'Hum, não foi dessa vez. Era [resposta]. Olha pro quadro comigo, Kim.', 'Não, não… A resposta certa é [resposta]. Tá com a cabeça onde, menino?'],
-  fim: ['Hoje foi um dia meio chato. A professora ficou chamando minha atenção praticamente a aula inteira.', 'Mas agora vou encontrar meus amigos no parque!'],
+  chama: [['professora', 'Kim? Você está acompanhando a explicação?'], ['kim', 'Tô, professora.'], ['professora', 'Então vamos ver. Pode responder essa questão no quadro?']],
+  // [primeira vez, vezes seguintes]
+  acerto: ['Muito bem. Vamos para a próxima.', 'Muito bem.'],
+  erro: ['Não exatamente. Tente prestar atenção no que estamos fazendo.', 'Não exatamente.'],
+  volta: ['professora', 'Certo. Pode voltar para o seu lugar.', { gesto: 'sim' }],
+  fim: ['Nossa… achei que essa aula nunca fosse acabar. Pelo menos agora posso encontrar os meninos.'],
 };
-
 // ---------- cenas 6 e 7: volta ----------
 export const VOLTA = {
   mae: [['kim', 'Mãe, meus amigos me chamaram pra ir ao parque hoje. Já tô saindo, ok?'], ['mae', 'Tá bom, filho! Só se cuida, viu?', { gesto: 'sim' }]],
@@ -77,35 +75,113 @@ export const VOLTA = {
 
 // ---------- cenas 8 e 9: parque ----------
 export const PARQUE = {
-  chegou: [['amigo1', 'Ah, finalmente chegou! Já estávamos tirando os times sem você!', { gesto: 'aceno' }]],
-  ligacao: [['mae', 'Kim, está no parque ainda, querido?'], ['kim', 'Sim, mãe. Por quê?'], ['mae', 'Seu irmão está indo aí te buscar. Vamos dar uma despedida especial pra ele hoje.'], ['kim', 'Ah, tinha esquecido…', { pensa: true }], ['kim', 'Ah, tá bom! Vou esperar ele.']],
-  depois: 'Ele sempre anda com a moto dele, então vai chegar super rápido! Tenho que aproveitar o máximo que posso.',
-  naoDeu: [['kim', 'Nem deu pra aproveitar direito…', { depois: .8 }], ['kim', 'Valeu, pessoal! Tenho que ir!']],
-  // depois do tropeço (falas curtas, passam sozinhas enquanto o cronômetro corre)
-  tombo: [['amigo1', 'Kim! Você tá bem, cara?!'], ['amigo3', 'Nossa, que tombo! Machucou?'], ['kim', 'Tô… tô bem. Só ralei a mão.'], ['amigo2', 'Vai com calma, respira um pouco.']],
-  perdeu: 'Perdi quase todo o tempo aqui no chão…',
+  chegou: [
+    ['mike', 'Olha quem resolveu aparecer!', { gesto: 'aceno' }],
+    ['paul', 'A gente já tava começando a achar que você tinha esquecido da gente.'],
+    ['kim', 'Calma, eu só tive aula. Não precisava fazer um velório.'],
+    ['caio', 'A gente tava discutindo os times. E, sinceramente, acho que o Mike já escolheu todo mundo sozinho.'],
+    ['mike', 'Porque alguém precisa tomar as decisões por aqui.', { gesto: 'encolhe' }],
+    ['paul', 'Você escolheu primeiro e ainda ficou com o time mais forte.'],
+    ['mike', 'Isso se chama estratégia.'],
+    ['kim', 'Vocês começaram a jogar sem mim e já estão brigando?'],
+    ['caio', 'A gente tava esperando você chegar pra começar de verdade.'],
+  ],
+  ligacao: [
+    ['kim', 'Oi, mãe?'],
+    ['mae', 'Oi, filho! Tá tudo bem por aí?'],
+    ['kim', 'Tá sim. Tô no parque com os meninos.'],
+    ['mae', 'Que bom. Só queria avisar que seu irmão está indo te buscar. Não esqueceu do combinado, né?'],
+    ['kim', 'Ah… verdade. A despedida dele.'],
+    ['mae', 'Isso. Ele vai viajar logo, então aproveita um pouquinho com ele também.'],
+    ['kim', 'Tá bom. Vou esperar.'],
+    ['mae', 'E se cuida, viu? Não fica inventando moda.'],
+    ['kim', 'Pode deixar. Tchau, mãe.'],
+  ],
+  depois: [
+    ['kim', 'Parece que vou ter que sair mais cedo.'],
+    ['mike', 'De novo? Você acabou de chegar!'],
+    ['kim', 'Meu irmão tá vindo me buscar. Ele vai viajar, lembram?'],
+    ['paul', 'Ah, é verdade. Então vai lá. Depois a gente continua.'],
+    ['caio', 'Aproveita com ele, cara.', { gesto: 'sim' }],
+    ['kim', 'Vou tentar. Mas ainda quero uma revanche.'],
+  ],
+  // no meio do jogo: aparecem e somem sozinhas
+  jogando: [['mike', 'Toca aqui, Kim!'], ['caio', 'Boa! Continua!']],
+  // depois do tropeço (passam sozinhas enquanto o cronômetro corre)
+  tombo: [
+    ['mike', 'Kim?! Ei, cara!'],
+    ['caio', 'Você tá bem?'],
+    ['paul', 'Calma, deixa ele levantar. Tá tudo certo?'],
+    ['kim', 'Ai… acho que sim. Minha mão que não gostou muito.'],
+    ['mike', 'Cara, você conseguiu tropeçar sem ninguém encostar em você.'],
+    ['caio', 'Mike, não ajuda.'],
+    ['kim', 'Tudo bem… Só preciso de um segundo.'],
+  ],
+  irmaoChegou: ['kim', 'Ah, não… Justo agora?'],
+  calcada: [
+    ['irmao', 'Que foi? Cheguei numa hora ruim?'],
+    ['kim', 'Eu nem consegui jogar direito!'],
+    ['irmao', 'Então quer dizer que você tava perdendo?'],
+    ['kim', 'Não foi isso que eu disse!'],
+    ['mike', 'Ele tava indo muito bem… até o chão chamar.', { gesto: 'encolhe' }],
+    ['kim', 'Vocês são péssimos amigos.'],
+    ['caio', 'Vai lá, Kim. A gente se vê depois.'],
+    ['paul', 'Melhoras pra mão!'],
+    ['kim', 'Valeu, pessoal. Até amanhã.'],
+  ],
   colega: 'Seu time',
 };
 
 // ---------- cena 10: moto ----------
 export const MOTO = {
-  conversa: [['irmao', 'E aí, conseguiu fazer gol?', { pausa: .8 }], ['kim', 'Ah, nem consegui jogar! Eu tropecei e quando fui voltar você apareceu!', { pausa: .8 }], ['irmao', 'Ah, da próxima vez eu demoro mais então!', { pausa: .6 }]],
+  conversa: [
+    ['irmao', 'Então, como foi o jogo?', { pausa: .5 }],
+    ['kim', 'Foi legal. Quer dizer… eu quase não joguei.', { pausa: .4 }],
+    ['irmao', 'Como assim?', { pausa: .3 }],
+    ['kim', 'Caí logo no começo. Acho que meu talento é mais pra ficar no chão.', { pausa: .5 }],
+    ['irmao', 'Bom, pelo menos você já descobriu no que não é bom.', { pausa: .5 }],
+    ['kim', 'Nossa, obrigado pelo apoio.', { pausa: .5 }],
+    ['irmao', 'Tô brincando. Na próxima você faz um gol por mim.', { pausa: .7 }],
+    ['kim', 'Você vai estar longe pra ver.', { pausa: 1 }],
+    ['irmao', 'Então vai ter que me contar.', { pausa: 1 }],
+  ],
   fim: ['Vocês foram conversando bastante até chegarem ao destino.'],
 };
 
 // ---------- cenas 11 e 12: hamburgueria e despedida ----------
-export const HAMBURGUERIA = { fim: ['Nós rimos muito, comemos muito e relembramos um pouco até demais…', 'Mas agora é hora de dar tchau.'] };
+export const HAMBURGUERIA = {
+  mesa: [
+    ['mae', 'Kim, você tá comendo muito rápido. Vai acabar engasgando.', { pausa: .4 }],
+    ['kim', 'Tô com fome, mãe.', { pausa: .3 }],
+    ['irmao', 'Ele sempre come assim. Parece que alguém vai roubar o prato dele.', { pausa: .4 }],
+    ['kim', 'Pelo menos eu não fico meia hora escolhendo o que pedir.', { pausa: .5 }],
+    ['pai', 'Deixa o menino comer.', { pausa: .4 }],
+    ['mae', 'Eu só estou falando pra ele ter calma.', { pausa: .4 }],
+    ['irmao', 'Deixa, mãe. Hoje é o último jantar em que você vai poder reclamar disso pessoalmente.', { pausa: .8 }],
+    ['kim', 'Você fala como se fosse mudar de planeta.', { pausa: .4 }],
+    ['irmao', 'Dependendo de como você se comportar, talvez eu mude.', { pausa: .6 }],
+  ],
+  fim: ['Nós rimos muito, comemos muito e relembramos um pouco até demais…', 'Mas agora é hora de dar tchau.'],
+};
 export const DESPEDIDA = {
-  conversa: [['kim', 'Então você vai pra outra cidade, né? Se cuida lá, cara!'], ['irmao', 'Vou me cuidar sim, mas só se você me garantir que não vai causar nenhuma bagunça sem eu por perto!', { gesto: 'encolhe' }]],
-  tchau: [['irmao', 'Tchau, pai, mãe e Kim! Fiquem bem!', { gesto: 'aceno', pausa: 1 }]],
+  conversa: [
+    ['kim', 'Então… é amanhã mesmo?'],
+    ['irmao', 'É. Já tá tudo organizado.', { gesto: 'sim' }],
+    ['kim', 'Vai ser estranho sem você aqui.'],
+    ['irmao', 'Estranho? Você vai finalmente ter o quarto só pra você.', { gesto: 'encolhe' }],
+    ['kim', 'Eu não queria dizer isso.'],
+    ['irmao', 'Eu sei, idiota.', { depois: 1.6 }],
+    ['irmao', 'Mas a gente vai se falar. Não é como se eu estivesse desaparecendo.'],
+    ['kim', 'Promete?'],
+    ['irmao', 'Prometo. E tenta não destruir a casa enquanto eu estiver fora.'],
+    ['kim', 'Não posso garantir.'],
+  ],
+  // depois do abraço
+  tchau: [['irmao', 'Se cuida, Kim.'], ['kim', 'Você também.']],
 };
 
 // ---------- cena 13: volta de carro ----------
-export const CARRO = {
-  sono: ['Depois da despedida, vocês entraram no carro, com um silêncio um pouco desconfortável, o que te fez cair no sono.'],
-  casa: ['Quando chegaram em casa, você foi direto para sua cama dormir. Estava cheio e com muito sono.'],
-};
-
+export const CARRO = { quieto: 'Acho que todo mundo ficou meio cansado depois de hoje.', sono: 'Amanhã vai ser estranho acordar sem ele aqui.' };
 // ---------- descrições dos objetos ----------
 // chave do objeto -> [rótulo do botão, descrição de manhã, descrição na volta (opcional)]
 export const OBJETOS = {

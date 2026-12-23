@@ -76,6 +76,27 @@ export async function examinar(d, w, g, { dist = .4, rotulo = 'Devolver', aoVer 
   finally { entrada.girando = false; document.body.classList.remove('gira'); ui.legenda(null); d.dicaFixa = false; ui.dica(null); ui.livre(false); }
   const b = g.position.clone(), qb = g.quaternion.clone(); await d.anima(.45, (k) => { jogador.alt = mix(1.52, 1.1, k); }); cam.updateMatrixWorld(); w.scene.attach(g); const c = g.position.clone(), qc = g.quaternion.clone(); void b; void qb; await d.anima(.7, (k) => { g.position.lerpVectors(c, p0, k); g.quaternion.slerpQuaternions(qc, q0, k); }); audio.sfx('pega', p0.toArray(), { v: .1 }); await d.anima(.45, (k) => { jogador.alt = mix(1.1, 1.52, k); }); d.controle(true); return visto;
 }
+// CRISE DE ANSIEDADE, pelos olhos do Kim: o coração acelera, a vista embaça e fecha pelas bordas, as mãos tremem
+// e um chiado vai cobrindo tudo até ele fechar os olhos. Devolve { passa(s) }, que alivia os sintomas em s segundos.
+export async function crise(d, { pai, mae, br, be, dur = 11.5 }) {
+  const w = d.w, g0 = w.grade, f0 = engine.fov, zum = audio.laco('chiado', { v: .012, lp: 9500, entra: .4 }), ar = audio.laco('folego', { v: .12, lp: 2600, entra: .5 }); let t = 0, prox = 0, bat = 0, u = 0, alivio = 0, on = true; w.sintomas = () => ({ u, bat, blur: engine.blur });
+  for (const k of ['relogio', 'sala', 'geladeira', 'vento', 'grilos']) audio.nivel(k, 0); // o resto do mundo some
+  d.processo((dt) => {
+    t += dt; u = Math.min(1, t / dur) * (1 - alivio); prox -= dt; bat *= Math.exp(-dt * 6.5);
+    if (prox <= 0) { prox = mix(.84, .33, Math.min(1, t / dur)) + alivio * .3; bat = 1; audio.sfx('coracao', null, { v: mix(.3, .8, u) }); if (on) { zum.vol(.012 + .15 * u * u, .5); ar.vol(.12 + .4 * u, .5); } }
+    engine.blur = u * (2.3 + Math.sin(t * 1.6) * .8 + bat * 1.1); w.grade = { ...g0, vin: mix(g0.vin ?? .5, 1.3, u) + bat * .14 * u, sat: mix(g0.sat ?? .86, .3, u), expo: (g0.expo ?? 1) * mix(1, .84, u) }; jogador.tremor = .001 + .0055 * u; jogador.roll = Math.sin(t * 1.1) * .045 * u; if (on) engine.ajustaFov(f0 - u * 6 - bat * 1.4 * u); return alivio >= 1;
+  }).catch(() => { });
+  // não consegue desviar os olhos do pai, depois da mãe
+  const vira = async (q, s) => { const c = typeof q === 'function' ? q() : q; await d.olharPara(c, s); jogador.modo = 'parado'; }; const segue = (s) => d.anima(s, () => { const c = pai(), [a, b] = jogador.mirar(c.x, c.y - .3, c.z); jogador.yaw += Math.atan2(Math.sin(a - jogador.yaw), Math.cos(a - jogador.yaw)) * .14; jogador.pitch += (b - jogador.pitch) * .14; }); await segue(2.4); await vira(mae, 1.5); await d.espera(1.5);
+  // olha as próprias mãos tremendo
+  const M = [[.13, -.17, -.4], [.32, .22, 2.85]], treme = { v: 0 }; br.por([.36, -.6, -.3], [.3, .3, 2.9]); be.por([-.36, -.6, -.3], [.3, -.3, -2.9]); br.ir(d, 1, ...M).catch(() => { }); be.ir(d, 1, [-M[0][0], M[0][1], M[0][2]], [.32, -.22, -2.85]).then(() => { treme.v = 1; }, () => { }); const p0 = jogador.pitch; await d.anima(1.1, (k) => { jogador.pitch = mix(p0, -.42, k); });
+  d.processo(() => { if (treme.v === 2 || !on) return true; if (!treme.v) return; const q = () => (Math.random() - .5) * .011; br.position.set(M[0][0] + q(), M[0][1] + q(), M[0][2]); be.position.set(-M[0][0] + q(), M[0][1] + q(), M[0][2]); }).catch(() => { }); await d.espera(2.2); treme.v = 2; br.ir(d, .6, [.36, -.6, -.3], [.3, .3, 2.9]).then(() => br.some(), () => { }); be.ir(d, .6, [-.36, -.6, -.3], [.3, -.3, -2.9]).then(() => be.some(), () => { });
+  // o pai já está mais perto; o chiado toma conta e ele fecha os olhos
+  await segue(Math.max(1, dur - t)); await olhos(d, 0, .55, .3); await olhos(d, .55, .3, .25); zum.vol(.19, .4); await olhos(d, .3, 1, .35); await d.espera(1.1);
+  // corta de repente: um instante de silêncio
+  on = false; zum.vol(.02, .08); ar.vol(0, .1); await d.espera(.5); olhos(d, 1, 0, .18).catch(() => { }); ar.parar(.3);
+  return { passa: (s) => { zum.vol(0, s); d.anima(s, (k) => { alivio = k; if (k >= 1) { engine.blur = 0; w.grade = g0; jogador.tremor = 0; jogador.roll = 0; } }, (x) => x).catch(() => { }); } };
+}
 // digita e envia uma mensagem no celular
 export async function enviarMensagem(d, cel, nome, txt, hora, antes = []) {
   await cel.pega(); ui.mensagens({ nome, lista: antes }); await d.espera(1); let n = 0, k0 = 0; await d.ate((dt) => { n = Math.min(txt.length, n + dt * 17); const k = Math.floor(n); if (k !== k0) { if (k % 2) audio.sfx('tecla', null, { v: .03 }); k0 = k; ui.mensagens({ nome, lista: antes, rascunho: txt.slice(0, k), botao: k >= txt.length }); } return n >= txt.length; });

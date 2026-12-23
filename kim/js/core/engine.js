@@ -10,7 +10,7 @@ const POST = {
   float h(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
   void main(){
     vec3 c=texture2D(t,vUv).rgb;
-    if(blur>.01){ float w=1.; for(int i=0;i<12;i++){ float a=float(i)*2.4, r=sqrt(float(i)+.5)*blur*2.2; c+=texture2D(t,vUv+vec2(cos(a),sin(a))*r*px).rgb; w+=1.; } c/=w; }
+    if(blur>.01){ float w=1., g=gr(gl_FragCoord.xy)*6.283*smoothstep(1.4,2.6,blur); for(int i=0;i<12;i++){ float a=float(i)*2.4+g, r=sqrt(float(i)+.5)*blur*2.2; c+=texture2D(t,vUv+vec2(cos(a),sin(a))*r*px).rgb; w+=1.; } c/=w; }
     c=aces(c*expo*.72);
     float l=dot(c,vec3(.3,.59,.11));
     c=mix(vec3(l),c,sat); c*=tinta; c+=sombra*(1.-l)*(1.-l);

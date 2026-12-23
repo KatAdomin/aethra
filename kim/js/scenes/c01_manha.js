@@ -22,14 +22,14 @@ export async function rodar(d) {
   if (Object.keys(save.dados.marcas).length) { // retomando
     pronto(); const p = save.dados.pos || [1.8, Q, 5.6, 0]; if (save.tem('vestir')) w.portas.kim.ja(true); if (save.tem('cafe')) { comida.forEach((c) => { c.visible = false; }); carta.visible = false; } jogador.colocar(p[0], p[1] + .02, p[2], p[3]); d.clarear(1.2).catch(() => { });
   } else { // ---- acordando ----
-    await acordar(d, w, bn); pronto();
+    await acordar(d, w, bn, MANHA); pronto();
   }
 
   arrumar(d, w, M, MANHA, cenario, bm);
   // ---- café ----
   w.interagir({ id: 'comida', pos: [8.55, .84, 6.38], tam: .4, raio: 2, rotulo: 'Tomar café', get obj() { return M.pode('cafe'); }, ativo: () => !M.feito('cafe'), acao: async () => {
-    if (!M.pode('cafe')) return d.comentar(MANHA.cafeAntes); d.controle(false); await d.escurecer(.4); jogador.fixar(8.5, 1.13, 6.92, 0, -.52, .55, .35); audio.sfx('pega'); await d.clarear(.5); await d.espera(.6); await d.olharPara([8.78, .77, 6.44], .7); audio.sfx('papel'); carta.visible = false; ui.carta(MANHA.carta); entrada.destravar(); await cartaFechar(d); ui.semCarta(); audio.sfx('papel'); entrada.travar(); await d.espera(.7); await d.olharPara([8.5, .78, 6.36], .6);
-    for (const c of comida) { bm.por([.3, -.5, -.25], [.2, .1, 0]); await bm.ir(d, .45, [.12, -.24, -.42], [-.5, .1, 0]); c.visible = false; audio.sfx('pega'); await bm.ir(d, .5, [.08, -.2, -.24], [.5, .5, 0]); audio.sfx('comer'); await d.espera(1.7); await bm.ir(d, .3, [.32, -.55, -.2], [.2, .1, 0]); } bm.some(); audio.sfx('prato', [8.5, .8, 6.4]); M.concluir('cafe'); await d.pensar(MANHA.comeu); await d.escurecer(.4); jogador.colocar(8.0, 0, 7.45, .6); await d.clarear(.5); d.controle(true);
+    if (!M.pode('cafe')) return d.comentar(MANHA.cafeAntes); d.controle(false); await d.escurecer(.4); jogador.fixar(8.5, 1.13, 6.92, 0, -.52, .55, .35); audio.sfx('pega'); await d.clarear(.5); await d.espera(.6); await d.olharPara([8.78, .77, 6.44], .7); await d.falar([['kim', MANHA.viuCarta]]); audio.sfx('papel'); carta.visible = false; ui.carta(MANHA.carta); entrada.destravar(); await cartaFechar(d); ui.semCarta(); audio.sfx('papel'); entrada.travar(); await d.espera(.7); await d.falar([['kim', MANHA.leuCarta]]); await d.olharPara([8.5, .78, 6.36], .6);
+    for (const c of comida) { bm.por([.3, -.5, -.25], [.2, .1, 0]); await bm.ir(d, .45, [.12, -.24, -.42], [-.5, .1, 0]); c.visible = false; audio.sfx('pega'); await bm.ir(d, .5, [.08, -.2, -.24], [.5, .5, 0]); audio.sfx('comer'); await d.espera(1.7); await bm.ir(d, .3, [.32, -.55, -.2], [.2, .1, 0]); } bm.some(); audio.sfx('prato', [8.5, .8, 6.4]); M.concluir('cafe'); await d.escurecer(.4); jogador.colocar(8.0, 0, 7.45, .6); await d.clarear(.5); d.controle(true);
   } });
   // ---- sair ----
   let foi = false; portaLivre(d, w, 'entrada', async () => { if (!M.feito('dentes')) { await d.comentar(M.feito('vestir') ? MANHA.saiuSemDentes : MANHA.semRoupa); return false; } if (!M.feito('cafe')) { await d.comentar(MANHA.saiuSemCafe); return false; } M.concluir('sair'); foi = true; }).obj = false;

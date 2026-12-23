@@ -21,9 +21,9 @@ import { chegou, madrugada as madrugada2 } from './k2_caio.js';
 
 // CAPÍTULOS. Para criar o próximo: um item aqui e as cenas dele, com o mesmo 'cap', no fim de CENAS.
 export const CAPITULOS = {
-  prologo: { nome: 'Prólogo', frase: 'Um dia como qualquer outro', fim: 'PRÓLOGO FINALIZADO' },
-  cap1: { nome: 'Capítulo 1', frase: '', fim: 'FIM DO CAPÍTULO 1' },
-  cap2: { nome: 'Capítulo 2', frase: '', fim: 'FIM DO CAPÍTULO 2' },
+  prologo: { nome: 'Prólogo', frase: 'Uma rotina normal', fim: 'PRÓLOGO FINALIZADO' },
+  cap1: { nome: 'Capítulo 1', frase: 'A ausência', fim: 'FIM DO CAPÍTULO 1' },
+  cap2: { nome: 'Capítulo 2', frase: 'O dia do atraso', fim: 'FIM DO CAPÍTULO 2' },
 };
 export const CENAS = [
   { cap: 'prologo', id: 'manha', nome: 'Acordando', rodar: manha.rodar },

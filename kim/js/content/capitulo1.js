@@ -28,13 +28,14 @@ export const TAREFAS1 = {
 
 // ---------- cenas 1 a 3: um novo dia ----------
 export const MANHA1 = {
+  levantou: 'Bom dia…',
+  vazio: 'Ainda não me acostumei com isso.',
   semRoupa: 'Ainda tô de pijama. Minha roupa tá dobrada ali no chão.',
-  vestiu: 'Pronto. Hoje não teve ninguém pra dizer que eu demorei.',
-  portaPais: 'Ela não deve estar bem… Mas também não quero incomodar ela…',
+  portaPais: ['…Mãe?', 'Ela não deve estar bem… Mas também não quero incomodar.'],
   dentes: 'Agora o rosto.',
-  molhado: 'Pronto. Acordei.',
   piaAntes: 'Primeiro os dentes, depois eu molho o rosto.',
   frutasAntes: 'Depois eu como alguma coisa. Ainda tenho que escovar os dentes.',
+  semCafe: 'Ué… Não tem nada pronto?',
   maca: 'Pelo visto vou ter que me virar com o que tem por aqui hoje.',
   saiuSemDentes: 'Ainda não terminei de me arrumar.',
   saiuSemCafe: 'Não vou sair de barriga vazia. Deve ter alguma coisa na cozinha.',
@@ -43,40 +44,72 @@ export const MANHA1 = {
 
 // ---------- cenas 4 e 5: escola ----------
 export const ESCOLA1 = {
-  roda: [['mike', 'Cara, aquele golaço que eu fiz foi muito lindo!', { gesto: 'comemora' }], ['paul', 'Realmente, mas você só fez ele porque era o Caio no gol!'], ['caio', 'Ah tá, vão começar a desmerecer minhas habilidades de goleiro agora então?', { gesto: 'encolhe' }]],
-  conversa: [['kim', 'E aí, pessoal, como foi o jogo ontem?'], ['caio', 'Foi legal, só não foi melhor porque você teve que ir embora!'], ['mike', 'Kim, bora pra lá de novo hoje então! Vamos ter Educação Física, então já aquecemos na escola mesmo!'], ['kim', 'Beleza, podem se preparar que eu não vou ter dó hoje!']],
+  roda: [
+    ['mike', 'Cara, aquele golaço que eu fiz foi muito lindo!', { gesto: 'comemora' }],
+    ['paul', 'Realmente. Só não entendi por que você tá contando como se tivesse sido uma final de campeonato.'],
+    ['mike', 'Porque foi praticamente isso.'],
+    ['caio', 'Você fez o gol porque eu tava no gol e resolvi facilitar.', { gesto: 'encolhe' }],
+    ['mike', 'Ah, claro. Agora todo gol que eu faço é presente seu?'],
+    ['caio', 'Quando você faz contra mim, sim.', { gesto: 'sim' }],
+  ],
+  conversa: [
+    ['kim', 'E aí, pessoal. Como foi o jogo ontem?'],
+    ['caio', 'Foi legal. Só não foi melhor porque você teve que ir embora.'],
+    ['mike', 'Kim, bora pra lá de novo hoje então! Vamos ter Educação Física, já aquecemos na escola mesmo!'],
+    ['kim', 'Beleza. Podem se preparar que hoje eu não vou facilitar pra ninguém.'],
+    ['paul', 'Olha só. Já chegou confiante.'],
+    ['caio', 'Quero ver manter essa confiança na quadra.'],
+    ['kim', 'Vocês vão descobrir.'],
+  ],
+  fimJogo: [
+    ['caio', 'Foi bom, hein?'],
+    ['kim', 'Hoje eu cansei de verdade.'],
+    ['mike', 'E ainda quer dizer que não estava preparado.'],
+    ['kim', 'Eu nunca disse isso.'],
+    ['paul', 'Acho que todo mundo precisa de água.'],
+  ],
   fimAula: ['Hoje eu cansei, mas pelo menos foi divertido!'],
 };
 
 // ---------- cenas 6 e 7: uma tarde diferente ----------
 export const TARDE1 = {
   semAvisar: 'Tenho que avisar minha mãe antes de sair.',
-  mensagem: 'Mãe, vou sair com meus amigos ok? Te amo!',
+  quarto: 'Nossa… O que aconteceu aqui?', // depois disso ele só olha, em silêncio
+  mensagem: 'Mãe, vou sair com meus amigos, ok? Te amo!',
   transicao: ['Acho que ela levantou mais tarde e saiu atrasada…'],
 };
 
 // ---------- cenas 8 e 9: parque ----------
 export const PARQUE1 = {
-  chegou: [['mike', 'O Kim chegou!! Nós já tiramos os times enquanto não estava pra começarmos mais rápido!', { gesto: 'aceno' }], ['caio', 'Pois é, somos nós dois contra eles.']],
+  chegou: [
+    ['mike', 'O Kim chegou! Nós já tiramos os times enquanto você não estava, pra começar mais rápido!', { gesto: 'aceno' }],
+    ['caio', 'Pois é. Somos nós dois contra eles.'],
+    ['kim', 'Vocês realmente não conseguem esperar?'],
+    ['mike', 'A gente esperou. Só não esperou muito.', { gesto: 'encolhe' }],
+    ['paul', 'Ele ficou perguntando se você já estava chegando.'],
+    ['mike', 'Não precisava contar isso!'],
+    ['caio', 'Vem, cara.'],
+  ],
+  soquinho: [['kim', 'Hoje a gente ganha.'], ['caio', 'É o que vamos ver.']],
   fim: ['Passamos horas jogando sem parar. Minhas pernas doem, mas de um jeito bom…'],
 };
 
 // ---------- cenas 10 a 13: noite ----------
 export const NOITE1 = {
-  semVer: ['Ela ainda nem viu…', 'Deve estar fazendo hora extra…'],
-  portaPais: ['Eles trancaram…', 'Não sei se tem gente ou só queriam evitar que vissem a bagunça…'],
+  semVer: ['Ela ainda nem viu…', 'Deve estar fazendo hora extra.'],
+  portaPais: 'Eles trancaram… Não sei se tem gente ou se só queriam evitar que vissem a bagunça.',
   camaAntes: 'Ainda não tô com sono. Vou tocar um pouco antes.',
   portaRua: 'Já tá tarde pra sair de novo.',
-  tocou: ['Eu sinto que estou melhorando.', 'Mas ainda tenho escola amanhã, então vou dormir pra ficar mais focado e evitar a atenção da professora…'],
+  vaiTocar: 'Faz tempo que eu não treino direito.',
+  tocou: ['Acho que tô melhorando.', 'Mas ainda tenho escola amanhã. Melhor dormir cedo… Vai que eu consigo prestar mais atenção na aula dessa vez.'],
   hora: '02:37 AM',
-  briga: 'Eles… tão brigando?',
+  briga: ['…Eles tão brigando?', 'Melhor não me meter.'],
 };
-
 // ---------- descrições dos objetos no Capítulo 1 ----------
 // chave -> [manhã, tarde, noite]. Uma chave que não está aqui usa a descrição do prólogo (menos à noite).
 const DELE = 'Engraçado… ainda parece que ele vai aparecer por aquela porta a qualquer momento.';
 export const OBJETOS1 = {
-  camaIrmao: [DELE, 'O quarto ficou maior sem as coisas dele. Achei que eu ia gostar mais disso.', 'Ainda não me acostumei com esse lado vazio.'],
+  camaIrmao: [DELE, 'O quarto ficou maior sem as coisas dele. Achei que eu ia gostar mais disso.', 'O lado dele continua vazio.'],
   camaKim: ['Hoje ninguém reclamou do barulho do despertador.', 'Se eu deitar agora, não levanto mais.', null],
   guitarra: ['Melhor não fazer barulho agora.', 'De noite eu toco um pouco.', null],
   pc: ['Agora o computador é só meu. Eu nem sei o que fazer com tanto tempo.', 'Hoje nem precisava revezar… mas o parque é melhor.', 'Hoje não.'],
@@ -99,8 +132,8 @@ export const OBJETOS1 = {
   geladeira: ['Tem comida, mas nada pronto. Minha mãe sempre deixa alguma coisa pronta.', 'Tem comida, mas nada pronto.', 'Não tô com fome.'],
   calendario: ['O dia de ontem tá circulado. O de hoje não tem nada escrito.', 'O dia de ontem tá circulado. O de hoje não tem nada escrito.', null],
   frutas: [null, 'Tá faltando uma maçã. Fui eu.', null],
-  camaPais: [null, 'A cama tá toda desarrumada. Ela nunca deixa assim.', null],
-  roupasPais: [null, 'Tem roupa por tudo que é canto. Parece que alguém se arrumou correndo.', null],
+  // o quarto dos pais é visto em silêncio
+  camaPais: [null, null, null], roupasPais: [null, null, null], comodaPais: [null, null, null], janelaP: [null, null, null],
   janelaS: ['A rua tá tranquila hoje.', 'A rua tá tranquila hoje.', 'As luzes dos vizinhos já tão acesas.'],
   relogio: ['Esse relógio adianta uns cinco minutos. Minha mãe deixa assim de propósito.', undefined, 'Já era pra ter alguém em casa.'],
 };

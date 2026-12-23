@@ -32,5 +32,5 @@ export async function edfisica(d) {
   jogador.colocar(-1.3, 0, .1, -Math.PI / 2, -.12); d.controle(true); jogador.freio = 1.12; await J.vai(); M.concluir('jogar1');
   // apito final: todo mundo para, os amigos riem e a turma se junta
   J.parar(); ui.crono(0); const g = [mike, paul, caio]; g.forEach((p, i) => { const a = [-.6, 0, .6][i], y = Math.atan2(-Math.sin(jogador.yaw), -Math.cos(jogador.yaw)) + a; p.fantasma = true; p.olhar(() => engine.cam.position); p.seguir([[jogador.p.x + Math.sin(y) * 2.2, jogador.p.z + Math.cos(y) * 2.2]], 3); }); d.anima(1.4, (k) => { jogador.pitch += (-.02 - jogador.pitch) * .08; }).catch(() => { });
-  await d.espera(2.6); ui.crono(null); risada(d, g); await d.espera(1.9); audio.musica('narracao'); ui.tarefas('', null); await d.narrar(...ESCOLA1.fimAula);
+  await d.espera(2.6); ui.crono(null); risada(d, g); await d.espera(1.2); await conversa(d, ESCOLA1.fimJogo, { entre: g, comKim: true }); await d.espera(.4); audio.musica('narracao'); ui.tarefas('', null); await d.narrar(...ESCOLA1.fimAula);
 }

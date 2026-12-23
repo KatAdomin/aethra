@@ -17,7 +17,12 @@ export async function rodar(d) {
   d.controle(true);
   if (!M.feito('maeTarde')) {
     // entra, vê que não tem ninguém; quando sai do quarto, manda a mensagem
-    let viu = 0; await d.ate((dt) => { const p = jogador.p, dentro = p.y > 2.5 && p.x > 6.95 && p.z > 3.1; if (dentro) viu += dt; return viu > .8 && p.y > 2.5 && p.z < 2.42 && d.livre; });
+    if (!save.tem('viuBagunca')) {
+      await d.ate(() => { const p = jogador.p; return d.livre && p.y > 2.5 && p.x > 6.95 && p.z > 2.75; }); d.controle(false); await d.olharPara([8.6, Q + .5, 5.4], .9); await d.espera(.7); await d.falar([['kim', T.quarto]]);
+      // só olha em volta, sem dizer mais nada
+      await d.espera(.3); await d.olharPara([9.3, Q + .5, 7.4], 1.4); await d.espera(.8); await d.olharPara([10.5, Q + .9, 5.1], 1.3); await d.espera(.7); await d.olharPara([8.3, Q + .1, 4.6], 1.3); await d.espera(.9); save.marcar('viuBagunca', [jogador.p.x, Q, jogador.p.z, jogador.yaw]); d.controle(true);
+    }
+    await d.ate(() => { const p = jogador.p; return p.y > 2.5 && p.z < 2.42 && d.livre; });
     d.controle(false); await d.espera(.35); await cel.pega(); ui.mensagens({ nome: 'Mãe' }); await d.espera(1); let n = 0, k0 = 0; const txt = T.mensagem; await d.ate((dt) => { n = Math.min(txt.length, n + dt * 17); const k = Math.floor(n); if (k !== k0) { if (k % 2) audio.sfx('tecla', null, { v: .03 }); k0 = k; ui.mensagens({ nome: 'Mãe', rascunho: txt.slice(0, k), botao: k >= txt.length }); } return n >= txt.length; });
     await confirmar(d, 'Enviar', '#msg-ok'); audio.sfx('envia'); ui.mensagens({ nome: 'Mãe', lista: [{ txt, hora: '15:20', est: 'Enviada' }] }); await d.espera(2.3); ui.semMensagens(); await cel.guarda(); M.concluir('maeTarde'); d.controle(true);
   }

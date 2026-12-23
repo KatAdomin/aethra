@@ -24,19 +24,19 @@ export async function rodar(d) {
   w.up.push((dt) => { if (!conta) return; if (noQuarto) { ui.crono(null); return; } if (!document.querySelector('#fala').classList.contains('on')) tempo = Math.max(0, tempo - dt); ui.crono(tempo); const s = Math.ceil(tempo); if (s !== seg) { seg = s; if (s <= 10 && s > 0) audio.sfx('tecla', null, { v: .05 }); } });
 
   if (Object.keys(save.dados.marcas).length) { pronto(); const p = save.dados.pos || [1.8, Q, 5.6, 0]; if (save.tem('vestir')) w.portas.kim.ja(true); if (save.tem('cafe')) w.maca.visible = false; if (save.tem('viuPais')) pais.ja(true); else pais.ajar(.32); jogador.colocar(p[0], p[1] + .02, p[2], p[3]); d.clarear(1.2).catch(() => { }); }
-  else { pais.ajar(.32); await d.cartela('Capítulo 2'); await acordarAtrasado(d, w, bn, { hora: T.hora, fala: T.acordou }); pronto(); }
+  else { pais.ajar(.32); await d.cartela('Capítulo 2', 'O dia do atraso'); await acordarAtrasado(d, w, bn, { hora: T.hora, fala: T.acordou }); pronto(); }
   const concluir = M.concluir.bind(M); M.concluir = (id) => { save.dados.marcas.tempo = tempo; return concluir(id); };
 
   // ---- a porta entreaberta ----
   const abrePais = () => w.interagir({ id: 'porta-pais', pos: pais.meio, tam: .5, raio: 2, rotulo: 'Abrir', ativo: () => !save.tem('viuPais'), acao: async () => {
     noQuarto = true; d.controle(false); await percurso(d, [[7.98, 1.72]], 1.5, { vira: false }); await d.olharPara([8.1, Q + 1.35, 2.57], .7); await d.espera(.4); be.por([-.4, -.5, -.3], [.4, -.3, 0]); await be.ir(d, .9, [.07, -.1, -.6], [.75, .05, 0]); audio.sfx('pega', pais.meio, { v: .06 }); await d.espera(.7);
     // empurra devagar enquanto se aproxima
-    audio.sfx('rangido', pais.meio); pais.vel = .27; pais.aberta = true; pais.alvo = 1; const z0 = jogador.p.z, x0 = jogador.p.x; d.olharPara([8.6, Q + 1.0, 5.4], 2.8).catch(() => { }); d.depois(1.3, () => be.ir(d, .9, [-.45, -.5, -.35], [.4, -.3, 0]).then(() => be.some(), () => { })); await d.anima(3.0, (k) => { jogador.p.z = mix(z0, 2.62, k); jogador.p.x = mix(x0, 8.05, k); jogador.bob = .25; }); pais.vel = 1.7; await d.espera(.5);
+    audio.sfx('rangido', pais.meio); pais.vel = .27; pais.aberta = true; pais.alvo = 1; const z0 = jogador.p.z, x0 = jogador.p.x; d.olharPara([8.6, Q + 1.0, 5.4], 2.8).catch(() => { }); d.depois(1.3, () => be.ir(d, .9, [-.45, -.5, -.35], [.4, -.3, 0]).then(() => be.some(), () => { })); await d.anima(3.0, (k) => { jogador.p.z = mix(z0, 2.62, k); jogador.p.x = mix(x0, 8.05, k); jogador.bob = .25; }); pais.vel = 1.7; await d.espera(.4); await d.falar([['kim', T.entrou]]); await d.espera(.3);
     save.dados.marcas.tempo = tempo; save.marcar('viuPais', [8.05, Q, 2.0, Math.PI]); d.controle(true);
   } }); arrumar(d, w, M, T, cenario, bm, abrePais, { pressa: true });
-  let dentro = false, saiu = save.tem('viuPais'); w.up.push(() => { if (!save.tem('viuPais') || !d.livre) return; const p = jogador.p, no = p.y > 2.5 && p.x > 6.9 && p.z > 2.44; if (no) { dentro = noQuarto = true; } else if (noQuarto) { noQuarto = false; if (dentro && !saiu) { saiu = true; d.comentar(T.saiuDoQuarto).catch(() => { }); } } });
+  let dentro = false, saiu = save.tem('viuPais'); w.up.push(() => { if (!save.tem('viuPais') || !d.livre) return; const p = jogador.p, no = p.y > 2.5 && p.x > 6.9 && p.z > 2.44; if (no) { dentro = noQuarto = true; } else if (noQuarto) { noQuarto = false; if (dentro && !saiu) { saiu = true; d.comentar(T.saiuDoQuarto, true).catch(() => { }); } } });
   // ---- o porta-retrato ----
-  let viu = false; w.interagir({ id: 'retrato', pos: [8.42, Q + .06, 4.36], tam: .4, raio: 2.1, rotulo: 'Pegar o porta-retrato', get obj() { return !viu; }, acao: async () => { viu = true; let falou = false; await examinar(d, w, ret, { aoVer: async (l) => { if (l === 'frente' && !falou) { falou = true; await d.falar([['kim', T.retrato]]); } if (l === 'verso') { w.viuVerso = true; audio.sfx('coracao', null, { v: .12 }); } } }); } });
+  let viu = false; w.interagir({ id: 'retrato', pos: [8.42, Q + .06, 4.36], tam: .4, raio: 2.1, rotulo: 'Pegar o porta-retrato', get obj() { return !viu; }, acao: async () => { viu = true; let falou = false; await examinar(d, w, ret, { aoVer: async (l) => { if (l === 'frente' && !falou) { falou = true; await d.falar([['kim', T.retrato]]); } if (l === 'verso') { w.viuVerso = true; audio.sfx('coracao', null, { v: .12 }); await d.espera(1.3); audio.sfx('coracao', null, { v: .16 }); await d.espera(1.7); } } }); } });
 
   // ---- comer, se quiser ----
   w.interagir({ id: 'frutas', pos: [10.68, 1.02, 1.62], tam: .32, raio: 2.1, rotulo: 'Pegar uma maçã', obj: true, ativo: () => M.pode('cafe'), acao: async () => {

@@ -20,7 +20,7 @@ export async function rodar(d) {
   let olhaTras = 0; w.up.push((dt) => { if (!corre) return; T0 += dt; const alvo = para ? 0 : 4.45 + Math.sin(T0 * .9) * .35 + Math.sin(T0 * 2.1 + 1) * .2 - (T0 % 7.3 < .5 && T0 > 3 ? 1.5 : 0); v = mix(v, alvo, 1 - Math.exp(-dt * (para ? 3.2 : 5))); z += v * dt; if (z > TRECHO && !w.fase2) z -= TRECHO; lat = 5.75 + Math.sin(T0 * .7) * .22; kim.root.position.set(lat, K, z); kim.root.rotation.y = Math.cos(T0 * .7) * .22 * .7 / Math.max(2, v); passo += v * dt; if (passo > 1.08) { passo = 0; audio.passo('concreto', 1); }
     // olha para trás de vez em quando, sem parar de correr
     olhaTras -= dt; if (olhaTras < -2.2) olhaTras = 1; kim.olhar(olhaTras > 0 && !w.fase2 ? { x: lat - 2.5, y: 1.4, z: z - 1.2 } : w.fase2 && b.g.position.z > z - 7 ? caio.posCabeca() : null); if (!w.solta) filma(dt); });
-  d.clarear(.9).catch(() => { }); await d.espera(9.6); w.plano(4); await d.narrarSobre(T.correndo, { meio: .42, fecha: 1.4 });
+  d.clarear(.9).catch(() => { }); await d.espera(3.4); await d.narrarSobre(T.correndo[0], { meio: .38, volta: true }); await d.espera(2.2); w.plano(4); await d.narrarSobre(T.correndo[1], { meio: .42, fecha: 1.4 });
 
   // ---------- o Caio ----------
   w.fase2 = true; z = 41; T0 = 0; v = 3.7; kim._ant = null; fo.vol(.65, 1); b.g.visible = true; let vb = 0, zb = 41 - 17, xb = 2.2, andaB = true; caio.root.position.set(0, 0, 0); caio.por('pedalando', { pedal: b.pedal, guidao: BICI.guidao, h: .86, z: BICI.z, fase: () => b.fase, k: 26 }); caio.humor(-.5); caio.olhar(() => kim.posCabeca());

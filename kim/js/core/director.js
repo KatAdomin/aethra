@@ -41,14 +41,15 @@ export class Diretor {
     for (const t of txts) { const d = ui.narra(t); let n = 0, pulou = false; this._av = () => { if (n > .6) pulou = true; }; await this.processo((dt) => { n += dt; if (n > d + 1) ui.continuar(true); return pulou || n > d + 3.2 + t.length * .045; }); this._av = null; ui.continuar(false); audio.sfx('clique'); ui.semNarra(); await this.espera(.8); }
   }
   // narração por cima da imagem, que continua andando: escurece só um pouco e depois fecha
-  async narrarSobre(txt, { meio = .5, fecha = 1.2 } = {}) {
+  async narrarSobre(txt, { meio = .5, fecha = 1.2, volta = false } = {}) { // volta: a imagem clareia de novo e a cena segue
     const a = this.pretoV; await this.anima(.8, (k) => ui.preto(this.pretoV = mix(a, meio, k))); const s = ui.narra(txt); let n = 0, pulou = false; this._av = () => { if (n > .6) pulou = true; };
-    await this.processo((dt) => { n += dt; if (n > s + 1) ui.continuar(true); return pulou || n > s + 3.2 + txt.length * .045; }); this._av = null; ui.continuar(false); await this.escurecer(fecha); ui.semNarra();
+    await this.processo((dt) => { n += dt; if (n > s + 1) ui.continuar(true); return pulou || n > s + 3.2 + txt.length * .045; }); this._av = null; ui.continuar(false); if (volta) { ui.semNarra(); await this.anima(.9, (k) => ui.preto(this.pretoV = mix(meio, a, k))); return; } await this.escurecer(fecha); ui.semNarra();
   }
   // cartela discreta no escuro (nome do capítulo)
   async cartela(a, b = '') { ui.preto(this.pretoV = 1); await this.espera(.7); ui.cartela(a, b); await this.espera(3.4); ui.cartela(null); await this.espera(1.1); }
   // ---- falas ---- linhas: [quem, texto, {pose}]; auto: segue sozinho (cutscene)
   async falar(linhas, { auto = false, fecha = true } = {}) {
+    this._solta = null;
     for (const [q, txt, ex = {}] of linhas) {
       const info = PERSONAGENS[q] || { nome: q, tom: 1 }, pensa = !!ex.pensa, p = this.quem[q]; const pos = p && p.root.visible ? p.posCabeca().toArray() : null;
       const f = ui.fala(info.nome, txt, { pensa, tom: info.tom, pos: pos && !ex.semPos ? pos : null, grita: !!ex.grita }); if (p && ex.gesto) p.gesto(ex.gesto); let t = 0, tc = 0, prox = false, pr = false;
@@ -58,9 +59,15 @@ export class Diretor {
     }
     if (fecha) ui.semFala();
   }
+  // fala curta no meio do jogo: aparece e some sozinha, sem prender os comandos
+  solta([q, txt]) {
+    const info = PERSONAGENS[q], p = this.quem[q], f = this._solta = ui.fala(info.nome, txt, { tom: info.tom, pos: p?.root.visible ? p.posCabeca().toArray() : null }); let t = 0;
+    this.processo((dt) => { if (this._solta !== f) { if (p) p.falando = false; return true; } t += dt; f.passo(dt); if (p) p.falando = f.falando; if (t > f.dur) { this._solta = null; ui.semFala(); return true; } });
+  }
   pensar(txt, o) { return this.falar([['kim', txt, { pensa: true }]], o); }
   // comentário de objeto: trava o andar, mantém o olhar
-  async comentar(txt) { const l = this.livre; if (l) { jogador.freio = 0; ui.livre(false); this.livre = false; } await this.falar([].concat(txt).map((t) => ['kim', t, { pensa: true }])); if (l) { jogador.freio = 1; ui.livre(true); this.livre = true; entrada.limpar(); } }
+  // alto: dito em voz alta, em vez de pensado
+  async comentar(txt, alto = false) { const l = this.livre; if (l) { jogador.freio = 0; ui.livre(false); this.livre = false; } await this.falar([].concat(txt).map((t) => ['kim', t, { pensa: !alto }])); if (l) { jogador.freio = 1; ui.livre(true); this.livre = true; entrada.limpar(); } }
   // câmera do jogador vira para um ponto
   async olharPara(p, dur = .8) { const [a, b] = jogador.mirar(p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]); const y0 = jogador.yaw, p0 = jogador.pitch; let d = a - y0; d = Math.atan2(Math.sin(d), Math.cos(d)); const m = jogador.modo; await this.anima(dur, (k) => { jogador.yaw = y0 + d * k; jogador.pitch = mix(p0, b, k); if (jogador.lim) { jogador.lim = { ...jogador.lim, y: jogador.lim.y, p: jogador.lim.p }; } }); jogador.modo = m; }
   // câmera de cinema: de A até B (pos e alvo)

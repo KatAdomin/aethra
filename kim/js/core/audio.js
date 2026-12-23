@@ -54,7 +54,13 @@ function tv(sec = 16) {
   for (const b of [5.2, 11.4]) [0, 4, 7, 12].forEach((n, i) => { const f = 392 * 2 ** (n / 12), i0 = (b + i * .16) * SR | 0; for (let k = 0; k < SR * .5; k++) d[i0 + k] += Math.sin(2 * Math.PI * f * k / SR) * Math.exp(-k / SR * 7) * .35; });
   let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m; return loopar(d, SR / 2);
 }
-const FONTES = { choro, briga, folego, tv };
+// zumbido no ouvido durante a crise: apitos agudos que batem um contra o outro e um chiado fino por cima
+function chiado(sec = 8) {
+  const d = new Float32Array(sec * SR), R = rng(52); let a = 0; const T = [[3150, .5], [3163, .42], [4720, .26], [6310, .2], [6333, .16]];
+  for (let i = 0; i < d.length; i++) { const t = i / SR, n = R() * 2 - 1, h = n - a; a += h * .72; let s = h * .22; for (const [f, v] of T) s += Math.sin(6.28318 * f * t) * v; d[i] = s * (.86 + .14 * Math.sin(t * 2.3) * Math.sin(t * 5.1)); }
+  let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m; return loopar(d, SR / 2);
+}
+const FONTES = { choro, briga, folego, tv, chiado };
 
 // corda dedilhada (Karplus-Strong)
 function corda(midi, abaf = .5) {

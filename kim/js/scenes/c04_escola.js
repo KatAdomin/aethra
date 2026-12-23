@@ -7,6 +7,8 @@ import { entrada } from '../core/input.js';
 import { ui } from '../core/ui.js';
 import { Missoes } from '../core/missoes.js';
 import { TAREFAS, AULA } from '../content/dialogos.js';
+import { percurso } from './comum.js';
+import { mix } from '../core/kit.js';
 import { GRUPOS } from '../content/perguntas.js';
 
 export async function escola(d) {
@@ -26,10 +28,15 @@ export async function aula(d) {
   await d.espera(3.2); audio.sfx('giz', [-1.6, 1.6, -4]); await d.espera(2.2); pr.por('parado'); await pr.andarPara(-1.4, -2.75, 1); pr.por('explicando'); pr.root.rotation.y = pr.root.rotation.y; await d.anima(.6, () => { pr.vira(.1, .12); }); await d.espera(5.5);
   // percebe o Kim
   aulando = false; pr.falando = false; pr.por('parado'); await d.espera(.7); const cab = engine.cam.position; pr.olhar(cab); await d.anima(.9, () => { pr.vira(Math.atan2(kx - pr.root.position.x, kz - pr.root.position.z), .1); }); await d.olharPara(pr.posCabeca(), .8);
-  await d.falar([AULA.chama[0]]); w.alunos.forEach((a, i) => { if (i % 5 !== 3) { a.po = { ...a.po, escreve: false }; d.depois((150 + i * 130) / 1000, () => a.olhar(() => cab)); } }); await d.espera(.4); await d.falar([AULA.chama[1]]);
-  let ant = { a: null, e: null }; for (let i = 0; i < 3; i++) {
-    const q = sorteia(GRUPOS[i]); pr.por('parado'); w.lousa(`Pergunta ${i + 1}`, [q.lousa]); audio.sfx('giz', [-1, 1.6, -4]); await d.espera(.9); entrada.destravar(); let r = null; ui.quiz(q, i + 1, 3, (k) => { r = k; }); await d.ate(() => r !== null); const ok = r === q.certa; audio.sfx(ok ? 'certo' : 'errado'); await d.espera(1.1); ui.semQuiz(); entrada.travar();
-    if (ok) { let f = i === 0 ? AULA.acertos[0] : sorteia(AULA.acertos.filter((x) => x !== ant.a)); ant.a = f; await d.falar([['professora', f, { gesto: 'sim' }]]); } else { let f = ant.e === null ? AULA.erros[0] : sorteia(AULA.erros.filter((x) => x !== ant.e)); ant.e = f; await d.falar([['professora', f.replace('[resposta]', q.opcoes[q.certa])]]); if (i === 0) audio.sfx('riso', [-1, 1.2, 0], { v: .1 }); } await d.espera(.5);
+  await d.falar([AULA.chama[0]]); w.alunos.forEach((a, i) => { if (i % 5 !== 3) { a.po = { ...a.po, escreve: false }; d.depois((150 + i * 130) / 1000, () => a.olhar(() => cab)); } }); await d.espera(.4); await d.falar(AULA.chama.slice(1));
+  // levanta e vai até o quadro pelo corredor; a professora abre espaço
+  const CX = -1.78, QX = -1.25, QZ = -2.55, quadro = [-1.35, 1.62, -4.12]; pr.andarPara(.95, -3.25, 1.1).catch(() => { }); jogador.parar(); jogador.p.set(olho[0], 0, olho[2]); jogador.camY = 0; jogador.alt = olho[1]; audio.sfx('arrasta', [kx, .3, kz], { v: .1 }); await d.anima(1.2, (k) => { jogador.alt = mix(olho[1], 1.52, k); jogador.p.x = mix(olho[0], CX, k); });
+  await percurso(d, [[CX, -1.9], [QX, QZ]], 1.5); await d.olharPara(quadro, .9); pr.vira(Math.atan2(QX - pr.root.position.x, QZ - pr.root.position.z), 1);
+  const disse = { acerto: 0, erro: 0 }; for (let i = 0; i < 3; i++) {
+    const q = sorteia(GRUPOS[i]); pr.por('parado'); w.lousa(`Pergunta ${i + 1}`, [q.lousa]); audio.sfx('giz', [-1, 1.6, -4]); await d.olharPara(quadro, .5); await d.espera(.5); entrada.destravar(); let r = null; ui.quiz(q, i + 1, 3, (k) => { r = k; }); await d.ate(() => r !== null); const ok = r === q.certa; audio.sfx(ok ? 'certo' : 'errado'); await d.espera(1.1); ui.semQuiz(); entrada.travar();
+    // o último acerto já emenda no 'Certo.' do fim
+    if (ok && i === 2) break; const t = ok ? 'acerto' : 'erro'; await d.olharPara(pr.posCabeca(), .6); if (!ok && i === 0) audio.sfx('riso', [-1, 1.2, 0], { v: .1 }); await d.falar([['professora', AULA[t][Math.min(1, disse[t]++)], ok ? { gesto: 'sim' } : {}]]); await d.espera(.3);
   }
-  w.alunos.forEach((a) => a.olhar(null)); pr.olhar(null); pr.por('explicando'); await d.espera(1.6); audio.sfx('sino', [0, 3, -8], { v: .008 }); await d.espera(1.2); audio.musica('narracao'); await d.narrar(...AULA.fim);
+  await d.olharPara(pr.posCabeca(), .6); await d.falar([AULA.volta]); percurso(d, [[CX, -1.9], [CX, 1.2]], 1.35).catch(() => { });
+  w.alunos.forEach((a) => a.olhar(null)); pr.olhar(null); pr.por('explicando'); await d.espera(1.2); audio.sfx('sino', [0, 3, -8], { v: .008 }); await d.espera(.9); audio.musica('narracao'); await d.narrar(...AULA.fim);
 }
