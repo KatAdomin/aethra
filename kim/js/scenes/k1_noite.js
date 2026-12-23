@@ -1,4 +1,4 @@
-// CAPÍTULO 1, CENAS 10 a 12 — final do dia: a mensagem não vista, a porta trancada e a guitarra. CENA 13 — 02:37.
+// SEGUNDO DIA, CENAS 10 a 12 — final do dia: a mensagem não vista, a porta trancada e a guitarra. CENA 13 — 02:37.
 import { criarCasa } from '../world/casa.js';
 import { mix } from '../core/kit.js';
 import { engine } from '../core/engine.js';

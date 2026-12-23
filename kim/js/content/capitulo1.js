@@ -1,5 +1,5 @@
 // ============================================================================
-// TEXTOS DO CAPÍTULO 1. Mesmo formato de dialogos.js.
+// TEXTOS DO SEGUNDO DIA. Mesmo formato de dialogos.js.
 // ============================================================================
 export const TAREFAS1 = {
   manha: { titulo: 'Tarefas', itens: [
@@ -105,7 +105,7 @@ export const NOITE1 = {
   hora: '02:37 AM',
   briga: ['…Eles tão brigando?', 'Melhor não me meter.'],
 };
-// ---------- descrições dos objetos no Capítulo 1 ----------
+// ---------- descrições dos objetos no segundo dia ----------
 // chave -> [manhã, tarde, noite]. Uma chave que não está aqui usa a descrição do prólogo (menos à noite).
 const DELE = 'Engraçado… ainda parece que ele vai aparecer por aquela porta a qualquer momento.';
 export const OBJETOS1 = {

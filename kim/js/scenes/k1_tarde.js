@@ -1,4 +1,4 @@
-// CAPÍTULO 1, CENAS 6 e 7 — a casa vazia, o quarto dos pais revirado e a mensagem para a mãe.
+// SEGUNDO DIA, CENAS 6 e 7 — a casa vazia, o quarto dos pais revirado e a mensagem para a mãe.
 import { criarCasa } from '../world/casa.js';
 import { engine } from '../core/engine.js';
 import { jogador } from '../core/player.js';

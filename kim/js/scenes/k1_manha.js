@@ -1,4 +1,4 @@
-// CAPÍTULO 1, CENAS 1 a 3 — a mesma rotina de ontem, só que sem o irmão, sem café na mesa e com alguém chorando no quarto ao lado.
+// SEGUNDO DIA, CENAS 1 a 3 — a mesma rotina de ontem, só que sem o irmão, sem café na mesa e com alguém chorando no quarto ao lado.
 import { criarCasa } from '../world/casa.js';
 import { engine } from '../core/engine.js';
 import { jogador } from '../core/player.js';
@@ -8,10 +8,9 @@ import { ui } from '../core/ui.js';
 import { clamp, mix } from '../core/kit.js';
 import { Missoes } from '../core/missoes.js';
 import { TAREFAS1, MANHA1 as T, OBJETOS1 } from '../content/capitulo1.js';
-import { braco, objetosCasa, portaLivre, somCasa } from './comum.js';
+import { braco, objetosCasa, outroDia, portaLivre, somCasa } from './comum.js';
 import { acordar, arrumar, preparar } from './rotina.js';
 
-const CAPITULO = 'Capítulo 1';
 export async function rodar(d) {
   const w = d.mundo(criarCasa('manha', { semIrmao: true })), Q = 3; w.portas.pais.ja(false); objetosCasa(d, w, false, { textos: OBJETOS1, vez: 0, sem: ['mochilaIrmao', 'frutas'], mudo: true });
   const cenario = preparar(w, { so: true }), bn = braco(w, { nua: true }), bm = braco(w, {}); somCasa(w); let M; const pronto = () => { M = new Missoes(TAREFAS1.manha.titulo, TAREFAS1.manha.itens); };
@@ -20,7 +19,7 @@ export async function rodar(d) {
   w.up.push(() => { const p = engine.cam.position, no = p.y > 3.4 && !(p.x < 4.6 && p.z > 2.6), k = no ? clamp(1.15 - Math.hypot(p.x - porta[0], p.z - porta[2]) / 6.5) : 0, v = Math.round(k * .85 * 20) / 20; if (v !== vc) { vc = v; choro.vol(v, .8); } w.choro = v; });
 
   if (Object.keys(save.dados.marcas).length) { pronto(); const p = save.dados.pos || [1.8, Q, 5.6, 0]; if (save.tem('vestir')) w.portas.kim.ja(true); if (save.tem('cafe')) w.maca.visible = false; jogador.colocar(p[0], p[1] + .02, p[2], p[3]); d.clarear(1.2).catch(() => { }); }
-  else { await d.cartela(CAPITULO, 'A ausência'); await acordar(d, w, bn, T); pronto(); }
+  else { await outroDia(d); await acordar(d, w, bn, T); pronto(); }
 
   // porta dos pais: uma única reação, não abre e depois não responde mais
   let bateu = false; arrumar(d, w, M, T, cenario, bm, () => w.interagir({ id: 'porta-pais', pos: porta, tam: .45, raio: 1.9, rotulo: 'Abrir', ativo: () => !bateu, acao: async () => { bateu = true; d.controle(false); await d.olharPara(porta, .5); await d.espera(1.4); await d.falar([['kim', T.portaPais[0]]]); await d.espera(2); await d.falar([['kim', T.portaPais[1]]]); const z0 = jogador.p.z; await d.anima(1.1, (k) => { jogador.p.z = mix(z0, Math.max(1, z0 - .55), k); jogador.bob = .2; }); await d.espera(.3); d.controle(true); } }));

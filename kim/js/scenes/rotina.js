@@ -1,4 +1,4 @@
-// ROTINA DA MANHÃ — acordar, vestir a roupa, escovar os dentes. Usada em todos os capítulos.
+// ROTINA DA MANHÃ — acordar, vestir a roupa, escovar os dentes. Usada em todos os dias.
 import { mix } from '../core/kit.js';
 import { engine } from '../core/engine.js';
 import { jogador } from '../core/player.js';
@@ -22,7 +22,7 @@ export async function acordar(d, w, bn, T = {}) {
     jogador.colocar(1.62, Q, 6.85, -.35, -.05); jogador.parar(); if (T.levantou) { await d.falar([['kim', T.levantou]]); await d.olharPara([4.0, Q + .5, 7.0], 1.3); await d.espera(1.2); await d.falar([['kim', T.vazio]]); await d.espera(.4); } await d.olharPara([1.98, Q + .1, 6.0], .9);
 }
 
-// Capítulo 2: o despertador já tocou faz tempo. Kim abre os olhos, vê a hora e pula da cama
+// Terceiro dia: o despertador já tocou faz tempo. Kim abre os olhos, vê a hora e pula da cama
 export async function acordarAtrasado(d, w, bn, { hora, fala }) {
   engine.lid = 1; engine.blur = 2; const px = .62, py = Q + .74, pz = 7.86, cam = engine.cam; jogador.fixar(px, py, pz, 0, 1.22, .001, .001); jogador.cutscene(); cam.rotation.set(1.22, 0, .05); cam.position.set(px, py, pz); let toca = true, t = .6; d.processo((dt) => { if (!toca) return true; t -= dt; if (t <= 0) { t = 1.15; audio.sfx('alarme', w.despPos); } }).catch(() => { });
   ui.preto(d.pretoV = 0); await d.espera(3.4); await olhos(d, 1, .7, 1.3); await olhos(d, .7, 1, .6); await d.espera(1.1); d.anima(2.2, (k) => { engine.blur = mix(2, 0, k); }).catch(() => { }); await olhos(d, 1, .4, 1.2); await d.espera(.5);
@@ -41,7 +41,7 @@ export function preparar(w, { so = false } = {}) {
 
 // T = textos; paisAntes = o que acontece ao mexer na porta dos pais
 export function arrumar(d, w, M, T, { roupa, escova }, bm, paisAntes, { pressa = false } = {}) {
-  const V = pressa ? .5 : 1; // no Capítulo 2 ele faz tudo correndo
+  const V = pressa ? .5 : 1; // no terceiro dia ele faz tudo correndo
   // ---- vestir ----
   w.interagir({ id: 'roupa', pos: [1.98, Q + .16, 6.12], tam: .4, raio: 2, rotulo: 'Vestir', obj: true, ativo: () => M.pode('vestir'), acao: async () => { d.controle(false); await d.escurecer(.6 * V); audio.sfx('pano'); await d.espera(1.2 * V * V); audio.sfx('pano'); roupa.visible = false; w.ocultos.delete('camaKim'); await d.espera(.7 * V * V); M.concluir('vestir'); await d.clarear(.8 * V); d.controle(true); if (T.vestiu) await d.comentar(T.vestiu); } });
   portaLivre(d, w, 'kim', async () => { if (!M.feito('vestir')) { await d.comentar(T.semRoupa); return false; } }); portaLivre(d, w, 'banho');

@@ -3,7 +3,7 @@ import { toque } from './engine.js';
 const $ = (s) => document.querySelector(s);
 export const entrada = {
   mx: 0, my: 0, dx: 0, dy: 0, corre: false, tecla: {}, sens: 1, ativo: false, bola: false, travou: false, girando: false,
-  _e: false, _chute: false, _passe: false, aoPausar: null, aoAvancar: null,
+  _e: false, _chute: false, _passe: false, aoPausar: null, aoAvancar: null, aoInventario: null,
   pega(n) { const k = '_' + n, v = this[k]; this[k] = false; return v; },
   limpar() { this.dx = this.dy = 0; this._e = this._chute = this._passe = false; },
   zerar() { this.tecla = {}; this.limpar(); soltar(); },
@@ -24,7 +24,7 @@ export function iniciarEntrada(canvas) {
   addEventListener('keydown', (ev) => {
     if (ev.repeat) { if (ev.code === 'Space' || ev.code.startsWith('Arrow')) ev.preventDefault(); return; }
     if (ev.target.closest?.('input,select')) return;
-    e.tecla[ev.code] = true; if (ev.code === 'Escape' || ev.code === 'KeyP') { e.aoPausar?.(); return; }
+    e.tecla[ev.code] = true; if (ev.code === 'Escape' || ev.code === 'KeyP') { e.aoPausar?.(); return; } if (ev.code === 'KeyI') { e.aoInventario?.(); return; }
     if (e.aoTecla?.(ev.code)) { ev.preventDefault(); return; }
     if (['KeyE', 'Enter', 'Space'].includes(ev.code)) { if (ev.target.closest?.('button')) return; ev.preventDefault(); if (!e.aoAvancar?.() && ev.code === 'KeyE') e._e = true; }
     if (/^Digit[1-4]$/.test(ev.code)) e.aoNumero?.(+ev.code.slice(5) - 1);
@@ -57,5 +57,6 @@ export function iniciarEntrada(canvas) {
   addEventListener('touchend', fim); addEventListener('touchcancel', fim);
   const bt = (id, f, up) => { const b = $(id); b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); f(b); }); if (up) for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => up(b)); };
   bt('#b-acao', () => { if (!e.aoAvancar?.()) e._e = true; }); bt('#b-corre', (b) => { e.corre = !e.corre; b.classList.toggle('on', e.corre); }); bt('#b-chute', () => { e._chute = true; }); bt('#b-passe', () => { e._passe = true; });
+  $('#b-inv').addEventListener('click', (ev) => { ev.stopPropagation(); e.aoInventario?.(); });
   $('#b-pausa').addEventListener('click', (ev) => { ev.stopPropagation(); e.aoPausar?.(); });
 }

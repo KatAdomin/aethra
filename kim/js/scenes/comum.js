@@ -22,8 +22,11 @@ export function braco(w, { lado = 1, manga = 0x211e24, pele = 0xc6a08a, nua = fa
 }
 export const olhos = (d, de, ate, s) => d.anima(s, (k) => { engine.lid = mix(de, ate, k); });
 
+// de uma noite para a manhã seguinte: só o escuro, os grilos sumindo e os primeiros pássaros
+export async function outroDia(d, s = 3) { ui.preto(d.pretoV = 1); ui.tarefas('', null); audio.musica(null, 5); audio.ambiente({ grilos: .2, sala: .3 }); await d.espera(s * .5); audio.ambiente({ sala: .5, passaros: .5, vento: .2 }); await d.espera(s * .5); }
+
 // objetos examináveis da casa
-// textos: outra tabela {chave: [manhã, tarde, noite]} que troca as descrições (capítulos seguintes); vez = coluna.
+// textos: outra tabela {chave: [manhã, tarde, noite]} que troca as descrições (dias seguintes); vez = coluna.
 // Sem texto novo, vale a descrição original; de noite só aparece o que tem texto próprio.
 export function objetosCasa(d, w, volta, { textos = null, vez = 0, sem = [], mudo = false } = {}) {
   const Q = 3, P = { camaIrmao: [4.0, Q + .5, 7.1, .7], camaKim: [.62, Q + .5, 7.0, .7], guitarra: [.6, Q + .55, 6.03, .35], pc: [4.25, Q + .98, 4.35, .35], posters: [.05, Q + 1.95, 7.2, .5], quadros: [4.45, Q + 1.8, 4.75, .4], armario: [1.0, Q + 1.1, 3.2, .7], estanteQ: [.25, Q + .8, 4.7, .5], mochilaIrmao: [4.2, Q + .4, 5.75, .35], janelaQ: [2.3, Q + 1.45, 8.45, .6], espelho: [6.8, Q + 1.55, 3.72, .3], chuveiro: [5.3, Q + 1.1, 4.7, .5], vaso: [6.4, Q + .5, 5.0, .35], fotos: [7.35, Q + 1.42, .05, .5], plantaC: [10.2, Q + 1, 2.2, .35], sofa: [2.3, .5, 7.4, .8], tv: [2.3, .85, 3.3, .6], estante: [.25, 1.1, 2.7, .6], relogio: [.05, 1.85, 3.2 + .0, .25], sapatos: [6.1, .35, 7.5, .5], casacos: [6.3, 1.25, 7.5, .5], frutas: [10.7, 1.02, 1.6, .3], geladeira: [7.2, 1.2, 1.0, .5], fogao: [9.52, .95, .4, .35], piaCoz: [8.75, .98, .3, .35], cafeteira: [7.5, 1.08, .3, .22], calendario: [6.6, 1.55, 2.35, .3], portaServico: [10.9, 1.05, 4.1, .5], janelaS: [2.2, 1.5, 8.45, .6], mesa: [8.9, .8, 6.1, .6], camaPais: [9.2, Q + .5, 7.6, .7], comodaPais: [10.65, Q + 1, 5.15, .5], janelaP: [9, Q + 1.5, 8.45, .6], roupasPais: [8.4, Q + .1, 5.0, .6] };
@@ -97,6 +100,14 @@ export async function crise(d, { pai, mae, br, be, dur = 11.5 }) {
   on = false; zum.vol(.02, .08); ar.vol(0, .1); await d.espera(.5); olhos(d, 1, 0, .18).catch(() => { }); ar.parar(.3);
   return { passa: (s) => { zum.vol(0, s); d.anima(s, (k) => { alivio = k; if (k >= 1) { engine.blur = 0; w.grade = g0; jogador.tremor = 0; jogador.roll = 0; } }, (x) => x).catch(() => { }); } };
 }
+// Kim estende a mão, pega um objeto e guarda consigo. O objeto (g) some do lugar; registrar o item fica com quem chamou
+export async function pegaItem(d, w, bm, g, pos, { olha = true, perto = [.09, -.19, -.42] } = {}) {
+  const baixo = pos[1] < jogador.p.y + .55, a0 = jogador.alt; if (olha) await d.olharPara(pos, .45); if (baixo) await d.anima(.35, (k) => { jogador.alt = mix(a0, 1.12, k); }); bm.por([.32, -.5, -.25], [.2, .1, 0]); await bm.ir(d, .35, [.05, -.2, -.5], [-.05, .15, 0]); audio.sfx('pega', pos);
+  w.scene.updateMatrixWorld(true); bm.attach(g); const p0 = g.position.clone(); d.anima(.45, (k) => { g.position.set(mix(p0.x, 0, k), mix(p0.y, -.06, k), mix(p0.z, -.1, k)); }).catch(() => { }); if (baixo) d.anima(.4, (k) => { jogador.alt = mix(1.12, a0, k); }).catch(() => { });
+  await bm.ir(d, .55, perto, [.25, .2, 0]); await d.espera(.45); audio.sfx('pano', null, { v: .06 }); await bm.ir(d, .4, [.34, -.58, -.22], [.2, .1, 0]); bm.some(); g.visible = false; bm.remove(g);
+}
+// comentários de uma tabela {id: [rótulo, texto, posição, tamanho]}: cada um é dito uma vez só, para não repetir
+export function comentarios(d, w, T, quando = () => true) { for (const id in T) { const [rotulo, txt, pos, tam] = T[id]; let visto = false; w.interagir({ id, pos, tam, raio: 2.1, rotulo, ativo: () => !visto && quando(), acao: async () => { visto = true; await d.comentar(txt); } }); } }
 // digita e envia uma mensagem no celular
 export async function enviarMensagem(d, cel, nome, txt, hora, antes = []) {
   await cel.pega(); ui.mensagens({ nome, lista: antes }); await d.espera(1); let n = 0, k0 = 0; await d.ate((dt) => { n = Math.min(txt.length, n + dt * 17); const k = Math.floor(n); if (k !== k0) { if (k % 2) audio.sfx('tecla', null, { v: .03 }); k0 = k; ui.mensagens({ nome, lista: antes, rascunho: txt.slice(0, k), botao: k >= txt.length }); } return n >= txt.length; });

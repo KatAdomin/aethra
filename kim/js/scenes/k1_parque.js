@@ -1,4 +1,4 @@
-// CAPÍTULO 1, CENAS 8 e 9 — de novo no parque: Kim e Caio contra Mike e Paul.
+// SEGUNDO DIA, CENAS 8 e 9 — de novo no parque: Kim e Caio contra Mike e Paul.
 import { criarParque, CAMPO } from '../world/parque.js';
 import { criarKim } from '../world/pessoas.js';
 import { THREE, clamp } from '../core/kit.js';

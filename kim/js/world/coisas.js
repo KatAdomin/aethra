@@ -1,4 +1,4 @@
-// COISAS DO CAPÍTULO 2 — o que a mãe pediu, a sacola, a televisão ligada, o carro dos pais e o que aparece na discussão.
+// COISAS DO TERCEIRO DIA — o que a mãe pediu, a sacola, a televisão ligada, o carro dos pais e o que aparece na discussão.
 import { THREE, textura, placa, rng } from '../core/kit.js';
 import { carro, caminhao } from './externo.js';
 const Q = 3;

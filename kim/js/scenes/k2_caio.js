@@ -1,4 +1,4 @@
-// CAPÍTULO 2, CENAS 9 e 10 — o quarto do Caio, a ligação do pai de madrugada e a ida até a cozinha.
+// TERCEIRO DIA, CENAS 9 e 10 — o quarto do Caio, a ligação do pai de madrugada e a ida até a cozinha.
 import { COLCHOES, cobertor, criarCasaCaio } from '../world/caio.js';
 import { criarAmigo, criarKim } from '../world/pessoas.js';
 import { THREE, mix } from '../core/kit.js';

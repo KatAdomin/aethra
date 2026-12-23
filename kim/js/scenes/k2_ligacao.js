@@ -1,4 +1,4 @@
-// CAPÍTULO 2, CENAS 4 e 5 — a ligação da mãe no meio da rua, o caminhão, e as coisas que ela pediu.
+// TERCEIRO DIA, CENAS 4 e 5 — a ligação da mãe no meio da rua, o caminhão, e as coisas que ela pediu.
 import { criarCasa } from '../world/casa.js';
 import { ITENS, criarCaminhao, criarItens, criarSacola, criarTv } from '../world/coisas.js';
 import { mix } from '../core/kit.js';

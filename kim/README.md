@@ -1,6 +1,6 @@
 # Hora de dar tchau
 
-Prólogo (Um dia como qualquer outro), Capítulo 1 e Capítulo 2. Cada um continua o anterior.
+O prólogo completo, em uma história só: três dias e a manhã de sábado, sem telas no meio.
 
 Jogo narrativo low poly em primeira pessoa, para navegador (PC e celular).
 Não precisa instalar nem compilar: só servir a pasta por HTTP.
@@ -24,6 +24,7 @@ Abrir o `index.html` com duplo clique não funciona, porque o navegador bloqueia
 | Girar um objeto na mão | arrastar o mouse | arrastar o dedo |
 | Guitarra | setas ← ↓ ↑ → | tocar na trilha da nota |
 | Quiz | clique ou teclas 1–4 | toque |
+| Inventário | I | bolsa no canto |
 | Pausar | ESC | botão no canto |
 
 Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
@@ -32,10 +33,12 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 
 | Quero mudar… | Arquivo |
 |---|---|
-| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/dialogos.js` (prólogo), `capitulo1.js` e `capitulo2.js` na mesma pasta |
+| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/`: `dialogos.js` (primeiro dia), `capitulo1.js` (segundo), `capitulo2.js` (terceiro) e `final.js` (sábado) |
+| Itens do inventário (nome, descrição, desenho) | `ITENS` em `js/content/final.js` |
 | Perguntas do quiz (3 grupos, uma sorteada de cada) | `js/content/perguntas.js` |
-| Capítulos, ordem das cenas e partes do menu Cenas | `js/scenes/index.js` |
-| O que acontece em cada cena | `js/scenes/c01…c13` (prólogo), `k1_*` (Capítulo 1) e `k2_*` (Capítulo 2) |
+| Ordem das cenas e o que aparece no menu Cenas | `js/scenes/index.js` |
+| O que acontece em cada cena | `js/scenes/`: `c01…c13` (primeiro dia), `k1_*` (segundo), `k2_*` (terceiro) e `f1…f3` (sábado) |
+| A casa revirada do sábado | `js/world/revirada.js` |
 | Partidas de futebol (tempo, times, dificuldade) | `js/core/futebol.js` (os números ficam em `DIFICULDADE`, no começo do arquivo) |
 | Música e notas da guitarra | `js/core/violao.js` |
 | Personagens (roupas, cabelo, cores) | `js/world/pessoas.js` |
@@ -48,7 +51,7 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 - **Cenas** (`scenes/`) são funções `async` lidas de cima para baixo: `await d.falar(...)`, `await d.narrar(...)`, `await d.espera(2)`.
 - **Diretor** (`core/director.js`) cuida de falas, transições, câmera e esperas, e respeita a pausa.
 - **Missões** (`core/missoes.js`): cada tarefa diz o que exige antes (`requer`), o que impede pular etapas.
-- **Progresso** (`core/save.js`) é salvo no navegador a cada cena e a cada tarefa concluída.
+- **Progresso** (`core/save.js`) é salvo no navegador a cada cena e a cada tarefa concluída, junto com o inventário (`core/inventario.js`).
 - **Modelos** são gerados por código; não há arquivos de modelo, textura ou áudio.
 - `dev/modelos.html` mostra os personagens isolados (`?q=kim`, `?q=todos`).
 
@@ -62,11 +65,11 @@ npm i --no-save esbuild
 node dev/baixavel.mjs          # cria "Hora de dar tchau.html"
 ```
 
-## Criar o próximo capítulo
+## Acrescentar uma cena
 
-1. Em `js/scenes/index.js`, acrescente o capítulo em `CAPITULOS` e as cenas em `CENAS`, com o `cap` dele.
-2. Escreva os textos em `js/content/` e as cenas em `js/scenes/`. A tela de fim, o menu e o salvamento já leem essa lista.
-3. A casa aceita variações: `criarCasa(periodo, { semIrmao, paisBagunca, hora })`.
+1. Escreva os textos em `js/content/` e a cena em `js/scenes/`.
+2. Coloque a cena em `CENAS`, em `js/scenes/index.js`, na posição em que ela acontece. Ela emenda na anterior e na seguinte.
+3. A casa aceita variações: `criarCasa(periodo, { semIrmao, paisBagunca, destruida, hora })`.
 
 Não troque os `id` de cenas e tarefas que já existem: os jogos salvos dependem deles.
 

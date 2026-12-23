@@ -1,4 +1,4 @@
-// CAPÍTULO 2, CENAS 1 e 2 — Kim acorda atrasado, com um minuto no relógio, e a porta dos pais está entreaberta.
+// TERCEIRO DIA, CENAS 1 e 2 — Kim acorda atrasado, com um minuto no relógio, e a porta dos pais está entreaberta.
 import { criarCasa } from '../world/casa.js';
 import { criarRetrato } from '../world/retrato.js';
 import { engine } from '../core/engine.js';
@@ -9,7 +9,7 @@ import { ui } from '../core/ui.js';
 import { mix } from '../core/kit.js';
 import { Missoes } from '../core/missoes.js';
 import { TAREFAS2, MANHA2 as T, OBJETOS2 } from '../content/capitulo2.js';
-import { braco, examinar, objetosCasa, percurso, portaLivre, somCasa } from './comum.js';
+import { braco, examinar, objetosCasa, outroDia, percurso, portaLivre, somCasa } from './comum.js';
 import { acordarAtrasado, arrumar, preparar } from './rotina.js';
 export const TEMPO = 60;
 
@@ -24,7 +24,7 @@ export async function rodar(d) {
   w.up.push((dt) => { if (!conta) return; if (noQuarto) { ui.crono(null); return; } if (!document.querySelector('#fala').classList.contains('on')) tempo = Math.max(0, tempo - dt); ui.crono(tempo); const s = Math.ceil(tempo); if (s !== seg) { seg = s; if (s <= 10 && s > 0) audio.sfx('tecla', null, { v: .05 }); } });
 
   if (Object.keys(save.dados.marcas).length) { pronto(); const p = save.dados.pos || [1.8, Q, 5.6, 0]; if (save.tem('vestir')) w.portas.kim.ja(true); if (save.tem('cafe')) w.maca.visible = false; if (save.tem('viuPais')) pais.ja(true); else pais.ajar(.32); jogador.colocar(p[0], p[1] + .02, p[2], p[3]); d.clarear(1.2).catch(() => { }); }
-  else { pais.ajar(.32); await d.cartela('Capítulo 2', 'O dia do atraso'); await acordarAtrasado(d, w, bn, { hora: T.hora, fala: T.acordou }); pronto(); }
+  else { pais.ajar(.32); await outroDia(d); await acordarAtrasado(d, w, bn, { hora: T.hora, fala: T.acordou }); pronto(); }
   const concluir = M.concluir.bind(M); M.concluir = (id) => { save.dados.marcas.tempo = tempo; return concluir(id); };
 
   // ---- a porta entreaberta ----

@@ -1,4 +1,4 @@
-// CAPÍTULO 2, CENA 3 — a escola vazia e o zelador que não deixa entrar.
+// TERCEIRO DIA, CENA 3 — a escola vazia e o zelador que não deixa entrar.
 import { criarCampus } from '../world/escola.js';
 import { criarVassoura } from '../world/coisas.js';
 import { criarKim, criarZelador } from '../world/pessoas.js';

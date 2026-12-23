@@ -1,5 +1,5 @@
 // ============================================================================
-// TEXTOS DO CAPÍTULO 2. Mesmo formato de dialogos.js.
+// TEXTOS DO TERCEIRO DIA. Mesmo formato de dialogos.js.
 // { grita: true } = texto grande e voz alta; { corta: true } = a fala é interrompida assim que termina de aparecer (ou depois de tantos segundos).
 // ============================================================================
 import { OBJETOS } from './dialogos.js';
@@ -95,7 +95,7 @@ export const PAIS2 = {
   ],
   solta: ['mae', 'Me solta! Você tá me machucando!', { grita: true }],
   escada: 'Eu não consigo subir lá…',
-  aoVer: ['pai', 'Mãe…'],
+  aoVer: ['kim', 'Mãe…'], // Kim, ao ver a mãe no chão
   ameaca: ['pai', 'Seu moleque. Se eu descobrir que você-', { corta: .2 }], // aqui começa a crise de ansiedade
 };
 
@@ -138,7 +138,7 @@ export const CAIO2 = {
   protege: 'Isso vai me deixar seguro.',
   fim: 'Amanhã… Eu preciso acabar com isso tudo.',
 };
-// ---------- descrições dos objetos no Capítulo 2 ---------- [manhã, dia, —]; o que não está aqui não aparece
+// ---------- descrições dos objetos no terceiro dia ---------- [manhã, dia, —]; o que não está aqui não aparece
 const nada = Object.fromEntries(Object.keys(OBJETOS).map((k) => [k, [null, null, null]]));
 export const OBJETOS2 = { ...nada,
   espelho: ['Nem dá tempo de arrumar o cabelo.', null, null],

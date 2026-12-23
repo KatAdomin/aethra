@@ -1,4 +1,4 @@
-// CAPÍTULO 2, CENA 8 — Kim corre pela rua até o Caio aparecer de bicicleta.
+// TERCEIRO DIA, CENA 8 — Kim corre pela rua até o Caio aparecer de bicicleta.
 import { criarRua, TRECHO } from '../world/rua.js';
 import { BICI, montarBici } from '../world/externo.js';
 import { criarAmigo, criarKim } from '../world/pessoas.js';

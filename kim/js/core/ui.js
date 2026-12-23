@@ -32,7 +32,7 @@ export const ui = {
       completa() { n = L; a.textContent = txt; c.textContent = ''; }, get cheio() { return n >= L; }, pronto() { $('#fala u').classList.add('on'); }, get falando() { return !pensa && n < L && espera <= 0; }, dur: L / vel + 1.4 + L * .022,
     };
   },
-  semFala() { $('#fala').className = ''; },
+  semFala() { $('#fala').classList.remove('on'); },
   // ----- narração em tela escura -----
   narra(txt) { const n = $('#narra'); n.innerHTML = txt.split(/\s+/).map((w, i) => `<span style="animation-delay:${(i * .075).toFixed(2)}s">${esc(w)}</span>`).join(' '); n.className = 'on'; return txt.split(/\s+/).length * .075 + .8; },
   semNarra() { $('#narra').className = ''; }, continuar(on) { $('#cont').classList.toggle('on', on); },
@@ -48,7 +48,10 @@ export const ui = {
   }, semQuiz() { $('#quiz').classList.remove('on'); entrada.aoNumero = null; this._qz = null; },
   // ----- mensagens ----- lista: [{txt, hora, est}] já enviadas; rascunho aparece no campo de baixo
   mensagens({ nome, lista = [], rascunho = '', botao = false }) { const e = $('#msg'); e.querySelector('header b').textContent = nome; e.querySelector('header i').textContent = nome[0]; e.querySelector('.conv').innerHTML = lista.map((m) => `<p>${esc(m.txt)}<small>${esc(m.hora || '')}</small></p>${m.est ? `<em>${esc(m.est)}</em>` : ''}`).join(''); e.querySelector('footer span').textContent = rascunho; e.querySelector('footer span').classList.toggle('vazio', !rascunho); $('#msg-ok').classList.toggle('on', botao); this.mostra('#msg'); }, semMensagens() { this.mostra('#msg', false); },
-  cartela(a, b = '') { const e = $('#cartela'); if (a) { e.querySelector('b').textContent = a; e.querySelector('span').textContent = b; } e.classList.toggle('on', !!a); },
+  // ----- inventário ----- aviso de item novo (não segura o jogo) e a lista
+  item({ nome, txt, icone }) { const e = $('#item'); e.querySelector('i').innerHTML = icone; e.querySelector('b').textContent = nome; e.querySelector('span').textContent = txt; e.querySelector('em').innerHTML = toque ? '' : '<kbd>I</kbd> inventário'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }, semItem() { this.mostra('#item', false); },
+  temItens(on) { document.body.classList.toggle('temitens', on); },
+  inventario(lista) { this.semItem(); $('#li').innerHTML = lista.length ? lista.map((i) => `<li><i>${i.icone}</i><div><b>${esc(i.nome)}</b><span>${esc(i.txt)}</span></div></li>`).join('') : '<li class="vazio">Kim ainda não está levando nada.</li>'; },
   // instrução curta no pé da tela, enquanto o Kim segura alguma coisa
   legenda(t) { const e = $('#legenda'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
   hora(t) { const e = $('#hora'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
@@ -64,5 +67,5 @@ export const ui = {
     if (!fora) { e.className = so ? '' : 'on perto'; } else { if (tras) { x = -x; y = -.2; } const k = Math.max(Math.abs(x) / .9, .001); x = x / k; y = Math.max(-.35, Math.min(.35, y / k)); e.className = 'on ' + (x > 0 ? 'dir' : 'esq'); } e.querySelector('span').textContent = nome; e.style.transform = `translate(${(x * .5 + .5) * innerWidth}px,${(-y * .5 + .5) * innerHeight}px)`;
   },
   hud(on) { document.body.classList.toggle('jogando', on); }, livre(on) { document.body.classList.toggle('anda', on); }, bola(on) { document.body.classList.toggle('bola', on); entrada.bola = on; },
-  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.cartela(null); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); $('#tarefas').dataset.t = ''; },
+  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.semItem(); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); $('#tarefas').dataset.t = ''; },
 };

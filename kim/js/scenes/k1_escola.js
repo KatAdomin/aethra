@@ -1,4 +1,4 @@
-// CAPÍTULO 1, CENA 4 — os três amigos na frente da escola. CENA 5 — Educação Física, 5 contra 5, um minuto.
+// SEGUNDO DIA, CENA 4 — os três amigos na frente da escola. CENA 5 — Educação Física, 5 contra 5, um minuto.
 import { criarCampus, criarQuadra, QUADRA } from '../world/escola.js';
 import { engine } from '../core/engine.js';
 import { jogador } from '../core/player.js';
