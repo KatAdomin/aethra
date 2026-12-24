@@ -4,7 +4,7 @@ const ler = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null');
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 // jogos salvos de quando a história era dividida em capítulos: quem terminou um deles continua na cena seguinte
 const SEGUE = { prologo: 'c1manha', cap1: 'c2manha', cap2: 'sabado' };
-function abrir() { const d = ler(CH) || { cena: null, marcas: {}, max: 0 }, caps = d.caps || (d.fim ? ['prologo'] : []); const u = Object.keys(SEGUE).filter((c) => caps.includes(c)).pop(); if (!d.cena && u) { d.cena = SEGUE[u]; d.marcas = {}; d.pos = null; } delete d.caps; delete d.fim; d.marcas ||= {}; d.itens ||= {}; d.notas ||= []; if (!d.cena && d.completo && !d.cap1) { d.cena = 'viagem'; d.marcas = {}; d.pos = null; } return d; } // quem já tinha terminado o prólogo segue direto para o capítulo 1
+function abrir() { const d = ler(CH) || { cena: null, marcas: {}, max: 0 }, caps = d.caps || (d.fim ? ['prologo'] : []); const u = Object.keys(SEGUE).filter((c) => caps.includes(c)).pop(); if (!d.cena && u) { d.cena = SEGUE[u]; d.marcas = {}; d.pos = null; } delete d.caps; delete d.fim; d.marcas ||= {}; d.itens ||= {}; d.notas ||= []; if (!d.cena && d.completo && !d.cap1) { d.cena = 'viagem'; d.marcas = {}; d.pos = null; } if (!d.cena && d.cap1 && !d.fazenda) { d.cena = 'campos'; d.marcas = {}; d.pos = null; } return d; } // quem já tinha terminado o prólogo segue direto para o capítulo 1; quem tinha terminado a estrada dos gatos segue para a fazenda
 export const save = {
   dados: abrir(),
   opcoes: { sens: 1, geral: .9, musica: .8, efeitos: .9, qualidade: null, texto: 1, ...(ler(OP) || {}) },
@@ -20,8 +20,8 @@ export const save = {
   nota(id) { if (!this.dados.notas.includes(id)) this.dados.notas.push(id); return gravar(CH, this.dados); },
   // escolha da floresta: 'voltar' ou 'seguir'
   rumo(r) { this.dados.rumo = r; return gravar(CH, this.dados); },
-  // fim do que já existe da história: não sobra cena para continuar
-  finalizar() { this.dados = { cena: null, marcas: {}, max: this.dados.max || 0, itens: {}, notas: [], completo: true, cap1: true }; gravar(CH, this.dados); },
-  novo() { this.dados = { cena: null, marcas: {}, max: this.dados.max || 0, itens: {}, notas: [], completo: this.dados.completo, cap1: this.dados.cap1 }; gravar(CH, this.dados); },
+  // gatos = com quantos o capítulo 1 terminou (1 ou 2). Fim do que já existe da história: não sobra cena para continuar
+  finalizar() { this.dados = { cena: null, marcas: {}, max: this.dados.max || 0, itens: {}, notas: [], completo: true, cap1: true, fazenda: true, gatos: this.dados.rumo === 'voltar' ? 1 : 2 }; gravar(CH, this.dados); },
+  novo() { this.dados = { cena: null, marcas: {}, max: this.dados.max || 0, itens: {}, notas: [], completo: this.dados.completo, cap1: this.dados.cap1, fazenda: this.dados.fazenda, gatos: this.dados.gatos }; gravar(CH, this.dados); },
   opcao(k, v) { this.opcoes[k] = v; gravar(OP, this.opcoes); },
 };

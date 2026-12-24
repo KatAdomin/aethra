@@ -107,7 +107,7 @@ export async function pegaItem(d, w, bm, g, pos, { olha = true, perto = [.09, -.
   await bm.ir(d, .55, perto, [.25, .2, 0]); await d.espera(.45); audio.sfx('pano', null, { v: .06 }); await bm.ir(d, .4, [.34, -.58, -.22], [.2, .1, 0]); bm.some(); g.visible = false; bm.remove(g);
 }
 // comentários de uma tabela {id: [rótulo, texto, posição, tamanho]}: cada um é dito uma vez só, para não repetir
-export function comentarios(d, w, T, quando = () => true) { for (const id in T) { const [rotulo, txt, pos, tam] = T[id]; let visto = false; w.interagir({ id, pos, tam, raio: 2.1, rotulo, ativo: () => !visto && quando(), acao: async () => { visto = true; await d.comentar(txt); } }); } }
+export function comentarios(d, w, T, quando = () => true) { for (const id in T) { const [rotulo, txt, pos, tam, raio = 2.1] = T[id]; let visto = false; w.interagir({ id, pos, tam, raio, rotulo, ativo: () => !visto && quando(), acao: async () => { visto = true; await d.comentar(txt); } }); } }
 // digita e envia uma mensagem no celular
 export async function enviarMensagem(d, cel, nome, txt, hora, antes = []) {
   await cel.pega(); ui.mensagens({ nome, lista: antes }); await d.espera(1); let n = 0, k0 = 0; await d.ate((dt) => { n = Math.min(txt.length, n + dt * 17); const k = Math.floor(n); if (k !== k0) { if (k % 2) audio.sfx('tecla', null, { v: .03 }); k0 = k; ui.mensagens({ nome, lista: antes, rascunho: txt.slice(0, k), botao: k >= txt.length }); } return n >= txt.length; });

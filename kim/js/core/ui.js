@@ -72,6 +72,8 @@ export const ui = {
   // instrução curta no pé da tela, enquanto o Kim segura alguma coisa
   legenda(t) { const e = $('#legenda'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
   hora(t) { const e = $('#hora'); if (t) e.textContent = t; e.classList.toggle('on', !!t); },
+  // barulho que o Kim está fazendo: cinco risquinhos no pé da tela. null = some; alerta = alguém acordou
+  ruido(v, alerta = false) { const e = $('#ruido'); if (!e) return; e.classList.toggle('on', v !== null); if (v === null) return; e.classList.toggle('alto', v > .7); e.classList.toggle('alerta', alerta); const n = Math.round(v * 5 + .2); if (e._n !== n) { e._n = n; [...e.children].forEach((b, i) => b.classList.toggle('on', i < n)); } },
   placar(t) { $('#crono span').textContent = t || ''; },
   crono(s) { const c = $('#crono'); if (s === null) { c.classList.remove('on'); this.placar(''); return; } c.classList.add('on'); const t = Math.max(0, Math.ceil(s)); if (c._t !== t) { c._t = t; c.querySelector('b').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; c.classList.toggle('fim', t <= 8); } },
   // ----- pontos discretos sobre objetos e colega de time -----
@@ -84,5 +86,5 @@ export const ui = {
     if (!fora) { e.className = so ? '' : 'on perto'; } else { if (tras) { x = -x; y = -.2; } const k = Math.max(Math.abs(x) / .9, .001); x = x / k; y = Math.max(-.35, Math.min(.35, y / k)); e.className = 'on ' + (x > 0 ? 'dir' : 'esq'); } e.querySelector('span').textContent = nome; e.style.transform = `translate(${(x * .5 + .5) * innerWidth}px,${(-y * .5 + .5) * innerHeight}px)`;
   },
   hud(on) { document.body.classList.toggle('jogando', on); }, livre(on) { document.body.classList.toggle('anda', on); }, bola(on) { document.body.classList.toggle('bola', on); entrada.bola = on; },
-  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.semItem(); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); this.skate(null); this.marcos([]); this.titulo(null); $('#tarefas').dataset.t = ''; },
+  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.semItem(); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); this.skate(null); this.marcos([]); this.titulo(null); this.ruido(null); document.body.classList.remove('lama'); $('#tarefas').dataset.t = ''; },
 };

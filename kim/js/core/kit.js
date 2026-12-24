@@ -41,6 +41,8 @@ function patch(mat, { baked, escala = 1 }) {
 export const matCena = patch(new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.FrontSide }), { baked: true });
 export const matCena2 = patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { baked: true });
 export const novoMatPersonagem = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }), { baked: false, escala: 3 });
+// bichos desenhados em lote: material próprio, porque a cor de cada um vem à parte
+export const novoMatBicho = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { baked: true, escala: 1.6 });
 export const matLuz = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const matVidro = new THREE.MeshLambertMaterial({ color: 0x9fb4bd, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide });
 export const compartilhados = new Set([matCena, matCena2, matLuz, matVidro]);

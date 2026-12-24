@@ -89,4 +89,7 @@ export async function encerramento(d, gatos) {
   await d.clarear(1.6); await d.espera(2.6); d.anima(5.4, (k) => { perto = k; }).catch(() => { }); await d.espera(4.4); treme = 1.3; audio.sfx('pano', null, { v: .05 }); await d.espera(1.9); treme = 1; audio.sfx('pano', null, { v: .06 }); await d.espera(.7);
   d.anima(.9, (k) => { abre = k * .48; }).catch(() => { }); await d.espera(.35); B.bichos[0].sai(1); await d.espera(1.3); if (gatos > 1) { treme = .7; B.bichos[1].sai(1); await d.espera(1.2); } B.bichos[0].miau(); await d.espera(1.6); if (gatos > 1) { B.bichos[1].miau(); await d.espera(1.2); } return { w, V, S, B, afasta: (s) => { d.anima(s * .55, (k) => { perto = 1 - k; }).catch(() => { }); return d.anima(s, (k) => { longe = k; }); } };
 }
+// quantos gatos estão com ele: quem voltou pegou só o primeiro sem perceber; quem seguiu ganhou os dois
+export const nGatos = () => save.dados.rumo === 'voltar' ? 1 : 2;
+export const altura = (d, h, s) => { const a = jogador.alt; return d.anima(s, (k) => { jogador.alt = mix(a, h, k); }); };
 export { braco };

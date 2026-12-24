@@ -25,6 +25,9 @@ import { viagem } from './v1_estrada.js';
 import { cidade } from './v2_cidade.js';
 import { gatoPreto } from './v3_gato.js';
 import { perseguicao, seguir, voltar } from './v4_floresta.js';
+import { campos, porteira } from './v5_campos.js';
+import { explora, fazendeiro, fuga } from './v6_fazenda.js';
+import { celeiro, sotao } from './v7_celeiro.js';
 
 // O prólogo e o capítulo 1 são uma história só: as cenas abaixo se emendam na ordem em que estão, sem telas no meio.
 // DIAS serve apenas para achar uma cena no menu 'Cenas'.
@@ -64,6 +67,14 @@ export const CENAS = [
   // depois da escolha só uma das duas acontece: a outra termina na mesma hora, sem mostrar nada
   { dia: 4, id: 'voltar', nome: 'Caminho: voltar', rodar: voltar },
   { dia: 4, id: 'seguir', nome: 'Caminho: seguir', rodar: seguir },
+  // daqui em diante tudo muda conforme quantos gatos estão na bolsa (gatos: true = aparece duas vezes no menu 'Cenas')
+  { dia: 4, id: 'campos', nome: 'Os campos', rodar: campos, gatos: true },
+  { dia: 4, id: 'porteira', nome: 'A porteira', rodar: porteira, gatos: true },
+  { dia: 4, id: 'fazenda', nome: 'A fazenda', rodar: explora, gatos: true },
+  { dia: 4, id: 'fazendeiro', nome: 'O fazendeiro', rodar: fazendeiro, gatos: true },
+  { dia: 4, id: 'fuga', nome: 'A fuga', rodar: fuga, gatos: true },
+  { dia: 4, id: 'celeiro', nome: 'Sem acordar ninguém', rodar: celeiro, gatos: true },
+  { dia: 4, id: 'sotao', nome: 'O segundo andar', rodar: sotao, gatos: true },
 ];
 
 // partes do meio de uma cena que também aparecem no menu 'Cenas': tarefas dadas como feitas e onde o Kim começa [x, y, z, direção]
@@ -78,4 +89,5 @@ export const PARTES = {
   cidade: [['o posto 24 horas', ['i-visto'], [7.5, 0, 42, -1.57]], ['o hospital', ['p-macas', 'posto'], [-23, 0, -36.5, 0]], ['explorar à vontade', ['p-macas', 'posto', 'hospital'], [3.6, 0, 6, -1]]],
   perseguicao: [['a escolha', ['levantou', 'escolher'], [0, 0, -14, 0]]],
   seguir: [['buscar a comida', ['achou'], [6, 0, -56, 3.14]], ['alimentar os gatos', ['achou', 'pegou'], [5.4, 0, -53, 0]]],
+  fazendeiro: [['até a casinha', ['conversou'], [0, 0, -43.6, 0]]],
 };

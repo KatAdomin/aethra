@@ -4,7 +4,7 @@ import {THREE} from '../js/core/kit.js'; import * as P from '../js/world/pessoas
 const q=new URLSearchParams(location.search), W=+q.get('w')||1536,H=+q.get('h')||1024; const c=document.getElementById('c');
 const r=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true}); r.setSize(W,H); r.setClearColor(0x050505); r.toneMapping=THREE.NoToneMapping;
 const s=new THREE.Scene(); s.add(new THREE.HemisphereLight(0xffffff,0x8a7a78,1.5)); const d=new THREE.DirectionalLight(0xfff0e0,1.3); d.position.set(-1,2,3); s.add(d);
-const n=q.get('q')||'kim', mk={kim:P.criarKim,mae:P.criarMae,pai:P.criarPai,irmao:P.criarIrmao,prof:P.criarProfessora,a0:()=>P.criarAmigo(0),a1:()=>P.criarAmigo(1),a2:()=>P.criarAmigo(2)};
+const n=q.get('q')||'kim', mk={kim:P.criarKim,mae:P.criarMae,pai:P.criarPai,irmao:P.criarIrmao,prof:P.criarProfessora,faz:P.criarFazendeiro,a0:()=>P.criarAmigo(0),a1:()=>P.criarAmigo(1),a2:()=>P.criarAmigo(2)};
 const cs=[], vis=q.get('vis'); window.pronto=0;
 if(n==='todos'){ const L=['kim','mae','pai','irmao','a0','a1','a2','prof']; L.forEach((k,i)=>{const p=mk[k]();p.root.position.x=(i-3.5)*.78;s.add(p.root);cs.push(p)}); }
 else if(n==='fig'){ for(let i=0;i<9;i++){const p=P.figurante(+(q.get('i')||0)+i);p.root.position.x=(i-4)*.72;s.add(p.root);cs.push(p)} }

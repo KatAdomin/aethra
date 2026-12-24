@@ -54,10 +54,10 @@ function cenas(de) {
   lista(atual || 0); tela('#cenas');
 }
 function lista(dia) {
-  $('#lcap').querySelectorAll('button').forEach((e) => e.setAttribute('aria-pressed', +e.dataset.c === dia)); const b = (i, n, p = '') => `<button data-i="${i}" data-p="${p}">${n}</button>`;
-  $('#lc').innerHTML = CENAS.map((x, i) => x.dia !== dia ? '' : b(i, x.nome) + (PARTES[x.id] || []).map(([n], p) => b(i, `${x.nome}: ${n}`, p)).join('')).join(''); $('#lc').scrollTop = 0;
+  $('#lcap').querySelectorAll('button').forEach((e) => e.setAttribute('aria-pressed', +e.dataset.c === dia)); const b = (i, n, p = '', r = '') => `<button data-i="${i}" data-p="${p}" data-r="${r}">${n}</button>`, itens = (x, i, r = '', s = '') => b(i, x.nome + s, '', r) + (PARTES[x.id] || []).map(([n], p) => b(i, `${x.nome}: ${n}${s}`, p, r)).join('');
+  $('#lc').innerHTML = CENAS.map((x, i) => x.dia !== dia || x.gatos ? '' : itens(x, i)).join('') + [['seguir', ' (dois gatos)'], ['voltar', ' (um gato)']].map(([r, s]) => CENAS.map((x, i) => x.dia === dia && x.gatos ? itens(x, i, r, s) : '').join('')).join(''); $('#lc').scrollTop = 0;
   $('#lc').querySelectorAll('button').forEach((e) => e.addEventListener('click', () => {
-    const i = +e.dataset.i, p = e.dataset.p === '' ? null : PARTES[CENAS[i].id][+e.dataset.p]; audio.suspender(false); save.novo();
+    const i = +e.dataset.i, p = e.dataset.p === '' ? null : PARTES[CENAS[i].id][+e.dataset.p]; audio.suspender(false); save.novo(); if (e.dataset.r) save.rumo(e.dataset.r); // cenas da fazenda: com um ou com dois gatos
     if (p) { save.cena(CENAS[i].id, i); for (const m of p[1]) save.marcar(m, p[2]); } jogar(i, !!p);
   }));
 }

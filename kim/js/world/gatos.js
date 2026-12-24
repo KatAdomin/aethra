@@ -29,6 +29,9 @@ export class Gato {
     this.e = { ...POSE.pe, r: [...POSE.pe.r], rola: 0 }; this.pose = 'pe'; this.fase = 0; this.v = 0; this.t = filhote ? 2 : 0; this.alvo = null; this.oy = 0; this.ox = 0; this.pisca = 2; this.k = 8; this.toca = 0; this.dorme = false; w.up.push((dt) => this.atualizar(dt)); this.luz();
   }
   get p() { return this.g.position; }
+  // no escuro um gato preto some: isto puxa o pelo para um cinza azulado, sem mexer nos olhos
+  realce(k) { for (const m of this.pelo ||= this.pecas()) { const c = m.geometry.attributes.color, b = m.userData.cor ||= c.array.slice(), T = c.array instanceof Uint8Array ? 255 : 1; for (let i = 0; i < b.length; i++) c.array[i] = Math.min(T, b[i] * k * [.8, .98, 1.3, 1][c.itemSize === 4 ? i % 4 : i % 3]) ; c.needsUpdate = true; } return this; }
+  pecas() { const l = []; this.g.traverse((m) => { if (m.geometry?.attributes.color && !this.olhos.getObjectById(m.id) && !this.pup.getObjectById(m.id)) l.push(m); }); return l; }
   luz() { const p = this.p; this.w.clarear(this.g, p.x, p.y + .4, p.z, .05); return this; }
   por(n) { this.pose = n; return this; } olhar(a) { this.alvo = a; return this; }
   em(x, y, z, ry = 0) { this.p.set(x, y, z); this.g.rotation.y = ry; this.cam = null; this.v = 0; return this; }
