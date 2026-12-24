@@ -3,9 +3,9 @@ import { toque } from './engine.js';
 const $ = (s) => document.querySelector(s);
 export const entrada = {
   mx: 0, my: 0, dx: 0, dy: 0, corre: false, tecla: {}, sens: 1, ativo: false, bola: false, travou: false, girando: false,
-  _e: false, _chute: false, _passe: false, aoPausar: null, aoAvancar: null, aoInventario: null, aoSkate: null,
+  _e: false, _chute: false, _passe: false, _pulo: false, _miado: false, gato: false, aoPausar: null, aoAvancar: null, aoInventario: null, aoSkate: null,
   pega(n) { const k = '_' + n, v = this[k]; this[k] = false; return v; },
-  limpar() { this.dx = this.dy = 0; this._e = this._chute = this._passe = false; },
+  limpar() { this.dx = this.dy = 0; this._e = this._chute = this._passe = this._pulo = this._miado = false; },
   zerar() { this.tecla = {}; this.limpar(); soltar(); },
   olhar() { const r = [this.dx, this.dy]; this.dx = this.dy = 0; return r; },
   mover() {
@@ -26,6 +26,7 @@ export function iniciarEntrada(canvas) {
     if (ev.target.closest?.('input,select')) return;
     e.tecla[ev.code] = true; if (ev.code === 'Escape' || ev.code === 'KeyP') { e.aoPausar?.(); return; } if (ev.code === 'KeyI') { e.aoInventario?.(); return; } if (ev.code === 'KeyF') { e.aoSkate?.(); return; }
     if (e.aoTecla?.(ev.code)) { ev.preventDefault(); return; }
+    if (e.gato && !ev.target.closest?.('button') && (ev.code === 'Space' || ev.code === 'KeyQ')) { ev.preventDefault(); if (ev.code === 'KeyQ' || !e.aoAvancar?.()) e[ev.code === 'KeyQ' ? '_miado' : '_pulo'] = true; return; }
     if (['KeyE', 'Enter', 'Space'].includes(ev.code)) { if (ev.target.closest?.('button')) return; ev.preventDefault(); if (!e.aoAvancar?.() && ev.code === 'KeyE') e._e = true; }
     if (/^Digit[1-4]$/.test(ev.code)) e.aoNumero?.(+ev.code.slice(5) - 1);
   });
@@ -35,7 +36,7 @@ export function iniciarEntrada(canvas) {
   addEventListener('mousemove', (ev) => { if (document.pointerLockElement || (e.arrasta && !toque)) { e.dx += Math.max(-120, Math.min(120, ev.movementX)) * .0022 * e.sens; e.dy += Math.max(-120, Math.min(120, ev.movementY)) * .0022 * e.sens; } });
   canvas.addEventListener('mousedown', (ev) => {
     if (toque || !e.ativo) return; if (!document.pointerLockElement) { e.travar(); e.arrasta = true; }
-    if (e.aoAvancar?.()) return; if (e.bola) { if (ev.button === 0) e._chute = true; if (ev.button === 2) e._passe = true; }
+    if (e.aoAvancar?.()) return; if (e.gato && document.pointerLockElement && ev.button === 0) e._miado = true; if (e.bola) { if (ev.button === 0) e._chute = true; if (ev.button === 2) e._passe = true; }
   });
   addEventListener('mouseup', () => { e.arrasta = false; });
   // toque
@@ -56,7 +57,7 @@ export function iniciarEntrada(canvas) {
   const fim = (ev) => { for (const t of ev.changedTouches) { if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = joy.f = 0; est.classList.remove('on'); } if (t.identifier === look.id) look.id = null; } };
   addEventListener('touchend', fim); addEventListener('touchcancel', fim);
   const bt = (id, f, up) => { const b = $(id); b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); f(b); }); if (up) for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => up(b)); };
-  bt('#b-acao', () => { if (!e.aoAvancar?.()) e._e = true; }); bt('#b-corre', (b) => { e.corre = !e.corre; b.classList.toggle('on', e.corre); }); bt('#b-skate', () => e.aoSkate?.()); bt('#b-chute', () => { e._chute = true; }); bt('#b-passe', () => { e._passe = true; });
+  bt('#b-acao', () => { if (!e.aoAvancar?.()) e._e = true; }); bt('#b-corre', (b) => { e.corre = !e.corre; b.classList.toggle('on', e.corre); }); bt('#b-skate', () => e.aoSkate?.()); bt('#b-chute', () => { e._chute = true; }); bt('#b-passe', () => { e._passe = true; }); bt('#b-pulo', () => { e._pulo = true; }); bt('#b-miau', () => { e._miado = true; });
   $('#b-inv').addEventListener('click', (ev) => { ev.stopPropagation(); e.aoInventario?.(); });
   $('#b-pausa').addEventListener('click', (ev) => { ev.stopPropagation(); e.aoPausar?.(); });
 }

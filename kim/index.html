@@ -21,6 +21,7 @@
 <div id="titulo" aria-live="polite"></div>
 <div id="crono"><b>0:30</b><span></span></div>
 <div id="ruido" role="img" aria-label="Barulho"><i></i><i></i><i></i><i></i><i></i></div>
+<div id="alerta" role="img" aria-label="Os gatos estão avisando"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M9 6l9 8h12l9-8 2 17c0 11-8 19-17 19S7 34 7 23z"/><path fill="#141116" d="M15 23l7 3-6 3zM33 23l-7 3 6 3zM21 33h6l-3 3z"/></svg><i></i><i></i><i></i></div>
 <div id="hora" aria-live="polite"></div>
 <div id="legenda" aria-live="polite"></div>
 <div id="item" aria-live="polite"><i></i><div><small>Novo item</small><b></b><span></span><em></em></div></div>
@@ -40,11 +41,13 @@
   <button id="b-acao"><span></span></button>
   <button id="b-chute"><span>Chutar</span></button>
   <button id="b-passe"><span>Passar</span></button>
+  <button id="b-pulo"><span>Pular</span></button>
+  <button id="b-miau"><span>Miar</span></button>
 </div>
 <button id="b-inv" aria-label="Inventário"><svg viewBox="0 0 24 24"><path d="M6 9h12v11H6zM9 9V6.5a3 3 0 0 1 6 0V9M6 13.5h12M10.5 13.5v2.5h3v-2.5"/></svg></button>
 <button id="b-pausa" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 <main id="menu" class="tela">
-  <div class="tit"><h1>Hora de<br>dar tchau</h1><p>Prólogo e Capítulo 1</p></div>
+  <div class="tit"><h1>Hora de<br>dar tchau</h1><p>Prólogo, Capítulo 1 e Capítulo 2</p></div>
   <nav><button id="m-cont">Continuar</button><button id="m-novo">Novo jogo</button><button id="m-cenas">Cenas</button><button id="m-op">Opções</button></nav>
   <p class="nota" id="m-nota"></p>
 </main>
@@ -52,7 +55,7 @@
 <section id="opcoes" class="tela"><h2>Opções</h2><div id="ops"></div><nav><button id="o-ok">Pronto</button></nav></section>
 <section id="cenas" class="tela"><h2>Cenas</h2><div id="lcap"></div><div id="lc"></div><nav><button id="c-ok">Voltar</button></nav></section>
 <section id="inv" class="tela"><h2>Inventário</h2><div id="inv-vida"><span>Vida</span><div class="barra"><i></i></div></div><div id="inv-rol"><ul id="li"></ul><div id="ln"></div></div><nav><button id="i-ok">Voltar</button></nav></section>
-<section id="fim"><h2>CAPÍTULO 1 FINALIZADO</h2><nav><button id="f-menu">Voltar ao menu</button><button id="f-novo">Jogar de novo</button></nav></section>
+<section id="fim"><h2>CONTINUA</h2><nav><button id="f-menu">Voltar ao menu</button><button id="f-novo">Jogar de novo</button></nav></section>
 <div id="erro"></div>
 <div id="carrega"><span>Carregando…</span></div>
 <script type="module" src="js/main.js"></script>

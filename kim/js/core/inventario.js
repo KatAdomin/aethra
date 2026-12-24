@@ -1,10 +1,11 @@
 // INVENTÁRIO — o que o Kim está levando. Fica salvo junto com o progresso; os itens são descritos em content/final.js.
 import { ITENS as I0 } from '../content/final.js';
 import { ITENS1, NOTAS } from '../content/viagem.js';
+import { ITENS2 } from '../content/fuga.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
 import { ui } from './ui.js';
-const ITENS = { ...I0, ...ITENS1 };
+const ITENS = { ...I0, ...ITENS1, ...ITENS2 };
 const reais = (v) => `R$ ${v.toFixed(2).replace('.', ',')}`;
 const ficha = (id) => { const n = save.dados.itens[id], i = ITENS[id]; return { ...i, id, nome: id === 'dinheiro' ? `${i.nome}: ${reais(n)}` : n > 1 ? `${i.nome} (${n})` : i.nome }; };
 export const inventario = () => Object.keys(save.dados.itens).filter((id) => ITENS[id] && save.dados.itens[id] > 0).map(ficha);

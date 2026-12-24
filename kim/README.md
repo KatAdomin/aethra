@@ -1,6 +1,6 @@
 # Hora de dar tchau
 
-O prólogo (três dias e a manhã de sábado) e o Capítulo 1 (a viagem, os gatos e a fazenda), em uma história só, sem telas no meio.
+O prólogo (três dias e a manhã de sábado), o Capítulo 1 (a viagem, os gatos e a fazenda) e o começo do Capítulo 2 (a fuga da fazenda), em uma história só, sem telas no meio.
 
 Jogo narrativo low poly em primeira pessoa, para navegador (PC e celular).
 Não precisa instalar nem compilar: só servir a pasta por HTTP.
@@ -34,14 +34,16 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 
 | Quero mudar… | Arquivo |
 |---|---|
-| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/`: `dialogos.js` (primeiro dia), `capitulo1.js` (segundo), `capitulo2.js` (terceiro) `final.js` (sábado) `viagem.js` (Capítulo 1) e `fazenda.js` (a fazenda) |
+| Diálogos, narrações, tarefas, descrições dos objetos | `js/content/`: `dialogos.js` (primeiro dia), `capitulo1.js` (segundo), `capitulo2.js` (terceiro), `final.js` (sábado), `viagem.js` (Capítulo 1), `fazenda.js` (a fazenda) e `fuga.js` (Capítulo 2) |
 | Itens do inventário (nome, descrição, desenho) | `ITENS` em `js/content/final.js` |
 | Perguntas do quiz (3 grupos, uma sorteada de cada) | `js/content/perguntas.js` |
 | Ordem das cenas e o que aparece no menu Cenas | `js/scenes/index.js` |
-| O que acontece em cada cena | `js/scenes/`: `c01…c13` (primeiro dia), `k1_*` (segundo), `k2_*` (terceiro) `f1…f3` (sábado) e `v1…v7` (Capítulo 1; `v0_comum.js` tem o skate e a estrada; da fazenda: `v5` campos e porteira, `v6` exploração, fazendeiro e fuga, `v7` celeiro e segundo andar) |
+| O que acontece em cada cena | `js/scenes/`: `c01…c13` (primeiro dia), `k1_*` (segundo), `k2_*` (terceiro) `f1…f3` (sábado) e `v1…v7` (Capítulo 1; `v0_comum.js` tem o skate e a estrada; da fazenda: `v5` campos e porteira, `v6` exploração, fazendeiro e fuga, `v7` celeiro e segundo andar) e `x0…x3` (Capítulo 2: `x0_fuga` peças em comum, `x1` noite e sucata, `x2` manhã, ração e bomba, `x3` distração, estouro e estrada; `vigia.js` é a patrulha do fazendeiro) |
 | Cidadezinha: casas, posto, hospital e o que há em cada um | `js/world/cidade.js` (os prédios saem de `predio.js`) |
 | Estrada e floresta | `js/world/estrada.js` e `floresta.js` (plantas em `natureza.js`) |
 | Os campos, a fazenda e o interior | `js/world/campos.js`, `fazenda.js` e `celeiro.js` |
+| A fazenda de noite e de manhã, a escada, os potes de ração | `js/world/fazenda2.js` e `sitio.js` |
+| Controle do gato (andar, correr, pular, miar) | `js/core/gatinho.js` |
 | Os bichos da fazenda | `js/world/bichos.js` (um `Rebanho` por espécie; eles pastam, andam, deitam e olham o Kim sozinhos) |
 | Os gatos e a bolsa | `js/world/gatos.js` |
 | Kim no skate, visto de fora | `js/world/viajante.js` |
@@ -64,6 +66,8 @@ Para testar a interface de celular no PC, use `http://localhost:8000/#toque`.
 - **Escolha da floresta**: `save.dados.rumo` guarda `voltar` ou `seguir`; a cena do outro caminho se encerra sozinha. Na fazenda, `nGatos()` lê isso: 1 gato (`voltar`) ou 2 (`seguir`). Ao terminar, `save.dados.gatos` guarda quantos eram.
 - **Barulho no celeiro**: `barulho()` em `v7_celeiro.js`. Andar soma devagar, correr soma muito, parar abaixa; no limite, ou encostando, um bicho acorda e só volta a dormir com silêncio.
 - **Fuga de 30 segundos**: o relógio não para no tombo, mas sempre sobra tempo de chegar na portinha. Se acabar, o trecho recomeça.
+- **Patrulha** (`scenes/vigia.js`): o fazendeiro sorteia a próxima parada, desvia dos obstáculos (`core/rota.js`), só enxerga na frente dele e sem nada no meio. Pego: Kim perde um terço da vida (nunca chega a zero) e acorda na cama, com o que já juntou.
+- **Chaves**: se Kim sai sem pegá-las, um gato as traz na cena `sucata`. O jogo confere o item `chaves`, não a rota.
 - **Modelos** são gerados por código; não há arquivos de modelo, textura ou áudio.
 - `dev/modelos.html` mostra os personagens isolados (`?q=kim`, `?q=todos`).
 

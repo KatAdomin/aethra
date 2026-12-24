@@ -28,10 +28,13 @@ import { perseguicao, seguir, voltar } from './v4_floresta.js';
 import { campos, porteira } from './v5_campos.js';
 import { explora, fazendeiro, fuga } from './v6_fazenda.js';
 import { celeiro, sotao } from './v7_celeiro.js';
+import { acorda, noitefazenda, sucata, topo } from './x1_noite.js';
+import { bomba, manhafazenda, racao, regresso } from './x2_manha.js';
+import { distracao, escapada, plano } from './x3_plano.js';
 
-// O prólogo e o capítulo 1 são uma história só: as cenas abaixo se emendam na ordem em que estão, sem telas no meio.
+// O prólogo e os capítulos são uma história só: as cenas abaixo se emendam na ordem em que estão, sem telas no meio.
 // DIAS serve apenas para achar uma cena no menu 'Cenas'.
-export const DIAS = ['Primeiro dia', 'Segundo dia', 'Terceiro dia', 'Sábado', 'Capítulo 1'];
+export const DIAS = ['Primeiro dia', 'Segundo dia', 'Terceiro dia', 'Sábado', 'Capítulo 1', 'Capítulo 2'];
 export const CENAS = [
   { dia: 0, id: 'manha', nome: 'Acordando', rodar: manha.rodar },
   { dia: 0, id: 'escola', nome: 'Indo para a escola', rodar: escola },
@@ -75,6 +78,17 @@ export const CENAS = [
   { dia: 4, id: 'fuga', nome: 'A fuga', rodar: fuga, gatos: true },
   { dia: 4, id: 'celeiro', nome: 'Sem acordar ninguém', rodar: celeiro, gatos: true },
   { dia: 4, id: 'sotao', nome: 'O segundo andar', rodar: sotao, gatos: true },
+  { dia: 5, id: 'acorda', nome: 'Acordando com os gatos', rodar: acorda, gatos: true },
+  { dia: 5, id: 'noitefazenda', nome: 'A fazenda à noite', rodar: noitefazenda, gatos: true },
+  { dia: 5, id: 'sucata', nome: 'Um jeito de subir', rodar: sucata, gatos: true },
+  { dia: 5, id: 'topo', nome: 'O topo', rodar: topo, gatos: true },
+  { dia: 5, id: 'manhafazenda', nome: 'A manhã seguinte', rodar: manhafazenda, gatos: true },
+  { dia: 5, id: 'racao', nome: 'A ração', rodar: racao, gatos: true },
+  { dia: 5, id: 'regresso', nome: 'De volta para dentro', rodar: regresso, gatos: true },
+  { dia: 5, id: 'bomba', nome: 'A bomba de ração', rodar: bomba, gatos: true },
+  { dia: 5, id: 'distracao', nome: 'O gato e o fazendeiro', rodar: distracao, gatos: true },
+  { dia: 5, id: 'plano', nome: 'O plano', rodar: plano, gatos: true },
+  { dia: 5, id: 'escapada', nome: 'Para a estrada', rodar: escapada, gatos: true },
 ];
 
 // partes do meio de uma cena que também aparecem no menu 'Cenas': tarefas dadas como feitas e onde o Kim começa [x, y, z, direção]
@@ -89,5 +103,9 @@ export const PARTES = {
   cidade: [['o posto 24 horas', ['i-visto'], [7.5, 0, 42, -1.57]], ['o hospital', ['p-macas', 'posto'], [-23, 0, -36.5, 0]], ['explorar à vontade', ['p-macas', 'posto', 'hospital'], [3.6, 0, 6, -1]]],
   perseguicao: [['a escolha', ['levantou', 'escolher'], [0, 0, -14, 0]]],
   seguir: [['buscar a comida', ['achou'], [6, 0, -56, 3.14]], ['alimentar os gatos', ['achou', 'pegou'], [5.4, 0, -53, 0]]],
+  acorda: [['o andar de baixo', ['levantou'], [-1.9, 0, -13, 3.14]]],
+  sucata: [['os viveiros e a sucata', ['chavesOk'], [0, 0, -7, 0]]],
+  racao: [['a patrulha', ['ouviu'], [15.8, 0, -57.2, 3.14]]],
+  distracao: [['a escada', ['kimTopo'], [2, 0, -46, 0]]],
   fazendeiro: [['até a casinha', ['conversou'], [0, 0, -43.6, 0]]],
 };

@@ -74,6 +74,7 @@ export class Diretor {
 
   // ---- interação ---- chamada a cada quadro
   interacoes(dt) {
+    if (this.livre && this.w?.acoes) return this.w.acoes(dt); // quando quem age não é o Kim (o gato), a cena cuida disso
     const w = this.w; if (!w || !this.livre) { ui.pontos([]); if (!this.dicaFixa) { ui.dica(null); entrada.pega('e'); } return; }
     const c = engine.cam, d = this._dir ||= new THREE.Vector3(), v = this._vv ||= new THREE.Vector3(); c.getWorldDirection(d); let mel = null, ms = 0; const pts = [];
     for (const i of w.inter) {
