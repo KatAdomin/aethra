@@ -31,6 +31,9 @@ import { celeiro, sotao } from './v7_celeiro.js';
 import { acorda, noitefazenda, sucata, topo } from './x1_noite.js';
 import { bomba, manhafazenda, racao, regresso } from './x2_manha.js';
 import { distracao, escapada, plano } from './x3_plano.js';
+import { estradaSeca } from './y1_estradaseca.js';
+import { colapso, vilarejo } from './y2_vilarejo.js';
+import { reencontro } from './y3_mae.js';
 
 // O prólogo e os capítulos são uma história só: as cenas abaixo se emendam na ordem em que estão, sem telas no meio.
 // DIAS serve apenas para achar uma cena no menu 'Cenas'.
@@ -89,6 +92,10 @@ export const CENAS = [
   { dia: 5, id: 'distracao', nome: 'O gato e o fazendeiro', rodar: distracao, gatos: true },
   { dia: 5, id: 'plano', nome: 'O plano', rodar: plano, gatos: true },
   { dia: 5, id: 'escapada', nome: 'Para a estrada', rodar: escapada, gatos: true },
+  { dia: 5, id: 'estradaseca', nome: 'A estrada vazia', rodar: estradaSeca, gatos: true },
+  { dia: 5, id: 'vilarejo', nome: 'O vilarejo', rodar: vilarejo, gatos: true },
+  { dia: 5, id: 'colapso', nome: 'Perto da praça', rodar: colapso, gatos: true },
+  { dia: 5, id: 'reencontro', nome: 'A mãe', rodar: reencontro, gatos: true },
 ];
 
 // partes do meio de uma cena que também aparecem no menu 'Cenas': tarefas dadas como feitas e onde o Kim começa [x, y, z, direção]
@@ -106,6 +113,7 @@ export const PARTES = {
   acorda: [['o andar de baixo', ['levantou'], [-1.9, 0, -13, 3.14]]],
   sucata: [['os viveiros e a sucata', ['chavesOk'], [0, 0, -7, 0]]],
   racao: [['a patrulha', ['ouviu'], [15.8, 0, -57.2, 3.14]]],
+  vilarejo: [['depois do espelho', ['chegou', 'casa-espelho', 'r-espelho'], [5, 0, 47, 1.57]], ['a ansiedade', ['chegou', 'casa-espelho', 'casa-jantar', 'casa-armazem', 'casa-arrumada', 'r-espelho', 'poca', 'silencio', 'mora', 'voz'], [-3.6, 0, 19, 0]]],
   distracao: [['a escada', ['kimTopo'], [2, 0, -46, 0]]],
   fazendeiro: [['até a casinha', ['conversou'], [0, 0, -43.6, 0]]],
 };
