@@ -4,12 +4,14 @@ export const SECA = {
   velho: 'Finalmente… Achei que aquele velho nunca ia deixar a gente sair.', hm: 'Hm…', lugar: 'Que lugar é esse?',
 };
 export const VILA = {
-  chegada: ['Caramba…', 'O que aconteceu aqui?'],
-  mora: 'Será que alguém ainda mora aqui?', silencio: 'Que silêncio…', embora: 'Parece que todo mundo foi embora de uma vez.', carro: 'Não tem nem um carro por aqui…', irmao: 'Eu só queria encontrar meu irmão…',
-  espelho: ['Que…?', 'Eu nem encostei nisso.'], cacos: 'Que estranho…',
-  poca: ['Ué…', 'A água não tá refletindo nada?', 'Deve ser alguma coisa na água.'],
-  voz: ['…', 'Tem alguém aí?'],
-  ninguem: ['Por que não tem ninguém aqui?', 'Será que aconteceu alguma coisa com esse lugar?'], rua: ['Eu não gosto daqui…', 'Tem alguma coisa errada.', 'Eu quero sair daqui.'], mae: 'Mãe…', gatos: 'Tá tudo bem… Eu só preciso descansar um pouquinho.',
+  // na exploração ele nunca explica o que há de errado: fala do cansaço, do irmão, dos gatos, da sujeira. O resto quem joga percebe
+  chegada: ['Nossa… tá tudo caindo aos pedaços.', 'Bom… vai que alguém aqui viu meu irmão.'],
+  mora: 'Com licença… Desculpa entrar assim.', silencio: 'Nem um cachorro latindo…', embora: 'Nem terminaram de comer…', carro: 'Será que passa ônibus por aqui?', irmao: 'A gente tinha uma foto quase igual…',
+  espelho: ['Ai…!', 'Que susto… Isso aí já devia tá trincado.'], cacos: 'Não vem aqui, não… Vai machucar a patinha.',
+  // só a sujeira. NUNCA comentar a falta de reflexo da água: é para quem joga notar sozinho
+  poca: 'Eca… Essa água tá muito suja.', pocas: ['Melhor não pisar nisso.', 'Parece que ninguém limpa esse lugar há anos.'],
+  voz: ['…', 'Oi…? Desculpa, eu só tô procurando uma pessoa.'],
+  ninguem: ['Ele não ia parar num lugar desses…', 'Acho que eu peguei a estrada errada.'], rua: ['Tá frio, né…?', 'Acho que já deu por aqui.', 'Vamos embora, vai…'], mae: 'Mãe…', gatos: 'Tá tudo bem… Eu só preciso descansar um pouquinho.',
   colapso: ['Não…', 'Não, não, não…', 'Eu preciso… Eu preciso sair daqui.'],
 };
 // o pouco que a tela diz para a pessoa que joga (não são falas)
