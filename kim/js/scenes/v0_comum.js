@@ -65,8 +65,9 @@ export function rodando(d, w, P, { z = 0, lado = -1.2, v = 5, vira = 1.1 } = {})
   engine.ajustaFov(68); passo(.0001); jogador.modo = 'olhar'; jogador.lim = null; jogador.yaw = h0; jogador.pitch = -.05; passo(.0001); jogador.aplicar(0); d.processo(passo).catch(() => { }); return R;
 }
 
-// ---------- Kim filmado ---------- V anda sozinho pela estrada; filma(d) segue uma função [posição, alvo] do tempo
-export function filma(d) { const cam = engine.cam; let f = null, t = 0; d.w.up.push((dt) => { if (!f) return; t += dt; const [p, a] = f(t); cam.position.set(p[0], p[1] + Math.sin(engine.t * .8) * .008, p[2]); cam.up.set(0, 1, 0); cam.lookAt(...a); }); return (g, fov) => { if (!g) { f = null; return; } jogador.cutscene(); f = g; t = 0; engine.ajustaFov(fov); }; }
+// ---------- Kim filmado ---------- V anda sozinho pela estrada; filma(d) segue uma função [posição, alvo] do tempo.
+// Só há uma por mundo: cenas seguidas no mesmo lugar desligam a câmera que a anterior deixou ligada
+export function filma(d) { const cam = engine.cam, w = d.w; let f = null, t = 0; w.corta?.(); w.corta = () => { f = null; }; w.up.push((dt) => { if (!f) return; t += dt; const [p, a] = f(t); cam.position.set(p[0], p[1] + Math.sin(engine.t * .8) * .008, p[2]); cam.up.set(0, 1, 0); cam.lookAt(...a); }); return (g, fov) => { if (!g) { f = null; return; } jogador.cutscene(); f = g; t = 0; engine.ajustaFov(fov); }; }
 export function andaNaEstrada(d, w, V, { z = 0, lado = -1.2, v = 5.2 } = {}) {
   const S = { z, lado, v, on: true }, som = audio.laco('rolamento', { v: 0, lp: 2400, entra: .5 }); let rem = 3; V.g.rotation.order = 'YXZ';
   const passo = (dt) => { if (!S.on) { som.parar(.3); return true; } S.z += S.v * dt; V.g.position.set(...pt(S.z, S.lado)); V.g.rotation.set(-subida(S.z), dirDe(S.z), S.rz || 0); V.gira(S.v * dt); rem -= dt; if (rem < 0) { V.kim.po.rema = !V.kim.po.rema; rem = V.kim.po.rema ? 1.9 : 3.5 + Math.random() * 3; } som.vol(.22, .3); }; w.up.push((dt) => { if (S.on) passo(dt); }); S.fim = () => { S.on = false; som.parar(.4); }; passo(.0001); return S;
