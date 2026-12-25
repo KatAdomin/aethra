@@ -33,10 +33,11 @@ export class Gato {
   realce(k) { for (const m of this.pelo ||= this.pecas()) { const c = m.geometry.attributes.color, b = m.userData.cor ||= c.array.slice(), T = c.array instanceof Uint8Array ? 255 : 1; for (let i = 0; i < b.length; i++) c.array[i] = Math.min(T, b[i] * k * [.8, .98, 1.3, 1][c.itemSize === 4 ? i % 4 : i % 3]) ; c.needsUpdate = true; } return this; }
   pecas() { const l = []; this.g.traverse((m) => { if (m.geometry?.attributes.color && !this.olhos.getObjectById(m.id) && !this.pup.getObjectById(m.id)) l.push(m); }); return l; }
   luz() { const p = this.p; this.w.clarear(this.g, p.x, p.y + .4, p.z, .05); return this; }
-  por(n) { this.pose = n; return this; } olhar(a) { this.alvo = a; return this; }
+  // 'dorme' = deitado de olhos fechados; 'come' = abaixado, mastigando
+  por(n) { if (this._al) this.dorme = this.come = this._al = false; const a = { dorme: 'deita', come: 'abaixa' }[n]; if (a) { this[n] = this._al = true; n = a; } this.pose = n; return this; } olhar(a) { this.alvo = a; return this; }
   em(x, y, z, ry = 0) { this.p.set(x, y, z); this.g.rotation.y = ry; this.cam = null; this.v = 0; return this; }
   // corre ou anda por pontos [x, z]; piso(x, z) dá a altura do chão
-  seguir(pts, vel, { piso = null, fim = null } = {}) { this.cam = { pts, vel, i: 0, piso, fim }; this.pose = 'pe'; return this; }
+  seguir(pts, vel, { piso = null, fim = null } = {}) { this.cam = { pts, vel, i: 0, piso, fim }; this.por('pe'); return this; }
   ir(pts, vel, o = {}) { return new Promise((ok) => this.seguir(pts, vel, { ...o, fim: ok })); }
   vira(x, z) { this.quer = Math.atan2(x - this.p.x, z - this.p.z); return this; }
   tapinhas(n = 3) { this.toca = n * .42; return this; }

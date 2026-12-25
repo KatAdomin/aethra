@@ -20,7 +20,7 @@ export class Diretor {
       aoFim?.();
     } catch (e) { if (!(e instanceof Abortado)) { console.error(e); window.__erro = e; throw e; } }
   }
-  abortar() { this.vivo++; const p = [...this.proc]; this.proc.clear(); for (const x of p) x.no(new Abortado()); this._av = null; this.dicaFixa = false; this.livre = false; jogador.parar(); jogador.freio = 1; jogador.montar(false); entrada.aoSkate = null; entrada.girando = false; this.quem = {}; audio.pararMotores(); }
+  abortar() { this.vivo++; const p = [...this.proc]; this.proc.clear(); for (const x of p) x.no(new Abortado()); this._av = null; this.dicaFixa = false; this.livre = false; jogador.parar(); jogador.freio = 1; jogador.montar(false); entrada.aoSkate = null; entrada.aoLuz = null; entrada.girando = false; this.quem = {}; audio.pararMotores(); }
   atualizar(dt) { for (const p of [...this.proc]) { if (!this.proc.has(p)) continue; let r; try { r = p.f(dt); } catch (e) { this.proc.delete(p); p.no(e); continue; } if (r) { this.proc.delete(p); p.ok(r); } } }
   processo(f) { const p = new Promise((ok, no) => this.proc.add({ f, ok, no })); p.catch(() => { }); return p; }
   espera(s) { let t = 0; return this.processo((dt) => (t += dt) >= s); }
@@ -32,7 +32,7 @@ export class Diretor {
   toque() { return new Promise((ok, no) => { const p = { f: () => p.foi, ok, no }; this._av = () => { p.foi = true; this._av = null; }; this.proc.add(p); }); }
 
   // ---- mundo ----
-  mundo(w) { engine.usar(w); this.w = w; w.fechado || (w.fechado = true); engine.lid = 0; engine.blur = 0; jogador.tremor = 0; jogador.montar(false); entrada.aoSkate = null; ui.livre(false); return w; }
+  mundo(w) { engine.usar(w); this.w = w; w.fechado || (w.fechado = true); engine.lid = 0; engine.blur = 0; jogador.tremor = 0; jogador.montar(false); entrada.aoSkate = null; entrada.aoLuz = null; ui.livre(false); return w; }
   controle(on) { on ? jogador.livre() : jogador.parar(); ui.livre(on); if (on) entrada.limpar(); ui.dica(null); this.livre = on; }
   // ---- telas ----
   escurecer(s = 1.2) { const a = this.pretoV; if (a >= 1) return Promise.resolve(); return this.anima(s, (k) => ui.preto(this.pretoV = mix(a, 1, k))); }

@@ -20,6 +20,8 @@ export const PERSONAGENS = {
   caio: { nome: 'Caio', tom: 1.32 },
   zelador: { nome: 'Zelador', tom: .82 },
   fazendeiro: { nome: 'Fazendeiro', tom: .66 },
+  voz: { nome: 'Rádio', tom: 0 }, // o ruído do rádio é um som próprio
+  livro: { nome: 'Mãe, lendo', tom: 1.42 },
   gato: { nome: 'Gato', tom: 0 }, // tom 0 = sem voz murmurada; o miado é um som próprio
 };
 

@@ -1,4 +1,11 @@
 // ORDEM DAS CENAS. O jogo salva no começo de cada uma (e a cada tarefa cumprida).
+import { manha as manha3 } from './z1_manha.js';
+import { estacao, mercado, postes } from './z2_estrada.js';
+import { ponte } from './z3_ponte.js';
+import { colorido, coreto, nublado } from './z4_vila.js';
+import { passarela, travessia } from './z5_serra.js';
+import { casa, decisao, jantar, madrugada3 } from './z6_casa.js';
+import { bifurcacao, descanso, sozinho } from './z7_viagem.js';
 import * as manha from './c01_manha.js';
 import { escola, aula } from './c04_escola.js';
 import * as volta from './c06_volta.js';
@@ -37,7 +44,7 @@ import { reencontro } from './y3_mae.js';
 
 // O prólogo e os capítulos são uma história só: as cenas abaixo se emendam na ordem em que estão, sem telas no meio.
 // DIAS serve apenas para achar uma cena no menu 'Cenas'.
-export const DIAS = ['Primeiro dia', 'Segundo dia', 'Terceiro dia', 'Sábado', 'Capítulo 1', 'Capítulo 2'];
+export const DIAS = ['Primeiro dia', 'Segundo dia', 'Terceiro dia', 'Sábado', 'Capítulo 1', 'Capítulo 2', 'Capítulo 3'];
 export const CENAS = [
   { dia: 0, id: 'manha', nome: 'Acordando', rodar: manha.rodar },
   { dia: 0, id: 'escola', nome: 'Indo para a escola', rodar: escola },
@@ -96,6 +103,23 @@ export const CENAS = [
   { dia: 5, id: 'vilarejo', nome: 'O vilarejo', rodar: vilarejo, gatos: true },
   { dia: 5, id: 'colapso', nome: 'Perto da praça', rodar: colapso, gatos: true },
   { dia: 5, id: 'reencontro', nome: 'A mãe', rodar: reencontro, gatos: true },
+  { dia: 6, id: 'manha3', nome: 'Uma manhã diferente', rodar: manha3, gatos: true },
+  { dia: 6, id: 'postes', nome: 'A estrada dos postes', rodar: postes, gatos: true },
+  { dia: 6, id: 'mercado', nome: 'O mercado', rodar: mercado, gatos: true },
+  { dia: 6, id: 'estacao', nome: 'A estação e o cachorro', rodar: estacao, gatos: true },
+  { dia: 6, id: 'ponte', nome: 'A ponte sobre o vale', rodar: ponte, gatos: true },
+  { dia: 6, id: 'colorido', nome: 'O vilarejo das casas coloridas', rodar: colorido, gatos: true },
+  { dia: 6, id: 'coreto', nome: 'A noite do coreto', rodar: coreto, gatos: true },
+  { dia: 6, id: 'nublado', nome: 'O dia da tempestade', rodar: nublado, gatos: true },
+  { dia: 6, id: 'travessia', nome: 'A travessia da tempestade', rodar: travessia, gatos: true },
+  { dia: 6, id: 'passarela', nome: 'A queda da passarela', rodar: passarela, gatos: true },
+  { dia: 6, id: 'casa', nome: 'A casa no fim da estrada', rodar: casa, gatos: true },
+  { dia: 6, id: 'jantar', nome: 'O jantar', rodar: jantar, gatos: true },
+  { dia: 6, id: 'madrugada3', nome: 'A conversa que não pode esperar', rodar: madrugada3, gatos: true },
+  { dia: 6, id: 'decisao', nome: 'A manhã da decisão', rodar: decisao, gatos: true },
+  { dia: 6, id: 'bifurcacao', nome: 'Até logo', rodar: bifurcacao, gatos: true },
+  { dia: 6, id: 'sozinho', nome: 'A viagem de Kim', rodar: sozinho, gatos: true },
+  { dia: 6, id: 'descanso', nome: 'O último abrigo', rodar: descanso, gatos: true },
 ];
 
 // partes do meio de uma cena que também aparecem no menu 'Cenas': tarefas dadas como feitas e onde o Kim começa [x, y, z, direção]

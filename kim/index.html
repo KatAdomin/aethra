@@ -27,6 +27,7 @@
 <div id="item" aria-live="polite"><i></i><div><small>Novo item</small><b></b><span></span><em></em></div></div>
 <div id="dica"><kbd>E</kbd><span></span></div>
 <div id="dskate"><kbd>F</kbd><span></span></div>
+<div id="dluz"><kbd>L</kbd><span></span></div>
 <div id="cel"><div><small></small><b></b><em>Celular</em></div></div>
 <div id="fala" aria-live="polite"><b></b><p></p><u>▾</u></div>
 <div id="cont">continuar</div>
@@ -34,10 +35,12 @@
 <div id="violao" role="application" aria-label="Guitarra: toque as notas quando chegarem ao círculo"><canvas></canvas><p></p></div>
 <div id="quiz" role="dialog" aria-label="Pergunta"></div>
 <div id="carta" role="dialog" aria-label="Carta"><div class="folha"><div class="txt"></div></div><button id="carta-ok">Guardar a carta</button></div>
+<div id="foto" role="dialog" aria-label="Fotografia da família"><img alt="Tira com três fotos: Kim, a mãe e os animais"><button id="foto-ok">Guardar a foto</button></div>
 <div id="toque">
   <div id="joy"><i></i></div>
   <button id="b-corre" aria-label="Correr"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>Correr</span></button>
   <button id="b-skate"><svg viewBox="0 0 24 24"><path d="M2 8.5l3 2.5h14l3-2.5M7 11v2M17 11v2"/><circle cx="7" cy="15" r="1.9"/><circle cx="17" cy="15" r="1.9"/></svg></button>
+  <button id="b-luz" aria-label="Lanterna"><svg viewBox="0 0 24 24"><path d="M9 3h6l1.5 5-2 3v9h-5v-9l-2-3zM7.5 8h9M12 13v2"/></svg></button>
   <button id="b-acao"><span></span></button>
   <button id="b-chute"><span>Chutar</span></button>
   <button id="b-passe"><span>Passar</span></button>
@@ -47,7 +50,7 @@
 <button id="b-inv" aria-label="Inventário"><svg viewBox="0 0 24 24"><path d="M6 9h12v11H6zM9 9V6.5a3 3 0 0 1 6 0V9M6 13.5h12M10.5 13.5v2.5h3v-2.5"/></svg></button>
 <button id="b-pausa" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 <main id="menu" class="tela">
-  <div class="tit"><h1>Hora de<br>dar tchau</h1><p>Prólogo, Capítulo 1 e Capítulo 2</p></div>
+  <div class="tit"><h1>Hora de<br>dar tchau</h1><p>Prólogo e Capítulos 1, 2 e 3</p></div>
   <nav><button id="m-cont">Continuar</button><button id="m-novo">Novo jogo</button><button id="m-cenas">Cenas</button><button id="m-op">Opções</button></nav>
   <p class="nota" id="m-nota"></p>
 </main>
@@ -55,7 +58,7 @@
 <section id="opcoes" class="tela"><h2>Opções</h2><div id="ops"></div><nav><button id="o-ok">Pronto</button></nav></section>
 <section id="cenas" class="tela"><h2>Cenas</h2><div id="lcap"></div><div id="lc"></div><nav><button id="c-ok">Voltar</button></nav></section>
 <section id="inv" class="tela"><h2>Inventário</h2><div id="inv-vida"><span>Vida</span><div class="barra"><i></i></div></div><div id="inv-rol"><ul id="li"></ul><div id="ln"></div></div><nav><button id="i-ok">Voltar</button></nav></section>
-<section id="fim"><h2>CAPÍTULO 2 FINALIZADO</h2><nav><button id="f-menu">Voltar ao menu</button><button id="f-novo">Jogar de novo</button></nav></section>
+<section id="fim"><h2>CAPÍTULO 3 FINALIZADO</h2><nav><button id="f-menu">Voltar ao menu</button><button id="f-novo">Jogar de novo</button></nav></section>
 <div id="erro"></div>
 <div id="carrega"><span>Carregando…</span></div>
 <script type="module" src="js/main.js"></script>

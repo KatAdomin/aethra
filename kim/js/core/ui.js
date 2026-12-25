@@ -46,16 +46,25 @@ export const ui = {
     const el = $('#quiz'); el.innerHTML = `<header><b>Pergunta ${n} de ${tot}</b></header><h3>${esc(q.pergunta)}</h3><div>${q.opcoes.map((o, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o)}</span></button>`).join('')}</div>`; el.classList.add('on');
     const f = (i) => { if (this._qz !== f || !q.opcoes[i]) return; this._qz = null; entrada.aoNumero = null; [...el.querySelectorAll('button')].forEach((b, k) => { b.disabled = true; if (k === q.certa) b.classList.add('certa'); else if (k === i) b.classList.add('errada'); }); cb(i); }; this._qz = f; entrada.aoNumero = f; el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => f(+b.dataset.i)));
   }, semQuiz() { $('#quiz').classList.remove('on'); entrada.aoNumero = null; this._qz = null; },
+  // escolha simples, no mesmo quadro das perguntas. Sem certo nem errado
+  escolha(titulo, opcoes, cb) {
+    const el = $('#quiz'); el.innerHTML = `<h3>${esc(titulo)}</h3><div class="tres">${opcoes.map((o, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o)}</span></button>`).join('')}</div>`; el.classList.add('on');
+    const f = (i) => { if (this._qz !== f || !opcoes[i]) return; this.semQuiz(); cb(i); }; this._qz = f; entrada.aoNumero = f; el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => f(+b.dataset.i)));
+  },
+  // tira de fotos, por cima de tudo
+  foto(img) { if (img) $('#foto img').src = img; this.mostra('#foto', !!img); },
+  // lanterna: null = não tem
+  luz(on) { document.body.classList.toggle('temluz', on !== null); $('#b-luz').classList.toggle('on', !!on); $('#dluz span').textContent = on ? 'Apagar a lanterna' : 'Acender a lanterna'; },
   // ----- mensagens ----- lista: [{txt, hora, est}] já enviadas; rascunho aparece no campo de baixo
   mensagens({ nome, lista = [], rascunho = '', botao = false }) { const e = $('#msg'); e.querySelector('header b').textContent = nome; e.querySelector('header i').textContent = nome[0]; e.querySelector('.conv').innerHTML = lista.map((m) => `<p>${esc(m.txt)}<small>${esc(m.hora || '')}</small></p>${m.est ? `<em>${esc(m.est)}</em>` : ''}`).join(''); e.querySelector('footer span').textContent = rascunho; e.querySelector('footer span').classList.toggle('vazio', !rascunho); $('#msg-ok').classList.toggle('on', botao); this.mostra('#msg'); }, semMensagens() { this.mostra('#msg', false); },
   // ----- inventário ----- aviso de item novo (não segura o jogo) e a lista
   item({ nome, txt, icone, tipo = 'Novo item' }) { const e = $('#item'); e.querySelector('small').textContent = tipo; e.querySelector('i').innerHTML = icone; e.querySelector('b').textContent = nome; e.querySelector('span').textContent = txt; e.querySelector('em').innerHTML = toque ? '' : '<kbd>I</kbd> inventário'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }, semItem() { this.mostra('#item', false); },
   temItens(on) { document.body.classList.toggle('temitens', on); },
   // notas: papéis que o Kim guardou, na mesma tela; aoUsar(id) e aoLer(id) respondem aos botões
-  inventario(lista, { notas = [], vida = 100, aoUsar, aoLer } = {}) {
-    this.semItem(); $('#li').innerHTML = lista.length ? lista.map((i) => `<li><i>${i.icone}</i><div><b>${esc(i.nome)}</b><span>${esc(i.txt)}</span>${i.usar ? `<button data-u="${i.id}"${vida >= 100 ? ' disabled' : ''}>${esc(vida >= 100 ? 'Vida cheia' : i.usar)}</button>` : ''}</div></li>`).join('') : '<li class="vazio">Kim ainda não está levando nada.</li>';
+  inventario(lista, { notas = [], vida = 100, mae = [], pode = true, aoUsar, aoLer, aoAgir } = {}) {
+    this.semItem(); $('#li').innerHTML = lista.length ? lista.map((i) => `<li><i>${i.icone}</i><div><b>${esc(i.nome)}</b><span>${esc(i.txt)}</span>${i.usar ? `<button data-u="${i.id}"${vida >= 100 ? ' disabled' : ''}>${esc(vida >= 100 ? 'Vida cheia' : i.usar)}</button>` : ''}${(i.acoes || []).map(([a, t]) => `<button data-a="${i.id}:${a}"${pode || ['ver', 'abrir'].includes(a) ? '' : ' disabled'}>${esc(t)}</button>`).join('')}</div></li>`).join('') : '<li class="vazio">Kim ainda não está levando nada.</li>';
     $('#ln').innerHTML = notas.length ? `<h3>Notas</h3>${notas.map((n) => `<button data-n="${n.id}">${esc(n.nome)}</button>`).join('')}` : ''; $('#inv-vida').classList.toggle('on', vida < 100); this.vida(vida);
-    $('#li').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => aoUsar?.(b.dataset.u))); $('#ln').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => aoLer?.(b.dataset.n)));
+    if (mae.length) $('#ln').innerHTML += `<h3>Na bolsa da mãe</h3><p>${mae.map((m) => esc(m.nome)).join(', ')}</p>`; $('#li').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => b.dataset.a ? aoAgir?.(...b.dataset.a.split(':')) : aoUsar?.(b.dataset.u))); $('#ln').querySelectorAll('button[data-n]').forEach((b) => b.addEventListener('click', () => aoLer?.(b.dataset.n)));
   },
   // ----- vida ----- a barra só aparece enquanto o Kim está machucado
   vida(v) { for (const e of document.querySelectorAll('.barra i')) e.style.width = v + '%'; if (v < 100) document.body.classList.add('ferido'); else if (document.body.classList.contains('ferido')) { clearTimeout(this._tv); this._tv = setTimeout(() => document.body.classList.remove('ferido'), 1600); } },
@@ -89,5 +98,5 @@ export const ui = {
     if (!fora) { e.className = so ? '' : 'on perto'; } else { if (tras) { x = -x; y = -.2; } const k = Math.max(Math.abs(x) / .9, .001); x = x / k; y = Math.max(-.35, Math.min(.35, y / k)); e.className = 'on ' + (x > 0 ? 'dir' : 'esq'); } e.querySelector('span').textContent = nome; e.style.transform = `translate(${(x * .5 + .5) * innerWidth}px,${(-y * .5 + .5) * innerHeight}px)`;
   },
   hud(on) { document.body.classList.toggle('jogando', on); }, livre(on) { document.body.classList.toggle('anda', on); }, bola(on) { document.body.classList.toggle('bola', on); entrada.bola = on; },
-  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.semItem(); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); this.skate(null); this.marcos([]); this.titulo(null); this.ruido(null); this.alerta(0); this.gato(false); document.body.classList.remove('lama'); $('#tarefas').dataset.t = ''; },
+  limpar() { this.semFala(); this.semNarra(); this.continuar(false); this.semCarta(); this.semCelular(); this.semQuiz(); this.crono(null); this.semMensagens(); this.semItem(); this.hora(null); this.legenda(null); this.mostra('#violao', false); this.colega(null); this.pontos([]); this.dica(null); this.tarefas('', null); this.bola(false); this.livre(false); this.mostra('#fim', false); this.skate(null); this.luz(null); this.mostra('#foto', false); this.marcos([]); this.titulo(null); this.ruido(null); this.alerta(0); this.gato(false); document.body.classList.remove('lama'); $('#tarefas').dataset.t = ''; },
 };

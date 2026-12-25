@@ -7,7 +7,7 @@ import { ui } from './core/ui.js';
 import { save } from './core/save.js';
 import { Diretor } from './core/director.js';
 import { CENAS, DIAS, PARTES } from './scenes/index.js';
-import { ganhar, inventario, notas, usar } from './core/inventario.js';
+import { CADERNO, daMae, ganhar, inventario, notas, usar } from './core/inventario.js';
 import { menuMundo } from './scenes/menu.js';
 
 const $ = ui.$, d = new Diretor(); let estado = 'menu', ant = 0, voltaOp = 'menu', voltaCenas = 'menu', camMenu = null;
@@ -32,8 +32,15 @@ entrada.aoPausar = pausar;
 // inventário: a tecla I (ou o botão da bolsa) abre por cima do jogo parado, e fecha de volta para ele
 let voltaInv = 'jogo';
 function abreInv(de) { voltaInv = de; mostraInv(); tela('#inv'); $('#i-ok').focus({ preventScroll: true }); }
-function mostraInv() { ui.inventario(inventario(), { notas: notas(), vida: save.vida, aoUsar: (id) => { if (usar(id)) { mostraInv(); $('#i-ok').focus({ preventScroll: true }); } }, aoLer: lerNota }); }
-function lerNota(id) { const n = notas().find((x) => x.id === id), b = $('#carta-ok'), r = b.textContent; if (!n) return; audio.sfx('papel'); tela(null); ui.carta(n.papel); b.textContent = 'Voltar'; b.focus({ preventScroll: true }); b.addEventListener('click', () => { ui.semCarta(); b.textContent = r; tela('#inv'); $('#i-ok').focus({ preventScroll: true }); }, { once: true }); }
+function mostraInv() { ui.inventario(inventario(), { notas: notas(), vida: save.vida, mae: daMae(), pode: d.livre && !!d.w?.usaItem, aoAgir: age, aoUsar: (id) => { if (usar(id)) { mostraInv(); $('#i-ok').focus({ preventScroll: true }); } }, aoLer: lerNota }); }
+// foto e caderno abrem por cima; o resto (rádio, lanterna, roupas…) acontece no jogo, então o inventário fecha antes
+function age(id, a) {
+  if (id === 'caderno') return lerPapel(CADERNO);
+  if (id === 'foto') { audio.sfx('papel'); tela(null); ui.foto(save.sabe('foto')); const b = $('#foto-ok'); b.focus({ preventScroll: true }); b.addEventListener('click', () => { ui.foto(null); if (voltaInv === 'jogo' && d.livre && d.w?.usaItem) { voltar(); d.w.usaItem('foto', 'ver'); } else { tela('#inv'); $('#i-ok').focus({ preventScroll: true }); } }, { once: true }); return; }
+  if (!d.livre || !d.w?.usaItem) return; tela(null); voltar(); d.w.usaItem(id, a);
+}
+function lerNota(id) { const n = notas().find((x) => x.id === id); if (n) lerPapel(n.papel); }
+function lerPapel(papel) { const n = { papel }, b = $('#carta-ok'), r = b.textContent; audio.sfx('papel'); tela(null); ui.carta(n.papel); b.textContent = 'Voltar'; b.focus({ preventScroll: true }); b.addEventListener('click', () => { ui.semCarta(); b.textContent = r; tela('#inv'); $('#i-ok').focus({ preventScroll: true }); }, { once: true }); }
 entrada.aoInventario = () => { if (estado === 'jogo') { pausar(); abreInv('jogo'); } else if (estado === 'pausa' && $('#inv').classList.contains('on')) $('#i-ok').click(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (estado === 'jogo') pausar(); else audio.suspender(true); } else if (estado !== 'pausa') audio.suspender(false); });
 
