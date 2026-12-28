@@ -13,7 +13,7 @@ export class Social {
   /** Listas da conta. Contas antigas não tinham estes campos. */
   lists(a) { a.friends ??= []; a.asks ??= []; a.asked ??= []; a.no ??= {}; return a; }
   isFriend(a, id) { return !!a.friends?.includes(id); }
-  card(id) { const a = this.get(id); return a && { id: a.id, name: a.name, hero: a.hero }; }
+  card(id) { const a = this.get(id); const b = a && this.accounts.badge(a); return a && { id: a.id, name: a.name, hero: a.hero, ...b && { b } }; }
 
   // ---- avisar quem precisa ver a mudança (várias seguidas viram um envio só)
   touch(...ids) { for (const id of ids) this.dirty.add(id); this.timer ??= setTimeout(() => this.flush(), 60); }

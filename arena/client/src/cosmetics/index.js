@@ -3,6 +3,7 @@ import { CHARACTERS } from '../../../shared/characters/index.js';
 import { TRAILS } from './footprints.js';
 import { ARRIVALS } from './arrivals.js';
 import { FINISHES } from './finishes.js';
+import { BADGES } from './badges.js';
 
 const colors = hero => CHARACTERS[hero].colors;
 export const makeTrail = (fx, id, hero) => TRAILS[id]?.(fx, colors(hero)) || null;
@@ -12,4 +13,4 @@ export function finish(fx, id, p, hero, victim, yaw) { if (FINISHES[id]) FINISHE
 /** Miras são só estilo (.cross em style.css). */
 export const AIMS = ['aim.dot', 'aim.ring', 'aim.diagonal'];
 export const crosshair = id => `<div class="cross" data-aim="${id || ''}"><i></i><i></i><i></i><i></i><u></u></div>`;
-export const DRAWN = [...Object.keys(TRAILS), ...Object.keys(ARRIVALS), ...Object.keys(FINISHES), ...AIMS];
+export const DRAWN = [...Object.keys(TRAILS), ...Object.keys(ARRIVALS), ...Object.keys(FINISHES), ...AIMS, ...BADGES];

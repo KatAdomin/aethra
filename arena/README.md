@@ -102,6 +102,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para pegadas, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Acessórios ainda não têm desenho.
 
+**Adicionar uma recompensa**: um item com `prize(...)` em `ITEMS`, com o texto da meta e o que ela conta (`n` partidas, `w` vitórias, `k` eliminações, `a` assistências, `heal`, `obj` em segundos, ou uma das contas em `METERS`, em `shared/record.js`). Ícones, molduras e cartões se desenham em `client/src/cosmetics/badges.js`; título é só texto.
+
 **Adicionar uma skin**: ponha a folha com as quatro vistas em `tools/reference/skins/characterNN.tipo.png`, escreva a função dela em `tools/build_skins.py` e rode `python3 tools/build_skins.py characterNN.tipo`. Saem o modelo e o retrato em `client/assets/skins/`. Depois, uma linha `skin(...)` em `ITEMS`, em `shared/cosmetics.js`. Também serve um `.glb` próprio com os 17 ossos descritos acima. A loja, a personalização, o lobby e as partidas pegam a skin nova sozinhos.
 
 **Adicionar um modo**: crie o arquivo em `shared/modes/` (o contrato está no topo de `index.js`), registre em `MODES`, ponha os dados dele em `layouts` de cada mapa e os mapas em `FOR`, em `shared/maps/index.js`, crie a vista em `client/src/modes/` e um ícone com o mesmo nome em `icons.js`. `npm test` acusa o que faltar.

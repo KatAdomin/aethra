@@ -2,13 +2,16 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { FileStore } from './store.js';
 import { CHARACTERS, CHARACTER_IDS } from '../shared/characters/index.js';
-import { claim, grant, wear, publicLook } from '../shared/cosmetics.js';
+import { claim, wear, publicLook, badgeOf } from '../shared/cosmetics.js';
+import { record, reap, emptyRecord, fixRecord, totals } from '../shared/record.js';
 
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', DAY = 86400e3, MAX = 50000, IDLE_DAYS = 90, PER_MINUTE = 120;
 const digest = t => createHash('sha256').update(t).digest('hex');
 export const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || 'Jogador';
 /** Nome sem acento nem maiúscula, para procurar. */
 const fold = s => cleanName(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Quem pode ver estatísticas e partidas de uma conta. */
+export const VIEWERS = ['all', 'friends', 'none'];
 export const validHero = id => typeof id === 'string' && Object.hasOwn(CHARACTERS, id);
 
 export class Accounts {
@@ -28,18 +31,26 @@ export class Accounts {
     const token = randomBytes(24).toString('base64url'), a = { id, key: digest(token), name: cleanName(name), hero: validHero(hero) ? hero : CHARACTER_IDS[0], created: now, seen: now, joins: 0 };
     this.store.set(id, a); this.byToken.set(a.key, a); this.index(a); return { account: a, token };
   }
-  update(a, { name, hero, open }) { if (name !== undefined) { const old = fold(a.name); a.name = cleanName(name); this.index(a, old); } if (typeof open === 'boolean') a.open = open; if (validHero(hero)) a.hero = hero; this.store.touch(); }
+  update(a, { name, hero, open, show }) { if (name !== undefined) { const old = fold(a.name); a.name = cleanName(name); this.index(a, old); } if (typeof open === 'boolean') a.open = open; if (VIEWERS.includes(show)) a.show = show; if (validHero(hero)) a.hero = hero; this.store.touch(); }
   // ---- cosméticos: `items` e `looks` ficam na própria conta (contas antigas não tinham)
   /** Pedido do jogador: pegar na Loja ou usar. Devolve o motivo quando não dá. */
   bag(a, m) { const why = m.do === 'claim' ? claim(a, m.id) : m.do === 'wear' ? wear(a, m.hero, m.slot, m.id) : 'Não entendi o pedido.'; if (!why) this.store.touch(); return why; }
-  /** Recompensa: ponto de entrada para a progressão. Só o servidor chama. */
-  reward(a, id) { const ok = grant(a, id); if (ok) this.store.touch(); return ok; }
+  /** Uma partida acabou para esta conta (Match.report). Soma no registro e entrega as recompensas cumpridas: devolve os itens
+   *  novos, ou null se a partida foi curta demais para contar. */
+  finished(a, report) { const rec = a.rec ? fixRecord(a.rec) : emptyRecord(); if (!record(rec, report)) return null; a.rec = rec; const won = reap(a, rec); this.store.touch(); return won; }
+  /** Ícone, moldura e título em uso, para as listas. */
+  badge(a) { return badgeOf(a); }
+  /** O que `who` pode ver do perfil de `a`. Nome, identificador, aparência e cartão são sempre públicos; estatísticas e partidas, conforme a escolha do dono. */
+  profile(a, who) {
+    const mine = a === who, show = a.show || 'all', see = mine || show === 'all' || show === 'friends' && !!a.friends?.includes(who?.id), rec = see && fixRecord(a.rec);
+    return { id: a.id, name: a.name, hero: a.hero, created: a.created, l: this.look(a, a.hero), b: this.badge(a), ...see ? { rec: totals(rec), log: rec.log } : { closed: show } };
+  }
   /** Aparência que os outros veem quando a conta usa este personagem. */
   look(a, hero) { return publicLook(a, hero); }
   seen(a) { a.seen = Date.now(); this.store.touch(); }
   save() { this.store.touch(); }
   played(a) { a.joins++; this.store.touch(); }
   /** O que o próprio jogador recebe. Nunca inclui `key`. */
-  own(a) { return { id: a.id, name: a.name, hero: a.hero, created: a.created, open: !!a.open, items: a.items || {}, looks: a.looks || {}, saved: this.store.durable }; }
+  own(a) { return { id: a.id, name: a.name, hero: a.hero, created: a.created, open: !!a.open, items: a.items || {}, looks: a.looks || {}, rec: totals(fixRecord(a.rec)), show: a.show || 'all', saved: this.store.durable }; }
   flush() { this.store.flush(); }
 }

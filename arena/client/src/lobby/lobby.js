@@ -1,6 +1,6 @@
 // Lobby: barra de navegação, tela inicial e o painel de cada seção, sobre a cena 3D da vitrine.
 // Para criar uma seção: um arquivo em sections/ com { id, label, icon, title, rig, render(app, lobby) } e uma linha em SECTIONS.
-// Uma seção pode definir `refresh(motivo)`, chamado quando muda 'hero', 'name', 'mode', 'bag', 'link' ou 'social', `leave(app)`, chamado
+// Uma seção pode definir `refresh(motivo)`, chamado quando muda 'hero', 'name', 'mode', 'bag', 'link', 'social' ou 'profile' (com a resposta), `leave(app)`, chamado
 // quando ela sai da tela, e `badge(social)`, o número que aparece no botão dela.
 import { $, el, esc, portrait, measure } from '../dom.js';
 import { icon } from '../icons.js';
@@ -16,9 +16,12 @@ import wardrobe from './sections/wardrobe.js';
 import friends from './sections/friends.js';
 import team from './sections/team.js';
 import profile, { copyId } from './sections/profile.js';
+import player from './sections/player.js';
+import { avatar } from '../cosmetics/badges.js';
+import { badgeOf } from '../../../shared/cosmetics.js';
 import settings from './sections/settings.js';
 
-export const SECTIONS = [play, heroes, shop, wardrobe, friends, team, profile, settings];
+export const SECTIONS = [play, heroes, shop, wardrobe, friends, team, profile, player, settings];
 const STATE = { online: 'Online', connecting: 'Conectando', down: 'Sem conexão', disabled: 'Teste local' };
 
 export class Lobby {
@@ -26,7 +29,7 @@ export class Lobby {
     this.app = app; this.cur = null; this.code = ''; this.shown = false;
     const n = this.node = el(`<div id="lobby" hidden><header class="topbar" data-pad="t"><button class="brand" data-go="" aria-label="Início">Arena</button>
       <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
-      <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><img alt=""><span></span></button><button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
+      <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button><button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
       <main class="home"><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
         <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span></span><i>Trocar</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
@@ -35,13 +38,13 @@ export class Lobby {
     n.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) { this.info(false); return; } const d = b.dataset; if (b.type !== 'submit' && !d.h) snd('click');
       if (!b.classList.contains('conn') && !b.closest('.cinfo')) this.info(false);
-      if ('go' in d) this.go(d.go === this.cur?.id ? '' : d.go); else if (d.turn) this.turn(+d.turn); else if (d.h) app.setHero(d.h); else if (d.now) d.now === 'quick' ? app.online('quick') : app[d.now](); else if ('copyid' in d) copyId(app); else if ('retry' in d) app.link.retry(); else if (b.classList.contains('conn')) this.info($('.cinfo', n).hidden);
+      if ('go' in d) this.go(d.go === this.cur?.id ? '' : d.go); else if (d.who) d.who === app.link.me?.id ? this.go('profile') : this.go('player', { id: d.who, back: this.cur?.id || '' }); else if (d.turn) this.turn(+d.turn); else if (d.h) app.setHero(d.h); else if (d.now) d.now === 'quick' ? app.online('quick') : app[d.now](); else if ('copyid' in d) copyId(app); else if ('retry' in d) app.link.retry(); else if (b.classList.contains('conn')) this.info($('.cinfo', n).hidden);
     });
     addEventListener('keydown', e => {
       if (!this.shown || app.screens.name || e.target.matches?.('input,select')) return; if (e.key === 'Escape') { if (!$('.cinfo', n).hidden) this.info(false); else if (this.cur) this.go(''); }
       if (!e.target.closest?.('[role=radiogroup],[role=tablist]') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) this.turn(e.key === 'ArrowLeft' ? -1 : 1);
     });
-    const k = app.link; k.addEventListener('stats', () => this.status()); k.addEventListener('me', () => this.changed('name')); k.addEventListener('social', () => this.people('social')); k.addEventListener('found', e => this.cur?.refresh?.('found', e.detail)); k.addEventListener('note', e => notify(app, e.detail));
+    const k = app.link; k.addEventListener('stats', () => this.status()); k.addEventListener('me', () => this.changed('name')); k.addEventListener('social', () => this.people('social')); k.addEventListener('found', e => this.cur?.refresh?.('found', e.detail)); k.addEventListener('profile', e => this.cur?.refresh?.('profile', e.detail)); k.addEventListener('note', e => notify(app, e.detail));
     k.addEventListener('state', e => { const { state, was } = e.detail; this.status(); this.people('link'); if (this.shown && state === 'down' && was === 'online' && performance.now() - this.since > 1500) toast('A conexão com o servidor caiu. Tentando de novo.', { kind: 'bad' }); if (this.shown && state === 'online' && this.lost) toast('Conectado de novo.', { kind: 'good' }); this.lost = state === 'down' ? was === 'online' || this.lost : state === 'online' ? false : this.lost; });
   }
   /** Mostra o lobby; volta para a seção em que o jogador estava. */
@@ -56,7 +59,7 @@ export class Lobby {
   }
   turn(d) { const i = CHARACTER_IDS.indexOf(this.app.settings.hero); this.app.setHero(CHARACTER_IDS[(i + d + CHARACTER_IDS.length) % CHARACTER_IDS.length]); }
   changed(what) {
-    const a = this.app, id = a.settings.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip img', n).src = portrait(id, a.closet.look(id).skin); a.showroom.dress(); $('.chip span', n).textContent = a.playerName();
+    const a = this.app, id = a.settings.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip .face', n).innerHTML = avatar({ hero: id, l: a.closet.look(id), b: badgeOf(a.closet.bag) }, 'Perfil'); a.showroom.dress(); $('.chip .nm', n).textContent = a.playerName();
     $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; $('.switch i', n).textContent = `${CHARACTER_IDS.indexOf(id) + 1} de ${CHARACTER_IDS.length}`; if (this.shown) this.cur?.refresh?.(what);
   }
   /** Equipe na tela inicial, contadores da barra e texto do botão Jogar. */

@@ -46,16 +46,20 @@ export class Showroom {
     for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === id) id = null; });
   }
   async show(id) {
-    const fresh = this.id !== id; this.id = id; return this.dress(fresh);
+    this.home = id; if (this.guest) id = this.guest.hero; const fresh = this.id !== id; this.id = id; return this.dress(fresh);
   }
+  /** Mostra o personagem de outra pessoa, com a aparência dela; null volta para o seu. g: { hero, l } */
+  visit(g) { if (!g && !this.guest) return; this.guest = g || null; this.show(this.home).then(() => this.dress()).catch(() => {}); }
+  /** O que o personagem na vitrine está usando. */
+  worn(id) { return this.guest ? this.guest.l : this.lookOf(id); }
   /** Skin que deve aparecer agora: a que está sendo demonstrada ou a escolhida pelo jogador. */
-  get skin() { const T = this.trial; return T?.slot === 'skin' && T.hero === this.id ? T.item : this.lookOf(this.id).skin; }
+  get skin() { const T = this.trial; return T?.slot === 'skin' && T.hero === this.id ? T.item : this.worn(this.id).skin; }
   /** Troca o modelo se a skin mudou. Pode ser chamado à vontade. fresh: personagem novo na vitrine, com chegada. */
   async dress(fresh) {
     const id = this.id, skin = id && this.skin, model = id && modelOf(id, skin); if (fresh) this.fresh = true; if (this.model === model) return; this.model = model;
     let c; try { c = await makeCharacter(id, { skin, outline: 0x0c0a14, width: 0.005 }); } catch (e) { if (this.model === model) this.model = null; if (fresh) throw e; return; } if (this.model !== model) return c.dispose();
     const again = this.trial, first = this.fresh, turn = this.turn; this.fresh = false; this.endTrial(); this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.prop = holdProp(c);
-    const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.env.tint.value.set(col.main); c.u.fadeColor.value.set(col.main); this.enter = 0; this.turn = first ? 0 : turn; this.spin = 0; if (again) return this.preview(again.slot, again.item); this.pose(); if (!first) return this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5); const a = this.lookOf(id).arrival; if (a) arrive(this.fx, a, { x: 0, y: 0, z: 0 }, id); else this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
+    const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.env.tint.value.set(col.main); c.u.fadeColor.value.set(col.main); this.enter = 0; this.turn = first ? 0 : turn; this.spin = 0; if (again) return this.preview(again.slot, again.item); this.pose(); if (!first) return this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5); const a = this.worn(id).arrival; if (a) arrive(this.fx, a, { x: 0, y: 0, z: 0 }, id); else this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
   }
   /** Mostra os outros integrantes da equipe em volta. list: [{ id, name, hero, at }] */
   setMates(list) {
@@ -68,7 +72,7 @@ export class Showroom {
     const list = this.company ? this.mates.filter(m => m.ch) : []; while (box.children.length > list.length) box.lastChild.remove(); while (box.children.length < list.length) box.append(document.createElement('span'));
     list.forEach((m, i) => { const e = box.children[i]; if (e.textContent !== m.name) { e.textContent = m.name; e.w = e.offsetWidth; } m.tag = e; }); for (const m of this.mates) if (!list.includes(m)) m.tag = null;
   }
-  pose() { if (!this.ch) return; this.present(this.ch, this.lookOf(this.id).intro, this.prop); this.poseT = 11 + Math.random() * 6; }
+  pose() { if (!this.ch) return; this.present(this.ch, this.worn(this.id).intro, this.prop); this.poseT = 11 + Math.random() * 6; }
   present(ch, intro, prop) { ch.anim.play(intro || 'show'); if (!intro) prop?.use('show'); }
   // ---- demonstração de um cosmético, usado ou não. Sem item, mostra o padrão do espaço.
   preview(slot, item = null) {

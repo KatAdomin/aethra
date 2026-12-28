@@ -22,7 +22,7 @@ export class Match {
   resetRound() {
     this.phase = 'select'; this.phaseT = this.cfg.phase.select;
     this.obj = this.mode.init(this); this.winner = -1; this.clearField();
-    for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; this.spawn(p); }
+    for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; p.use = {}; this.spawn(p); }
     this.rosterDirty = true;
   }
 
@@ -37,7 +37,7 @@ export class Match {
     const p = {
       id, name, bot, team, look, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
       hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, cast: null, stun: 0, mute: 0, dragT: 0, empower: null, brace: null, boost: null, parry: null, vault: false, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
-      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9,
+      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9, use: {},
     };
     if (bot) p.brain = new BotBrain(this, p);
     this.players.set(id, p); this.spawn(p); this.rosterDirty = true; return p;
@@ -110,6 +110,7 @@ export class Match {
     if (this.phase === 'play') { this.mode.step(this, DT); this.stepPacks(DT); }
   }
   stepPlayer(p) {
+    if (this.phase === 'play') p.use[p.hero] = (p.use[p.hero] || 0) + DT;   // tempo em jogo, por personagem
     if (p.dead > 0) {
       p.dead -= DT; if (p.cmds.length) { p.seq = p.cmds[p.cmds.length - 1].seq; p.cmds.length = 0; }
       if (p.dead <= 0) this.spawn(p); return;
@@ -243,6 +244,12 @@ export class Match {
   // ---------------------------------------------------------------- fim e curas
   /** team: 0, 1 ou -1 (empate). */
   finish(team) { this.winner = team; this.phase = 'ended'; this.phaseT = this.cfg.phase.ended; this.emit('phase', 'ended', team); this.rosterDirty = true; }
+  /** Resumo da partida para o registro de um jogador (shared/record.js). left: saiu antes do fim. */
+  report(p, left = false) {
+    const use = Object.fromEntries(Object.entries(p.use).map(([h, s]) => [h, Math.round(s)])), s = p.stats, score = this.obj.score, w = this.winner;
+    return { m: this.mode.id, p: this.map.id, h: Object.keys(p.use).sort((a, b) => p.use[b] - p.use[a])[0] || p.hero, r: left ? 'q' : w < 0 ? 'd' : w === p.team ? 'w' : 'l', s: [Math.floor(score[p.team]), Math.floor(score[1 - p.team])],
+      k: s.kills, x: s.deaths, a: s.assists, dmg: Math.round(s.damage), heal: Math.round(s.healing), obj: Math.round(s.objective), t: Object.values(use).reduce((a, b) => a + b, 0), o: this.humans() - (p.bot ? 0 : 1), use };
+  }
   stepPacks(dt) {
     this.map.packs.forEach((k, i) => {
       if (this.packs[i] > 0) { this.packs[i] -= dt; return; }

@@ -31,7 +31,7 @@ class App {
       if (this.game?.session.local) k.send({ t: 'at', v: 'train' });
       this.closet.adopt(k.me); if (this.settings.unsent) this.push(); else this.adopt(k.me);
     });
-    k.addEventListener('me', () => { this.closet.adopt(k.me); this.adopt(k.me); this.closet.settle(true); }); k.addEventListener('go', e => this.follow(e.detail)); k.addEventListener('problem', e => { toast(e.detail, { kind: 'bad' }); this.closet.settle(false); }); k.addEventListener('state', e => { if (e.detail.state === 'down') this.closet.settle(false); });
+    k.addEventListener('me', () => { this.closet.adopt(k.me); this.adopt(k.me); this.closet.settle(true); }); k.addEventListener('earned', e => this.closet.earned(e.detail.ids)); k.addEventListener('go', e => this.follow(e.detail)); k.addEventListener('problem', e => { toast(e.detail, { kind: 'bad' }); this.closet.settle(false); }); k.addEventListener('state', e => { if (e.detail.state === 'down') this.closet.settle(false); });
   }
   adopt(me) { if (this.sending) return; const s = this.settings; s.name = me.name; if (me.hero !== s.hero && !this.game) { s.hero = me.hero; this.showroom.show(me.hero).catch(() => {}); } this.save(); this.lobby.changed('name'); this.lobby.changed('hero'); }
   push() { clearTimeout(this.sending); this.settings.unsent = !this.offline; this.save(); this.sending = setTimeout(() => { this.sending = 0; if (this.link.update({ name: this.settings.name, hero: this.settings.hero })) { this.settings.unsent = false; this.save(); } }, 350); }
@@ -64,7 +64,9 @@ class App {
     try { await session.open(); } catch (e) { if (gone) return; g.dispose(); this.game = null; return this.toLobby(e.message); } if (gone) return; this.lobby.code = '';
     if (!session.local) { const want = this.settings.hero; session.setHero(want); } this.hud.show(true); this.pickHero(this.settings.hero, true);
   }
-  leave(msg = '') { if (this.game?.session.local) this.link.send({ t: 'at', v: 'lobby' }); this.setPlaying(false); this.game?.dispose(); this.game = null; this.hud.show(false); this.toLobby(msg); }
+  /** Versão sem servidor: guarda o resultado aqui mesmo. No jogo hospedado quem registra é o servidor, e só as partidas online. */
+  log(left) { const s = this.game?.session; if (this.offline && s?.local && this.game.mode?.online && s.match) this.closet.finished(s.match.report(s.p, left)); }
+  leave(msg = '') { if (this.game?.lastPhase === 'play') this.log(true); if (this.game?.session.local) this.link.send({ t: 'at', v: 'lobby' }); this.setPlaying(false); this.game?.dispose(); this.game = null; this.hud.show(false); this.toLobby(msg); }
 
   // ---- telas durante a partida
   setPlaying(v) { this.input.enabled = v; if (!v) { this.input.release(); if (this.input.locked) { this.noPause = true; this.input.unlock(); } } if (this.game?.session.local) this.game.session.paused = !v && this.screens.name !== 'heroes' && this.screens.name !== ''; }
@@ -72,7 +74,7 @@ class App {
     const s = this.game.session, choose = id => { this.settings.hero = id; this.push(); s.setHero(id); }; this.screens.heroes(cur, { code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting && (s.local || this.game.roster.size === 1)) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
   }
   changeHero() { if (this.game) this.pickHero(this.game.me?.nh || this.game.heroOf(this.game.id), this.game.lastPhase === 'select'); }
-  phase(p) { if (p === 'play' && this.screens.name === 'heroes') this.resume(); if (p === 'ended') { this.input.release(); } if (p === 'select' && this.game?.me && this.screens.name !== 'heroes') this.changeHero(); }
+  phase(p) { if (p === 'play' && this.screens.name === 'heroes') this.resume(); if (p === 'ended') { this.input.release(); this.log(); } if (p === 'select' && this.game?.me && this.screens.name !== 'heroes') this.changeHero(); }
   resume() { this.screens.close(); this.setPlaying(true); this.input.lock(); }
   pause() { if (!this.game) return; const back = () => this.pause(); this.screens.pause({ code: this.hud.code, train: this.game.mode.id === 'training' && this.game.session, resume: () => this.resume(), hero: () => this.changeHero(), settings: () => this.screens.settings(back), help: () => this.screens.help(back, this.game.mode), invite: () => copyInvite(this.hud.code), leave: () => this.leave() }); this.setPlaying(false); }
   key(k, down) {

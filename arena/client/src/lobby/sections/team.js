@@ -1,12 +1,13 @@
 import { $, el, esc } from '../../dom.js';
 import { CONFIG } from '../../../../shared/config.js';
+import { badgeOf } from '../../../../shared/cosmetics.js';
 import { displayName } from '../../../../shared/characters/index.js';
 import { person, button, inviteButton, onAct, swap, crew, leads, isFull, status } from '../people.js';
 export default {
   id: 'team', label: 'Equipe', icon: 'team', title: 'Equipe', rig: 'team',
   badge: s => s.invites.length,
   render(app) {
-    const me = () => ({ id: app.link.me?.id, name: app.playerName(), hero: app.settings.hero });
+    const me = () => ({ id: app.link.me?.id, name: app.playerName(), hero: app.settings.hero, l: app.closet.look(app.settings.hero), b: badgeOf(app.closet.bag) });
     if (app.offline) return el(`<div><ul class="pals">${person(me(), { acts: '<em>Você</em>' })}</ul><div class="empty"><b>Equipes precisam do servidor</b><p>No jogo hospedado, até ${CONFIG.teamSize} amigos ficam juntos no lobby e entram na partida do mesmo lado.</p></div></div>`);
     const k = app.link, n = el('<div><div class="lists"></div></div>'); let more = null;
     const draw = () => {

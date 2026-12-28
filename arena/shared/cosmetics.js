@@ -1,5 +1,6 @@
 // Cosméticos: categorias, espaços, itens e as regras de inventário, iguais no servidor e no navegador.
 // Só entram aqui itens cujo recurso já existe no projeto. Nenhum altera atributos: cosmético é só aparência.
+// Itens de perfil (ícone, moldura, cartão e título) são desenhados em client/src/cosmetics/badges.js; título é só texto.
 //
 // Para criar um item: uma linha em ITEMS e o desenho dele em client/src/cosmetics/ (efeitos e miras), em
 // client/src/animations/extras.js (animações) ou em client/assets/skins/ (skins, geradas por tools/build_skins.py). Nada muda nos arquivos dos personagens.
@@ -10,10 +11,11 @@ export const CATEGORIES = [
   { id: 'accessory', name: 'Acessórios', soon: 'Nenhum acessório foi criado ainda. Eles entram aqui quando os modelos chegarem.' },
   { id: 'effect', name: 'Efeitos visuais' },
   { id: 'animation', name: 'Animações' },
-  { id: 'other', name: 'Outros', soon: 'Ícones, molduras e cartões de perfil entram aqui junto com o Perfil.' },
+  { id: 'other', name: 'Outros' },
 ];
 
-/** Lugares onde um item é usado. `none`: o que aparece com o espaço vazio. `shared`: vale para todos os personagens. */
+/** Lugares onde um item é usado. `none`: o que aparece com o espaço vazio. `shared`: vale para todos os personagens.
+ *  `profile`: aparece no perfil do jogador, e não no personagem. */
 export const SLOTS = {
   skin: { category: 'skin', name: 'Aparência', none: 'Aparência original', when: 'O modelo do personagem.' },
   accessory: { category: 'accessory', name: 'Acessório', none: 'Nenhum', when: 'Preso ao modelo do personagem.' },
@@ -23,11 +25,17 @@ export const SLOTS = {
   intro: { category: 'animation', name: 'Apresentação', none: 'Apresentação do personagem', when: 'Toca no lobby e na vitória.' },
   gesture: { category: 'animation', name: 'Gesto', none: 'Pose do personagem', when: 'Toca durante a partida, com a tecla G ou o botão de gesto.' },
   aim: { category: 'other', name: 'Mira', none: 'Mira padrão', shared: true, when: 'Só você vê. Vale para todos os personagens.' },
+  icon: { category: 'other', name: 'Ícone', none: 'Retrato do personagem', shared: true, profile: true, when: 'Aparece no seu perfil e nas listas de amigos e equipe.' },
+  frame: { category: 'other', name: 'Moldura', none: 'Sem moldura', shared: true, profile: true, when: 'Contorna o ícone onde ele aparecer.' },
+  card: { category: 'other', name: 'Cartão', none: 'Cor do personagem', shared: true, profile: true, when: 'O fundo do seu perfil.' },
+  title: { category: 'other', name: 'Título', none: 'Sem título', shared: true, profile: true, when: 'Aparece embaixo do seu nome no perfil.' },
 };
 export const SLOT_IDS = Object.keys(SLOTS);
 
-/** Como se consegue: `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega (`how` diz por quê). */
+/** Como se consegue: `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega,
+ *  quando a meta é cumprida: `how` é o texto e `goal` é [o que conta em shared/record.js, quanto]. */
 const item = (id, name, desc, more) => { const slot = id.split('.')[0]; return { id, slot, category: SLOTS[slot].category, name, desc, by: 'free', ...more }; };
+const prize = (id, name, desc, how, ...goal) => item(id, name, desc, { by: 'reward', how, goal });
 const skin = (hero, kind, name, desc) => item(`skin.${hero}.${kind}`, name, desc, { character: hero });
 export const ITEMS = [
   skin('character01', 'casual', 'Casual', 'Blusão claro e largo, calça escura justa e tênis cinza. A venda continua no lugar.'),
@@ -59,6 +67,41 @@ export const ITEMS = [
   item('aim.dot', 'Ponto', 'Só um ponto no centro.'),
   item('aim.ring', 'Anel', 'Um círculo fino com um ponto no meio.'),
   item('aim.diagonal', 'Diagonal', 'Quatro traços em xis.'),
+  item('icon.gate', 'Portal', 'Um portal vermelho contra o céu.'),
+  item('icon.moon', 'Lua', 'Lua crescente entre nuvens.'),
+  item('icon.wave', 'Onda', 'Uma onda quebrando.'),
+  item('icon.fan', 'Leque', 'Um leque aberto.'),
+  item('icon.lantern', 'Lanterna', 'Uma lanterna de papel acesa.'),
+  item('icon.blossom', 'Flor', 'Cinco pétalas.'),
+  prize('icon.sun', 'Sol', 'Sol nascente com raios largos.', 'Vença 10 partidas.', 'w', 10),
+  prize('icon.blades', 'Lâminas', 'Duas lâminas cruzadas.', 'Faça 100 eliminações.', 'k', 100),
+  prize('icon.knot', 'Laço', 'Um laço firme de duas voltas.', 'Dê 50 assistências.', 'a', 50),
+  item('frame.line', 'Filete', 'Uma linha fina e clara.'),
+  item('frame.corner', 'Cantoneiras', 'Quatro cantos marcados.'),
+  item('frame.brush', 'Pincelada', 'Contorno de tinta, mais grosso de um lado.'),
+  prize('frame.rope', 'Corda', 'Uma corda trançada em volta.', 'Termine 10 partidas.', 'n', 10),
+  prize('frame.petals', 'Pétalas', 'Pétalas nos cantos de uma linha rosa.', 'Cure 10.000 pontos de vida dos aliados.', 'heal', 10000),
+  prize('frame.gold', 'Ouro', 'Borda dupla dourada.', 'Vença 25 partidas.', 'w', 25),
+  item('card.map01', 'Santuário', 'O Santuário Suspenso ao fundo.'),
+  item('card.map02', 'Distrito', 'O Distrito Urbano à noite.'),
+  item('card.map03', 'Complexo', 'Os galpões do Complexo Industrial.'),
+  item('card.map04', 'Centro', 'As plataformas do Centro de Treinamento.'),
+  prize('card.waves', 'Ondas', 'Ondas em arco, repetidas.', 'Termine 5 partidas.', 'n', 5),
+  prize('card.rays', 'Raios', 'Raios que se abrem a partir do canto.', 'Vença 15 partidas.', 'w', 15),
+  prize('card.slashes', 'Cortes', 'Faixas inclinadas na cor do personagem.', 'Faça 250 eliminações.', 'k', 250),
+  prize('title.debut', 'Estreante', 'Para quem chegou até o fim da primeira.', 'Termine 1 partida.', 'n', 1),
+  prize('title.regular', 'Presença Certa', 'Sempre aparece.', 'Termine 25 partidas.', 'n', 25),
+  prize('title.veteran', 'Veterano da Arena', 'Conhece cada canto dos mapas.', 'Termine 100 partidas.', 'n', 100),
+  prize('title.winner', 'Mão Quente', 'As vitórias estão vindo.', 'Vença 5 partidas.', 'w', 5),
+  prize('title.owner', 'Dono da Arena', 'Difícil é perder.', 'Vença 50 partidas.', 'w', 50),
+  prize('title.hunter', 'Caçada Aberta', 'Ninguém fica de pé por muito tempo.', 'Faça 50 eliminações.', 'k', 50),
+  prize('title.storm', 'Tempestade', 'Chega e varre.', 'Faça 500 eliminações.', 'k', 500),
+  prize('title.partner', 'Braço Direito', 'Está sempre junto na hora certa.', 'Dê 100 assistências.', 'a', 100),
+  prize('title.healer', 'Mão Amiga', 'Ninguém cai perto de você.', 'Cure 5.000 pontos de vida dos aliados.', 'heal', 5000),
+  prize('title.guard', 'Guarda do Altar', 'Fica onde a disputa está.', 'Passe 10 minutos no objetivo.', 'obj', 600),
+  prize('title.many', 'Mil Faces', 'Joga com qualquer um.', `Termine uma partida com cada um dos ${CHARACTER_IDS.length} personagens.`, 'heroes', CHARACTER_IDS.length),
+  prize('title.traveler', 'Sem Fronteiras', 'Já pisou em todas as arenas.', 'Termine uma partida em cada um dos 4 mapas.', 'maps', 4),
+  prize('title.complete', 'Jogo Completo', 'Ganha do jeito que vier.', 'Vença nos 4 modos de jogo.', 'modes', 4),
 ];
 const BY_ID = new Map(ITEMS.map(i => [i.id, i]));
 export const getItem = id => BY_ID.get(id);
@@ -93,3 +136,5 @@ export function lookOf(bag, hero) {
 }
 /** A parte da aparência que os outros jogadores veem. */
 export function publicLook(bag, hero) { const l = lookOf(bag, hero); for (const s in l) if (SLOTS[s].shared) delete l[s]; return l; }
+/** Ícone, moldura, cartão e título em uso; undefined quando não há nenhum. */
+export function badgeOf(bag) { const l = lookOf(bag, CHARACTER_IDS[0]), out = {}; for (const s in l) if (SLOTS[s].profile) out[s] = l[s]; return Object.keys(out).length ? out : undefined; }

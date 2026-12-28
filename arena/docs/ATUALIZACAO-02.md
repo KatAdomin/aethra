@@ -9,7 +9,7 @@ Registro das fases. Cada uma só entra aqui depois de testada.
 | C | Novos modos | pronta |
 | D | Três arenas | pronta |
 | E | Loja, inventário e personalização | pronta |
-| F | Perfil e estatísticas | a fazer |
+| F | Perfil e estatísticas | pronta |
 | G | Gráficos e controles no celular | a fazer |
 | H | Integração, testes e otimização | a fazer |
 
@@ -25,7 +25,6 @@ Registro das fases. Cada uma só entra aqui depois de testada.
 
 **Tem tela, mas depende de fases seguintes** (a própria tela avisa)
 - Loja e Personalização: prontas na fase E.
-- Perfil: estatísticas e histórico (F).
 
 **Decisões**
 - A conexão do lobby é separada da conexão da partida e fica aberta por trás dela, para os convites da fase B chegarem em qualquer tela.
@@ -170,15 +169,40 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 
 **Conteúdo futuro** (a própria tela avisa)
 - Acessórios: dependem de modelos que ainda não foram fornecidos.
-- Ícones, molduras e cartões: entram com o Perfil (F).
 
 **Decisões**
 - As regras de inventário ficam em `shared/cosmetics.js` e rodam no servidor. A versão de teste, sem servidor, usa as mesmas regras e salva no aparelho.
-- Item com `by: 'reward'` aparece na Loja, mas ela não o entrega. `Accounts.reward(conta, item)` é a entrada para a progressão da fase F. Nenhum item usa isso ainda.
+- Item com `by: 'reward'` aparece na Loja, mas ela não o entrega. Quem entrega é o servidor, quando a meta do item é cumprida (ver Fase F).
 - `PROTOCOL` continua em 7: só entraram mensagens novas (`bag`, `gesture`) e um campo opcional na lista de jogadores (`l`). Página aberta antes da atualização continua jogando.
 - Item retirado do catálogo deixa de aparecer sem estragar a conta. Contas antigas começam com o inventário vazio.
 - Bots não usam cosméticos.
 - As imagens do catálogo são quadros do próprio jogo, gerados por `tools/capturas.mjs`.
+
+## Fase F
+
+**Funciona de verdade**
+- Perfil com nome, identificador, ícone, moldura, cartão, título, números e as últimas 20 partidas.
+- Números: partidas, vitórias, derrotas, empates, saídas antes do fim, eliminações, mortes, assistências, dano, cura em aliados, tempo no objetivo, tempo de jogo e personagens mais usados.
+- Quem registra é o servidor, a partir da partida que ele mesmo simulou. O navegador não consegue mandar números.
+- 35 peças de perfil: 9 ícones, 6 molduras, 7 cartões e 13 títulos. 13 são grátis na Loja; as outras 22 são recompensas, com a meta e o progresso na tela.
+- Recompensa chega no fim da partida, com aviso, sem recarregar.
+- Perfil de outras pessoas: tocar no nome em Amigos, Equipe ou no resultado da busca. A vitrine mostra o personagem e a skin da pessoa.
+- Privacidade: cada conta escolhe quem vê números e partidas (todo mundo, só amigos, ninguém). Nome, identificador, personagem e cartão são sempre públicos.
+
+**Como conta**
+- Só partidas online. Treino e partidas contra bots rodam no aparelho e o servidor não teria como conferir.
+- Partida online com bots completando os times conta, e o histórico diz com quantas pessoas ela foi.
+- Menos de 30 segundos em jogo não entra. Sair antes do fim soma os números, mas não é vitória nem derrota.
+- Desligar ou reiniciar o servidor no meio de uma partida não registra nada.
+- Na versão sem servidor contam as partidas contra bots, guardadas só no aparelho.
+
+**Depende de fora**
+- Os números começam em zero: partidas antigas não foram guardadas.
+- Tudo fica em `data/accounts.json`. Se a hospedagem apagar essa pasta num reenvio, contas e números se perdem.
+
+**Por baixo**
+- `shared/record.js`: soma, metas e entrega, iguais no servidor e no navegador. `Match.report()` faz o resumo. `client/src/cosmetics/badges.js` desenha as peças.
+- Mensagens novas, sem mudar `PROTOCOL`: `profile` (pedido e resposta) e `earned`. Contas antigas funcionam sem conversão.
 
 ## Pedido à parte: trava de mira no celular
 
