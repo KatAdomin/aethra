@@ -10,7 +10,7 @@ Registro das fases. Cada uma só entra aqui depois de testada.
 | D | Três arenas | pronta |
 | E | Loja, inventário e personalização | pronta |
 | F | Perfil e estatísticas | pronta |
-| G | Gráficos e controles no celular | a fazer |
+| G | Gráficos e controles no celular | pronta |
 | H | Integração, testes e otimização | a fazer |
 
 ## Fase A
@@ -203,6 +203,42 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 **Por baixo**
 - `shared/record.js`: soma, metas e entrega, iguais no servidor e no navegador. `Match.report()` faz o resumo. `client/src/cosmetics/badges.js` desenha as peças.
 - Mensagens novas, sem mudar `PROTOCOL`: `profile` (pedido e resposta) e `earned`. Contas antigas funcionam sem conversão.
+
+## Fase G
+
+**Funciona de verdade: gráficos** (Configurações > Gráficos, no lobby e na pausa)
+- Cinco predefinições (Muito baixo, Baixo, Médio, Alto, Muito alto) e cada opção em separado. Mexer em uma vira "Personalizada". Tudo muda na hora, até no meio da partida, e fica salvo no aparelho.
+- Resolução: de 25% a 100% da tela, com o tamanho real em pixels ao lado. As predefinições se ajustam à tela de cada aparelho.
+- Sombras: desligadas ou mapas de 1024, 2048 e 4096, com alcance crescente.
+- Distância de renderização: a câmera corta em 115 m, 170 m ou no fim do mapa. O menor alcance ainda cobre a arena inteira. O cenário distante é dividido em fatias, e a câmera pula as que não vê.
+- Texturas: limite de 512, 1024 ou o original. As dos personagens têm 2048 x 2560; em "Médias" ocupam seis vezes menos memória de vídeo.
+- Partículas: 35%, 65% ou todas, nos golpes, nas pétalas e no ar do mapa.
+- Pós-processamento: brilho nas luzes; no nível seguinte, também cor e vinheta. A força do brilho é de cada mapa (`glow`).
+- Iluminação: só a do mapa, com contraluz nos personagens, ou com golpes que iluminam o que está em volta.
+- Reflexos: foto do mapa nas superfícies lisas ou, no nível seguinte, o chão espelhando a cena e os personagens.
+- Suavização: FXAA, MSAA 2x ou 4x. O 2x some da lista quando a placa não oferece.
+- Resolução automática: baixa quando os quadros atrasam e volta quando sobra. Se baixar não adianta (modo de pouca energia, que trava em 30), devolve a imagem inteira.
+- Contador de FPS opcional.
+
+**Funciona de verdade: celular**
+- Editor de controles (Configurações > Controles > Editar botões na tela): arrastar, tamanho, opacidade, um botão ou todos. Usa os próprios botões da partida.
+- Três configurações para guardar, cada uma com posições próprias para a tela deitada e em pé. Restaurar um botão ou tudo.
+- Direcional levado para a direita troca os lados de andar e mirar.
+- Layout em pé refeito: antes a suprema cobria o direcional em telas estreitas. Nenhum controle padrão se sobrepõe, de 320 pontos de largura para cima (há teste).
+- Configurações em abas, com o botão Pronto sempre à vista.
+
+**Logo**
+- Ícone do atalho no iPhone, no Android (com versão para recorte redondo), na aba do navegador e na tela de carregamento. Arquivos em `client/assets/logo/`, lista em `client/app.webmanifest`.
+
+**Depende de fora**
+- O ícone no atalho vale para o endereço do jogo hospedado. No artefato quem define o ícone é o site que mostra a página.
+- O iPhone costuma separar os dados do atalho dos dados do Safari: o atalho pode começar com uma conta nova.
+- Os testes foram em navegador com toque simulado e placa de vídeo por software. Falta medir quadros em aparelhos reais.
+
+**Por baixo**
+- `client/src/graphics/`: `levels.js` (opções e resolução automática), `screen.js` (desenho do quadro), `textures.js`, `reflections.js`, `lamps.js`. `client/src/touch/`: `layout.js` e `editor.js`.
+- Uma cena acompanha as opções com `graphics(g)` e `screen.join(cena)`. A opção antiga `quality` é convertida na primeira abertura.
+- Servidor, protocolo e simulação não mudaram: cada pessoa escolhe a própria qualidade e joga com qualquer outra.
 
 ## Pedido à parte: trava de mira no celular
 

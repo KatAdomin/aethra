@@ -9,6 +9,7 @@ import { modelOf } from '../../shared/cosmetics.js';
 import { sfx } from './audio.js';
 import { makeTrail, arrive, finish } from './cosmetics/index.js';
 import { LobbyEnvironment } from './lobby/environment.js';
+import { SHADOWS } from './graphics/levels.js';
 
 const FOV = 30, TAN = 2 * Math.tan(FOV / 2 * Math.PI / 180);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,16 +30,18 @@ const v = new THREE.Vector3();
 
 export class Showroom {
   /** look(personagem) -> { espaço: item }: o que o jogador escolheu usar. */
-  constructor(renderer, look = () => ({})) {
+  constructor(screen, look = () => ({})) {
     this.lookOf = look; this.trial = null;
-    this.r = renderer; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.fx = new Effects(this.scene, this.camera);
+    this.screen = screen; this.r = screen.r; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.fx = new Effects(this.scene, this.camera);
     this.id = null; this.model = null; this.ch = null; this.t = 0; this.rig = RIGS.home; this.pad = { l: 0, r: 0, t: 0, b: 0 }; this.cam = null; this.turn = 0; this.spin = 0; this.mouse = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.poseT = 9; this.enter = 1; this.mates = []; this.company = true;
     const s = this.scene; s.add(new THREE.HemisphereLight(0xe6dcff, 0x9a6a66, 2.1));
     const key = this.key = new THREE.DirectionalLight(0xffe2c4, 2.7); key.position.set(3, 5, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, far: 20 }); s.add(key);
     this.back = new THREE.DirectionalLight(0xffffff, 2.2); this.back.position.set(-4, 3, -5); s.add(this.back);
     this.env = new LobbyEnvironment(s);
-    this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.025, 6, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false })); this.ring.position.y = 0.005; s.add(this.ring);
+    this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.025, 6, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false })); this.ring.position.y = 0.005; s.add(this.ring); screen.join(this);
   }
+  /** Opções gráficas: sombra, partículas, luzes e contraluz, iguais às da partida. */
+  graphics(g) { const k = this.key, S = SHADOWS[g.shadows]; k.castShadow = !!S; if (S) { k.shadow.map?.dispose(); k.shadow.map = null; k.shadow.mapSize.setScalar(Math.min(2048, S.size)); } this.fx.graphics(g); this.env.graphics(g); this.back.intensity = g.lights ? 2.2 : 0; }
   /** Arrastar na cena gira o personagem; o ponteiro solto move a câmera de leve. */
   bind(canvas, active) {
     let id = null, x = 0; canvas.addEventListener('pointerdown', e => { if (!active()) return; id = e.pointerId; x = e.clientX; });
@@ -117,5 +120,5 @@ export class Showroom {
     });
     this.env.dpr.value = this.r.getPixelRatio(); this.env.update(this.t); this.fx.update(dt, h * this.r.getPixelRatio() * 1.6);
   }
-  render() { this.r.render(this.scene, this.camera); }
+  render() { this.screen.render(this.scene, this.camera); }
 }

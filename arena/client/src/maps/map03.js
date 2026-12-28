@@ -62,7 +62,7 @@ function horizon(b) {
 }
 
 export default {
-  fog: [0xd6c6a6, 60, 250], hemi: [0xdbe6ea, 0x8f7f6a, 2.1], sun: [0xffe2b0, 2.3, [30, 32, 20]], door: 0.2, textures: { concrete, sheet: sheet('#8fa0a0', true), rib: sheet('#d9d9d4', true), grate, stripes },
+  fog: [0xd6c6a6, 60, 250], hemi: [0xdbe6ea, 0x8f7f6a, 2.1], sun: [0xffe2b0, 2.3, [30, 32, 20]], door: 0.2, shine: { concrete: 0.1, sheet: 0.12, rib: 0.16, grate: 0.2 }, floor: ['concrete'], from: [0, 19, 0], glow: 0.26, textures: { concrete, sheet: sheet('#8fa0a0', true), rib: sheet('#d9d9d4', true), grate, stripes },
   build(b, map) {
     let n = 0; for (const k of map.solids) {
       if (k.mat === 'clip') continue;

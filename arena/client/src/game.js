@@ -9,8 +9,8 @@ const EXTRA = { character03: { 2: () => 'bite' }, character05: { 4: a => a && 's
 const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 9, SH: 10, FL: 11, ULT: 12, MK: 13 };
 
 export class Game {
-  constructor(renderer, session, input, hud, settings) {
-    Object.assign(this, { renderer, session, input, hud, settings });
+  constructor(screen, session, input, hud, settings) {
+    const renderer = screen.r; Object.assign(this, { screen, renderer, session, input, hud, settings });
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 500); this.views = new Map(); this.roster = new Map(); this.snaps = []; this.clock = null; this.seq = 0; this.pending = []; this.out = []; this.acc = 0; this.t = 0;
     this.st = newMoveState(); this.prev = { x: 0, y: 0, z: 0 }; this.err = new THREE.Vector3(); this.me = null; this.team = 0; this.lastPhase = null; this.camPos = new THREE.Vector3(); this.kick = 0; this.steps = 0; this.dmgDir = []; this.cam = null; this.disposed = false;
     session.on.welcome = m => this.enter(m); session.on.snap = s => this.onSnap(s);
@@ -18,7 +18,7 @@ export class Game {
   /** Só aqui se sabe o modo e o mapa: baixa esse mapa e monta a cena. O que chega enquanto isso fica guardado. */
   async enter(m) {
     this.id = m.id; this.team = m.team; this.mode = MODES[m.mode] || MODES.altar; const w = await loadWorld(m.map || 'map01'); if (this.disposed) return;
-    this.map = w.map; this.lock = new AimLock(w.map); this.world = new World(w, { shadows: this.settings.quality > 0 }); this.scene = this.world.scene; this.fx = new Effects(this.scene, this.camera); this.fx.find = id => this.views.get(id)?.ch; this.fx.friend = id => this.roster.get(id)?.team === this.team; this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m);
+    this.map = w.map; this.lock = new AimLock(w.map); this.world = new World(w); this.scene = this.world.scene; this.fx = new Effects(this.scene, this.camera); this.fx.find = id => this.views.get(id)?.ch; this.fx.friend = id => this.roster.get(id)?.team === this.team; this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m); this.screen.join(this); this.world.mirrors.set(this.world.level, this.renderer);
     this.renderer.compile(this.scene, this.camera); if (this.early) this.onSnap(this.early);
   }
   /** Cosméticos que o jogador está usando: { espaço: item }. Vêm do servidor junto com a lista de jogadores. */
@@ -128,7 +128,7 @@ export class Game {
       // velocidade no referencial do personagem (x = esquerda, z = frente)
       v.ch.update(dt, { vx: vx * cs - vz * sn, vz: vx * sn + vz * cs, vy, ground: !!(fl & FLAG.GROUND), pitch, dead }); v.deadT = dead ? (v.deadT || 0) + dt : 0;
       const hid = fl & FLAG.HIDDEN ? 1 : 0; v.sink = lerp(v.sink || 0, hid, 1 - Math.exp(-16 * dt)); v.ch.model.position.y = -1.55 * v.sink; v.ch.u.fade.value = Math.max(v.sink * 0.95, dead ? clamp((v.deadT - 1.6) / 0.8, 0, 1) : 0); r.visible = !(dead && v.deadT > 2.6) && !(mine && this.camClose);
-      if (hid && Math.random() < 0.8) this.fx.trail(v.ch, '#15122c', 2, true); if (fl & FLAG.EMPOWER) { v.ch.u.rim.value.set(CHARACTERS[hero].colors.main); v.ch.u.rimK.value = 1.5 + Math.sin(this.t * 9) * 0.4; if (Math.random() < 0.7) this.fx.trail(v.ch, Math.random() < 0.5 ? CHARACTERS[hero].colors.main : CHARACTERS[hero].colors.alt, 1); } else { v.ch.u.rim.value.set(0x9fb4ff); v.ch.u.rimK.value = 0.32; }
+      if (hid && Math.random() < 0.8) this.fx.trail(v.ch, '#15122c', 2, true); if (fl & FLAG.EMPOWER) { v.ch.u.rim.value.set(CHARACTERS[hero].colors.main); v.ch.u.rimK.value = 1.5 + Math.sin(this.t * 9) * 0.4; if (Math.random() < 0.7) this.fx.trail(v.ch, Math.random() < 0.5 ? CHARACTERS[hero].colors.main : CHARACTERS[hero].colors.alt, 1); } else { v.ch.u.rim.value.set(0x9fb4ff); v.ch.u.rimK.value = 0.32 * this.rim; }
       if (fl & FLAG.ROOT && !(fl & FLAG.STUN) && Math.random() < 0.4) this.fx.dark.add(x + (Math.random() - 0.5) * 0.8, y + 0.2, z + (Math.random() - 0.5) * 0.8, 0, 1.4, 0, new THREE.Color('#15122c'), 0.35, 0.5, 0, 1, 0.8);
       const want = this.look(id).trail; if (v.trailId !== want) { v.trail?.end?.(); v.trail = want ? makeTrail(this.fx, want, hero) : null; v.trailId = want; }
       v.trail?.update(dt, { ch: v.ch, p: r.position, on: dist > 2 && !dead && !hid && r.visible && !(fl & FLAG.CLOAK), ground: !!(fl & FLAG.GROUND) });
@@ -157,7 +157,7 @@ export class Game {
     const put = async s => {
       const ch = await makeCharacter(hero, { skin: s, outline: mine ? 0x0c0a14 : ally ? TEAM.ally : TEAM.enemy, width: mine ? 0.007 : 0.014 }), old = v.ch;
       if (this.disposed || this.views.get(v.id) !== v || v.hero !== hero || v.skin !== skin) return ch.dispose();
-      if (old) { ch.root.position.copy(old.root.position); ch.root.rotation.copy(old.root.rotation); old.dispose(); } v.shell = null; v.ch = ch; this.scene.add(ch.root); v.prop = holdProp(ch);
+      if (old) { ch.root.position.copy(old.root.position); ch.root.rotation.copy(old.root.rotation); old.dispose(); } v.shell = null; v.ch = ch; ch.root.userData.mobile = true; this.scene.add(ch.root); v.prop = holdProp(ch);
     };
     // enquanto a skin baixa, o original aparece no lugar: ninguém fica invisível
     try { if (skin && !isReady(hero, skin)) await put(); await put(skin); } catch { if (v.hero === hero && !v.ch) v.hero = null; }
@@ -174,7 +174,12 @@ export class Game {
   }
   podium(w) { for (const v of this.views.values()) if (v.ch && this.roster.get(v.id)?.team === w) v.ch.anim.play(this.look(v.id).intro || 'show'); }
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-  render() { if (this.world) this.renderer.render(this.scene, this.camera); }
-  dispose() { this.disposed = true; this.session.close(); this.view?.dispose?.(); for (const v of this.views.values()) v.ch?.dispose(); this.fx?.clear(); this.world?.dispose(); }
+  /** Opções gráficas, na entrada e no meio da partida. */
+  graphics(g) { this.world.graphics(g); this.fx.graphics(g); this.camera.far = this.world.far; this.camera.updateProjectionMatrix(); this.rim = g.lights ? 1 : 0; }
+  render() {
+    if (!this.world) return; const h = [this.fx.glow.u.h, this.fx.dark.u.h]; for (const u of h) u.value /= 2; this.world.reflect(this.renderer, this.camera, this.screen); for (const u of h) u.value *= 2;   // o espelho tem metade do tamanho
+    this.screen.render(this.scene, this.camera, this.world.look.glow);
+  }
+  dispose() { this.disposed = true; this.screen.drop(this); this.session.close(); this.view?.dispose?.(); for (const v of this.views.values()) v.ch?.dispose(); this.fx?.clear(); this.world?.dispose(); }
 }
 export { F, PLAYER };

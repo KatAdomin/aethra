@@ -37,7 +37,7 @@ function campus(b) {
 }
 
 export default {
-  fog: [0xc4e6f0, 90, 290], hemi: [0xf2fbff, 0x9fc4b4, 1.9], sun: [0xfff3d6, 2.6, [-20, 34, 18]], door: 0.24, textures: { court, board: () => ({ map: board(), basic: true }) },
+  fog: [0xc4e6f0, 90, 290], hemi: [0xf2fbff, 0x9fc4b4, 1.9], sun: [0xfff3d6, 2.6, [-20, 34, 18]], door: 0.24, shine: { court: 0.2 }, floor: ['court'], glow: 0.1, textures: { court, board: () => ({ map: board(), basic: true }) },
   build(b, map) {
     let n = 0; for (const k of map.solids) {
       const w = k.x1 - k.x0, h = k.y1 - k.y0, d = k.z1 - k.z0, x = (k.x0 + k.x1) / 2, y = (k.y0 + k.y1) / 2, z = (k.z0 + k.z1) / 2, s = x > 0 ? -1 : 1; n++;

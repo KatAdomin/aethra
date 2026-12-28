@@ -14,7 +14,7 @@ export class Flakes {
     this.o = new THREE.InstancedMesh(GEO[kind](), this.mat, n); this.o.frustumCulled = false; this.o.count = 0; this.o.setColorAt(0, col('#ffffff')); scene.add(this.o); this.n = n; this.list = [];
   }
   /** grav puxa para baixo, drag freia, sway balança para os lados. */
-  add(x, y, z, vx, vy, vz, color, size, life, { grav = 0.9, drag = 1.6, sway = 0, spin = 5 } = {}) { if (this.list.length >= this.n) this.list.shift(); this.list.push({ x, y, z, vx, vy, vz, c: col(color).clone().lerp(WHITE, rand(0, 0.3)), size, life, t: 0, grav, drag, sway, a: rand(3.1), b: rand(3.1), sa: rand(spin), sb: rand(spin), w: rand(3) }); }
+  add(x, y, z, vx, vy, vz, color, size, life, { grav = 0.9, drag = 1.6, sway = 0, spin = 5 } = {}) { if (this.density < 1 && Math.random() > this.density) return; if (this.list.length >= this.n) this.list.shift(); this.list.push({ x, y, z, vx, vy, vz, c: col(color).clone().lerp(WHITE, rand(0, 0.3)), size, life, t: 0, grav, drag, sway, a: rand(3.1), b: rand(3.1), sa: rand(spin), sb: rand(spin), w: rand(3) }); }
   update(dt) {
     if (!this.list.length) { this.o.count = 0; return; } this.list = this.list.filter(f => (f.t += dt) < f.life);
     this.list.forEach((f, i) => { const d = Math.exp(-f.drag * dt), k = f.t / f.life; f.vx *= d; f.vy = f.vy * d - f.grav * dt; f.vz *= d; const s = f.sway * Math.sin(f.t * 5 + f.w); f.x += (f.vx + s) * dt; f.y += f.vy * dt; f.z += (f.vz + s * 0.6) * dt; f.a += f.sa * dt; f.b += f.sb * dt; Q.setFromEuler(E.set(f.a, f.b, f.w)); M.compose(P.set(f.x, f.y, f.z), Q, S.setScalar(f.size * Math.min(1, k * 12) * Math.min(1, (1 - k) * 3))); this.o.setMatrixAt(i, M); this.o.setColorAt(i, f.c); });

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws';
 import { Lobby } from './lobby.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = +process.env.PORT || 8090;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const PUBLIC = ['client', 'shared'];                                  // só estas pastas saem pela rede
 const gz = new Map();
 
@@ -13,6 +13,7 @@ const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); return res.end(); }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, ...lobby.stats() })); }
   if (p === '/') { res.writeHead(302, { location: '/client/' }); return res.end(); }
+  if (/^\/(apple-touch-icon(-precomposed)?\.png|favicon\.ico)$/.test(p)) p = '/client/assets/logo/icon-' + (p[1] === 'a' ? '180' : '48') + '.png';   // pedidos que os navegadores fazem na raiz
   if (p.endsWith('/')) p += 'index.html';
   const f = path.resolve(ROOT, '.' + p), rel = path.relative(ROOT, f), top = rel.split(path.sep)[0];
   if (rel.startsWith('..') || !PUBLIC.includes(top) || rel.split(path.sep).some(s => s.startsWith('.')) || req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(404); return res.end('não encontrado'); }

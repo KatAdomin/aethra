@@ -29,6 +29,8 @@ A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partida
 
 No toque, a mira trava no inimigo visível que passar perto dela, a câmera o acompanha e o ataque básico dispara sozinho quando ele está ao alcance. Arrastar o dedo solta a trava, com um pouco de resistência. A trava, a força dela e o disparo mudam nas configurações. Os ajustes finos ficam em `TUNE`, em `client/src/aimlock.js`. Teclado e mouse não têm trava.
 
+Os botões de toque mudam de lugar, tamanho e opacidade em Configurações, na aba Controles. A qualidade da imagem fica na aba Gráficos, com cinco predefinições e cada opção em separado.
+
 ## Lobby
 
 O jogo abre no lobby, com as seções Jogar, Personagens, Loja, Personalização, Amigos, Equipe, Perfil e Configurações. O que cada uma já faz está em `docs/ATUALIZACAO-02.md`.
@@ -101,6 +103,10 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 **Ajustar um modo**: os números ficam em `RULES`, no começo de cada arquivo de `shared/modes/`.
 
 **Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para pegadas, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Acessórios ainda não têm desenho.
+
+**Trocar a logo**: os arquivos ficam em `client/assets/logo/` (180, 192, 512 e 48 pontos, sem transparência, mais a versão com margem para o Android). O nome embaixo do ícone está em `client/index.html` e `client/app.webmanifest`.
+
+**Reflexos e brilho de um mapa**: `shine` (textura e força), `floor` (texturas do chão em y = 0, que espelham) e `glow` (força do brilho) no arquivo do mapa em `client/src/maps/`.
 
 **Adicionar uma recompensa**: um item com `prize(...)` em `ITEMS`, com o texto da meta e o que ela conta (`n` partidas, `w` vitórias, `k` eliminações, `a` assistências, `heal`, `obj` em segundos, ou uma das contas em `METERS`, em `shared/record.js`). Ícones, molduras e cartões se desenham em `client/src/cosmetics/badges.js`; título é só texto.
 

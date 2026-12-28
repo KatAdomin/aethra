@@ -18,7 +18,7 @@ export class Screens {
   }
   countdown(t) { const c = this.name === 'heroes' && $('.count', this.cur); if (c) c.textContent = t > 0 ? `a partida começa em ${Math.ceil(t)} s` : ''; }
   settings(back) {
-    const n = el('<section class="screen modal"><div class="box"><h2>Configurações</h2><button class="btn main">Pronto</button></div></section>'); $('h2', n).after(settingsForm(this.app)); $('.btn', n).onclick = back; this.open('settings', n);
+    const n = el('<section class="screen modal"><div class="box"><h2>Configurações</h2><button class="btn main">Pronto</button></div></section>'); $('h2', n).after(settingsForm(this.app, () => this.app.editControls(() => this.settings(back)))); $('.box>.btn', n).onclick = back; this.open('settings', n);
   }
   /** mode: explica só o modo da partida; sem ele, apresenta todos. */
   help(back, mode) {

@@ -3,6 +3,7 @@
 import * as THREE from '../../lib/three.module.min.js';
 import { mergeGeometries } from '../../lib/BufferGeometryUtils.js';
 import { makeRng } from '../../../shared/math.js';
+import { DENSITY } from '../graphics/levels.js';
 
 const COLORS = { plank: 0x8a5a48, beam: 0xc8423a, dark: 0x4a3038, roof: 0x3d4a68, stone: 0xd9cdc2, stone2: 0xb3a49d, screen: 0xf5e3cd, rock: 0x77698a, grass: 0x8f9f7c, leaf: 0xf3a9bd, leaf2: 0xe28aa6, trunk: 0x5a4238, wall: 0xe9d8d0, lamp: 0xffd08a };
 const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}';
@@ -90,7 +91,8 @@ export class LobbyEnvironment {
     const n = 90, p = new Float32Array(n * 3), q = new Float32Array(n), g = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) { p.set([(rnd() - 0.5) * 18, rnd() * 7, -7 + rnd() * 9], i * 3); q[i] = rnd(); }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('q', new THREE.BufferAttribute(q, 1)); this.dpr = { value: 1 };
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: this.time, r: this.dpr }, vertexShader: 'attribute float q;uniform float t,r;varying float a,s;void main(){vec3 p=position;p.y=mod(p.y-t*(.22+q*.25),7.)-.4;p.x=mod(p.x+t*(.18+q*.2)+9.,18.)-9.+sin(t*.8+q*20.)*.35;p.z+=cos(t*.6+q*30.)*.3;s=t*(.8+q)+q*6.;a=smoothstep(-.4,.2,p.y)*smoothstep(6.6,5.,p.y);vec4 v=modelViewMatrix*vec4(p,1.);gl_PointSize=min(16.,(38.+q*30.)/-v.z)*r;gl_Position=projectionMatrix*v;}', fragmentShader: 'varying float a,s;void main(){vec2 c=gl_PointCoord-.5;float k=cos(s),j=sin(s);c=mat2(k,-j,j,k)*c;if(c.x*c.x*4.+c.y*c.y>.2)discard;gl_FragColor=vec4(.98,.72,.8,a*.95);}' });
-    const o = new THREE.Points(g, m); o.frustumCulled = false; this.scene.add(o);
+    const o = this.fall = new THREE.Points(g, m); o.frustumCulled = false; this.scene.add(o);
   }
+  graphics(g) { this.far.visible = g.distance > 0; this.fall.geometry.setDrawRange(0, Math.round(90 * DENSITY[g.particles])); }
   update(t) { this.time.value = t; this.lamps.forEach((g, i) => { g.rotation.z = Math.sin(t * 0.9 + i * 1.7) * 0.05; g.rotation.x = Math.sin(t * 0.7 + i) * 0.035; }); }
 }

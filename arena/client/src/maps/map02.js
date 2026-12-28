@@ -95,7 +95,7 @@ function skyline(b) {
 }
 
 export default {
-  fog: [0x4a2f5c, 45, 230], hemi: [0xaab2ff, 0x7a5670, 2.5], sun: [0xc4ccff, 1.5, [18, 34, -26]], door: 0.2,
+  fog: [0x4a2f5c, 45, 230], hemi: [0xaab2ff, 0x7a5670, 2.5], sun: [0xc4ccff, 1.5, [18, 34, -26]], door: 0.2, shine: { asphalt: 0.3, paving: 0.18, glass: 0.34, tower: 0.12, shop: 0.1 }, floor: ['asphalt', 'paving'], glow: 0.6,
   textures: {
     asphalt, paving, pool, shop: shopfront, sign: () => ({ map: signSheet(), basic: true }),
     tower: () => facade(4, { wall: '#7d809f', frame: '#4a4e70', lit: ['#ffe2a0', '#ffd08a', '#dff0ff'], band: '#676b8c' }), glass: () => facade(9, { wall: '#3a4678', frame: '#5b6aa8', lit: ['#bfe6ff', '#fff0c4', '#9fd0ff'], w: 0.9, h: 0.78, chance: 0.5 }), brick: () => facade(15, { wall: '#9a5f62', frame: '#5b3444', lit: ['#ffdc9a', '#ffc27a'], w: 0.46, h: 0.5, chance: 0.4, band: '#844c52' }), block: () => facade(27, { wall: '#c3b7b4', frame: '#5f5870', lit: ['#ffe6b4', '#ffd394', '#e8f4ff'], w: 0.56, h: 0.5, chance: 0.42, band: '#a1949a' }),

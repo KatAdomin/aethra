@@ -55,7 +55,7 @@ function decor(add, lamp, rnd) {
 function gateArch(add, x, y, z) { for (const s of [-1, 1]) add(boxG(1.3, 4.6, 0.4, x, y + 2.3, z + s * 2.8), PAL.gate); add(boxG(1.5, 0.7, 6.4, x, y + 4.7, z), PAL.gate); add(boxG(1.9, 0.3, 7.2, x, y + 5.2, z), PAL.roof); }
 
 export default {
-  fog: [0xe9b9b0, 70, 230], hemi: [0xdcd6ff, 0xb08a86, 2.1], sun: [0xffe0bd, 2.5, [-22, 38, -30]], textures: { ground: groundTexture },
+  fog: [0xe9b9b0, 70, 230], hemi: [0xdcd6ff, 0xb08a86, 2.1], sun: [0xffe0bd, 2.5, [-22, 38, -30]], textures: { ground: groundTexture }, shine: { ground: 0.1 }, floor: ['ground'], glow: 0.12,
   build(b, map) {
     const { rnd } = b, add = (g, c, j) => b.add(g, c, j), lamp = g => b.lamp(g, PAL.lamp);
     for (const k of map.solids) {

@@ -1,5 +1,5 @@
 // Ferramentas comuns para desenhar mapas. O Builder junta tudo em poucas malhas: uma por textura, uma de cores e uma de luzes.
-import * as THREE from '../../lib/three.module.min.js'; import { mergeGeometries } from '../../lib/BufferGeometryUtils.js'; import { makeRng } from '../../../shared/math.js';
+import * as THREE from '../../lib/three.module.min.js'; import { mergeGeometries } from '../../lib/BufferGeometryUtils.js'; import { makeRng } from '../../../shared/math.js'; import { track } from '../graphics/textures.js';
 
 export const C = h => new THREE.Color(h);
 export const at = (g, x, y, z, ry = 0) => { if (ry) g.rotateY(ry); g.translate(x, y, z); return g; };
@@ -11,7 +11,7 @@ export const span = (x0, x1, y0, y1, z0, z1) => boxG(x1 - x0, y1 - y0, z1 - z0, 
 export function bar(a, b, r, n = 5) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); const m = A.add(B).multiplyScalar(0.5); return g.translate(m.x, m.y, m.z); }
 
 export function canvasTexture(size, draw, { repeat = true, h = size } = {}) {
-  const c = document.createElement('canvas'); c.width = size; c.height = h; draw(c.getContext('2d'), size, h); const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const c = document.createElement('canvas'); c.width = size; c.height = h; draw(c.getContext('2d'), size, h); const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return track(t);
 }
 /** Granulado para tirar o aspecto liso de uma textura. */
 export function grain(x, size, r, n, a = 0.06, big = 6) { x.save(); x.globalAlpha = a; for (let i = 0; i < n; i++) { x.fillStyle = r() < 0.5 ? '#000' : '#fff'; x.fillRect(r() * size, r() * size, 1 + r() * big, 1 + r() * 3); } x.restore(); }
@@ -24,7 +24,7 @@ function worldUV(g, scale) {
 
 export class Builder {
   /** textures: { nome: () => Texture | { map, emissive, basic, opacity } } */
-  constructor(scene, textures = {}) { this.scene = scene; this.textures = textures; this.rnd = makeRng(11); this.solid = []; this.glow = []; this.groups = new Map(); this.steps = []; }
+  constructor(scene, textures = {}) { this.scene = scene; this.textures = textures; this.rnd = makeRng(11); this.solid = []; this.glow = []; this.groups = new Map(); this.steps = []; this.mats = new Map(); this.drifts = []; }
   paint(g, color, jitter) {
     g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); const n = g.attributes.position.count, a = new Float32Array(n * 3), c = C(color), h = {}, rnd = this.rnd; c.getHSL(h);
     for (let i = 0; i < n; i += 3) { const t = jitter ? C(0).setHSL(h.h, h.s, Math.min(1, h.l * (1 + (rnd() - 0.5) * 2 * jitter))) : c; for (let k = 0; k < 3; k++) t.toArray(a, (i + k) * 3); }
@@ -43,11 +43,15 @@ export class Builder {
   each(fn) { this.steps.push(fn); }
   step(t, dt, focus) { for (const f of this.steps) f(t, dt, focus); }
   finish() {
-    const put = (list, mat, cast = true) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = cast; m.receiveShadow = true; this.scene.add(m); list.length = 0; return m; };
+    // o que fica longe da arena é separado em fatias: a câmera pula as que não vê, e a distância de renderização corta as mais afastadas
+    const put = (list, mat, cast = true, order = 0) => {
+      const parts = new Map(); for (const g of list) { g.computeBoundingSphere(); const { center: c, radius } = g.boundingSphere, k = Math.hypot(c.x, c.z) < 62 || radius > 60 ? 0 : 1 + Math.floor((Math.atan2(c.z, c.x) / Math.PI + 1) * 4) + (Math.hypot(c.x, c.z) > 115 ? 10 : 0); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(g); }
+      for (const [k, part] of parts) { const m = new THREE.Mesh(mergeGeometries(part), mat); m.castShadow = cast && !k; m.receiveShadow = true; m.renderOrder = order; this.scene.add(m); } list.length = 0;
+    };
     put(this.solid, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); put(this.glow, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), false);
     for (const [k, list] of this.groups) {
       let t = this.textures[k](); if (t.isTexture) t = { map: t }; const { map, emissive, basic, alpha, flat } = t, m = basic ? new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: !!alpha, depthWrite: !alpha, blending: alpha === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ map, vertexColors: true, ...emissive ? { emissiveMap: emissive, emissive: 0xffffff } : {} });
-      if (t.cut) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } const o = put(list, m, !basic && !flat); if (alpha) o.renderOrder = 1;
+      if (t.cut) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; } this.mats.set(k, m); put(list, m, !basic && !flat, alpha ? 1 : 0);
     }
   }
 }
@@ -62,5 +66,5 @@ export const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*
 export function drift(b, { n, box: [w, h, d], fall, size, color, shape = 'dot(c,c)>.2', alpha = 0.9, add = false }) {
   const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), q = new Float32Array(n), u = { t: { value: 0 } }, r = b.rnd; for (let i = 0; i < n; i++) { p.set([(r() - 0.5) * w, r() * h, (r() - 0.5) * d], i * 3); q[i] = r(); } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('q', new THREE.BufferAttribute(q, 1));
   const H = h.toFixed(1), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: u, vertexShader: `attribute float q;uniform float t;varying float a;void main(){vec3 p=position;p.y=mod(p.y-t*(${fall.toFixed(2)}+q*${fall.toFixed(2)}),${H});p.x+=sin(t*.6+q*20.)*1.6;p.z+=cos(t*.5+q*30.)*1.2;a=smoothstep(0.,1.,p.y)*smoothstep(${H},${(h - 1).toFixed(1)},p.y)*${alpha.toFixed(2)};vec4 v=modelViewMatrix*vec4(p,1.);gl_PointSize=min(9.,(${size.toFixed(1)}+q*${(size * 0.8).toFixed(1)})/-v.z);gl_Position=projectionMatrix*v;}`, fragmentShader: `varying float a;void main(){vec2 c=gl_PointCoord-.5;if(${shape})discard;gl_FragColor=vec4(${color},a);}` });
-  const o = new THREE.Points(g, m); o.frustumCulled = false; b.scene.add(o); b.each(t => { u.t.value = t; });
+  const o = new THREE.Points(g, m); o.frustumCulled = false; b.scene.add(o); b.drifts.push({ g, n }); b.each(t => { u.t.value = t; });
 }
