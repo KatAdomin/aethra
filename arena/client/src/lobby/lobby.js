@@ -20,8 +20,12 @@ import player from './sections/player.js';
 import { avatar } from '../cosmetics/badges.js';
 import { badgeOf } from '../../../shared/cosmetics.js';
 import settings from './sections/settings.js';
+import honor, { num } from './sections/honor.js';
+import { ROAD, STAGES, stageState } from '../../../shared/honor.js';
 
-export const SECTIONS = [play, heroes, shop, wardrobe, friends, team, profile, player, settings];
+export const SECTIONS = [play, heroes, shop, wardrobe, friends, team, profile, player, settings, honor];
+/** Seções em que dá para olhar um personagem bloqueado. */
+const BROWSE = ['heroes', 'shop', 'wardrobe', 'honor'];
 const STATE = { online: 'Online', connecting: 'Conectando', down: 'Sem conexão', disabled: 'Teste local' };
 
 export class Lobby {
@@ -31,7 +35,7 @@ export class Lobby {
       <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
       <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button><button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
-      <main class="home"><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
+      <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
         <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span></span><i>Trocar</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
       <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><footer class="foot" data-pad="b" hidden></footer></div>`);
     root.append(n);
@@ -52,15 +56,21 @@ export class Lobby {
   exit() { this.shown = false; this.cur?.leave?.(this.app); clearToasts(); this.node.hidden = true; this.info(false); }
   /** arg vai para a seção: a Loja, por exemplo, abre já filtrada. */
   go(id, arg) {
-    const s = SECTIONS.find(x => x.id === id) || null, n = this.node, p = $('.panel', n), f = $('.foot', n), same = this.cur === s && !!s; if (this.cur && !same) { this.cur.refresh = null; this.cur.leave?.(this.app); } this.cur = s;
+    const s = SECTIONS.find(x => x.id === id) || null, n = this.node, p = $('.panel', n), f = $('.foot', n), same = this.cur === s && !!s; if (!BROWSE.includes(s?.id)) this.app.home(); if (this.cur && !same) { this.cur.refresh = null; this.cur.leave?.(this.app); } this.cur = s;
     n.dataset.section = s?.id || 'home'; $('.home', n).hidden = !!s; p.hidden = !s; n.querySelectorAll('[data-go]').forEach(b => b.dataset.go === (s?.id ?? '') && !b.classList.contains('close') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     const foot = s?.foot?.(this.app); f.hidden = !foot; f.innerHTML = foot || '';
-    if (!s) return; const h = $('h2', p); h.textContent = s.title; h.hidden = !!s.bare; $('.body', p).replaceChildren(s.render(this.app, this, arg)); $('.body', p).scrollTop = 0; if (!same) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
+    if (!s) return; const h = $('h2', p); h.textContent = s.title; h.hidden = !!s.bare; $('.body', p).replaceChildren(s.render(this.app, this, arg)); $('.body', p).scrollTop = 0; s.spot?.($('.body', p)); if (!same) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
   }
-  turn(d) { const i = CHARACTER_IDS.indexOf(this.app.settings.hero); this.app.setHero(CHARACTER_IDS[(i + d + CHARACTER_IDS.length) % CHARACTER_IDS.length]); }
+  /** Na tela inicial giram só os liberados; em Personagens e na Loja, todos. */
+  turn(d) { const a = this.app, L = this.cur && BROWSE.includes(this.cur.id) ? CHARACTER_IDS : CHARACTER_IDS.filter(h => a.closet.can(h)); a.setHero(L[(L.indexOf(a.hero) + d + L.length) % L.length]); }
+  /** Honra, moedas e quanto falta para a próxima recompensa. */
+  purse() {
+    const C = this.app.closet, h = C.honor, s = STAGES.find(x => stageState(h, x) === 'far'), n = C.gifts, k = s ? (h.top - (s.at - ROAD.small)) / ROAD.small : 1;
+    $('.purse', this.node).innerHTML = `<span class="h">${icon('honor')}<b>${num(h.now)}</b></span><span class="c">${icon('coin')}<b>${num(h.coins)}</b></span><u style="--k:${k}"></u><small>${n ? n === 1 ? 'Recompensa pronta' : `${n} recompensas prontas` : s ? `Próxima recompensa: ${num(s.at)}` : 'Caminho completo'}</small>${h.run > 1 ? `<em>${h.run} vitórias seguidas</em>` : ''}`; $('.purse', this.node).classList.toggle('hot', n > 0); $('.purse', this.node).setAttribute('aria-label', `Caminho da honra. ${h.now} de honra, ${h.coins} moedas${n ? `, ${n} para receber` : ''}`);
+  }
   changed(what) {
-    const a = this.app, id = a.settings.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip .face', n).innerHTML = avatar({ hero: id, l: a.closet.look(id), b: badgeOf(a.closet.bag) }, 'Perfil'); a.showroom.dress(); $('.chip .nm', n).textContent = a.playerName();
-    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; $('.switch i', n).textContent = `${CHARACTER_IDS.indexOf(id) + 1} de ${CHARACTER_IDS.length}`; if (this.shown) this.cur?.refresh?.(what);
+    const a = this.app, id = a.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip .face', n).innerHTML = avatar({ hero: a.settings.hero, l: a.closet.look(a.settings.hero), b: badgeOf(a.closet.bag) }, 'Perfil'); a.showroom.dress(); $('.chip .nm', n).textContent = a.playerName();
+    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; { const L = CHARACTER_IDS.filter(h => a.closet.can(h)); $('.switch i', n).textContent = `${L.indexOf(id) + 1} de ${L.length}`; } this.purse(); if (this.shown) this.cur?.refresh?.(what);
   }
   /** Equipe na tela inicial, contadores da barra e texto do botão Jogar. */
   people(what) {

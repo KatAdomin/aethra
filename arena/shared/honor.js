@@ -1,0 +1,56 @@
+// Honra, moedas e personagens liberados: quanto cada partida vale, o Caminho da honra e o preço dos personagens.
+// Igual no servidor e no navegador. No jogo hospedado só o servidor muda estes números; o navegador pede e mostra.
+import { CHARACTER_IDS } from './characters/index.js';
+import { MIN_TIME } from './record.js';
+
+/** Personagens que toda conta já tem. São quatro, um por lugar da equipe: assim sempre sobra um livre para quem está começando. */
+export const STARTERS = ['character01', 'character02', 'character03', 'character04'];
+export const LOCKED = CHARACTER_IDS.filter(id => !STARTERS.includes(id));
+/** win: vitória. streak: a mais por vitória seguida depois da primeira. loss: quanto desce em uma derrota ou ao sair antes do fim. */
+export const HONOR = { win: 20, streak: 2, loss: 10 };
+/** Moedas por partida. bonus é o máximo que eliminações, assistências e tempo no objetivo somam. */
+export const COINS = { w: 100, d: 70, l: 40, kill: 4, assist: 2, objective: 0.2, bonus: 60 };
+/** Preço de um personagem, em moedas. */
+export const PRICE = 15000;
+/** Caminho da honra: uma recompensa a cada `small` de honra; a cada `big`, a escolha de um personagem. Cresce sozinho quando entra personagem novo. */
+export const ROAD = { small: 100, big: 500, coins: 300 };
+export const STAGES = Array.from({ length: LOCKED.length * ROAD.big / ROAD.small }, (_, i) => { const at = (i + 1) * ROAD.small; return at % ROAD.big ? { at, kind: 'coins', coins: ROAD.coins } : { at, kind: 'hero' }; });
+
+/** now honra atual; top a maior já alcançada (vale para o Caminho); run vitórias seguidas; best a maior sequência;
+ *  coins moedas; got recompensas do Caminho já recebidas; heroes personagens liberados, com a data. */
+export const emptyHonor = () => ({ now: 0, top: 0, run: 0, best: 0, coins: 0, got: [], heroes: {} });
+/** Conta antiga, sem honra, ou dado com defeito: completa e limpa. */
+export function fixHonor(h) {
+  const o = emptyHonor(), int = v => Number.isSafeInteger(v) && v > 0 ? v : 0; if (!h || typeof h !== 'object') return o;
+  for (const k of ['now', 'top', 'run', 'best', 'coins']) o[k] = int(h[k]); o.top = Math.max(o.top, o.now); o.best = Math.max(o.best, o.run);
+  if (Array.isArray(h.got)) o.got = STAGES.map(s => s.at).filter(at => h.got.includes(at)); for (const id of LOCKED) if (Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
+}
+export const hasHero = (h, id) => STARTERS.includes(id) || Object.hasOwn(h?.heroes || {}, id);
+/** Quanto vale a próxima vitória. */
+export const nextWin = h => HONOR.win + HONOR.streak * h.run;
+
+/** Uma partida que vale honra acabou (Match.report). Muda `h` e devolve o que aconteceu, ou null se ela foi curta demais para contar.
+ *  Sair antes do fim conta como derrota e não dá moedas. Empate não mexe na honra nem na sequência. */
+export function settle(h, g) {
+  if (!g || g.t < MIN_TIME) return null; const was = h.now, broke = h.run, active = g.dmg + g.heal + g.obj + g.k + g.a > 0; let coins = 0;
+  if (g.r === 'w' && active) { h.now += nextWin(h); h.run++; h.best = Math.max(h.best, h.run); h.top = Math.max(h.top, h.now); }
+  else if (g.r === 'l' || g.r === 'q') { h.now = Math.max(0, h.now - HONOR.loss); h.run = 0; }
+  if (g.r !== 'q' && active) coins = COINS[g.r] + Math.min(COINS.bonus, Math.round(g.k * COINS.kill + g.a * COINS.assist + g.obj * COINS.objective));   // parado o tempo todo não ganha nada
+  h.coins += coins; return { r: g.r, honor: h.now - was, now: h.now, run: h.run, coins, ...active ? {} : { idle: 1 }, ...h.run ? {} : broke > 1 ? { broke } : {} };
+}
+
+/** 'got' recebida, 'ready' pronta para receber, 'far' ainda não alcançada. */
+export const stageState = (h, s) => h.got.includes(s.at) ? 'got' : h.top >= s.at ? 'ready' : 'far';
+/** Recompensas que dá para receber agora. A de personagem fica guardada se todos já estiverem liberados. */
+export const ready = h => STAGES.filter(s => stageState(h, s) === 'ready' && (s.kind !== 'hero' || LOCKED.some(id => !hasHero(h, id))));
+/** Recebe uma recompensa do Caminho. hero: o escolhido, nas de personagem. Devolve o motivo quando não dá, ou ''. */
+export function collect(h, at, hero, now = Date.now()) {
+  const s = STAGES.find(x => x.at === at); if (!s) return 'Essa recompensa não existe.'; const st = stageState(h, s); if (st === 'got') return 'Você já recebeu essa recompensa.'; if (st === 'far') return `Essa recompensa abre com ${at} de honra.`;
+  if (s.kind === 'hero') { if (!LOCKED.includes(hero)) return 'Escolha um personagem.'; if (hasHero(h, hero)) return 'Você já tem esse personagem.'; h.heroes[hero] = now; } else h.coins += s.coins;
+  h.got.push(at); return '';
+}
+/** Compra um personagem com moedas. */
+export function buy(h, hero, now = Date.now()) {
+  if (!LOCKED.includes(hero)) return 'Esse personagem não está à venda.'; if (hasHero(h, hero)) return 'Você já tem esse personagem.';
+  if (h.coins < PRICE) return `Faltam ${(PRICE - h.coins).toLocaleString('pt-BR')} moedas.`; h.coins -= PRICE; h.heroes[hero] = now; return '';
+}

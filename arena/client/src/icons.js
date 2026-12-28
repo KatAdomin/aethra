@@ -58,6 +58,10 @@ const P = {
   zones: '<path d="M32 4 44 18 32 32 20 18zM15 30l12 14-12 14L3 44zM49 30l12 14-12 14-12-14z" fill="currentColor"/>',
   escort: '<path d="M8 22 26 6l18 16v4H8zM12 30h6v14h-6zM34 30h6v14h-6zM8 46h36v7H8z" fill="currentColor"/><path d="M48 20l14 14-14 14z" fill="currentColor"/>',
   elimination: '<path d="M8 8l40 40M56 8 16 48" stroke="currentColor" stroke-width="7"/><path d="M38 52l14-14M12 38l14 14" stroke="currentColor" stroke-width="6"/>',
+  // honra e moedas
+  honor: '<path d="M32 3 58 13v18c0 16-11 25-26 31C17 56 6 47 6 31V13z" fill="currentColor"/><path d="M32 14l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#171330"/>',
+  coin: '<circle cx="32" cy="32" r="27" fill="currentColor"/><circle cx="32" cy="32" r="20" fill="none" stroke="#171330" stroke-width="4"/><path d="M32 19 44 32 32 45 20 32z" fill="#171330"/>',
+  lock: '<path d="M12 28h40v31H12z" fill="currentColor"/><path d="M20 28v-9a12 12 0 0 1 24 0v9" fill="none" stroke="currentColor" stroke-width="7"/>',
   // navegação do lobby
   play: '<path d="M16 8 54 32 16 56z" fill="currentColor"/>',
   heroes: '<circle cx="32" cy="19" r="12" fill="currentColor"/><path d="M10 58q2-22 22-22t22 22z" fill="currentColor"/>',

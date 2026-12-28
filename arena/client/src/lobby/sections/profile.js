@@ -26,19 +26,19 @@ export default {
   render(app, lobby, want) {
     if (want) Object.assign(state, { slot: null }, want);
     const n = el('<div><div class="lists head"></div><div class="tabs" role="tablist"></div><div class="lists body2"></div></div>'), C = app.closet, k = app.link; let log = null, asked = 0;
-    const me = () => ({ hero: app.settings.hero, l: C.look(app.settings.hero), b: badgeOf(C.bag), name: app.playerName() });
+    const me = () => ({ hero: app.hero, l: C.look(app.hero), b: badgeOf(C.bag), name: app.playerName() });
     const counts = app.offline ? 'Contam as partidas contra bots, guardadas só neste aparelho.' : 'Contam as partidas online. Treino e partidas contra bots neste aparelho ficam de fora.';
     const none = (t, more = '') => `<div class="empty"><b>${t}</b><p>${counts} É preciso jogar pelo menos ${MIN_TIME} segundos.</p>${more}</div>`, off = () => '<p class="note">Sem conexão com o servidor. Seus números aparecem quando ela voltar.</p>';
     const ask = () => { if (app.offline) log = C.record.log; else if (k.me && k.send({ t: 'profile', id: k.me.id })) asked = performance.now(); };
     const tabs = {
-      sum: () => { const r = C.record; return !r ? off() : r.n || r.q ? `${numbers(r)}<p class="note">${counts}</p>` : none('Nenhuma partida registrada ainda', '<button class="link" data-go="play">Escolher um modo</button>'); },
+      sum: () => { const r = C.record; return !r ? off() : r.n || r.q ? `${numbers(r, C.honor)}<p class="note">${counts}</p>` : none('Nenhuma partida registrada ainda', '<button class="link" data-go="play">Escolher um modo</button>'); },
       log: () => log ? log.length ? games(log) : none('Nenhuma partida registrada ainda', '<button class="link" data-go="play">Escolher um modo</button>') : k.up ? '<p class="note">Carregando suas partidas.</p>' : off(),
-      look: () => state.slot ? one() : `${offlineNote(app)}<ul class="slots">${MINE.map(s => { const i = getItem(C.look(app.settings.hero)[s]); return `<li><button data-slot="${s}" data-f="s${s}" class="${i ? 'on' : ''}"><small>${esc(SLOTS[s].name)}</small><b>${esc(i?.name || SLOTS[s].none)}</b>${icon('next')}</button></li>`; }).join('')}</ul><p class="note">Quem abrir seu perfil vê estas escolhas. Títulos e algumas peças são recompensas de partidas.</p>`,
+      look: () => state.slot ? one() : `${offlineNote(app)}<ul class="slots">${MINE.map(s => { const i = getItem(C.look(app.hero)[s]); return `<li><button data-slot="${s}" data-f="s${s}" class="${i ? 'on' : ''}"><small>${esc(SLOTS[s].name)}</small><b>${esc(i?.name || SLOTS[s].none)}</b>${icon('next')}</button></li>`; }).join('')}</ul><p class="note">Quem abrir seu perfil vê estas escolhas. Títulos e algumas peças são recompensas de partidas.</p>`,
       acc: () => { const a = k.me, where = app.offline ? 'Versão de teste: seu nome, seu personagem e seus números ficam só neste aparelho.' : !a ? 'Sem conexão com o servidor. O nome que você mudar aqui é enviado quando ela voltar.' : !a.saved ? 'Este servidor não está conseguindo gravar perfis. Seus dados podem sumir quando ele reiniciar.' : 'Sua conta fica ligada a este navegador. Se você limpar os dados do site, ela se perde.';
         return `${showId(app)}${a ? `<label class="opt"><span>Quem vê seus números e partidas</span><select data-show data-f="show">${VIEW.map(([v, t]) => `<option value="${v}" ${v === a.show ? 'selected' : ''}>${t}</option>`).join('')}</select></label><p class="note">Nome, identificador, personagem e cartão são sempre visíveis.</p><dl class="facts"><div><dt>Conta criada em</dt><dd>${new Date(a.created).toLocaleDateString('pt-BR')}</dd></div></dl>` : ''}<p class="note">${where}</p>`; },
     };
     const one = () => {
-      const s = state.slot, S = SLOTS[s], cur = C.look(app.settings.hero)[s] || null, all = ITEMS.filter(i => i.slot === s), mine = all.filter(i => C.has(i.id)), locked = all.filter(i => i.goal && !C.has(i.id)), shop = all.some(i => i.by === 'free' && !C.has(i.id)), no = !C.open || C.waiting ? 'disabled' : '', m = me();
+      const s = state.slot, S = SLOTS[s], cur = C.look(app.hero)[s] || null, all = ITEMS.filter(i => i.slot === s), mine = all.filter(i => C.has(i.id)), locked = all.filter(i => i.goal && !C.has(i.id)), shop = all.some(i => i.by === 'free' && !C.has(i.id)), no = !C.open || C.waiting ? 'disabled' : '', m = me();
       const opt = (id, name, pic, desc) => `<li><button data-put="${id || ''}" data-f="p${id || ''}" aria-pressed="${id === cur}" ${no}>${pic}<span><b>${esc(name)}</b><small>${esc(desc)}</small></span><em>${id === cur ? 'Em uso' : ''}</em></button></li>`;
       return `<button class="back" data-back data-f="back">${icon('prev')} Cartão</button><h3 tabindex="-1">${esc(S.name)}</h3><p class="note">${esc(S.when)}</p>${offlineNote(app)}<ul class="items">${opt(null, S.none, picture({ slot: s }, m), 'O que aparece sem nenhum item.')}${mine.map(i => opt(i.id, i.name, picture(i, m), i.desc)).join('')}</ul>
         ${shop ? '<button class="btn wide" data-shop data-f="shop">Pegar mais na Loja</button>' : ''}${locked.length ? `<h4>Para conquistar</h4><ul class="items goals">${locked.map(i => `<li><div>${picture(i, m)}<span><b>${esc(i.name)}</b>${goalBar(i, C.record)}</span></div></li>`).join('')}</ul>` : ''}`;
@@ -55,7 +55,7 @@ export default {
       if (d.t) { Object.assign(state, { tab: d.t, slot: null }); if (d.t === 'log' && !app.offline && performance.now() - asked > 3000) ask(); draw(); }
       else if (d.slot) { state.slot = d.slot; draw(); body.scrollTop = body.clientHeight < 520 ? $('.back', box).offsetTop - $('.head', n).offsetTop : 0; $('h3', box).focus({ preventScroll: true }); }
       else if ('back' in d) { const was = state.slot; state.slot = null; draw(); $(`[data-slot=${was}]`, box).focus({ preventScroll: true }); }
-      else if ('put' in d) { const id = d.put || null; if (id !== (C.look(app.settings.hero)[state.slot] || null)) { snd('select'); C.use(app.settings.hero, state.slot, id); } }
+      else if ('put' in d) { const id = d.put || null; if (id !== (C.look(app.hero)[state.slot] || null)) { snd('select'); C.use(app.hero, state.slot, id); } }
       else if ('shop' in d) lobby.go('shop', { cat: 'other', slot: state.slot });
     });
     this.refresh = (what, data) => { if (what === 'profile') { if (data.id !== k.me?.id || !data.p) return; log = data.p.log; } if (what === 'name' && document.activeElement !== form.nick) form.nick.value = app.settings.name; if (what === 'link' && k.up && state.tab === 'log') log = null; draw(); };

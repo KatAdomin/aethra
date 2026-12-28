@@ -15,8 +15,8 @@ export default {
   /** want: { cat, slot } abre o catálogo já filtrado. */
   render(app, lobby, want) {
     if (want) Object.assign(state, { have: '', slot: '', item: null }, want);
-    const n = el('<div></div>'), box = el('<div class="shelf"></div>'), C = app.closet, me = () => ({ hero: app.settings.hero, l: C.look(app.settings.hero), b: badgeOf(C.bag) }); n.append(box);
-    const base = i => i.by === 'starter', worn = i => C.look(i.character || app.settings.hero)[i.slot], inUse = i => base(i) ? !worn(i) || worn(i) === i.id : worn(i) === i.id, trial = i => ({ slot: i.slot, item: base(i) ? null : i.id, hero: app.settings.hero });
+    const n = el('<div></div>'), box = el('<div class="shelf"></div>'), C = app.closet, me = () => ({ hero: app.hero, l: C.look(app.hero), b: badgeOf(C.bag) }); n.append(box);
+    const base = i => i.by === 'starter', worn = i => C.look(i.character || app.hero)[i.slot], inUse = i => base(i) ? !worn(i) || worn(i) === i.id : worn(i) === i.id, trial = i => ({ slot: i.slot, item: base(i) ? null : i.id, hero: app.hero });
     const list = () => {
       const c = CATEGORIES.find(x => x.id === state.cat), all = ITEMS.filter(i => i.category === c.id), slots = [...new Set(all.map(i => i.slot))], L = all.filter(i => (!state.slot || i.slot === state.slot) && (!state.have || C.has(i.id) === (state.have === 'yes')));
       return `<p class="note">Tudo é gratuito. Você tem ${C.count} de ${TOTAL} itens.${c.id === 'other' ? ' Os marcados como recompensa vêm das partidas.' : ''}</p>${offlineNote(app)}
@@ -26,7 +26,7 @@ export default {
         ${c.soon ? `<div class="empty"><b>Conteúdo futuro</b><p>${esc(c.soon)}</p></div>` : ''}`;
     };
     const page = i => {
-      const S = SLOTS[i.slot], has = C.has(i.id), use = inUse(i), who = displayName(app.settings.hero), off = !C.open || C.waiting ? 'disabled' : '';
+      const S = SLOTS[i.slot], has = C.has(i.id), use = inUse(i), who = displayName(app.hero), off = !C.open || C.waiting ? 'disabled' : '';
       const act = !has ? i.by === 'free' ? `<button class="btn main" data-take data-f="main" ${off}>Pegar grátis</button>` : goalBar(i, C.record) || '<p class="note">Este item é uma recompensa.</p>'
         : use ? base(i) ? '' : `<button class="btn" data-use="" data-f="main" ${off}>Tirar</button>` : `<button class="btn main" data-use="${base(i) ? '' : i.id}" data-f="main" ${off}>${wearer(i, who)}</button>`;
       return `<button class="back" data-back data-f="back">${icon('prev')} ${esc(CATEGORIES.find(c => c.id === i.category).name)}</button>
@@ -42,12 +42,12 @@ export default {
     n.addEventListener('click', e => {
       const b = e.target.closest('button'), d = b?.dataset, body = n.parentElement; if (!b) return;
       if ('c' in d) { Object.assign(state, { cat: d.c, slot: '', have: '' }); draw(); } else if ('clear' in d) { state.slot = state.have = ''; draw(); }
-      else if (d.i) { const i = getItem(d.i); state.top = body.scrollTop; state.item = i.id; draw(); body.scrollTop = 0; $('h3', box).focus({ preventScroll: true }); if (i.character && i.character !== app.settings.hero) app.setHero(i.character); else show(i); }
+      else if (d.i) { const i = getItem(d.i); state.top = body.scrollTop; state.item = i.id; draw(); body.scrollTop = 0; $('h3', box).focus({ preventScroll: true }); if (i.character && i.character !== app.hero) app.setHero(i.character); else show(i); }
       else if ('back' in d) { const was = state.item; state.item = null; app.showroom.stopTrial(); draw(); body.scrollTop = state.top; $(`[data-i="${was}"]`, box)?.focus({ preventScroll: true }); }
-      else if ('again' in d) show(getItem(state.item)); else if ('take' in d) { snd('select'); C.take(state.item); } else if ('use' in d) { const i = getItem(state.item); snd('select'); C.use(app.settings.hero, i.slot, d.use || null); }
+      else if ('again' in d) show(getItem(state.item)); else if ('take' in d) { snd('select'); C.take(state.item); } else if ('use' in d) { const i = getItem(state.item); snd('select'); C.use(app.hero, i.slot, d.use || null); }
     });
     this.refresh = what => {
-      const i = getItem(state.item); if (what === 'hero' && i) { if (i.character && i.character !== app.settings.hero) { state.item = null; app.showroom.stopTrial(); } else if (!still(i.slot)) { app.showroom.trial ||= trial(i); app.showroom.dress(); } }   // a vitrine repete no personagem novo
+      const i = getItem(state.item); if (what === 'hero' && i) { if (i.character && i.character !== app.hero) { state.item = null; app.showroom.stopTrial(); } else if (!still(i.slot)) { app.showroom.trial ||= trial(i); app.showroom.dress(); } }   // a vitrine repete no personagem novo
       if (['hero', 'bag', 'link', 'name'].includes(what)) draw();
     };
     draw(); return n;

@@ -1,19 +1,19 @@
 // Fluxo do aplicativo: carregar, menu, escolha de personagem, partida.
-import { Input, isTouch } from './input.js'; import { Screens, Hud, copyInvite } from './ui.js'; import { Game } from './game.js'; import { Showroom, RIGS } from './showroom.js'; import { Lobby } from './lobby/lobby.js'; import { Link, serverUrl } from './net/link.js'; import { toast } from './toast.js'; import { measure } from './dom.js'; import { Closet } from './closet.js'; import { MODE_IDS, validMode } from '../../shared/modes/index.js'; import { FOR, mapName, validMap } from '../../shared/maps/index.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume, ui as playUi } from './audio.js'; import { raycast } from '../../shared/physics.js'; import { publicLook } from '../../shared/cosmetics.js'; import { Screen } from './graphics/screen.js'; import { fixGraphics } from './graphics/levels.js'; import { fixTouch, place } from './touch/layout.js'; import { openEditor } from './touch/editor.js';
+import { Input, isTouch } from './input.js'; import { Screens, Hud, copyInvite } from './ui.js'; import { Game } from './game.js'; import { Showroom, RIGS } from './showroom.js'; import { Lobby } from './lobby/lobby.js'; import { Link, serverUrl } from './net/link.js'; import { toast } from './toast.js'; import { measure } from './dom.js'; import { Closet } from './closet.js'; import { MODE_IDS, validMode } from '../../shared/modes/index.js'; import { FOR, mapName, validMap } from '../../shared/maps/index.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume, ui as playUi } from './audio.js'; import { raycast } from '../../shared/physics.js'; import { publicLook } from '../../shared/cosmetics.js'; import { Screen } from './graphics/screen.js'; import { fixGraphics } from './graphics/levels.js'; import { fixTouch, place } from './touch/layout.js'; import { openEditor } from './touch/editor.js'; import { fill, warm } from './loading.js'; import { HONOR, STARTERS } from '../../shared/honor.js';
 const KEY = 'arena.settings', defaults = { name: '', sens: 1, volume: 0.7, fov: 70, invert: false, shake: true, autofire: true, aimlock: true, grip: 1, numbers: true, hero: 'character01', mode: 'any', map: 'auto' };
 const load = () => { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* guardado com defeito: começa do padrão */ } const { quality, ...rest } = s; return { ...defaults, ...rest, gfx: fixGraphics(s.gfx, { dpr: devicePixelRatio, touch: isTouch(), quality }), touch: fixTouch(s.touch) }; };
 
 class App {
   constructor() {
     this.settings = load(); this.offline = !!globalThis.ARENA_OFFLINE; this.canvas = document.getElementById('view'); this.screen = new Screen(this.canvas, this.settings.gfx); this.renderer = this.screen.r; this.screen.apply();
-    this.input = new Input(this.canvas, this.settings); const root = document.getElementById('ui'); this.hud = new Hud(root, this); this.screens = new Screens(root, this); this.closet = new Closet(this); this.showroom = new Showroom(this.screen, hero => this.closet.look(hero)); this.game = null; this.showroom.bind(this.canvas, () => !this.game && !this.screens.name || this.screens.name === 'heroes'); this.link = new Link(() => ({ name: this.settings.name, hero: this.settings.hero }), this.offline || location.protocol === 'file:'); this.lobby = new Lobby(root, this); this.account(); this.last = 0; this.applySettings(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    this.input = new Input(this.canvas, this.settings); const root = document.getElementById('ui'); this.hud = new Hud(root, this); this.screens = new Screens(root, this); this.closet = new Closet(this); this.showroom = new Showroom(this.screen, hero => this.closet.look(hero)); this.trying = null; this.game = null; this.showroom.bind(this.canvas, () => !this.game && !this.screens.name || this.screens.name === 'heroes'); this.link = new Link(() => ({ name: this.settings.name, hero: this.settings.hero }), this.offline || location.protocol === 'file:'); this.lobby = new Lobby(root, this); this.account(); this.last = 0; this.applySettings(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     for (const e of ['pointerdown', 'touchend', 'keydown']) addEventListener(e, unlockAudio, { passive: true });
     this.input.onKey = (k, d) => this.key(k, d); this.input.onLock = l => { if (!l && this.game && this.input.enabled && !this.screens.name && !this.noPause) this.pause(); this.noPause = false; }; document.addEventListener('visibilitychange', () => { if (document.hidden && this.game?.session.local && this.input.enabled) this.pause(); });
   }
   async boot() {
-    const bar = document.querySelector('#boot u'); if (!CHARACTER_IDS.includes(this.settings.hero)) this.settings.hero = CHARACTER_IDS[0]; bar.style.width = '15%';
+    const boot = document.getElementById('boot'); if (!this.closet.can(this.settings.hero)) this.settings.hero = STARTERS[0]; fill(boot, 0.15);
     // só o personagem escolhido segura a abertura; os outros chegam em seguida, dois por vez
-    await loadCharacter(this.settings.hero, this.closet.look(this.settings.hero).skin, k => { bar.style.width = 15 + k * 80 + '%'; }); await this.showroom.show(this.settings.hero); bar.style.width = '100%'; const rest = [...CHARACTER_IDS], next = async () => { while (rest.length) await loadCharacter(rest.shift()).catch(() => {}); }; next(); next(); document.getElementById('boot').remove(); this.link.start(); this.invited(); this.toLobby(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
+    await loadCharacter(this.settings.hero, this.closet.look(this.settings.hero).skin, k => fill(boot, 0.15 + k * 0.75)); await this.showroom.show(this.settings.hero); fill(boot, 1); const rest = [...CHARACTER_IDS], next = async () => { while (rest.length) await loadCharacter(rest.shift()).catch(() => {}); }; next(); next().then(warm); boot.classList.add('bye'); setTimeout(() => boot.remove(), 420); this.link.start(); this.invited(); this.toLobby(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.settings)); } catch { /* navegação privada */ } }
   applySettings() { setVolume(this.settings.volume); this.resize(); }
@@ -23,7 +23,7 @@ class App {
   editControls(back) { const inside = !!this.game; if (!inside) this.lobby.exit(); openEditor(this, () => { this.screens.close(); if (!inside) this.toLobby(); back?.(); }); }
   resize() { const w = innerWidth, h = innerHeight; this.screen.resize(w, h); this.game?.resize(w, h); this.placeTouch(); }
   loop(t) {
-    requestAnimationFrame(q => this.loop(q)); const real = Math.max(0, (t - this.last) / 1000), dt = Math.min(0.1, real); this.last = t; this.screen.tick(real); const show = !this.game || this.screens.name === 'heroes' || this.screens.name === 'loading';
+    requestAnimationFrame(q => this.loop(q)); const real = Math.max(0, (t - this.last) / 1000), dt = Math.min(0.1, real); this.last = t; if (this.screens.name === 'loading') return void this.game?.update(dt); this.screen.tick(real); const show = !this.game || this.screens.name === 'heroes';
     if (this.game) this.game.update(dt);
     if (show) { const w = innerWidth, h = innerHeight; if ((this.framed = (this.framed || 0) - dt) <= 0) { this.framed = 0.12; if (this.game) { this.showroom.rig = RIGS.heroes; this.showroom.company = false; this.showroom.pad = measure(this.screens.cur, w, h); } else this.lobby.frame(this.showroom, w, h); } this.showroom.update(dt, w, h); this.showroom.render(); } else this.game.render();
   }
@@ -32,18 +32,24 @@ class App {
   account() {
     const k = this.link; k.addEventListener('hello', e => {
       if (e.detail.newer) toast('Saiu uma versão nova do jogo.', { time: 15000, action: { label: 'Recarregar', run: () => location.reload() } });
-      if (this.game?.session.local) k.send({ t: 'at', v: 'train' });
+      if (this.game?.session.local) k.send({ t: 'at', v: 'train' }); else if (e.detail.back && !this.game) toast('Sua partida ainda está acontecendo.', { time: 30000, action: { label: 'Voltar', run: () => this.online('back') } });
       this.closet.adopt(k.me); if (this.settings.unsent) this.push(); else this.adopt(k.me);
     });
-    k.addEventListener('me', () => { this.closet.adopt(k.me); this.adopt(k.me); this.closet.settle(true); }); k.addEventListener('earned', e => this.closet.earned(e.detail.ids)); k.addEventListener('go', e => this.follow(e.detail)); k.addEventListener('problem', e => { toast(e.detail, { kind: 'bad' }); this.closet.settle(false); }); k.addEventListener('state', e => { if (e.detail.state === 'down') this.closet.settle(false); });
+    k.addEventListener('me', () => { this.closet.adopt(k.me); this.adopt(k.me); this.closet.settle(true); }); k.addEventListener('gain', e => this.gained(e.detail)); k.addEventListener('earned', e => this.closet.earned(e.detail.ids)); k.addEventListener('go', e => this.follow(e.detail)); k.addEventListener('problem', e => { toast(e.detail, { kind: 'bad' }); this.closet.settle(false); }); k.addEventListener('state', e => { if (e.detail.state === 'down') this.closet.settle(false); });
   }
-  adopt(me) { if (this.sending) return; const s = this.settings; s.name = me.name; if (me.hero !== s.hero && !this.game) { s.hero = me.hero; this.showroom.show(me.hero).catch(() => {}); } this.save(); this.lobby.changed('name'); this.lobby.changed('hero'); }
+  adopt(me) { if (this.sending) return; const s = this.settings; s.name = me.name; if (me.hero !== s.hero && !this.game) { s.hero = me.hero; if (!this.trying) this.showroom.show(me.hero).catch(() => {}); } this.save(); this.lobby.changed('name'); this.lobby.changed('hero'); }
   push() { clearTimeout(this.sending); this.settings.unsent = !this.offline; this.save(); this.sending = setTimeout(() => { this.sending = 0; if (this.link.update({ name: this.settings.name, hero: this.settings.hero })) { this.settings.unsent = false; this.save(); } }, 350); }
-  setHero(id) { if (id === this.settings.hero) return; this.settings.hero = id; this.showroom.show(id).catch(() => {}); this.lobby.changed('hero'); playUi('select'); this.push(); }
+  /** Personagem na vitrine: o escolhido para jogar, ou um bloqueado que a pessoa está olhando. */
+  get hero() { return this.trying || this.settings.hero; }
+  setHero(id, fresh) { if (id === this.hero && !fresh) return; const mine = this.closet.can(id); this.trying = mine ? null : id; if (mine) this.settings.hero = id; this.showroom.show(id).catch(() => {}); this.lobby.changed('hero'); playUi('select'); if (mine) this.push(); }
+  /** Para de olhar o bloqueado e volta para o escolhido. */
+  home() { if (!this.trying) return; this.trying = null; this.showroom.show(this.settings.hero).catch(() => {}); this.lobby.changed('hero'); }
+  /** Honra e moedas de uma partida que acabou: no placar do fim ou, para quem já saiu, em um aviso. */
+  gained(g) { if (g.r !== 'q') return this.hud.gained(g); if (g.honor < 0) toast(`Você saiu antes do fim: −${-g.honor} de honra.`); }
   rename(name) { this.settings.name = name.replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim(); this.lobby.changed('name'); this.push(); toast(this.link.up ? 'Nome salvo.' : this.offline ? 'Nome salvo neste aparelho.' : 'Nome guardado. Vai para o servidor quando a conexão voltar.', { kind: 'good' }); }
   /** Endereço de convite (?sala=123456): abre Jogar com o código preenchido. */
   invited() { const u = new URL(location.href), c = u.searchParams.get('sala'); if (c === null) return; u.searchParams.delete('sala'); try { history.replaceState(null, '', u); } catch { /* página incorporada */ } if (this.offline || !/^\d{6}$/.test(c)) return; this.lobby.code = c; this.lobby.cur = { id: 'play' }; toast(`Você recebeu um convite para a sala ${c}.`, { time: 9000, action: { label: 'Entrar', run: () => this.online('code', c) } }); }
-  toLobby(msg = '') { this.screens.close(); this.lobby.enter(); this.showroom.show(this.settings.hero).catch(() => {}); if (msg) toast(msg, { kind: 'bad', time: 7000 }); }
+  toLobby(msg = '') { this.screens.close(); this.lobby.enter(); this.showroom.show(this.hero).catch(() => {}); if (msg) toast(msg, { kind: 'bad', time: 7000 }); }
 
   // ---- começar
   playerName() { return this.settings.name || 'Jogador'; }
@@ -56,17 +62,17 @@ class App {
   train() { this.local('training'); }
   /** Partida neste aparelho, sem servidor, no modo escolhido. */
   bots() { this.local(validMode(this.settings.mode) || MODE_IDS[Math.floor(Math.random() * MODE_IDS.length)]); }
-  local(mode) { if (!this.game) this.start(new LocalSession(this.playerName(), this.settings.hero, mode, this.mapFor(mode) || FOR[mode][0], hero => publicLook(this.closet.bag, hero))); }
+  local(mode) { if (!this.game) this.start(new LocalSession(this.playerName(), mode === 'training' ? this.hero : this.settings.hero, mode, this.mapFor(mode) || FOR[mode][0], hero => publicLook(this.closet.bag, hero), mode === 'training' ? null : hero => this.closet.can(hero))); }
   online(mode, code) {
     if (this.offline || this.game) return; if (location.protocol === 'file:') return toast('Para jogar online, abra o jogo pelo endereço do servidor.', { kind: 'bad' });
-    this.start(new NetSession(serverUrl(), { name: this.playerName(), token: this.link.token || undefined, mode, code, game: this.settings.mode, map: this.mapFor(this.settings.mode) }));
+    this.start(new NetSession(serverUrl(), { name: this.playerName(), token: this.link.token || undefined, mode, code, game: this.settings.mode, map: this.mapFor(this.settings.mode) }), mode);
   }
-  async start(session) {
+  async start(session, mode) {
     if (this.game) return; const g = new Game(this.screen, session, this.input, this.hud, this.settings); let gone = false; this.lobby.exit(); this.screens.loading(session.local ? mapName(session.map) : 'Conectando', () => { gone = true; session.close(); g.dispose(); this.game = null; this.toLobby(); });
     g.canSee = p => { const c = g.camera.position, dx = p.x - c.x, dy = p.y + 1.4 - c.y, dz = p.z - c.z, L = Math.hypot(dx, dy, dz); return raycast(g.map, c, { x: dx / L, y: dy / L, z: dz / L }, L) >= L - 0.3; };
-    session.on.lost = () => this.leave('A conexão com o servidor caiu.'); this.game = g; this.resize(); if (session.local) this.link.send({ t: 'at', v: 'train' });
+    session.on.lost = msg => this.leave(msg || 'A conexão com o servidor caiu.'); session.on.link = up => { this.hud.q('#drop').hidden = up; if (up) toast('De volta à partida.', { kind: 'good' }); }; g.step = (k, m) => this.screens.step(k, mapName(m.map || 'map01')); this.game = g; this.resize(); if (session.local) this.link.send({ t: 'at', v: 'train' });
     try { await session.open(); } catch (e) { if (gone) return; g.dispose(); this.game = null; return this.toLobby(e.message); } if (gone) return; this.lobby.code = '';
-    if (!session.local) { const want = this.settings.hero; session.setHero(want); } this.hud.show(true); this.pickHero(this.settings.hero, true);
+    this.hud.show(true); if (g.lastPhase !== 'select' && mode === 'back') { this.resume(); return toast('De volta à partida.', { kind: 'good' }); } if (!session.local) session.setHero(this.settings.hero); this.pickHero(session.local ? session.hero : this.settings.hero, true);
   }
   /** Versão sem servidor: guarda o resultado aqui mesmo. No jogo hospedado quem registra é o servidor, e só as partidas online. */
   log(left) { const s = this.game?.session; if (this.offline && s?.local && this.game.mode?.online && s.match) this.closet.finished(s.match.report(s.p, left)); }
@@ -75,12 +81,12 @@ class App {
   // ---- telas durante a partida
   setPlaying(v) { this.input.enabled = v; if (!v) { this.input.release(); if (this.input.locked) { this.noPause = true; this.input.unlock(); } } if (this.game?.session.local) this.game.session.paused = !v && this.screens.name !== 'heroes' && this.screens.name !== ''; }
   pickHero(cur, starting) {
-    const s = this.game.session, choose = id => { this.settings.hero = id; this.push(); s.setHero(id); }; this.screens.heroes(cur, { code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting && (s.local || this.game.roster.size === 1)) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
+    const s = this.game.session, all = this.game.mode.id === 'training', choose = id => { if (this.closet.can(id)) { this.settings.hero = id; this.push(); } if (all) this.trying = this.closet.can(id) ? null : id; s.setHero(id); }; this.screens.heroes(cur, { all, code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting && (s.local || this.game.roster.size === 1)) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
   }
   changeHero() { if (this.game) this.pickHero(this.game.me?.nh || this.game.heroOf(this.game.id), this.game.lastPhase === 'select'); }
   phase(p) { if (p === 'play' && this.screens.name === 'heroes') this.resume(); if (p === 'ended') { this.input.release(); this.log(); } if (p === 'select' && this.game?.me && this.screens.name !== 'heroes') this.changeHero(); }
   resume() { this.screens.close(); this.setPlaying(true); this.input.lock(); }
-  pause() { if (!this.game) return; const back = () => this.pause(); this.screens.pause({ code: this.hud.code, train: this.game.mode.id === 'training' && this.game.session, resume: () => this.resume(), hero: () => this.changeHero(), settings: () => this.screens.settings(back), help: () => this.screens.help(back, this.game.mode), invite: () => copyInvite(this.hud.code), leave: () => this.leave() }); this.setPlaying(false); }
+  pause() { if (!this.game) return; const back = () => this.pause(); this.screens.pause({ code: this.hud.code, train: this.game.mode.id === 'training' && this.game.session, cost: this.hud.ranked && this.game.lastPhase === 'play' && this.closet.honor.now ? `Sair e perder ${Math.min(HONOR.loss, this.closet.honor.now)} de honra` : '', resume: () => this.resume(), hero: () => this.changeHero(), settings: () => this.screens.settings(back), help: () => this.screens.help(back, this.game.mode), invite: () => copyInvite(this.hud.code), leave: () => this.leave() }); this.setPlaying(false); }
   key(k, down) {
     if (!this.game?.world) return; const s = this.hud.q('#score'); if (k === 'Tab' && this.game.lastPhase !== 'ended') { if (down) this.hud.drawScore('Placar'); s.hidden = !down; } if (!down) return; if (k === 'Escape') { if (this.screens.name === 'pause') this.resume(); else if (!this.screens.name) this.pause(); } if (k === 'KeyH' && !this.screens.name) this.changeHero(); if (k === 'KeyG' && !this.screens.name) this.gesture();
   }

@@ -11,9 +11,10 @@ export const lasted = s => s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)}
 /** p: { id, name, hero, l, b }. extra: linha embaixo do nome. */
 export const banner = (p, extra = '') => `<div class="pcard">${cardArt(p.b?.card, p.hero)}${avatar(p)}<div><b>${esc(p.name)}</b>${titleText(p.b?.title) ? `<em>${esc(titleText(p.b.title))}</em>` : ''}${extra ? `<small>${extra}</small>` : ''}</div></div>`;
 
-export function numbers(r) {
+/** r: registro. h: honra, quando a pessoa deixa ver. */
+export function numbers(r, h) {
   const big = [[num(r.n), r.n === 1 ? 'Partida' : 'Partidas'], [num(r.w), r.w === 1 ? 'Vitória' : 'Vitórias'], [num(r.l), r.l === 1 ? 'Derrota' : 'Derrotas'], [num(r.k), 'Eliminações'], [num(r.a), 'Assistências'], [num(r.x), 'Mortes']];
-  const rows = [['Tempo de jogo', lasted(r.t)], ['Partidas vencidas', r.n ? `${Math.round(r.w / r.n * 100)}%` : '0%'], r.d && ['Empates', num(r.d)], r.q && ['Saídas antes do fim', num(r.q)], ['Dano causado', num(r.dmg)], ['Cura em aliados', num(r.heal)], ['Tempo no objetivo', lasted(r.obj)]].filter(Boolean);
+  const rows = [h && ['Honra', h.top > h.now ? `${num(h.now)} (maior: ${num(h.top)})` : num(h.now)], h?.best && ['Maior sequência de vitórias', num(h.best)], ['Tempo de jogo', lasted(r.t)], ['Partidas vencidas', r.n ? `${Math.round(r.w / r.n * 100)}%` : '0%'], r.d && ['Empates', num(r.d)], r.q && ['Saídas antes do fim', num(r.q)], ['Dano causado', num(r.dmg)], ['Cura em aliados', num(r.heal)], ['Tempo no objetivo', lasted(r.obj)]].filter(Boolean);
   const heroes = Object.entries(r.heroes).filter(([id]) => CHARACTERS[id]).sort((a, b) => b[1].t - a[1].t).slice(0, 3), top = heroes[0]?.[1].t || 1;
   return `<ul class="figs">${big.map(([v, t]) => `<li><b>${v}</b><span>${t}</span></li>`).join('')}</ul><dl class="facts">${rows.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>
     ${heroes.length ? `<h4>Mais usados</h4><ul class="most">${heroes.map(([id, h]) => `<li style="--c:${CHARACTERS[id].colors.main};--k:${h.t / top}"><img src="${portrait(id)}" alt=""><span><b>${esc(displayName(id))}</b><u></u><small>${lasted(h.t)}, ${some(h.w, 'vitória', 'vitórias')} em ${some(h.n, 'partida', 'partidas')}</small></span></li>`).join('')}</ul>` : ''}`;

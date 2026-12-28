@@ -104,6 +104,10 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para pegadas, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Acessórios ainda não têm desenho.
 
+**Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). Personagem novo entra bloqueado e o caminho cresce 500 sozinho.
+
+**Somar uma tela de carregamento**: `client/assets/loading/screen04.webp`, `ARTS` em `client/src/loading.js`, o número no sorteio de `client/index.html` e uma linha `.a4{object-position:...}` em `client/style.css`.
+
 **Trocar a logo**: os arquivos ficam em `client/assets/logo/` (180, 192, 512 e 48 pontos, sem transparência, mais a versão com margem para o Android). O nome embaixo do ícone está em `client/index.html` e `client/app.webmanifest`.
 
 **Reflexos e brilho de um mapa**: `shine` (textura e força), `floor` (texturas do chão em y = 0, que espelham) e `glow` (força do brilho) no arquivo do mapa em `client/src/maps/`.
@@ -133,3 +137,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 - Os bots eliminam menos com os personagens 05, 06 e 07 do que com os outros.
 - A camuflagem do personagem 07 é feita na tela: o servidor continua enviando a posição dele a todos.
 - Na Forma Colossal, o personagem 08 cresce só na aparência; a área que recebe tiros continua a mesma.
+
+## Antes de reenviar para a hospedagem
+
+Contas, amizades, honra e moedas ficam na pasta `data/`, que não vai no zip. Baixe uma cópia de `data/accounts.json` antes de cada reenvio e confira se ela continua lá depois.

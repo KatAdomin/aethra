@@ -9,8 +9,8 @@ export const portrait = (id, skin) => new URL(`../assets/${modelOf(id, skin)}.we
 export function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 const comma = n => String(n).replace('.', ',');
 
-/** Fileira para escolher personagem. look(personagem) diz o que cada um está usando. */
-export const cards = (sel, look) => `<div class="cards" role="radiogroup" aria-label="Personagens">${CHARACTER_IDS.map(id => `<button class="card" role="radio" aria-checked="${id === sel}" aria-label="${esc(displayName(id))}, ${ROLES[CHARACTERS[id].role]}" data-h="${id}" style="--c:${CHARACTERS[id].colors.main}"><img src="${portrait(id, look?.(id).skin)}" alt=""><span>${esc(shortName(id))}</span><small>${ROLES[CHARACTERS[id].role]}</small></button>`).join('')}</div>`;
+/** Fileira para escolher personagem. look(personagem) diz o que cada um está usando; can(personagem), se já foi liberado. block: os bloqueados não respondem. */
+export const cards = (sel, look, can = () => true, block) => `<div class="cards" role="radiogroup" aria-label="Personagens">${CHARACTER_IDS.map(id => `<button class="card${can(id) ? '' : ' shut'}" role="radio" aria-checked="${id === sel}" ${block && !can(id) ? 'disabled' : ''} aria-label="${esc(displayName(id))}, ${ROLES[CHARACTERS[id].role]}${can(id) ? '' : ', bloqueado'}" data-h="${id}" style="--c:${CHARACTERS[id].colors.main}"><img src="${portrait(id, look?.(id).skin)}" alt="">${can(id) ? '' : icon('lock')}<span>${esc(shortName(id))}</span><small>${ROLES[CHARACTERS[id].role]}</small></button>`).join('')}</div>`;
 export const markCard = (node, id) => node.querySelectorAll('.card').forEach(c => c.setAttribute('aria-checked', c.dataset.h === id));
 
 /** Ficha do personagem: atributos, ataque e habilidades. */
@@ -27,12 +27,12 @@ export async function copy(text) {
 }
 
 /** Margens da tela ocupadas pela interface, para a câmera enquadrar o personagem no espaço que sobra.
- *  data-pad: t topo, b base, r direita (vira base quando a tela está em pé), p base só com a tela em pé. */
+ *  data-pad: t topo, b base, r direita (vira base quando a tela está em pé), p base e q topo só com a tela em pé. */
 export function measure(node, w, h) {
   const pad = { l: 0, r: 0, t: 0, b: 0 }, tall = h > w; if (!node) return pad;
   for (const e of node.querySelectorAll('[data-pad]')) {
     const q = e.getBoundingClientRect(), k = e.dataset.pad; if (!q.width) continue;
-    if (k === 't') pad.t = Math.max(pad.t, q.bottom); else if (k === 'r' && !tall) pad.r = Math.max(pad.r, w - q.left); else if (k !== 'p' || tall) pad.b = Math.max(pad.b, h - q.top);
+    if (k === 't' || k === 'q' && tall) pad.t = Math.max(pad.t, q.bottom); else if (k === 'r' && !tall) pad.r = Math.max(pad.r, w - q.left); else if (k !== 'p' && k !== 'q' || k === 'p' && tall) pad.b = Math.max(pad.b, h - q.top);
   }
   return pad;
 }

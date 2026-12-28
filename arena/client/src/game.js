@@ -17,7 +17,7 @@ export class Game {
   }
   /** Só aqui se sabe o modo e o mapa: baixa esse mapa e monta a cena. O que chega enquanto isso fica guardado. */
   async enter(m) {
-    this.id = m.id; this.team = m.team; this.mode = MODES[m.mode] || MODES.altar; const w = await loadWorld(m.map || 'map01'); if (this.disposed) return;
+    this.id = m.id; this.team = m.team; this.mode = MODES[m.mode] || MODES.altar; this.step?.(0.4, m); const w = await loadWorld(m.map || 'map01'); if (this.disposed) return; this.step?.(0.75, m);
     this.map = w.map; this.lock = new AimLock(w.map); this.world = new World(w); this.scene = this.world.scene; this.fx = new Effects(this.scene, this.camera); this.fx.find = id => this.views.get(id)?.ch; this.fx.friend = id => this.roster.get(id)?.team === this.team; this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m); this.screen.join(this); this.world.mirrors.set(this.world.level, this.renderer);
     this.renderer.compile(this.scene, this.camera); if (this.early) this.onSnap(this.early);
   }
@@ -107,7 +107,7 @@ export class Game {
   }
   sample(dt) {
     const hot = this.input.touch && this.settings.autofire && (this.lockHit() || this.onTarget()); this.autoT = hot ? 0.1 : Math.max(0, (this.autoT || 0) - dt); const auto = this.autoT > 0 && this.input.enabled; if (auto !== this.auto) { this.auto = auto; this.hud.target(auto); }
-    if (!this.me) return; this.acc = Math.min(0.2, this.acc + dt); const def = CHARACTERS[this.heroOf(this.id)], shot = this.lock.foe && this.able ? this.lock.shot(this.st, this.input, def.primary, DELAY + (this.session.local ? 0 : this.session.rtt / 1000)) : null;
+    if (!this.me || this.session.down) return; this.acc = Math.min(0.2, this.acc + dt); const def = CHARACTERS[this.heroOf(this.id)], shot = this.lock.foe && this.able ? this.lock.shot(this.st, this.input, def.primary, DELAY + (this.session.local ? 0 : this.session.rtt / 1000)) : null;
     while (this.acc >= DT) {
       this.acc -= DT; if (this.me.dead > 0) continue; const i = this.input.read(), c = { seq: ++this.seq, b: i.b | (auto ? BTN.PRIMARY : 0), mx: r3(i.mx), mz: r3(i.mz), yaw: r3(i.yaw), pitch: r3(i.pitch) };
       // com a mira travada, o golpe comum sai para onde o alvo vai estar; a câmera e a direção do passo não mudam

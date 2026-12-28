@@ -11,7 +11,7 @@ Registro das fases. Cada uma só entra aqui depois de testada.
 | E | Loja, inventário e personalização | pronta |
 | F | Perfil e estatísticas | pronta |
 | G | Gráficos e controles no celular | pronta |
-| H | Integração, testes e otimização | a fazer |
+| H | Integração, testes e otimização | pronta |
 
 ## Fase A
 
@@ -239,6 +239,37 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 - `client/src/graphics/`: `levels.js` (opções e resolução automática), `screen.js` (desenho do quadro), `textures.js`, `reflections.js`, `lamps.js`. `client/src/touch/`: `layout.js` e `editor.js`.
 - Uma cena acompanha as opções com `graphics(g)` e `screen.join(cena)`. A opção antiga `quality` é convertida na primeira abertura.
 - Servidor, protocolo e simulação não mudaram: cada pessoa escolhe a própria qualidade e joga com qualquer outra.
+
+## Fase H
+
+**Integração**
+- Quem cai volta. Rede perdida, tela bloqueada ou página recarregada: o lugar fica guardado por 60 segundos, um bot joga enquanto isso e o placar mostra "reconectando". O jogo tenta voltar sozinho; depois de recarregar, o lobby oferece "Voltar".
+- Uma conta joga uma partida por vez. Abrir em outra janela leva a partida junto, no mesmo personagem.
+- Um erro em uma sala fecha só aquela sala, sem mexer na honra de ninguém. Antes derrubaria o servidor inteiro.
+- Página aberta antes desta versão recebe o aviso para recarregar (`PROTOCOL` 8). Contas antigas entram com nome, amigos, números e itens; a honra começa em zero.
+
+**Otimização**
+- Um relógio só para todas as salas. Com 20 salas, 90 conexões e os lugares restantes com bots, o servidor passou de 52% para 41% de um núcleo na máquina de teste, com 20 atualizações por segundo para todos, cerca de 28 KB/s por pessoa e 115 MB de memória.
+- Durante o carregamento o cenário não é desenhado, e as outras artes são baixadas depois que o lobby abre.
+
+**Conferido**
+- Mais de 100 partidas inteiras simuladas, em todos os modos e mapas, com entradas e quedas no meio: todas terminaram e nenhuma gerou valor inválido.
+- Duas pessoas em navegadores de verdade, uma no celular em pé e outra no computador: amizade, convite, equipe, mesmo lado, fim da partida, honra e moedas.
+- Conexão cortada no meio da partida e retomada no mesmo lugar.
+
+**Falta fora daqui**: aparelhos reais, Safari e o próprio Square Cloud.
+
+## Telas de carregamento
+- Três artes, sorteadas sem repetir a última, na abertura e ao entrar em partida. A barra acompanha etapas reais (conexão, mapa, cena). Cada arte tem o ponto de corte próprio para a tela em pé.
+- Arquivos em `client/assets/loading/`, código em `client/src/loading.js`; a primeira sai de `client/index.html`.
+
+## Honra, moedas e personagens
+- Começam liberados: personagens 01 a 04. Os outros seis se compram ou se escolhem no Caminho da honra. No treino dá para testar todos.
+- **Honra**: vitória +20, e mais 2 a cada vitória seguida (20, 22, 24...). Derrota -10 e zera a sequência. Nunca fica abaixo de zero.
+- **Caminho da honra**: a cada 500, um personagem à escolha; a cada 100 no meio do caminho, 300 moedas. Vale a maior honra já alcançada, então perder não fecha o que abriu.
+- **Moedas**: 100 por vitória, 70 por empate, 40 por derrota, mais até 60 pelo desempenho. Personagem custa 15.000.
+- Decisões tomadas aqui, fáceis de mudar em `shared/honor.js`: empate não mexe na honra; sair antes do fim conta como derrota; partida em que se jogou menos de 30 segundos não conta; vitória sem nenhuma ação não rende; sala com código é amistosa e não vale honra nem moedas.
+- No jogo hospedado só o servidor soma, vende e entrega. A versão sem servidor usa as mesmas regras com as partidas contra bots, guardadas no aparelho.
 
 ## Pedido à parte: trava de mira no celular
 
