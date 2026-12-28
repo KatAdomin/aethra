@@ -160,12 +160,13 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 
 **Funciona de verdade**
 - Loja com cinco categorias, filtros por tipo e por situação, página de cada item e demonstração 3D no personagem escolhido. Tudo é gratuito: não há preço, moeda nem pagamento em lugar nenhum do código.
-- Vinte itens para pegar: 4 rastros, 3 chegadas, 3 eliminações, 3 apresentações, 4 gestos e 3 miras. Efeitos usam as cores de cada personagem; animações usam o esqueleto que todos já têm.
+- Vinte itens para pegar: 4 pegadas, 3 chegadas, 3 eliminações, 3 apresentações, 4 gestos e 3 miras. Efeitos usam as cores de cada personagem; animações usam o esqueleto que todos já têm.
 - Personalização por personagem, com oito espaços. A mira vale para todos de uma vez.
 - Inventário gravado na conta. O servidor confere cada pedido: se o item existe, se é gratuito, se está no inventário e se serve no espaço.
-- Os outros jogadores veem rastro, chegada, eliminação, gesto e apresentação, na partida e na equipe do lobby.
+- Os outros jogadores veem pegadas, chegada, eliminação, gesto e apresentação, na partida e na equipe do lobby.
 - Gesto durante a partida: tecla G ou botão no toque. Tem intervalo de 1,5 s e não sai durante uma habilidade, atordoado ou eliminado.
-- Rastro some com camuflagem ou mergulho na sombra, para não denunciar quem se escondeu.
+- As pegadas eram rastros chamativos (brasas, pétalas, fita de luz e tinta). A pedido, viraram marcas pequenas e translúcidas no chão, uma por passo, que somem em cerca de dois segundos.
+- Pegadas somem com camuflagem ou mergulho na sombra, para não denunciar quem se escondeu.
 
 **Conteúdo futuro** (a própria tela avisa)
 - Acessórios: dependem de modelos que ainda não foram fornecidos.

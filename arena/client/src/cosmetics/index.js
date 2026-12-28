@@ -1,6 +1,6 @@
 // Desenho dos cosméticos na cena, na partida e na vitrine. Sem item no espaço, vale o padrão do jogo.
 import { CHARACTERS } from '../../../shared/characters/index.js';
-import { TRAILS } from './trails.js';
+import { TRAILS } from './footprints.js';
 import { ARRIVALS } from './arrivals.js';
 import { FINISHES } from './finishes.js';
 

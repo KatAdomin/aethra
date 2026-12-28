@@ -100,7 +100,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Ajustar um modo**: os números ficam em `RULES`, no começo de cada arquivo de `shared/modes/`.
 
-**Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para rastros, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Acessórios ainda não têm desenho.
+**Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para pegadas, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Acessórios ainda não têm desenho.
 
 **Adicionar uma skin**: ponha a folha com as quatro vistas em `tools/reference/skins/characterNN.tipo.png`, escreva a função dela em `tools/build_skins.py` e rode `python3 tools/build_skins.py characterNN.tipo`. Saem o modelo e o retrato em `client/assets/skins/`. Depois, uma linha `skin(...)` em `ITEMS`, em `shared/cosmetics.js`. Também serve um `.glb` próprio com os 17 ossos descritos acima. A loja, a personalização, o lobby e as partidas pegam a skin nova sozinhos.
 

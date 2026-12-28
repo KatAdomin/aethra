@@ -24,10 +24,10 @@ test('skins: cada uma tem modelo e retrato, com os mesmos ossos do original, e s
   for (const id of CHARACTER_IDS) for (const x of [undefined, null, `skin.${id}`, 'skin.que.saiu', '__proto__']) assert.equal(modelOf(id, x), `characters/${CHARACTERS[id].model}`);
 });
 test('regras: pegar, usar, tirar e recusar', () => {
-  const b = emptyBag(); assert.match(wear(b, 'character01', 'trail', 'trail.ink'), /inventário/); assert.equal(claim(b, 'trail.ink', 5), null); assert.equal(claim(b, 'trail.ink', 9), null); assert.equal(b.items['trail.ink'], 5);
-  assert.equal(wear(b, 'character01', 'trail', 'trail.ink'), null); assert.deepEqual(lookOf(b, 'character01'), { trail: 'trail.ink' }); assert.deepEqual(lookOf(b, 'character02'), {});
+  const b = emptyBag(); assert.match(wear(b, 'character01', 'trail', 'trail.sole'), /inventário/); assert.equal(claim(b, 'trail.sole', 5), null); assert.equal(claim(b, 'trail.sole', 9), null); assert.equal(b.items['trail.sole'], 5);
+  assert.equal(wear(b, 'character01', 'trail', 'trail.sole'), null); assert.deepEqual(lookOf(b, 'character01'), { trail: 'trail.sole' }); assert.deepEqual(lookOf(b, 'character02'), {});
   claim(b, 'aim.dot'); assert.equal(wear(b, 'character01', 'aim', 'aim.dot'), null); assert.equal(lookOf(b, 'character07').aim, 'aim.dot'); assert.equal(publicLook(b, 'character01').aim, undefined, 'a mira é só de quem usa');
-  for (const a of [['character01', 'arrival', 'trail.ink'], ['character99', 'trail', 'trail.ink'], ['__proto__', 'trail', 'trail.ink'], ['character01', '__proto__', 'trail.ink'], ['character01', 'trail', '__proto__'], ['character01', 'trail', undefined], ['character01', 'trail', {}], ['character02', 'skin', 'skin.character01'], [null, null, null]]) assert.equal(typeof wear(b, ...a), 'string', String(a));
+  for (const a of [['character01', 'arrival', 'trail.sole'], ['character99', 'trail', 'trail.sole'], ['__proto__', 'trail', 'trail.sole'], ['character01', '__proto__', 'trail.sole'], ['character01', 'trail', '__proto__'], ['character01', 'trail', undefined], ['character01', 'trail', {}], ['character02', 'skin', 'skin.character01'], [null, null, null]]) assert.equal(typeof wear(b, ...a), 'string', String(a));
   assert.equal(wear(b, 'character01', 'trail', null), null); assert.deepEqual(b.looks, { all: { aim: 'aim.dot' } }); assert.equal(typeof claim(b, 'nada'), 'string'); assert.equal(typeof claim(b, { x: 1 }), 'string');
   b.looks.character03 = { trail: 'item.que.saiu', finish: 'finish.shards' }; assert.deepEqual(publicLook(b, 'character03'), {}, 'item retirado do jogo ou fora do inventário não aparece');
 });
@@ -35,9 +35,9 @@ test('recompensa: a Loja recusa, o servidor entrega', () => {
   const i = getItem('gesture.bow'), was = i.by; i.by = 'reward'; try { const b = emptyBag(); assert.match(claim(b, i.id), /recompensa/); assert.ok(!owns(b, i)); assert.ok(grant(b, i.id)); assert.ok(!grant(b, i.id)); assert.ok(owns(b, i)); assert.equal(wear(b, 'character05', 'gesture', i.id), null); } finally { i.by = was; }
 });
 test('na partida: aparência na lista de jogadores, por personagem, e nenhum efeito na simulação', () => {
-  const b = emptyBag(); claim(b, 'trail.petals'); wear(b, 'character02', 'trail', 'trail.petals');
+  const b = emptyBag(); claim(b, 'trail.paw'); wear(b, 'character02', 'trail', 'trail.paw');
   const run = look => { const m = new Match({ mode: 'altar', seed: 7 }), p = m.addPlayer({ name: 'A', hero: 'character02', team: 0, look }); m.phaseT = 0; for (let i = 0; i < 1500; i++) m.step(); return { m, p }; }, A = run(h => publicLook(b, h)), B = run(null);
-  assert.deepEqual(A.m.roster()[0].l, { trail: 'trail.petals' }); assert.equal(B.m.roster()[0].l, undefined); assert.ok(A.m.roster().slice(1).every(p => p.l === undefined), 'bots não usam cosméticos'); assert.deepEqual(A.m.sharedSnapshot(), B.m.sharedSnapshot());
+  assert.deepEqual(A.m.roster()[0].l, { trail: 'trail.paw' }); assert.equal(B.m.roster()[0].l, undefined); assert.ok(A.m.roster().slice(1).every(p => p.l === undefined), 'bots não usam cosméticos'); assert.deepEqual(A.m.sharedSnapshot(), B.m.sharedSnapshot());
   A.m.setHero(A.p.id, 'character03'); if (A.p.hero === 'character03') assert.deepEqual(A.m.roster()[0].l, {});
 });
 test('gesto: tem intervalo e não sai morto, atordoado nem no meio de uma habilidade', () => {
@@ -52,11 +52,11 @@ const hello = async m => { const c = await open({ t: 'hello', v: PROTOCOL, ...m 
 
 test('servidor: confere, grava, mostra para os outros e sobrevive ao reinício', async t => {
   let s = await server(); t.after(() => s.p.kill()); const a = await hello({ name: 'Ana', hero: 'character05' }), token = a.got.hello.token; assert.deepEqual([a.got.hello.me.items, a.got.hello.me.looks], [{}, {}]);
-  assert.match(await ask(a, { do: 'wear', hero: 'character05', slot: 'trail', id: 'trail.ribbon' }), /inventário/); assert.match(await ask(a, { do: 'claim', id: 'skin.inventada' }), /não existe/); assert.equal(typeof await ask(a, { do: 'grant', id: 'trail.ribbon' }), 'string', 'o navegador não entrega itens a si mesmo');
-  assert.ok((await ask(a, { do: 'claim', id: 'trail.ribbon' })).items['trail.ribbon'] > 0); assert.deepEqual((await ask(a, { do: 'wear', hero: 'character05', slot: 'trail', id: 'trail.ribbon' })).looks, { character05: { trail: 'trail.ribbon' } });
-  a.send({ t: 'me', items: { 'trail.ink': 1 }, looks: { character05: {} } }); a.got.me = null; await until(() => a.got.me); assert.deepEqual(Object.keys(a.got.me.me.items), ['trail.ribbon'], 'a mensagem de perfil não mexe no inventário');
+  assert.match(await ask(a, { do: 'wear', hero: 'character05', slot: 'trail', id: 'trail.flower' }), /inventário/); assert.match(await ask(a, { do: 'claim', id: 'skin.inventada' }), /não existe/); assert.equal(typeof await ask(a, { do: 'grant', id: 'trail.flower' }), 'string', 'o navegador não entrega itens a si mesmo');
+  assert.ok((await ask(a, { do: 'claim', id: 'trail.flower' })).items['trail.flower'] > 0); assert.deepEqual((await ask(a, { do: 'wear', hero: 'character05', slot: 'trail', id: 'trail.flower' })).looks, { character05: { trail: 'trail.flower' } });
+  a.send({ t: 'me', items: { 'trail.sole': 1 }, looks: { character05: {} } }); a.got.me = null; await until(() => a.got.me); assert.deepEqual(Object.keys(a.got.me.me.items), ['trail.flower'], 'a mensagem de perfil não mexe no inventário');
   const g = await open({ t: 'join', mode: 'create', token, name: 'x' }); await until(() => g.got.welcome); g.send({ t: 'hero', id: 'character05' }); const o = await open({ t: 'join', mode: 'code', code: g.got.welcome.code, name: 'Visita' });
-  await until(() => o.r?.find(p => p.name === 'Ana' && p.hero === 'character05')); assert.deepEqual(o.r.find(p => p.name === 'Ana').l, { trail: 'trail.ribbon' }); assert.equal(o.r.find(p => p.name === 'Visita').l, undefined);
+  await until(() => o.r?.find(p => p.name === 'Ana' && p.hero === 'character05')); assert.deepEqual(o.r.find(p => p.name === 'Ana').l, { trail: 'trail.flower' }); assert.equal(o.r.find(p => p.name === 'Visita').l, undefined);
   g.send({ t: 'ready' }); o.send({ t: 'gesture' }); await new Promise(r => setTimeout(r, 200)); assert.ok(!g.ev.some(e => e[0] === 'gesture'), 'sem gesto durante a escolha'); g.ws.close(); o.ws.close(); a.ws.close();
-  await s.stop(); assert.ok(readFileSync(path.join(DIR, 'accounts.json'), 'utf8').includes('trail.ribbon')); s = await server(); const b = await hello({ token }); assert.deepEqual(b.got.hello.me.looks, { character05: { trail: 'trail.ribbon' } }); b.ws.close();
+  await s.stop(); assert.ok(readFileSync(path.join(DIR, 'accounts.json'), 'utf8').includes('trail.flower')); s = await server(); const b = await hello({ token }); assert.deepEqual(b.got.hello.me.looks, { character05: { trail: 'trail.flower' } }); b.ws.close();
 });

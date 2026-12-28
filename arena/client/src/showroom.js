@@ -83,8 +83,8 @@ export class Showroom {
   act(dt) {
     const T = this.trial, still = { ground: true }; if (!T?.life) return still; const was = T.t, at = q => was < q && T.t >= q, r = this.ch.root; T.t += dt; if (T.t >= T.life) { const { slot, item, hero } = T; this.endTrial(); this.trial = { slot, item, hero }; return still; }
     if (T.slot === 'trail') {
-      // corre em círculo dentro do anel do chão: o rastro é o mesmo da partida
-      const R = 1.12, ease = q => q * q * (3 - 2 * q), k = ease(Math.min(1, T.t / 0.6, (T.life - T.t) / 0.7)), v = 5.2 * Math.min(1, k * 1.5); T.a = (T.a ?? 0) + v / R * dt; const x = Math.sin(T.a) * R * k, z = Math.cos(T.a) * R * k; r.position.set(x, 0, z); r.rotation.y = T.a + Math.PI / 2; T.trail.update(dt, { ch: this.ch, p: r.position, on: k > 0.55, ground: true }); return { ground: true, vz: v };
+      // corre em círculo dentro do anel do chão, com as mesmas pegadas da partida
+      const R = 1, ease = q => q * q * (3 - 2 * q), k = ease(Math.min(1, T.t / 0.6, (T.life - T.t) / 0.7)), v = 5.2 * Math.min(1, k * 1.5); T.a = (T.a ?? 0) + v / R * dt; const x = Math.sin(T.a) * R * k, z = Math.cos(T.a) * R * k; r.position.set(x, 0, z); r.rotation.y = T.a + Math.PI / 2; T.trail.update(dt, { ch: this.ch, p: r.position, on: k > 0.55, ground: true }); return { ground: true, vz: v };
     }
     if (T.slot === 'arrival') { r.visible = T.t > 0.45; if (at(0.35)) arrive(this.fx, T.item, { x: 0, y: 0, z: 0 }, this.id); if (at(0.45)) this.enter = 0; }
     if (T.slot === 'finish') { if (at(0.7)) { this.ch.anim.play('primary0'); this.prop?.use('primary0'); this.fx.cast(this.id, 0, this.ch, [0, 0, 0], 0); sfx(this.id, 0); } if (at(0.95)) { finish(this.fx, T.item, new THREE.Vector3(...FOE), this.id, this.id, AIM); if (T.foe) T.foe.root.visible = false; } const k = Math.min(1, T.t * 5, (T.life - T.t) * 3); r.rotation.y = AIM * k; r.position.x = SIDE * k; T.foe?.update(dt, still); }
