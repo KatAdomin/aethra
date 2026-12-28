@@ -1,16 +1,16 @@
 // Peças pequenas de interface usadas pelo lobby e pelas telas da partida.
 import { CHARACTERS, CHARACTER_IDS, ROLES, displayName, shortName } from '../../shared/characters/index.js';
-import { icon } from './icons.js';
+import { modelOf } from '../../shared/cosmetics.js'; import { icon } from './icons.js';
 
 export const KEYS = ['Shift', 'E', 'F', 'Q'];
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-export const portrait = id => new URL(`../assets/characters/${id}.webp`, import.meta.url).href;
+export const portrait = (id, skin) => new URL(`../assets/${modelOf(id, skin)}.webp`, import.meta.url).href;
 export function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 const comma = n => String(n).replace('.', ',');
 
-/** Fileira para escolher personagem. */
-export const cards = sel => `<div class="cards" role="radiogroup" aria-label="Personagens">${CHARACTER_IDS.map(id => `<button class="card" role="radio" aria-checked="${id === sel}" aria-label="${esc(displayName(id))}, ${ROLES[CHARACTERS[id].role]}" data-h="${id}" style="--c:${CHARACTERS[id].colors.main}"><img src="${portrait(id)}" alt=""><span>${esc(shortName(id))}</span><small>${ROLES[CHARACTERS[id].role]}</small></button>`).join('')}</div>`;
+/** Fileira para escolher personagem. look(personagem) diz o que cada um está usando. */
+export const cards = (sel, look) => `<div class="cards" role="radiogroup" aria-label="Personagens">${CHARACTER_IDS.map(id => `<button class="card" role="radio" aria-checked="${id === sel}" aria-label="${esc(displayName(id))}, ${ROLES[CHARACTERS[id].role]}" data-h="${id}" style="--c:${CHARACTERS[id].colors.main}"><img src="${portrait(id, look?.(id).skin)}" alt=""><span>${esc(shortName(id))}</span><small>${ROLES[CHARACTERS[id].role]}</small></button>`).join('')}</div>`;
 export const markCard = (node, id) => node.querySelectorAll('.card').forEach(c => c.setAttribute('aria-checked', c.dataset.h === id));
 
 /** Ficha do personagem: atributos, ataque e habilidades. */

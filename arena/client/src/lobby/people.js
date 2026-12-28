@@ -12,7 +12,7 @@ export function ago(t) {
 export const status = p => p.at === 'off' && p.seen ? `Offline, ${ago(p.seen)}` : AT[p.at];
 export const button = (label, act, data = {}, cls = '') => `<button class="btn sm ${cls}" data-act="${act}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} data-f="${esc(act + Object.values(data).join())}">${label}</button>`;
 /** Linha com retrato, nome, situação e botões. */
-export const person = (p, { sub, acts = '', more = '', tag = 'li' } = {}) => `<${tag} class="pal" data-at="${p.at || ''}" style="--c:${CHARACTERS[p.hero]?.colors.main || '#6fd3ff'}"><img src="${portrait(p.hero)}" alt="${esc(displayName(p.hero))}"><span><b>${esc(p.name)}</b><small>${sub ?? (p.at ? `<i></i>${status(p)}` : esc(displayName(p.hero)))}</small></span><div class="acts">${acts}</div>${more}</${tag}>`;
+export const person = (p, { sub, acts = '', more = '', tag = 'li' } = {}) => `<${tag} class="pal" data-at="${p.at || ''}" style="--c:${CHARACTERS[p.hero]?.colors.main || '#6fd3ff'}"><img src="${portrait(p.hero, p.l?.skin)}" alt="${esc(displayName(p.hero))}"><span><b>${esc(p.name)}</b><small>${sub ?? (p.at ? `<i></i>${status(p)}` : esc(displayName(p.hero)))}</small></span><div class="acts">${acts}</div>${more}</${tag}>`;
 
 /** Troca o conteúdo sem perder o foco do teclado nem redesenhar à toa. */
 export function swap(node, html) { if (node.drawn === html) return; node.drawn = html; const f = node.contains(document.activeElement) ? document.activeElement.dataset.f : null; node.innerHTML = html; if (f) node.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); }

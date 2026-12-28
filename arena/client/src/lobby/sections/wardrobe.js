@@ -12,7 +12,7 @@ const REAL = SLOT_IDS.filter(s => ITEMS.some(i => i.slot === s));      // espaç
 
 export default {
   id: 'wardrobe', label: 'Personalização', short: 'Visual', icon: 'wardrobe', title: 'Personalização', rig: 'close',
-  foot: app => cards(app.settings.hero),
+  foot: app => cards(app.settings.hero, h => app.closet.look(h)),
   render(app, lobby) {
     const n = el('<div></div>'), box = el('<div class="shelf"></div>'), C = app.closet; n.append(box);
     const all = () => {
@@ -21,12 +21,12 @@ export default {
         <p class="note">Você tem ${C.count} de ${TOTAL} itens da Loja. Nenhum muda vida, dano nem velocidade.</p><button class="btn wide" data-shop data-f="shop">Abrir a Loja</button>`;
     };
     const one = () => {
-      const id = app.settings.hero, S = SLOTS[slot], cur = C.look(id)[slot] || null, mine = ITEMS.filter(i => i.slot === slot && C.has(i.id) && i.slot !== 'skin'), off = !C.open || C.waiting ? 'disabled' : '', cat = CATEGORIES.find(c => c.id === S.category), more = ITEMS.some(i => i.slot === slot && !C.has(i.id));
+      const id = app.settings.hero, S = SLOTS[slot], cur = C.look(id)[slot] || null, fits = ITEMS.filter(i => i.slot === slot && i.by !== 'starter' && (!i.character || i.character === id)), mine = fits.filter(i => C.has(i.id)), off = !C.open || C.waiting ? 'disabled' : '', cat = CATEGORIES.find(c => c.id === S.category), more = mine.length < fits.length;
       const back = `<button class="back" data-back data-f="back">${icon('prev')} ${esc(displayName(id))}</button><h3 tabindex="-1">${esc(S.name)}</h3>`;
       if (!REAL.includes(slot)) return `${back}<div class="empty"><b>Conteúdo futuro</b><p>${esc(cat.soon)}</p></div>`;
       const opt = (i, name, pic, desc) => `<li><button data-put="${i || ''}" data-f="p${i || ''}" aria-pressed="${i === cur}" ${off}>${pic}<span><b>${esc(name)}</b><small>${esc(desc)}</small></span><em>${i === cur ? 'Em uso' : ''}</em></button></li>`;
       return `${back}<p class="note">${esc(S.when)}</p>${offlineNote(app)}<ul class="items">${opt(null, S.none, picture(slot === 'aim' ? { slot } : getItem(`skin.${id}`)), slot === 'skin' ? 'O visual com que o personagem foi criado.' : 'O que o jogo mostra sem nenhum item.')}${mine.map(i => opt(i.id, i.name, picture(i), i.desc)).join('')}</ul>
-        ${slot === 'skin' ? `<div class="empty"><b>Conteúdo futuro</b><p>${esc(cat.soon)}</p></div>` : ''}${slot === 'aim' ? '' : `<button class="btn wide" data-again data-f="again">${icon('play')} Ver de novo</button>`}${more ? `<button class="btn wide" data-shop data-f="shop">${mine.length ? 'Buscar mais na Loja' : 'Ver opções na Loja'}</button>` : ''}`;
+        ${fits.length ? '' : `<p class="note">${esc(displayName(id))} ainda não tem outra aparência.</p>`}${slot === 'aim' ? '' : `<button class="btn wide" data-again data-f="again">${icon('play')} Ver de novo</button>`}${more ? `<button class="btn wide" data-shop data-f="shop">${mine.length ? 'Buscar mais na Loja' : 'Ver opções na Loja'}</button>` : ''}`;
     };
     const draw = () => { markCard(lobby.node, app.settings.hero); swap(box, slot ? one() : all()); };
     const show = i => { if (slot !== 'aim') app.showroom.preview(slot, i); };

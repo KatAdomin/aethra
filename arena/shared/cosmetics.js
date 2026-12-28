@@ -1,12 +1,12 @@
 // Cosméticos: categorias, espaços, itens e as regras de inventário, iguais no servidor e no navegador.
 // Só entram aqui itens cujo recurso já existe no projeto. Nenhum altera atributos: cosmético é só aparência.
 //
-// Para criar um item: uma linha em ITEMS e o desenho dele em client/src/cosmetics/ (efeitos e miras) ou em
-// client/src/animations/extras.js (animações). Nada muda nos arquivos dos personagens.
-import { CHARACTERS, CHARACTER_IDS } from './characters/index.js';
+// Para criar um item: uma linha em ITEMS e o desenho dele em client/src/cosmetics/ (efeitos e miras), em
+// client/src/animations/extras.js (animações) ou em client/assets/skins/ (skins, geradas por tools/build_skins.py). Nada muda nos arquivos dos personagens.
+import { CHARACTERS, CHARACTER_IDS, displayName } from './characters/index.js';
 
 export const CATEGORIES = [
-  { id: 'skin', name: 'Skins', soon: 'Novas aparências entram aqui quando os modelos forem criados.' },
+  { id: 'skin', name: 'Skins' },
   { id: 'accessory', name: 'Acessórios', soon: 'Nenhum acessório foi criado ainda. Eles entram aqui quando os modelos chegarem.' },
   { id: 'effect', name: 'Efeitos visuais' },
   { id: 'animation', name: 'Animações' },
@@ -28,7 +28,16 @@ export const SLOT_IDS = Object.keys(SLOTS);
 
 /** Como se consegue: `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega (`how` diz por quê). */
 const item = (id, name, desc, more) => { const slot = id.split('.')[0]; return { id, slot, category: SLOTS[slot].category, name, desc, by: 'free', ...more }; };
+const skin = (hero, kind, name, desc) => item(`skin.${hero}.${kind}`, name, desc, { character: hero });
 export const ITEMS = [
+  skin('character01', 'casual', 'Casual', 'Blusão claro e largo, calça escura justa e tênis cinza. A venda continua no lugar.'),
+  skin('character01', 'fighter', 'Combatente', 'Camiseta preta justa, calça larga presa no tornozelo, faixa na cintura e o rosto à mostra.'),
+  skin('character02', 'casual', 'Casual', 'Moletom amarelo de zíper, jeans com a barra dobrada e botas vermelhas.'),
+  skin('character03', 'casual', 'Casual', 'Suéter preto, calça cargo verde-oliva e coturnos.'),
+  skin('character04', 'casual', 'Casual', 'Moletom amarelo com capuz, meia-calça escura e tênis azul-marinho.'),
+  skin('character09', 'casual', 'Casual', 'Sobretudo escuro com gola de pelo, camiseta branca e calça verde-oliva.'),
+  skin('character09', 'fighter', 'Combatente', 'Sem camisa, calça marrom com cinto de fivela dourada e botas de treino.'),
+  skin('character10', 'casual', 'Casual', 'Blusa listrada de um ombro só, dois cintos com estrela, calça larga e tênis de plataforma.'),
   ...CHARACTER_IDS.map(id => item(`skin.${id}`, 'Aparência original', 'O visual com que o personagem foi criado.', { character: id, by: 'starter' })),
   item('trail.embers', 'Brasas', 'Fagulhas sobem dos pés a cada passada.'),
   item('trail.petals', 'Pétalas', 'Pétalas se soltam e giram atrás do personagem.'),
@@ -53,6 +62,10 @@ export const ITEMS = [
 ];
 const BY_ID = new Map(ITEMS.map(i => [i.id, i]));
 export const getItem = id => BY_ID.get(id);
+/** Nome completo: as skins levam o nome do personagem junto. */
+export const titleOf = i => i.slot === 'skin' && i.by !== 'starter' ? `${displayName(i.character)} ${i.name}` : i.name;
+/** Arquivo do modelo e do retrato, dentro de client/assets e sem extensão. Skin de outro personagem ou que não existe cai no original. */
+export function modelOf(hero, id) { const i = getItem(id); return i?.slot === 'skin' && i.by !== 'starter' && i.character === hero ? `skins/${id.slice(5)}` : `characters/${CHARACTERS[hero].model}`; }
 
 // ---- inventário. `bag` é { items: { id: quando }, looks: { personagem ou 'all': { espaço: id } } }
 export const emptyBag = () => ({ items: {}, looks: {} });

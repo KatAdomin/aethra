@@ -1,13 +1,16 @@
 // Modelo 3D do personagem: carrega o .glb, aplica o material do jogo e o contorno de equipe.
 import * as THREE from '../lib/three.module.min.js'; import { GLTFLoader } from '../lib/GLTFLoader.js'; import { clone } from '../lib/SkeletonUtils.js';
-import { CHARACTERS } from '../../shared/characters/index.js'; import { Animator } from './animator.js';
+import { CHARACTERS } from '../../shared/characters/index.js'; import { modelOf } from '../../shared/cosmetics.js'; import { Animator } from './animator.js';
 
-const loader = new GLTFLoader(), cache = new Map();
-/** Baixa o modelo uma vez só. progress recebe de 0 a 1 quando o tamanho é conhecido. */
-export function loadCharacter(id, progress) {
-  if (!cache.has(id)) cache.set(id, loader.loadAsync(new URL(`../assets/characters/${CHARACTERS[id].model}.glb`, import.meta.url).href, e => { if (e.lengthComputable) progress?.(e.loaded / e.total); }).then(prepare).catch(e => { cache.delete(id); throw e; }));
-  return cache.get(id);
+const loader = new GLTFLoader(), cache = new Map(), ready = new Set();
+/** Baixa o modelo (o da skin, se houver) uma vez só. progress recebe de 0 a 1 quando o tamanho é conhecido. */
+export function loadCharacter(id, skin, progress) {
+  const at = modelOf(id, skin);
+  if (!cache.has(at)) cache.set(at, loader.loadAsync(new URL(`../assets/${at}.glb`, import.meta.url).href, e => { if (e.lengthComputable) progress?.(e.loaded / e.total); }).then(g => { ready.add(at); return prepare(g); }).catch(e => { cache.delete(at); if (at !== modelOf(id)) return loadCharacter(id); throw e; }));   // skin que não chegou: joga com o original
+  return cache.get(at);
 }
+/** O modelo já foi baixado? */
+export const isReady = (id, skin) => ready.has(modelOf(id, skin));
 function prepare(gltf) {
   gltf.scene.traverse(o => { if (!o.isMesh) return;
     const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, map = new Map(), out = new Float32Array(p.count * 3);
@@ -53,4 +56,4 @@ export class Character {
   boneWorld(name, v = new THREE.Vector3()) { return this.bones[name].getWorldPosition(v); }
   dispose() { this.material.dispose(); this.outline?.material.dispose(); this.root.removeFromParent(); this.body.skeleton.dispose(); }
 }
-export async function makeCharacter(id, opt) { return new Character(id, await loadCharacter(id), opt); }
+export async function makeCharacter(id, opt) { return new Character(id, await loadCharacter(id, opt?.skin), opt); }

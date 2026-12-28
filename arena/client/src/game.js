@@ -1,7 +1,7 @@
 // Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
 import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js';
 import { stepMove, newMoveState, cameraRay, raycast, clampRooms, lineOfSight } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3, aimDir } from '../../shared/math.js'; import { rayPlayer } from '../../shared/sim/match.js';
-import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { sfx, ui as snd, setListener } from './audio.js';
+import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { sfx, ui as snd, setListener } from './audio.js';
 
 const DELAY = 0.1;                                                    // atraso de interpolação dos outros jogadores (s)
 /** Sons extras de um efeito já em andamento: [personagem][habilidade](valor do evento). */
@@ -107,7 +107,7 @@ export class Game {
     const rt = performance.now() / 1000 - this.clock - DELAY; let i = this.snaps.length - 1; while (i > 0 && this.snaps[i].time > rt) i--; const A = this.snaps[i], B = this.snaps[Math.min(i + 1, this.snaps.length - 1)], k = B === A ? 0 : clamp((rt - A.time) / (B.time - A.time), 0, 1);
     for (const p of s.p) if (!this.views.has(p[0])) this.views.set(p[0], this.newView(p[0]));
     for (const [id, v] of this.views) {
-      const p = s.map.get(id); if (!p) { v.trail?.end?.(); v.ch?.dispose(); this.views.delete(id); continue; } const hero = this.heroOf(id); if (v.hero !== hero) this.loadView(v, hero); const mine = id === this.id; v.data = p; if (!v.ch) continue;
+      const p = s.map.get(id); if (!p) { v.trail?.end?.(); v.ch?.dispose(); this.views.delete(id); continue; } const hero = this.heroOf(id); const skin = this.look(id).skin; if (v.hero !== hero || v.skin !== skin) this.loadView(v, hero, skin); const mine = id === this.id; v.data = p; if (!v.ch) continue;
       let x, y, z, yaw, pitch, vx, vy, vz, fl = p[F.FL];
       if (mine && !(this.me?.dead > 0)) { const q = this.pos(this.acc / DT); ({ x, y, z } = q); yaw = this.input.yaw; pitch = this.input.pitch; vx = this.st.vx; vy = this.st.vy; vz = this.st.vz; if (this.st.dashT > 0) { vx = this.st.dvx; vz = this.st.dvz; } fl = fl & ~FLAG.GROUND | (this.st.ground ? 1 : 0); }
       else { const a = A.map.get(id) || p, b = B.map.get(id) || p, far = Math.hypot(a[1] - b[1], a[3] - b[3]) > 5, q = far ? 1 : k; x = lerp(a[1], b[1], q); y = lerp(a[2], b[2], q); z = lerp(a[3], b[3], q); yaw = a[7] + wrapAngle(b[7] - a[7]) * q; pitch = lerp(a[8], b[8], q); vx = lerp(a[4], b[4], q); vy = lerp(a[5], b[5], q); vz = lerp(a[6], b[6], q); }
@@ -139,9 +139,15 @@ export class Game {
     else if (mine && this.st.rT > 0 && (this.echoT = (this.echoT || 0) - dt) <= 0) { this.echoT = 0.16; const o = { x: this.st.rx, y: this.st.ry, z: this.st.rz }; this.fx.ring(o, C.main, 0.9, 0.5, 0.4); for (let i = 0; i < 3; i++) this.fx.glow.add(o.x + (Math.random() - 0.5) * 0.7, o.y + Math.random() * 1.6, o.z + (Math.random() - 0.5) * 0.7, 0, 0.9, 0, new THREE.Color(C.main), 0.2, 0.55, 0, 0.5); }
   }
   newView(id) { const v = { id, hero: null, ch: null, data: null, pos: () => v.ch ? v.ch.root.position : v.data ? { x: v.data[1], y: v.data[2], z: v.data[3] } : { x: 0, y: 0, z: 0 } }; return v; }
-  async loadView(v, hero) {
-    v.hero = hero; v.trail?.end?.(); v.trail = null; v.trailId = undefined; v.ch?.dispose(); v.ch = null; v.prop = v.shell = null; const mine = v.id === this.id, ally = this.roster.get(v.id)?.team === this.team; let ch; try { ch = await makeCharacter(hero, { outline: mine ? 0x0c0a14 : ally ? TEAM.ally : TEAM.enemy, width: mine ? 0.007 : 0.014 }); } catch { v.hero = null; return; }
-    if (this.disposed || this.views.get(v.id) !== v || v.hero !== hero) { ch.dispose(); return; } v.ch = ch; this.scene.add(ch.root); v.prop = holdProp(ch);
+  async loadView(v, hero, skin) {
+    v.hero = hero; v.skin = skin; v.trail?.end?.(); v.trail = null; v.trailId = undefined; v.ch?.dispose(); v.ch = null; v.prop = v.shell = null; const mine = v.id === this.id, ally = this.roster.get(v.id)?.team === this.team;
+    const put = async s => {
+      const ch = await makeCharacter(hero, { skin: s, outline: mine ? 0x0c0a14 : ally ? TEAM.ally : TEAM.enemy, width: mine ? 0.007 : 0.014 }), old = v.ch;
+      if (this.disposed || this.views.get(v.id) !== v || v.hero !== hero || v.skin !== skin) return ch.dispose();
+      if (old) { ch.root.position.copy(old.root.position); ch.root.rotation.copy(old.root.rotation); old.dispose(); } v.shell = null; v.ch = ch; this.scene.add(ch.root); v.prop = holdProp(ch);
+    };
+    // enquanto a skin baixa, o original aparece no lugar: ninguém fica invisível
+    try { if (skin && !isReady(hero, skin)) await put(); await put(skin); } catch { if (v.hero === hero && !v.ch) v.hero = null; }
   }
   updateCamera(dt) {
     const v = this.views.get(this.id), c = CONFIG.camera; this.kick = lerp(this.kick, 0, 1 - Math.exp(-12 * dt)); let p = this.pos(this.acc / DT), yaw = this.input.yaw, pitch = this.input.pitch;

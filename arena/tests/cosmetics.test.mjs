@@ -1,6 +1,6 @@
 // Cosméticos: catálogo com desenho de verdade, regras do inventário, gravação na conta e o que os outros jogadores recebem.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import { mkdtempSync, existsSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import WebSocket from 'ws';
-import { CATEGORIES, ITEMS, SLOTS, SLOT_IDS, claim, wear, grant, owns, getItem, lookOf, publicLook, emptyBag } from '../shared/cosmetics.js'; import { CHARACTERS, CHARACTER_IDS } from '../shared/characters/index.js';
+import { CATEGORIES, ITEMS, SLOTS, SLOT_IDS, claim, wear, grant, owns, getItem, lookOf, publicLook, emptyBag, modelOf, titleOf } from '../shared/cosmetics.js'; import { CHARACTERS, CHARACTER_IDS, displayName } from '../shared/characters/index.js';
 import { PROTOCOL } from '../shared/config.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { DRAWN } from '../client/src/cosmetics/index.js'; import { EXTRAS } from '../client/src/animations/extras.js'; import { BONES } from '../client/src/animator.js';
 await loadAll();
 
@@ -13,6 +13,15 @@ test('catálogo: cada item tem espaço, texto, desenho e imagem; nenhum mexe em 
   }
   for (const id of [...DRAWN, ...Object.keys(EXTRAS)]) assert.ok(getItem(id), `fora do catálogo: ${id}`); for (const id of CHARACTER_IDS) assert.equal(ITEMS.filter(i => i.character === id && i.slot === 'skin' && i.by === 'starter').length, 1);
   for (const [id, c] of Object.entries(EXTRAS)) { let t = -1; for (const [k, p] of c.keys) { assert.ok(k > t, id); t = k; for (const b in p) assert.ok(b === 'ease' || b === 'pos' || BONES[b], `${id} ${b}`); } }
+});
+test('skins: cada uma tem modelo e retrato, com os mesmos ossos do original, e só serve no próprio personagem', () => {
+  const file = (at, ext) => new URL(`../client/assets/${at}.${ext}`, import.meta.url), bones = at => { const b = readFileSync(file(at, 'glb')); assert.equal(b.toString('latin1', 0, 4), 'glTF'); const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); return j.skins[0].joints.map(n => j.nodes[n].name); };
+  const L = ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter'); assert.equal(L.length, 8);
+  for (const i of L) {
+    const at = modelOf(i.character, i.id), other = CHARACTER_IDS.find(c => c !== i.character); assert.equal(at, `skins/${i.id.slice(5)}`); assert.ok(existsSync(file(at, 'webp')), `sem retrato: ${i.id}`); assert.deepEqual(bones(at), bones(modelOf(i.character)));
+    assert.equal(titleOf(i), `${displayName(i.character)} ${i.name}`); assert.equal(modelOf(other, i.id), modelOf(other)); const b = emptyBag(); assert.match(wear(b, i.character, 'skin', i.id), /inventário/); assert.equal(claim(b, i.id), null); assert.equal(typeof wear(b, other, 'skin', i.id), 'string'); assert.equal(wear(b, i.character, 'skin', i.id), null); assert.deepEqual(publicLook(b, i.character), { skin: i.id }); assert.deepEqual(publicLook(b, other), {});
+  }
+  for (const id of CHARACTER_IDS) for (const x of [undefined, null, `skin.${id}`, 'skin.que.saiu', '__proto__']) assert.equal(modelOf(id, x), `characters/${CHARACTERS[id].model}`);
 });
 test('regras: pegar, usar, tirar e recusar', () => {
   const b = emptyBag(); assert.match(wear(b, 'character01', 'trail', 'trail.ink'), /inventário/); assert.equal(claim(b, 'trail.ink', 5), null); assert.equal(claim(b, 'trail.ink', 9), null); assert.equal(b.items['trail.ink'], 5);

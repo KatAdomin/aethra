@@ -1,5 +1,5 @@
-// node tools/compare.mjs <pasta de saída> — gera fotos das 4 vistas de cada modelo para conferir com a referência
-import {createRequire} from 'module';import http from 'http';import fs from 'fs';import path from 'path';
+// node tools/compare.mjs <pasta de saída> [1,2,… ou character01.casual,…] — fotos das 4 vistas de cada modelo para conferir com a referência
+import {createRequire} from 'module';import http from 'http';import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const root=path.resolve(import.meta.dirname,'..'),out=process.argv[2]||'.';
 const mt={'.html':'text/html','.js':'text/javascript','.glb':'model/gltf-binary'};
@@ -8,5 +8,6 @@ const srv=http.createServer((q,s)=>{const f=path.join(root,decodeURIComponent(q.
 await new Promise(r=>srv.once('listening',r));
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:1536,height:1024}});p.on('console',m=>m.type()=='error'&&console.log(m.text()));p.on('pageerror',e=>console.log(e.message));
-for(const c of (process.argv[3]||'1,2,3,4,5,6,7,8,9,10').split(',')){await p.goto(`http://localhost:${srv.address().port}/tools/compare.html?c=${c}&${process.argv[4]||''}`);await p.waitForFunction('window.ready');await p.screenshot({path:`${out}/model${c}.png`});}
+const list=(process.argv[3]||'1,2,3,4,5,6,7,8,9,10').split(','),axes=list.some(isNaN)?JSON.parse(execFileSync('python3',['-c','import json,build_skins as s;print(json.dumps(s.AXES))'],{cwd:import.meta.dirname})):{};
+for(const c of list){const x=axes[c],at=x?`&cx=${[x.CX,x.ZL,x.CB,x.ZR]}&g=${x.GROUND}`:'';await p.goto(`http://localhost:${srv.address().port}/tools/compare.html?c=${c}${at}&${process.argv[4]||''}`);await p.waitForFunction('window.ready');await p.screenshot({path:`${out}/model${c}.png`});}
 await b.close();srv.close();

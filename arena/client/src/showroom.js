@@ -5,6 +5,7 @@ import { makeCharacter } from './character.js';
 import { Effects } from './fx.js';
 import { holdProp } from './props.js';
 import { CHARACTERS } from '../../shared/characters/index.js';
+import { modelOf } from '../../shared/cosmetics.js';
 import { sfx } from './audio.js';
 import { makeTrail, arrive, finish } from './cosmetics/index.js';
 import { LobbyEnvironment } from './lobby/environment.js';
@@ -31,7 +32,7 @@ export class Showroom {
   constructor(renderer, look = () => ({})) {
     this.lookOf = look; this.trial = null;
     this.r = renderer; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.fx = new Effects(this.scene, this.camera);
-    this.id = null; this.ch = null; this.t = 0; this.rig = RIGS.home; this.pad = { l: 0, r: 0, t: 0, b: 0 }; this.cam = null; this.turn = 0; this.spin = 0; this.mouse = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.poseT = 9; this.enter = 1; this.mates = []; this.company = true;
+    this.id = null; this.model = null; this.ch = null; this.t = 0; this.rig = RIGS.home; this.pad = { l: 0, r: 0, t: 0, b: 0 }; this.cam = null; this.turn = 0; this.spin = 0; this.mouse = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.poseT = 9; this.enter = 1; this.mates = []; this.company = true;
     const s = this.scene; s.add(new THREE.HemisphereLight(0xe6dcff, 0x9a6a66, 2.1));
     const key = this.key = new THREE.DirectionalLight(0xffe2c4, 2.7); key.position.set(3, 5, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, far: 20 }); s.add(key);
     this.back = new THREE.DirectionalLight(0xffffff, 2.2); this.back.position.set(-4, 3, -5); s.add(this.back);
@@ -45,14 +46,21 @@ export class Showroom {
     for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === id) id = null; });
   }
   async show(id) {
-    if (this.id === id) return; this.id = id; const c = await makeCharacter(id, { outline: 0x0c0a14, width: 0.005 }); if (this.id !== id) return c.dispose();
-    const again = this.trial; this.stopTrial(); this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.prop = holdProp(c);
-    const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.env.tint.value.set(col.main); c.u.fadeColor.value.set(col.main); this.enter = 0; this.turn = 0; this.spin = 0; if (again) return this.preview(again.slot, again.item); this.pose(); const a = this.lookOf(id).arrival; if (a) arrive(this.fx, a, { x: 0, y: 0, z: 0 }, id); else this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
+    const fresh = this.id !== id; this.id = id; return this.dress(fresh);
+  }
+  /** Skin que deve aparecer agora: a que está sendo demonstrada ou a escolhida pelo jogador. */
+  get skin() { const T = this.trial; return T?.slot === 'skin' && T.hero === this.id ? T.item : this.lookOf(this.id).skin; }
+  /** Troca o modelo se a skin mudou. Pode ser chamado à vontade. fresh: personagem novo na vitrine, com chegada. */
+  async dress(fresh) {
+    const id = this.id, skin = id && this.skin, model = id && modelOf(id, skin); if (fresh) this.fresh = true; if (this.model === model) return; this.model = model;
+    let c; try { c = await makeCharacter(id, { skin, outline: 0x0c0a14, width: 0.005 }); } catch (e) { if (this.model === model) this.model = null; if (fresh) throw e; return; } if (this.model !== model) return c.dispose();
+    const again = this.trial, first = this.fresh, turn = this.turn; this.fresh = false; this.endTrial(); this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.prop = holdProp(c);
+    const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.env.tint.value.set(col.main); c.u.fadeColor.value.set(col.main); this.enter = 0; this.turn = first ? 0 : turn; this.spin = 0; if (again) return this.preview(again.slot, again.item); this.pose(); if (!first) return this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5); const a = this.lookOf(id).arrival; if (a) arrive(this.fx, a, { x: 0, y: 0, z: 0 }, id); else this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
   }
   /** Mostra os outros integrantes da equipe em volta. list: [{ id, name, hero, at }] */
   setMates(list) {
-    this.mates = this.mates.filter(m => { const w = list.find(x => x.id === m.id && x.hero === m.hero); if (w) { m.name = w.name; m.look = w.l; return true; } m.gone = true; m.ch?.dispose(); return false; });
-    for (const p of list) if (!this.mates.some(m => m.id === p.id)) { const m = { id: p.id, name: p.name, hero: p.hero, look: p.l, ch: null, k: 0, t: 3 + Math.random() * 8 }; this.mates.push(m); makeCharacter(p.hero, { outline: 0x0c0a14, width: 0.005 }).then(c => { if (m.gone) return c.dispose(); m.ch = c; c.u.fadeColor.value.set(CHARACTERS[p.hero].colors.main); this.scene.add(c.root); }, () => { m.gone = true; this.mates = this.mates.filter(x => x !== m); }); }
+    this.mates = this.mates.filter(m => { const w = list.find(x => x.id === m.id && x.hero === m.hero && x.l?.skin === m.look?.skin); if (w) { m.name = w.name; m.look = w.l; return true; } m.gone = true; m.ch?.dispose(); return false; });
+    for (const p of list) if (!this.mates.some(m => m.id === p.id)) { const m = { id: p.id, name: p.name, hero: p.hero, look: p.l, ch: null, k: 0, t: 3 + Math.random() * 8 }; this.mates.push(m); makeCharacter(p.hero, { skin: p.l?.skin, outline: 0x0c0a14, width: 0.005 }).then(c => { if (m.gone) return c.dispose(); m.ch = c; c.u.fadeColor.value.set(CHARACTERS[p.hero].colors.main); this.scene.add(c.root); }, () => { m.gone = true; this.mates = this.mates.filter(x => x !== m); }); }
     this.mates.sort((a, b) => list.findIndex(x => x.id === a.id) - list.findIndex(x => x.id === b.id));
   }
   /** Nomes acima da equipe, em HTML. */
@@ -64,15 +72,16 @@ export class Showroom {
   present(ch, intro, prop) { ch.anim.play(intro || 'show'); if (!intro) prop?.use('show'); }
   // ---- demonstração de um cosmético, usado ou não. Sem item, mostra o padrão do espaço.
   preview(slot, item = null) {
-    this.stopTrial(); if (!this.ch) return; const T = this.trial = { slot, item, t: 0, hero: this.id }; this.poseT = 12; this.turn = 0; this.spin = 0;
+    this.endTrial(); if (!this.ch) return; const T = this.trial = { slot, item, t: 0, hero: this.id }; this.dress(); this.poseT = 12; this.turn = 0; this.spin = 0;
     if (slot === 'intro' || slot === 'gesture') this.present(this.ch, item, this.prop); else if (slot === 'skin') this.pose(); else if (slot === 'trail') { T.life = 6.4; T.trail = makeTrail(this.fx, item, this.id); if (!T.trail) this.trial = null; } else if (slot === 'arrival') T.life = 2.4;
-    else if (slot === 'finish') { T.life = 2.8; makeCharacter(this.id, {}).then(c => { if (this.trial !== T) return c.dispose(); T.foe = c; c.u.fadeColor.value.set('#3a3358'); c.u.fade.value = 0.86; c.root.position.set(...FOE); c.root.rotation.y = AIM + Math.PI; this.scene.add(c.root); }, () => {}); }
+    else if (slot === 'finish') { T.life = 2.8; makeCharacter(this.id, { skin: this.skin }).then(c => { if (this.trial !== T) return c.dispose(); T.foe = c; c.u.fadeColor.value.set('#3a3358'); c.u.fade.value = 0.86; c.root.position.set(...FOE); c.root.rotation.y = AIM + Math.PI; this.scene.add(c.root); }, () => {}); }
   }
-  /** Interrompe a demonstração e devolve o personagem ao lugar. */
-  stopTrial() { const T = this.trial; if (!T) return; this.trial = null; T.trail?.end?.(); T.foe?.dispose(); if (this.ch) { this.ch.root.position.set(0, 0, 0); this.ch.root.visible = true; } }
+  /** Interrompe a demonstração e devolve o personagem ao lugar, com a roupa escolhida. */
+  stopTrial() { this.endTrial(); this.dress(); }
+  endTrial() { const T = this.trial; if (!T) return; this.trial = null; T.trail?.end?.(); T.foe?.dispose(); if (this.ch) { this.ch.root.position.set(0, 0, 0); this.ch.root.visible = true; } }
   /** Um quadro da demonstração. Devolve o movimento do personagem para a animação. */
   act(dt) {
-    const T = this.trial, still = { ground: true }; if (!T?.life) return still; const was = T.t, at = q => was < q && T.t >= q, r = this.ch.root; T.t += dt; if (T.t >= T.life) { const { slot, item } = T; this.stopTrial(); this.trial = { slot, item }; return still; }
+    const T = this.trial, still = { ground: true }; if (!T?.life) return still; const was = T.t, at = q => was < q && T.t >= q, r = this.ch.root; T.t += dt; if (T.t >= T.life) { const { slot, item, hero } = T; this.endTrial(); this.trial = { slot, item, hero }; return still; }
     if (T.slot === 'trail') {
       // corre em círculo dentro do anel do chão: o rastro é o mesmo da partida
       const R = 1.12, ease = q => q * q * (3 - 2 * q), k = ease(Math.min(1, T.t / 0.6, (T.life - T.t) / 0.7)), v = 5.2 * Math.min(1, k * 1.5); T.a = (T.a ?? 0) + v / R * dt; const x = Math.sin(T.a) * R * k, z = Math.cos(T.a) * R * k; r.position.set(x, 0, z); r.rotation.y = T.a + Math.PI / 2; T.trail.update(dt, { ch: this.ch, p: r.position, on: k > 0.55, ground: true }); return { ground: true, vz: v };

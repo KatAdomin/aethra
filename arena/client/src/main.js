@@ -13,7 +13,7 @@ class App {
   async boot() {
     const bar = document.querySelector('#boot u'); if (!CHARACTER_IDS.includes(this.settings.hero)) this.settings.hero = CHARACTER_IDS[0]; bar.style.width = '15%';
     // só o personagem escolhido segura a abertura; os outros chegam em seguida, dois por vez
-    await loadCharacter(this.settings.hero, k => { bar.style.width = 15 + k * 80 + '%'; }); await this.showroom.show(this.settings.hero); bar.style.width = '100%'; const rest = CHARACTER_IDS.filter(id => id !== this.settings.hero), next = async () => { while (rest.length) await loadCharacter(rest.shift()).catch(() => {}); }; next(); next(); document.getElementById('boot').remove(); this.link.start(); this.invited(); this.toLobby(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
+    await loadCharacter(this.settings.hero, this.closet.look(this.settings.hero).skin, k => { bar.style.width = 15 + k * 80 + '%'; }); await this.showroom.show(this.settings.hero); bar.style.width = '100%'; const rest = [...CHARACTER_IDS], next = async () => { while (rest.length) await loadCharacter(rest.shift()).catch(() => {}); }; next(); next(); document.getElementById('boot').remove(); this.link.start(); this.invited(); this.toLobby(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.settings)); } catch { /* navegação privada */ } }
   applySettings() { setVolume(this.settings.volume); this.renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.quality])); this.resize(); }

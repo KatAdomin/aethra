@@ -1,6 +1,6 @@
 // Inventário e aparência do jogador. No jogo hospedado quem manda é o servidor: aqui só se pede e se guarda a resposta.
 // Na versão sem servidor as mesmas regras (shared/cosmetics.js) rodam neste aparelho e ficam salvas nele.
-import { claim, emptyBag, getItem, lookOf, owns, wear } from '../../shared/cosmetics.js';
+import { claim, emptyBag, getItem, lookOf, owns, titleOf, wear } from '../../shared/cosmetics.js';
 import { toast } from './toast.js';
 
 export class Closet {
@@ -13,7 +13,7 @@ export class Closet {
   /** Quantos itens foram pegos (sem contar os que todo mundo tem). */
   get count() { return Object.keys(this.bag.items).filter(getItem).length; }
 
-  take(id) { this.ask({ do: 'claim', id }, () => claim(this.bag, id), `${getItem(id).name} está no seu inventário.`, () => this.has(id)); }
+  take(id) { this.ask({ do: 'claim', id }, () => claim(this.bag, id), `${titleOf(getItem(id))} está no seu inventário.`, () => this.has(id)); }
   /** id nulo volta ao padrão do espaço. */
   use(hero, slot, id) { this.ask({ do: 'wear', hero, slot, id }, () => wear(this.bag, hero, slot, id), '', () => (this.look(hero)[slot] || null) === id); }
   /** done: aviso quando der certo; vazio quando a própria tela já mostra. check: a resposta do servidor cumpriu o pedido? */

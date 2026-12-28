@@ -168,7 +168,7 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 - Rastro some com camuflagem ou mergulho na sombra, para não denunciar quem se escondeu.
 
 **Conteúdo futuro** (a própria tela avisa)
-- Skins novas e acessórios: dependem de modelos que ainda não foram fornecidos.
+- Acessórios: dependem de modelos que ainda não foram fornecidos.
 - Ícones, molduras e cartões: entram com o Perfil (F).
 
 **Decisões**
@@ -178,3 +178,21 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 - Item retirado do catálogo deixa de aparecer sem estragar a conta. Contas antigas começam com o inventário vazio.
 - Bots não usam cosméticos.
 - As imagens do catálogo são quadros do próprio jogo, gerados por `tools/capturas.mjs`.
+
+## Oito skins (pedido entre as fases E e F)
+
+| Skin | Arquivo em `client/assets/skins/` |
+|---|---|
+| Gojou Casual e Gojou Combatente | `character01.casual`, `character01.fighter` |
+| Yuuji Casual | `character02.casual` |
+| Megumi Casual | `character03.casual` |
+| Nobara Casual | `character04.casual` |
+| Hakari Casual e Hakari Combatente | `character09.casual`, `character09.fighter` |
+| Kirara Casual | `character10.casual` |
+
+- Cada uma é um modelo próprio, feito e pintado a partir da folha de quatro vistas enviada, por `tools/build_skins.py`. O esqueleto é o mesmo, então animações, armas na mão e efeitos não mudaram.
+- São gratuitas, ficam na conta e só servem no próprio personagem. Não mudam vida, dano, velocidade nem a área que recebe tiros.
+- Aparecem na Loja, na Personalização, no lobby, na equipe, na partida para todos os jogadores e nos retratos do placar e dos avisos de eliminação.
+- Cada skin só é baixada quando alguém a usa ou a abre na Loja (de 0,9 a 1,8 MB). Enquanto baixa na partida, o personagem aparece com o visual original. Se não chegar, continua com ele.
+- `PROTOCOL` continua em 7. Página aberta antes da atualização mostra o visual original.
+- `tools/build_characters.py` foi dividido em peças reaproveitáveis. Os dez modelos originais saem iguais, byte a byte.

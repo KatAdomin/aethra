@@ -100,13 +100,15 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Ajustar um modo**: os números ficam em `RULES`, no começo de cada arquivo de `shared/modes/`.
 
-**Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para rastros, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Skins e acessórios ainda não têm desenho: o primeiro modelo novo vai pedir a carga dele em `character.js`.
+**Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para rastros, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Acessórios ainda não têm desenho.
+
+**Adicionar uma skin**: ponha a folha com as quatro vistas em `tools/reference/skins/characterNN.tipo.png`, escreva a função dela em `tools/build_skins.py` e rode `python3 tools/build_skins.py characterNN.tipo`. Saem o modelo e o retrato em `client/assets/skins/`. Depois, uma linha `skin(...)` em `ITEMS`, em `shared/cosmetics.js`. Também serve um `.glb` próprio com os 17 ossos descritos acima. A loja, a personalização, o lobby e as partidas pegam a skin nova sozinhos.
 
 **Adicionar um modo**: crie o arquivo em `shared/modes/` (o contrato está no topo de `index.js`), registre em `MODES`, ponha os dados dele em `layouts` de cada mapa e os mapas em `FOR`, em `shared/maps/index.js`, crie a vista em `client/src/modes/` e um ícone com o mesmo nome em `icons.js`. `npm test` acusa o que faltar.
 
 **Adicionar um mapa**: descreva a metade da equipe 0 em `shared/maps/map0X.js` com as peças de `kit.js`, registre em `CATALOG` e `FOR`, desenhe em `client/src/maps/map0X.js`, registre em `LOOKS`, em `client/src/world.js`, e ponha uma imagem de 288 x 186 em `client/assets/maps/`. `npm test` confere simetria, chão, paredes, caminhos e arquivos.
 
-**Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`. As imagens estão em `tools/reference/`.
+**Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`; as skins, com `python3 tools/build_skins.py`. As imagens estão em `tools/reference/`. Para comparar com a folha: `node tools/compare.mjs pasta character01.casual flat`.
 
 ## Hospedar na Square Cloud
 

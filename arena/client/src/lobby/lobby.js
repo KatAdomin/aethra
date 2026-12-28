@@ -56,14 +56,14 @@ export class Lobby {
   }
   turn(d) { const i = CHARACTER_IDS.indexOf(this.app.settings.hero); this.app.setHero(CHARACTER_IDS[(i + d + CHARACTER_IDS.length) % CHARACTER_IDS.length]); }
   changed(what) {
-    const a = this.app, id = a.settings.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip img', n).src = portrait(id); $('.chip span', n).textContent = a.playerName();
+    const a = this.app, id = a.settings.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip img', n).src = portrait(id, a.closet.look(id).skin); a.showroom.dress(); $('.chip span', n).textContent = a.playerName();
     $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; $('.switch i', n).textContent = `${CHARACTER_IDS.indexOf(id) + 1} de ${CHARACTER_IDS.length}`; if (this.shown) this.cur?.refresh?.(what);
   }
   /** Equipe na tela inicial, contadores da barra e texto do botão Jogar. */
   people(what) {
     const a = this.app, s = a.link.social, n = this.node, p = crew(a), me = a.link.me?.id, lead = leads(a), busy = p?.members.some(m => m.id !== me && m.at === 'playing');
     for (const x of SECTIONS) if (x.badge) { const b = $(`nav [data-go=${x.id}]`, n), c = s ? x.badge(s) : 0, i = $('.badge', b); i.hidden = !c; i.textContent = c; b.setAttribute('aria-label', c ? `${x.label}, ${c} esperando resposta` : x.label); }
-    const c = $('.crew', n); c.hidden = !s; if (s) c.innerHTML = (p ? p.members.map(m => `<button data-go="team" data-at="${m.at}" title="${esc(m.name)}" aria-label="${esc(m.name)}${m.id === p.lead ? ', lidera a equipe' : ''}" style="--c:${CHARACTERS[m.hero].colors.main}"><img src="${portrait(m.hero)}" alt=""></button>`).join('') : '') + (isFull(p) ? '' : `<button class="plus" data-go="team"><i>+</i>${p ? '' : ' Chamar amigos'}</button>`); c.classList.toggle('on', !!p);
+    const c = $('.crew', n); c.hidden = !s; if (s) c.innerHTML = (p ? p.members.map(m => `<button data-go="team" data-at="${m.at}" title="${esc(m.name)}" aria-label="${esc(m.name)}${m.id === p.lead ? ', lidera a equipe' : ''}" style="--c:${CHARACTERS[m.hero].colors.main}"><img src="${portrait(m.hero, m.l?.skin)}" alt=""></button>`).join('') : '') + (isFull(p) ? '' : `<button class="plus" data-go="team"><i>+</i>${p ? '' : ' Chamar amigos'}</button>`); c.classList.toggle('on', !!p);
     const b = $('[data-now=quick]', n); if (b) { const wait = p && !lead && !busy; b.disabled = !!wait; b.classList.toggle('long', !!p && (busy || wait)); b.textContent = !p || lead && !busy ? 'Jogar' : busy ? 'Entrar na partida' : `Esperando ${p.members.find(m => m.id === p.lead).name}`; }
     a.showroom.setMates(p ? p.members.filter(m => m.id !== me && m.at !== 'off') : []); if (what && this.shown) this.cur?.refresh?.(what);
   }
