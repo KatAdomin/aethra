@@ -1,0 +1,284 @@
+// Partida autoritativa. Não conhece rede nem gráficos: recebe comandos, devolve estado e eventos.
+import { CONFIG, DT, PLAYER, BTN, ABILITY_BTN, FLAG } from '../config.js';
+import { clamp, r2, r3, dist2, makeRng } from '../math.js';
+import { CHARACTERS, CHARACTER_IDS } from '../characters/index.js';
+import { MAPS } from '../maps/map01.js';
+import { stepMove, newMoveState, raycast, cameraRay, lineOfSight } from '../physics.js';
+import { BEHAVIORS, stepProjectiles, stepEntities } from './behaviors.js';
+import { BotBrain, botName } from './bots.js';
+
+const IDLE = { b: 0, mx: 0, mz: 0, yaw: 0, pitch: 0 };
+
+export class Match {
+  constructor({ map = 'map01', seed = Date.now(), config = {} } = {}) {
+    this.cfg = { ...CONFIG, ...config }; this.map = MAPS[map]; this.rng = makeRng(seed);
+    this.players = new Map(); this.projectiles = []; this.entities = []; this.timers = []; this.events = [];
+    this.tick = 0; this.time = 0; this.nextId = 1; this.rosterDirty = true;
+    this.packs = this.map.packs.map(() => 0);
+    this.resetRound();
+  }
+  resetRound() {
+    this.phase = 'select'; this.phaseT = this.cfg.phase.select;
+    this.obj = { owner: -1, cap: 0, capTeam: -1, score: [0, 0], contested: 0, lock: this.cfg.objective.unlock, n: [0, 0] };
+    this.winner = -1; this.projectiles.length = this.entities.length = this.timers.length = 0; this.packs.fill(0);
+    for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; this.spawn(p); }
+    this.rosterDirty = true;
+  }
+
+  // ---------------------------------------------------------------- jogadores
+  addPlayer({ name, bot = false, hero = null, team = null }) {
+    if (team === null) team = this.smallestTeam(bot);
+    if (!bot) this.dropBotFrom(team);
+    const id = this.nextId++; hero = CHARACTERS[hero] ? hero : this.freeHero(team);
+    const p = {
+      id, name, bot, team, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
+      hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, cast: null, stun: 0, empower: null, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
+      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, mobSeen: 0, dashHits: null, ping: 0,
+    };
+    if (bot) p.brain = new BotBrain(this, p);
+    this.players.set(id, p); this.spawn(p); this.rosterDirty = true; return p;
+  }
+  removePlayer(id) { if (this.players.delete(id)) { this.entities = this.entities.filter(e => e.owner !== id); this.rosterDirty = true; } }
+  team(t) { return [...this.players.values()].filter(p => p.team === t); }
+  smallestTeam(bot) {
+    const n = t => this.team(t).filter(p => bot || !p.bot).length;
+    return n(0) <= n(1) ? 0 : 1;
+  }
+  dropBotFrom(team) {
+    if (this.team(team).length < this.cfg.teamSize) return;
+    const b = this.team(team).find(p => p.bot); if (b) this.removePlayer(b.id);
+  }
+  humans() { return [...this.players.values()].filter(p => !p.bot).length; }
+  isFull() { return this.humans() >= this.cfg.teamSize * 2; }
+  fillBots() {
+    if (!this.cfg.fillWithBots) return;
+    for (const t of [0, 1]) while (this.team(t).length < this.cfg.teamSize) this.addPlayer({ name: botName(this), bot: true, team: t });
+  }
+  freeHero(team) {
+    const used = this.team(team).map(p => p.hero), free = CHARACTER_IDS.filter(h => !used.includes(h));
+    const list = free.length ? free : CHARACTER_IDS; return list[Math.floor(this.rng() * list.length)];
+  }
+  setHero(id, hero) {
+    const p = this.players.get(id); if (!p || !CHARACTERS[hero]) return false;
+    if (!this.cfg.allowDuplicateHeroes && this.team(p.team).some(o => o !== p && !o.bot && o.hero === hero)) return false;
+    if (hero === p.hero) { p.nextHero = null; return true; }
+    if (this.phase === 'select' || p.dead > 0 || this.inSpawn(p)) { this.applyHero(p, hero); if (!(p.dead > 0)) this.spawn(p); }
+    else p.nextHero = hero;                                          // troca no próximo renascimento
+    return true;
+  }
+  applyHero(p, hero) {
+    p.hero = hero; p.def = CHARACTERS[hero]; p.nextHero = null; p.ult = 0; p.cds.fill(0);
+    this.entities = this.entities.filter(e => e.owner !== p.id); this.rosterDirty = true;
+  }
+  inSpawn(p) { const r = this.map.spawnRoom[p.team]; return p.st.x > r.x0 && p.st.x < r.x1 && p.st.z > r.z0 && p.st.z < r.z1; }
+  spawn(p) {
+    if (p.nextHero) this.applyHero(p, p.nextHero);
+    const list = this.map.spawns[p.team], s = list[this.team(p.team).indexOf(p) % list.length] || list[0];
+    const ms = p.st.mobSeq; Object.assign(p.st, newMoveState(), { x: s.x, y: s.y, z: s.z, yaw: s.yaw, mobSeq: ms, ground: 1 });
+    p.cmd = { ...IDLE, yaw: s.yaw }; p.hp = p.def.health; p.shield = 0; p.dead = 0; p.stun = 0; p.cast = null; p.empower = null; p.marks.clear(); p.hurtBy.clear(); p.combo = 0; p.dashHits = null; p.mobSeen = ms;
+    this.emit('spawn', p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.yaw));
+  }
+
+  // ---------------------------------------------------------------- entrada
+  /** cmds: lista de [seq, botões, mx, mz, yaw, pitch] já validada pela camada de rede. */
+  queue(id, cmds) {
+    const p = this.players.get(id); if (!p) return;
+    for (const c of cmds) if (c[0] > (p.cmds.length ? p.cmds[p.cmds.length - 1].seq : p.seq)) p.cmds.push({ seq: c[0], b: c[1], mx: c[2], mz: c[3], yaw: c[4], pitch: c[5] });
+    if (p.cmds.length > 30) p.cmds.splice(0, p.cmds.length - 30);
+  }
+  emit(...e) { this.events.push(e); }
+  after(t, fn) { this.timers.push({ t: this.time + t, fn }); }
+
+  // ---------------------------------------------------------------- passo
+  step() {
+    this.tick++; this.time += DT;
+    this.phaseT -= DT;
+    if (this.phase === 'select' && this.phaseT <= 0) { this.phase = 'play'; this.phaseT = 0; this.fillBots(); this.emit('phase', 'play'); this.rosterDirty = true; }
+    if (this.phase === 'ended' && this.phaseT <= 0) { this.resetRound(); this.emit('phase', 'select'); }
+    for (const p of this.players.values()) this.stepPlayer(p);
+    if (this.phase !== 'ended') {
+      stepProjectiles(this, DT); stepEntities(this, DT);
+      if (this.timers.length) { const due = this.timers.filter(x => x.t <= this.time); this.timers = this.timers.filter(x => x.t > this.time); for (const x of due) x.fn(); }
+    }
+    if (this.phase === 'play') { this.stepObjective(DT); this.stepPacks(DT); }
+  }
+  stepPlayer(p) {
+    if (p.dead > 0) {
+      p.dead -= DT; if (p.cmds.length) { p.seq = p.cmds[p.cmds.length - 1].seq; p.cmds.length = 0; }
+      if (p.dead <= 0) this.spawn(p); return;
+    }
+    if (p.brain) { p.brain.think(DT); this.runCommand(p, p.cmd); }
+    else {
+      // um comando por passo; se a fila cresceu (rede irregular), consome dois
+      const n = p.cmds.length > 5 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const c = p.cmds.shift();
+        if (c) { p.cmd = c; p.seq = c.seq; p.starve = 0; }
+        else { p.starve = (p.starve || 0) + 1; if (p.starve > 12) p.cmd = { ...p.cmd, b: 0, mx: 0, mz: 0 }; else break; }
+        this.runCommand(p, p.cmd);
+      }
+    }
+    this.stepStatus(p, DT);
+  }
+  runCommand(p, cmd) {
+    const st = p.st, frozen = this.phase === 'ended';
+    if (p.stun > 0 || frozen) cmd = { ...cmd, b: 0, mx: 0, mz: 0 };
+    if (this.phase === 'select') cmd = { ...cmd, b: cmd.b & BTN.JUMP };
+    st.busy = p.cast || p.stun > 0 ? 1 : 0; st.spd = (p.empower ? p.empower.speed : 1) * (p.cast ? 0.6 : 1);
+    if (p.stun > 0) st.root = Math.max(st.root, DT * 1.5);
+    stepMove(st, cmd, p.def, this.map, DT);
+    this.keepInBounds(p);
+    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); }
+    const mob = p.def.abilities[0];
+    if (st.dashT > 0 && mob.damage) for (const e of this.enemiesOf(p)) if (!p.dashHits?.has(e.id) && Math.hypot(e.st.x - st.x, e.st.z - st.z) < mob.radius && Math.abs(e.st.y - st.y) < 2) {
+      p.dashHits?.add(e.id); this.damage(p, e, mob.damage, { knock: [st.dvx, st.dvz, mob.knock, mob.lift] }); this.emit('hit', p.id, 1, r2(e.st.x), r2(e.st.y + 1), r2(e.st.z));
+    }
+    if (cmd.b) this.useAbilities(p, cmd); else p.primaryHeld = 0;
+  }
+  keepInBounds(p) {
+    const r = this.map.spawnRoom[1 - p.team], s = p.st;
+    if (s.x > r.x0 && s.x < r.x1 && s.z > r.z0 && s.z < r.z1) { s.x = p.team === 0 ? r.x0 : r.x1; s.vx = 0; }
+    if (this.phase === 'select') { const h = this.map.spawnRoom[p.team]; s.x = clamp(s.x, h.x0 + 1, h.x1 - 1); }
+    if (s.y < this.cfg.killY) { const by = this.lastAttacker(p); this.kill(p, by, 'fall'); }
+  }
+  useAbilities(p, cmd) {
+    if (p.cast || p.st.surgeT > 0 || p.st.dashT > 0.05) return;
+    const A = p.def.abilities;
+    for (let i = 3; i >= 1; i--) if (cmd.b & ABILITY_BTN[i]) {
+      const ab = A[i]; if (ab.ultimate ? p.ult < 100 : p.cds[i] > 0) continue;
+      if (ab.behavior === 'detonate' && !BEHAVIORS.detonate.ready(this, p, ab)) continue;
+      if (ab.ultimate) p.ult = 0; else p.cds[i] = ab.cooldown;
+      p.cast = { ab, i: i + 1, t: ab.cast }; this.emit('cast', p.id, i + 1, r2(p.st.x), r2(p.st.y), r2(p.st.z)); return;
+    }
+    if (cmd.b & BTN.PRIMARY && p.attackT <= 0) {
+      const pr = p.def.primary; p.attackT = pr.interval / (p.empower ? p.empower.haste : 1);
+      if (p.comboT <= 0) p.combo = 0;
+      this.emit('cast', p.id, 0, p.combo); BEHAVIORS[pr.behavior].fire(this, p, pr, 0);
+      p.combo = (p.combo + 1) % (pr.combo?.length || pr.hand === 2 ? (pr.combo?.length || 2) : 2); p.comboT = pr.interval + 0.7;
+    }
+  }
+  stepStatus(p, dt) {
+    const st = p.st; p.attackT -= dt; p.comboT -= dt; p.stun = Math.max(0, p.stun - dt); st.root = Math.max(0, st.root - dt);
+    p.cds[0] = st.mobCd; for (let i = 1; i < 4; i++) p.cds[i] = Math.max(0, p.cds[i] - dt);
+    st.slow = 0;                                                     // as zonas reaplicam a cada passo
+    if (p.empower && (p.empower.t -= dt) <= 0) p.empower = null;
+    if (p.shield > 0) p.shield = Math.max(0, p.shield - 9 * dt);
+    for (const [k, m] of p.marks) if ((m.t -= dt) <= 0) p.marks.delete(k);
+    if (p.cast && (p.cast.t -= dt) <= 0) { const c = p.cast; p.cast = null; BEHAVIORS[c.ab.behavior].fire(this, p, c.ab, c.i); }
+    if (this.phase !== 'play') return;
+    p.ult = Math.min(100, p.ult + this.cfg.ultimate.passive * dt);
+    if (this.time - p.lastHurt > this.cfg.regenDelay && p.hp < p.def.health) p.hp = Math.min(p.def.health, p.hp + this.cfg.regenRate * dt);
+  }
+
+  // ---------------------------------------------------------------- combate
+  alive(p) { return p && !(p.dead > 0) && this.players.has(p.id); }
+  invulnerable(p) { return p.st.surgeT > 0 && p.def.abilities[0].invulnerable || (this.inSpawn(p) && this.phase === 'play'); }
+  enemiesOf(p) { const o = []; for (const e of this.players.values()) if (e.team !== p.team && !(e.dead > 0)) o.push(e); return o; }
+  alliesOf(p) { const o = []; for (const e of this.players.values()) if (e.team === p.team && !(e.dead > 0)) o.push(e); return o; }
+  damage(src, dst, amount, { knock, stun, root, mark, crit } = {}) {
+    if (!this.alive(dst) || this.phase === 'ended' || dst.team === src.team || this.invulnerable(dst)) return 0;
+    if (src.empower) amount *= src.empower.power;
+    if (dst.def.resist) amount *= 1 - dst.def.resist;
+    amount = Math.round(amount); const real = Math.min(amount, dst.hp + dst.shield);
+    const s = Math.min(dst.shield, amount); dst.shield -= s; dst.hp -= amount - s; dst.lastHurt = this.time;
+    src.stats.damage += real; src.ult = Math.min(100, src.ult + real * this.cfg.ultimate.perDamage);
+    dst.hurtBy.set(src.id, this.time);
+    if (knock) { const [x, z, f, lift = 0] = knock, L = Math.hypot(x, z) || 1; dst.st.vx += x / L * f; dst.st.vz += z / L * f; if (lift) { dst.st.vy = Math.max(dst.st.vy, lift); dst.st.ground = 0; dst.st.y += 0.03; } }
+    if (stun) { dst.stun = Math.max(dst.stun, stun); dst.cast = null; }
+    if (root) dst.st.root = Math.max(dst.st.root, root);
+    if (mark) { const m = dst.marks.get(src.id) || { n: 0 }; m.n = Math.min(src.def.maxMarks || 5, m.n + mark); m.t = src.def.markTime || 8; dst.marks.set(src.id, m); }
+    if (src.empower?.lifesteal) this.heal(src, src, real * src.empower.lifesteal, true);
+    this.emit('dmg', src.id, dst.id, amount, crit ? 1 : 0);
+    if (dst.hp <= 0) this.kill(dst, src);
+    return real;
+  }
+  heal(src, dst, amount, quiet) {
+    if (!this.alive(dst)) return 0; const v = Math.min(amount, dst.def.health - dst.hp); if (v <= 0) return 0;
+    dst.hp += v; if (src && src !== dst) { src.stats.healing += v; src.ult = Math.min(100, src.ult + v * this.cfg.ultimate.perHeal); }
+    if (!quiet && v >= 1) this.emit('heal', dst.id, Math.round(v)); return v;
+  }
+  lastAttacker(p) { let b = null, t = this.time - 8; for (const [id, w] of p.hurtBy) if (w > t && this.players.has(id)) { t = w; b = this.players.get(id); } return b; }
+  kill(p, by, how = '') {
+    if (p.dead > 0) return;
+    if (this.phase === 'select') { this.spawn(p); return; }
+    p.hp = 0; p.dead = this.cfg.respawnTime; p.stats.deaths++; p.cast = null; p.empower = null;
+    if (by) by.stats.kills++;
+    for (const [id, w] of p.hurtBy) if (w > this.time - 8 && id !== by?.id) { const a = this.players.get(id); if (a) a.stats.assists++; }
+    this.emit('kill', by ? by.id : 0, p.id, how); this.rosterDirty = true;
+  }
+
+  // ---------------------------------------------------------------- mira
+  /** Ponto do mundo que está sob a retícula do jogador. */
+  aimPoint(p, max = 60) {
+    const { origin, dir } = cameraRay(p.st), skip = this.cfg.camera.dist * 0.9;
+    const o = { x: origin.x + dir.x * skip, y: origin.y + dir.y * skip, z: origin.z + dir.z * skip };
+    let d = raycast(this.map, o, dir, max);
+    for (const e of this.enemiesOf(p)) { const h = rayPlayer(o, dir, e, 0.1); if (h !== null && h < d) d = h; }
+    return { x: o.x + dir.x * d, y: o.y + dir.y * d, z: o.z + dir.z * d, d };
+  }
+  muzzle(p, hand = 1) {
+    const s = p.st, side = hand === 2 ? (p.combo % 2 ? -0.38 : 0.38) : 0.38, cx = -Math.cos(s.yaw), cz = Math.sin(s.yaw);
+    return { x: s.x + cx * side + Math.sin(s.yaw) * 0.45, y: s.y + 1.35, z: s.z + cz * side + Math.cos(s.yaw) * 0.45 };
+  }
+  aimFrom(p, o) { const a = this.aimPoint(p), dx = a.x - o.x, dy = a.y - o.y, dz = a.z - o.z, L = Math.hypot(dx, dy, dz) || 1; return { x: dx / L, y: dy / L, z: dz / L, L }; }
+  sees(p, e, y = 1.1) { return lineOfSight(this.map, { x: p.st.x, y: p.st.y + PLAYER.eye, z: p.st.z }, { x: e.st.x, y: e.st.y + y, z: e.st.z }); }
+
+  // ---------------------------------------------------------------- objetivo e curas
+  stepObjective(dt) {
+    const o = this.obj, c = this.map.objective, cfg = this.cfg.objective; if (o.lock > 0) { o.lock -= dt; if (o.lock <= 0) this.emit('unlock'); return; }
+    const n = [0, 0];
+    for (const p of this.players.values()) if (!(p.dead > 0) && dist2(p.st, c) < cfg.radius && Math.abs(p.st.y - c.y) < 3) { n[p.team]++; p.stats.objective += dt; }
+    o.n = n; o.contested = n[0] && n[1] ? 1 : 0;
+    const t = n[0] && !n[1] ? 0 : n[1] && !n[0] ? 1 : -1;
+    if (t >= 0 && t !== o.owner) {
+      if (o.capTeam !== t) { o.cap = Math.max(0, o.cap - dt / cfg.captureTime * 2); if (o.cap <= 0) o.capTeam = t; }
+      if (o.capTeam === t) { o.cap += dt / cfg.captureTime * (1 + 0.25 * (n[t] - 1)); if (o.cap >= 1) { o.owner = t; o.cap = 0; o.capTeam = -1; this.emit('capture', t); } }
+    } else if (!o.contested) o.cap = Math.max(0, o.cap - dt / cfg.captureTime);
+    if (o.owner >= 0) {
+      const s = o.score, other = n[1 - o.owner] > 0;
+      s[o.owner] = Math.min(other ? cfg.target - 0.5 : cfg.target, s[o.owner] + cfg.scorePerSecond * dt);   // prorrogação enquanto houver disputa
+      if (s[o.owner] >= cfg.target) this.finish(o.owner);
+    }
+  }
+  finish(team) { this.winner = team; this.phase = 'ended'; this.phaseT = this.cfg.phase.ended; this.emit('phase', 'ended', team); this.rosterDirty = true; }
+  stepPacks(dt) {
+    this.map.packs.forEach((k, i) => {
+      if (this.packs[i] > 0) { this.packs[i] -= dt; return; }
+      for (const p of this.players.values()) if (!(p.dead > 0) && p.hp < p.def.health && dist2(p.st, k) < 1.3 && Math.abs(p.st.y - k.y) < 1.6) {
+        this.heal(null, p, k.big ? 220 : 100); this.packs[i] = k.big ? 18 : 12; this.emit('pack', i, p.id); break;
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- estado para os clientes
+  flags(p) {
+    const s = p.st; return (s.ground ? FLAG.GROUND : 0) | (s.dashT > 0 ? FLAG.DASH : 0) | (s.root > 0 ? FLAG.ROOT : 0) | (s.slow > 0 ? FLAG.SLOW : 0) | (this.invulnerable(p) ? FLAG.INVULN : 0)
+      | (p.empower ? FLAG.EMPOWER : 0) | (p.dead > 0 ? FLAG.DEAD : 0) | (p.stun > 0 ? FLAG.STUN : 0) | (s.surgeT > 0 ? FLAG.HIDDEN : 0) | (p.bot ? FLAG.BOT : 0);
+  }
+  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])) })); }
+  /** Parte igual para todos (serializada uma vez só). */
+  sharedSnapshot() {
+    const o = this.obj;
+    return {
+      k: this.tick, ph: this.phase, pt: r2(Math.max(0, this.phaseT)), w: this.winner,
+      o: [o.owner, r3(o.cap), o.capTeam, r2(o.score[0]), r2(o.score[1]), o.contested, r2(Math.max(0, o.lock)), o.n[0], o.n[1]],
+      p: [...this.players.values()].map(p => { const s = p.st; let m = 0; for (const x of p.marks.values()) m = Math.max(m, x.n); return [p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), r3(s.yaw), r3(s.pitch), Math.ceil(p.hp), Math.ceil(p.shield), this.flags(p), Math.floor(p.ult), m]; }),
+      e: this.entities.map(e => [e.id, e.kind, e.owner, r2(e.x), r2(e.y), r2(e.z), r2(e.yaw || 0), r2(e.life), e.hp ? Math.ceil(e.hp) : 0]),
+      h: this.packs.map(t => t > 0 ? 0 : 1),
+    };
+  }
+  /** Parte exclusiva do dono: estado completo de movimento para a previsão, recargas e renascimento. */
+  privateSnapshot(id) {
+    const p = this.players.get(id); if (!p) return null; const s = {}; for (const k in p.st) s[k] = Math.round(p.st[k] * 1e4) / 1e4;
+    return { q: p.seq, st: s, cd: p.cds.map(r2), dead: r2(Math.max(0, p.dead)), nh: p.nextHero, stun: r2(p.stun), emp: p.empower ? r2(p.empower.t) : 0 };
+  }
+  takeEvents() { const e = this.events; this.events = []; return e; }
+}
+
+/** Interseção do raio com o corpo do jogador (cápsula aproximada). Devolve a distância ou null. */
+export function rayPlayer(o, d, p, pad = 0) {
+  const r = PLAYER.radius + pad, x = o.x - p.st.x, z = o.z - p.st.z, a = d.x * d.x + d.z * d.z;
+  const b = x * d.x + z * d.z, c = x * x + z * z - r * r; let t;
+  if (a < 1e-6) { if (c > 0) return null; t = 0; } else { const q = b * b - a * c; if (q < 0) return null; t = (-b - Math.sqrt(q)) / a; if (t < 0) { if (c > 0) return null; t = 0; } }
+  const y = o.y + d.y * t; return y >= p.st.y - pad && y <= p.st.y + PLAYER.height + 0.1 + pad ? t : null;
+}
