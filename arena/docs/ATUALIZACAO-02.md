@@ -152,6 +152,6 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 **Por baixo**
 - Entidades novas: `shutter`, `link` e `dome`. A foto do mundo ganhou um campo opcional, a lista de quem está ligado. `PROTOCOL` subiu para 7.
 - As cartas cabem em uma fila de dez ou em duas de cinco, conforme a tela.
-- Os nomes ainda não foram definidos: aparecem como "Personagem 09" e "Personagem 10". Basta acrescentar em `shared/characters/names.js`.
+- Os nomes são Hakari (09) e Kirara (10), definidos só em `shared/characters/names.js`.
 
 **Medido com 168 partidas só de bots:** o 09 venceu 42% das partidas em que esteve e o 10, 57%. Os outros oito ficaram entre 39% e 59%.
