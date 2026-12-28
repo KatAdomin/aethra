@@ -2,7 +2,7 @@
 import { CONFIG, DT, PLAYER, BTN, ABILITY_BTN, FLAG } from '../config.js';
 import { clamp, r2, r3, dist2, makeRng } from '../math.js';
 import { CHARACTERS, CHARACTER_IDS } from '../characters/index.js';
-import { MAPS } from '../maps/map01.js';
+import { getMap, FOR } from '../maps/index.js';
 import { MODES } from '../modes/index.js';
 import { stepMove, newMoveState, clampRooms, raycast, cameraRay, lineOfSight } from '../physics.js';
 import { BEHAVIORS, stepProjectiles, stepEntities, landing, release } from './behaviors.js';
@@ -11,8 +11,9 @@ import { BotBrain, botName } from './bots.js';
 const IDLE = { b: 0, mx: 0, mz: 0, yaw: 0, pitch: 0 };
 
 export class Match {
-  constructor({ mode = 'altar', map = 'map01', seed = Date.now(), config = {} } = {}) {
-    this.mode = MODES[mode]; this.cfg = { ...CONFIG, ...this.mode.config, ...config }; this.map = MAPS[map]; this.layout = this.map.layouts[mode]; this.rng = makeRng(seed);
+  /** O mapa precisa ter sido carregado antes (loadMap). Sem `map`, vale o recomendado para o modo. */
+  constructor({ mode = 'altar', map = FOR[mode][0], seed = Date.now(), config = {} } = {}) {
+    this.mode = MODES[mode]; this.cfg = { ...CONFIG, ...this.mode.config, ...config }; this.map = getMap(map); this.layout = this.map.layouts[mode]; this.rng = makeRng(seed);
     this.players = new Map(); this.projectiles = []; this.entities = []; this.timers = []; this.events = [];
     this.tick = 0; this.time = 0; this.nextId = 1; this.rosterDirty = true;
     this.packs = this.map.packs.map(() => 0);

@@ -15,6 +15,12 @@ test('servidor: salas, previsão, segurança', async t => {
   });
   const a = await client({ name: 'Ana<script>', mode: 'create' }), b = await client({ name: 'Bia', mode: 'code', code: a.welcome.code }), x = await client({ name: 'X', mode: 'code', code: '000000' });
   await t.test('sala com código e times opostos', async () => { assert.ok(x.error); assert.equal(b.welcome.code, a.welcome.code); assert.notEqual(a.welcome.team, b.welcome.team); await wait(150); assert.equal(a.roster.find(p => p.id === a.welcome.id).name, 'Anascript'); });
+  await t.test('mapa: vale o recomendado, o pedido só quando serve para o modo, e página antiga fica no primeiro', async () => {
+    const q = (game, map, mode = 'create') => client({ name: 'M', mode, game, map }), auto = await q('escort', null), pick = await q('elimination', 'map02'), wrong = await q('zones', 'map04'), junk = await q('zones', '__proto__'), old = await client({ name: 'M', mode: 'create', game: 'zones' });
+    assert.equal(auto.welcome.map, 'map03'); assert.equal(pick.welcome.map, 'map02'); assert.equal(wrong.welcome.map, 'map02'); assert.equal(junk.welcome.map, 'map02'); assert.equal(old.welcome.map, 'map01');
+    const a = await q('elimination', 'map03', 'quick'), b = await q('elimination', 'map02', 'quick'), c = await q('elimination', 'map03', 'quick'); assert.equal(a.welcome.map, 'map03'); assert.equal(b.welcome.map, 'map02'); assert.equal(c.welcome.code, a.welcome.code, 'mesmo modo e mapa, mesma sala');
+    const late = await client({ name: 'M', mode: 'code', code: auto.welcome.code }); assert.equal(late.welcome, undefined); assert.match(late.error.msg, /Recarregue/); for (const x of [auto, pick, wrong, junk, old, a, b, c, late]) x.ws.close();
+  });
   await t.test('modo: a sala diz qual é, valida o pedido e só junta quem escolheu o mesmo', async () => {
     const q = game => client({ name: 'Q', mode: 'quick', ...game && { game } }), [z1, e1, old, bad] = [await q('zones'), await q('escort'), await q(), await q('__proto__')], z2 = await q('zones'), any = await q('any');
     assert.equal(z1.welcome.mode, 'zones'); assert.equal(e1.welcome.mode, 'escort'); assert.equal(old.welcome.mode, 'altar', 'cliente antigo cai no modo original'); assert.ok(['altar', 'zones', 'escort', 'elimination'].includes(bad.welcome.mode));

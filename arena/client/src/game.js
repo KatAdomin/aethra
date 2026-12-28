@@ -1,7 +1,7 @@
 // Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
-import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js'; import { MAPS } from '../../shared/maps/map01.js';
+import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js';
 import { stepMove, newMoveState, cameraRay, raycast, clampRooms, lineOfSight } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3, aimDir } from '../../shared/math.js'; import { rayPlayer } from '../../shared/sim/match.js';
-import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter } from './character.js'; import { sfx, ui as snd, setListener } from './audio.js';
+import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter } from './character.js'; import { sfx, ui as snd, setListener } from './audio.js';
 
 const DELAY = 0.1;                                                    // atraso de interpolação dos outros jogadores (s)
 /** Sons extras de um efeito já em andamento: [personagem][habilidade](valor do evento). */
@@ -10,16 +10,22 @@ const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 
 
 export class Game {
   constructor(renderer, session, input, hud, settings) {
-    Object.assign(this, { renderer, session, input, hud, settings }); this.map = MAPS.map01; this.world = new World(this.map, { shadows: settings.quality > 0 }); this.scene = this.world.scene; this.fx = new Effects(this.scene);
+    Object.assign(this, { renderer, session, input, hud, settings });
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 500); this.views = new Map(); this.roster = new Map(); this.snaps = []; this.clock = null; this.seq = 0; this.pending = []; this.out = []; this.acc = 0; this.t = 0;
     this.st = newMoveState(); this.prev = { x: 0, y: 0, z: 0 }; this.err = new THREE.Vector3(); this.me = null; this.team = 0; this.lastPhase = null; this.camPos = new THREE.Vector3(); this.kick = 0; this.steps = 0; this.dmgDir = []; this.cam = null; this.disposed = false;
-    session.on.welcome = m => { this.id = m.id; this.team = m.team; this.mode = MODES[m.mode] || MODES.altar; this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m); }; session.on.snap = s => this.onSnap(s);
+    session.on.welcome = m => this.enter(m); session.on.snap = s => this.onSnap(s);
+  }
+  /** Só aqui se sabe o modo e o mapa: baixa esse mapa e monta a cena. O que chega enquanto isso fica guardado. */
+  async enter(m) {
+    this.id = m.id; this.team = m.team; this.mode = MODES[m.mode] || MODES.altar; const w = await loadWorld(m.map || 'map01'); if (this.disposed) return;
+    this.map = w.map; this.world = new World(w, { shadows: this.settings.quality > 0 }); this.scene = this.world.scene; this.fx = new Effects(this.scene); this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m);
+    this.renderer.compile(this.scene, this.camera); if (this.early) this.onSnap(this.early);
   }
   heroOf(id) { return this.roster.get(id)?.hero || 'character01'; }
 
   // ---------------------------------------------------------------- rede
   onSnap(s) {
-    if (this.disposed) return; const now = performance.now() / 1000, st = s.k * DT;
+    if (this.disposed) return; if (!this.world) { this.early = { ...s, r: s.r || this.early?.r, ev: [] }; return; } const now = performance.now() / 1000, st = s.k * DT;
     if (s.r) { this.roster = new Map(s.r.map(r => [r.id, r])); this.team = this.roster.get(this.id)?.team ?? this.team; this.world.setTeam(this.team); }
     if (this.clock === null || Math.abs(now - st - this.clock) > 0.5) this.clock = now - st; else this.clock += (now - st - this.clock) * (now - st < this.clock ? 0.2 : 0.02);
     s.time = st; s.map = new Map(s.p.map(p => [p[0], p])); this.snaps.push(s); if (this.snaps.length > 40) this.snaps.shift(); this.cur = s;
@@ -67,9 +73,9 @@ export class Game {
 
   // ---------------------------------------------------------------- quadro
   update(dt) {
-    this.t += dt; this.session.update(dt); this.sample(dt); const s = this.cur; if (!s) return; this.sync(dt, s);
+    if (!this.world) return; this.t += dt; this.session.update(dt); this.sample(dt); const s = this.cur; if (!s) return; this.sync(dt, s);
     this.fx.syncEntities(s.e, id => this.heroOf(id), dt); this.fx.update(dt, innerHeight * this.renderer.getPixelRatio() * 0.72); this.updateCamera(dt);
-    this.world.update(this.t, this.camPos, s.h); this.view.update(this.t, dt, s.o, this.camPos); this.hud.frame(this, dt);
+    this.world.update(this.t, dt, this.camPos, s.h); this.view.update(this.t, dt, s.o, this.camPos); this.hud.frame(this, dt);
   }
   /** Há um oponente sob a mira, visível e ao alcance do ataque básico? (tiro automático no toque) */
   onTarget() {
@@ -133,7 +139,7 @@ export class Game {
   }
   updateCamera(dt) {
     const v = this.views.get(this.id), c = CONFIG.camera; this.kick = lerp(this.kick, 0, 1 - Math.exp(-12 * dt)); let p = this.pos(this.acc / DT), yaw = this.input.yaw, pitch = this.input.pitch;
-    if (this.lastPhase === 'ended') { const t = this.t * 0.25; this.camera.position.set(Math.cos(t) * 15, 6.5, Math.sin(t) * 15); this.camera.lookAt(0, 2, 0); this.camPos.set(0, 0, 0); return; }
+    if (this.lastPhase === 'ended') { const t = this.t * 0.25, { r, h } = this.map.view; this.camera.position.set(Math.cos(t) * r, h, Math.sin(t) * r); this.camera.lookAt(0, 2, 0); this.camPos.set(0, 0, 0); return; }
     if (this.me?.dead > 0 && v?.ch) p = v.ch.root.position; const { pivot, dir } = cameraRay({ x: p.x, y: p.y, z: p.z }, yaw, pitch);
     // a câmera se aproxima quando há parede atrás; o ombro também não atravessa paredes
     const head = { x: p.x, y: pivot.y, z: p.z }, sx = pivot.x - p.x, sz = pivot.z - p.z, sl = Math.hypot(sx, sz), so = Math.max(0.05, Math.min(sl, raycast(this.map, head, { x: sx / sl, y: 0, z: sz / sl }, sl + 0.25) - 0.25)); const q = { x: p.x + sx / sl * so, y: pivot.y, z: p.z + sz / sl * so };
@@ -143,7 +149,7 @@ export class Game {
   }
   podium(w) { for (const v of this.views.values()) if (v.ch && this.roster.get(v.id)?.team === w) v.ch.anim.play('show'); }
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-  render() { this.renderer.render(this.scene, this.camera); }
-  dispose() { this.disposed = true; this.session.close(); this.view?.dispose?.(); for (const v of this.views.values()) v.ch?.dispose(); this.fx.clear(); this.scene.traverse(o => { if (o.geometry && o.isMesh) o.geometry.dispose(); }); }
+  render() { if (this.world) this.renderer.render(this.scene, this.camera); }
+  dispose() { this.disposed = true; this.session.close(); this.view?.dispose?.(); for (const v of this.views.values()) v.ch?.dispose(); this.fx?.clear(); this.world?.dispose(); }
 }
 export { F, PLAYER };

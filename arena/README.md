@@ -50,6 +50,17 @@ Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `i
 
 Os quatro primeiros são de 4 contra 4 e bots completam as vagas. Dá para jogá-los em partida rápida, em sala com código ou contra bots, sem servidor. "Qualquer modo" entra na sala que tiver mais gente.
 
+## Mapas
+
+| Mapa | Como é | Modos (em negrito, os que o recomendam) |
+|---|---|---|
+| Distrito Urbano | cidade japonesa à noite: avenida, praça, ruas laterais, becos, lojas e telhados baixos | **Dominação**, Combate em Equipe |
+| Complexo Industrial | galpão com passarelas altas, pátio de contêineres e linha de carga | **Escolta**, Combate em Equipe |
+| Centro de Treinamento | arena aberta com pódio, mezaninos, torres e blocos | **Combate em Equipe**, **Treinamento**, Conquista do Altar |
+| Santuário Suspenso | templos sobre ilhas no céu; dá para cair | **Conquista do Altar**, Dominação, Escolta, Combate em Equipe |
+
+A escolha aparece em Jogar, abaixo do modo. Sem escolha, vale o recomendado. O navegador baixa só o mapa da partida.
+
 ## Onde fica cada coisa
 
 ```
@@ -57,12 +68,13 @@ shared/     regras do jogo, iguais no servidor e no navegador
   characters/   um arquivo por personagem: atributos, ataque e 4 habilidades
   sim/          partida, comportamentos das habilidades, bots
   modes/        um arquivo por modo: regras, tempos, pontuação e metas dos bots
-  maps/         mapa (metade descrita, metade espelhada) e o que cada modo usa dele
+  maps/         um arquivo por mapa (metade descrita, metade espelhada) e o catálogo em index.js
   cosmetics.js  catálogo de cosméticos
   config.js     tempos gerais, tamanho das equipes, câmera
 server/     HTTP + WebSocket, salas, validação, contas (accounts.js), amizades e equipes (social.js) e gravação (store.js)
 data/       contas dos jogadores, criada pelo servidor (fora do git e do zip)
 client/     cena 3D, animações, efeitos, sons, interface
+  src/maps/     como cada mapa aparece: céu, luz, texturas e construções
   src/modes/    como cada modo aparece: cena, marcadores e textos do painel
   src/lobby/    lobby: cenário, navegação e uma seção por arquivo
   src/net/      ligação permanente com o servidor
@@ -87,7 +99,9 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Ajustar um modo**: os números ficam em `RULES`, no começo de cada arquivo de `shared/modes/`.
 
-**Adicionar um modo**: crie o arquivo em `shared/modes/` (o contrato está no topo de `index.js`), registre em `MODES`, ponha os dados dele em `layouts` do mapa, crie a vista em `client/src/modes/` e um ícone com o mesmo nome em `icons.js`. `npm test` acusa o que faltar.
+**Adicionar um modo**: crie o arquivo em `shared/modes/` (o contrato está no topo de `index.js`), registre em `MODES`, ponha os dados dele em `layouts` de cada mapa e os mapas em `FOR`, em `shared/maps/index.js`, crie a vista em `client/src/modes/` e um ícone com o mesmo nome em `icons.js`. `npm test` acusa o que faltar.
+
+**Adicionar um mapa**: descreva a metade da equipe 0 em `shared/maps/map0X.js` com as peças de `kit.js`, registre em `CATALOG` e `FOR`, desenhe em `client/src/maps/map0X.js`, registre em `LOOKS`, em `client/src/world.js`, e ponha uma imagem de 288 x 186 em `client/assets/maps/`. `npm test` confere simetria, chão, paredes, caminhos e arquivos.
 
 **Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`. As imagens estão em `tools/reference/`.
 
@@ -99,6 +113,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 ## Limites conhecidos
 
+- As passarelas do Complexo Industrial não têm parapeito, de propósito: dá para saltar delas. Telhados altos e o lado de fora das arenas são fechados por barreiras invisíveis.
 - Os oito modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
 - Os tiros não compensam o atraso da rede: com ping alto é preciso mirar à frente do alvo.
 - As salas ficam na memória do servidor; reiniciar encerra as partidas e desfaz as equipes. As amizades ficam.

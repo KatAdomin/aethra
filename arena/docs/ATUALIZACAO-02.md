@@ -7,7 +7,7 @@ Registro das fases. Cada uma só entra aqui depois de testada.
 | A | Lobby e navegação | pronta |
 | B | Amizades, convites e equipes | pronta |
 | C | Novos modos | pronta |
-| D | Três arenas | a fazer |
+| D | Três arenas | pronta |
 | E | Loja, inventário e personalização | a fazer |
 | F | Perfil e estatísticas | a fazer |
 | G | Gráficos e controles no celular | a fazer |
@@ -100,9 +100,36 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 | Escolta | 32 | 15 e 17 | 5 min 40 s |
 | Combate em Equipe | 30 | 17 e 13 | 3 min 41 s |
 
-**Depende da fase D**
-- Todos os modos usam por enquanto o Santuário Suspenso. A escolha de mapa aparece quando houver mais de um.
-
 **Limites**
 - O relicário flutua acima dos jogadores e não serve de cobertura.
 - No treinamento os alvos usam só o ataque básico.
+
+## Fase D
+
+**Funciona de verdade**
+- Distrito Urbano: avenida com praça, duas ruas laterais, becos, galeria coberta, lojas, telhados baixos com escada e passarela.
+- Complexo Industrial: galpão com dois níveis, passarelas, rampas de grade, pátio de contêineres, linha de carga e tanques.
+- Centro de Treinamento: área central ampla com pódio, dois mezaninos, torres, blocos empilhados, painéis e barreiras. O Treinamento mudou para cá.
+- O Santuário Suspenso continua disponível, sem alteração na forma.
+- Escolha de mapa em Jogar, com imagem. Vale para partida rápida, sala com código, equipe e partida contra bots. Sem escolha, vale o recomendado para o modo.
+- Carregamento independente: o lobby não baixa mapa nenhum, a partida baixa só o seu, e a memória de vídeo é devolvida ao sair.
+
+**Por baixo**
+- `shared/maps/index.js`: catálogo, mapas de cada modo (`FOR`) e carga sob demanda. O servidor carrega a forma de todos.
+- `shared/maps/kit.js` e `client/src/maps/kit.js`: peças comuns para descrever e desenhar. Texturas e letreiros são desenhados no navegador, sem imagens para baixar.
+- `client/src/world.js` ficou só com o que é igual em todo mapa: luz, curas, plataformas de salto e portas das bases.
+- A cena é montada depois da resposta do servidor, que agora diz o mapa (`welcome.map`). No `join`, o campo novo é `map`; o servidor ignora um mapa que não serve para o modo.
+- `PROTOCOL` subiu para 6. Página antiga aberta cai no Santuário Suspenso; se tentar entrar em sala de outro mapa, recebe o aviso para recarregar.
+- Os bots entendem dois pisos no mesmo ponto do mapa.
+
+**Medido com partidas só de bots**
+
+| Modo e mapa | Partidas | Vitórias da equipe 1 e da equipe 2 | Duração média |
+|---|---|---|---|
+| Dominação, Distrito Urbano | 32 | 18 e 14 | 3 min 41 s |
+| Escolta, Complexo Industrial | 80 | 36 e 44 | 5 min 38 s |
+| Combate em Equipe, Centro de Treinamento | 28 | 13 e 15 | 4 min |
+
+**Limites**
+- Os bots usam pouco as partes altas: menos de 5% das eliminações acontecem lá.
+- Janelas, vitrines e veículos são cenário: não abrem nem quebram.

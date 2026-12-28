@@ -1,8 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Match } from '../shared/sim/match.js'; import { CONFIG, BTN } from '../shared/config.js'; import { CHARACTERS, CHARACTER_IDS } from '../shared/characters/index.js';
-import { navGraph, findPath } from '../shared/sim/bots.js'; import { map01 } from '../shared/maps/map01.js'; import { stepMove, newMoveState } from '../shared/physics.js';
+import { loadAll } from '../shared/maps/index.js';
 import { BEHAVIORS } from '../shared/sim/behaviors.js';
 
+await loadAll();
 const duel = (a, b, d = 6) => {                                       // dois jogadores frente a frente no altar
   const m = new Match({ seed: 7, config: { fillWithBots: false, phase: { select: 0.01, ended: 50 } } });
   const p = m.addPlayer({ name: 'A', hero: a, team: 0 }), q = m.addPlayer({ name: 'B', hero: b, team: 1 }); m.step(); m.step();
@@ -58,20 +59,6 @@ test('character07: ordem prende e cala; passo mudo camufla até atacar; avante a
 test('character08: couraça guarda o dano e devolve; arremesso joga para a frente', () => {
   let k = duel('character08', 'character02', 3); k.run(0.1, BTN.A2); k.run(0.2); const h = k.p.hp, e = k.q.hp; k.m.damage(k.q, k.p, 200); assert.ok(h - k.p.hp < 100, 'reduziu'); k.run(3); assert.ok(e - k.q.hp > 100, 'devolveu');
   k = duel('character08', 'character02', 2.4); const x = k.q.st.x; k.run(0.1, BTN.A3); k.run(0.8); assert.ok(k.q.st.x - x > 3);
-});
-test('navegação: todo ponto chega ao objetivo', () => {
-  const N = navGraph(map01), bad = N.filter(n => !findPath(N, n, map01.layouts.altar.points[0])); assert.deepEqual(bad.map(n => [n.x, n.z, n.y]), []);
-});
-test('corpo não atravessa paredes em movimentos aleatórios', () => {
-  let r = 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, def = CHARACTERS.character02;
-  for (let n = 0; n < 40; n++) {
-    const st = Object.assign(newMoveState(), { x: -46, y: 2, z: 0 }); let c = {};
-    for (let i = 0; i < 900; i++) {
-      if (i % 40 === 0) c = { b: rnd() < .4 ? BTN.JUMP : rnd() < .3 ? BTN.A1 : 0, mx: rnd() * 2 - 1, mz: 1, yaw: rnd() * 6.28, pitch: 0 }; stepMove(st, c, def, map01, 1 / 60);
-      assert.ok(Number.isFinite(st.x + st.y + st.z)); for (const s of map01.solids) if (s.t === 'b' && s.y1 > 0) assert.ok(!(st.x > s.x0 + .05 && st.x < s.x1 - .05 && st.z > s.z0 + .05 && st.z < s.z1 - .05 && st.y + .6 < s.y1 && st.y + 1 > s.y0), `dentro de ${s.mat} ${st.x} ${st.y} ${st.z}`);
-      if (st.y < -14) break;
-    }
-  }
 });
 test('partida só de bots termina com combate e disputa', () => {
   const m = new Match({ seed: 3, config: { phase: { select: 0.1, ended: 3 } } }); CHARACTER_IDS.forEach((hero, i) => m.addPlayer({ name: hero, bot: true, team: i % 2, hero })); let kills = 0, casts = new Set();

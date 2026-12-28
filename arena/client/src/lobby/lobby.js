@@ -9,8 +9,7 @@ import { toast, clearToasts } from '../toast.js';
 import { RIGS } from '../showroom.js';
 import { crew, leads, notify, isFull } from './people.js';
 import { CHARACTERS, CHARACTER_IDS, ROLES, displayName } from '../../../shared/characters/index.js';
-import { MAPS } from '../../../shared/maps/map01.js';
-import play, { modeName } from './sections/play.js';
+import play, { modeName, placeName } from './sections/play.js';
 import heroes from './sections/heroes.js';
 import shop from './sections/shop.js';
 import wardrobe from './sections/wardrobe.js';
@@ -30,7 +29,7 @@ export class Lobby {
       <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><img alt=""><span></span></button><button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
       <main class="home"><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
-        <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span>${esc(MAPS.map01.name)}</span><i>Trocar modo</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
+        <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span></span><i>Trocar</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
       <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><footer class="foot" data-pad="b" hidden></footer></div>`);
     root.append(n);
     n.addEventListener('click', e => {
@@ -57,7 +56,7 @@ export class Lobby {
   turn(d) { const i = CHARACTER_IDS.indexOf(this.app.settings.hero); this.app.setHero(CHARACTER_IDS[(i + d + CHARACTER_IDS.length) % CHARACTER_IDS.length]); }
   changed(what) {
     const a = this.app, id = a.settings.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip img', n).src = portrait(id); $('.chip span', n).textContent = a.playerName();
-    $('.what b', n).textContent = modeName(a.settings.mode); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; $('.switch i', n).textContent = `${CHARACTER_IDS.indexOf(id) + 1} de ${CHARACTER_IDS.length}`; if (this.shown) this.cur?.refresh?.(what);
+    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; $('.switch i', n).textContent = `${CHARACTER_IDS.indexOf(id) + 1} de ${CHARACTER_IDS.length}`; if (this.shown) this.cur?.refresh?.(what);
   }
   /** Equipe na tela inicial, contadores da barra e texto do botão Jogar. */
   people(what) {
