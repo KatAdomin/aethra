@@ -8,7 +8,7 @@ Registro das fases. Cada uma só entra aqui depois de testada.
 | B | Amizades, convites e equipes | pronta |
 | C | Novos modos | pronta |
 | D | Três arenas | pronta |
-| E | Loja, inventário e personalização | a fazer |
+| E | Loja, inventário e personalização | pronta |
 | F | Perfil e estatísticas | a fazer |
 | G | Gráficos e controles no celular | a fazer |
 | H | Integração, testes e otimização | a fazer |
@@ -24,7 +24,7 @@ Registro das fases. Cada uma só entra aqui depois de testada.
 - Avisos, tela de conexão com cancelamento e textos para lista vazia e erro.
 
 **Tem tela, mas depende de fases seguintes** (a própria tela avisa)
-- Loja e Personalização: só as aparências originais, uma por personagem. Itens novos dependem de modelos que ainda não foram fornecidos (E).
+- Loja e Personalização: prontas na fase E.
 - Perfil: estatísticas e histórico (F).
 
 **Decisões**
@@ -155,3 +155,26 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 - Os nomes são Hakari (09) e Kirara (10), definidos só em `shared/characters/names.js`.
 
 **Medido com 168 partidas só de bots:** o 09 venceu 42% das partidas em que esteve e o 10, 57%. Os outros oito ficaram entre 39% e 59%.
+
+## Fase E
+
+**Funciona de verdade**
+- Loja com cinco categorias, filtros por tipo e por situação, página de cada item e demonstração 3D no personagem escolhido. Tudo é gratuito: não há preço, moeda nem pagamento em lugar nenhum do código.
+- Vinte itens para pegar: 4 rastros, 3 chegadas, 3 eliminações, 3 apresentações, 4 gestos e 3 miras. Efeitos usam as cores de cada personagem; animações usam o esqueleto que todos já têm.
+- Personalização por personagem, com oito espaços. A mira vale para todos de uma vez.
+- Inventário gravado na conta. O servidor confere cada pedido: se o item existe, se é gratuito, se está no inventário e se serve no espaço.
+- Os outros jogadores veem rastro, chegada, eliminação, gesto e apresentação, na partida e na equipe do lobby.
+- Gesto durante a partida: tecla G ou botão no toque. Tem intervalo de 1,5 s e não sai durante uma habilidade, atordoado ou eliminado.
+- Rastro some com camuflagem ou mergulho na sombra, para não denunciar quem se escondeu.
+
+**Conteúdo futuro** (a própria tela avisa)
+- Skins novas e acessórios: dependem de modelos que ainda não foram fornecidos.
+- Ícones, molduras e cartões: entram com o Perfil (F).
+
+**Decisões**
+- As regras de inventário ficam em `shared/cosmetics.js` e rodam no servidor. A versão de teste, sem servidor, usa as mesmas regras e salva no aparelho.
+- Item com `by: 'reward'` aparece na Loja, mas ela não o entrega. `Accounts.reward(conta, item)` é a entrada para a progressão da fase F. Nenhum item usa isso ainda.
+- `PROTOCOL` continua em 7: só entraram mensagens novas (`bag`, `gesture`) e um campo opcional na lista de jogadores (`l`). Página aberta antes da atualização continua jogando.
+- Item retirado do catálogo deixa de aparecer sem estragar a conta. Contas antigas começam com o inventário vazio.
+- Bots não usam cosméticos.
+- As imagens do catálogo são quadros do próprio jogo, gerados por `tools/capturas.mjs`.

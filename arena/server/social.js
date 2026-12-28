@@ -25,7 +25,7 @@ export class Social {
     return {
       t: 'social', in: cards(a.asks), out: cards(a.asked),
       friends: cards(a.friends).map(f => { const at = this.net.at(f.id); return { ...f, at, ...at === 'off' ? { seen: this.get(f.id).seen } : this.canJoin(a, f.id) ? { join: 1 } : {} }; }),
-      party: p ? { lead: p.lead, members: cards(p.members).map(m => ({ ...m, at: this.net.at(m.id) })), sent: cards([...p.invites.keys()]) } : null,
+      party: p ? { lead: p.lead, members: cards(p.members).map(m => ({ ...m, at: this.net.at(m.id), l: this.accounts.look(this.get(m.id), m.hero) })), sent: cards([...p.invites.keys()]) } : null,
       invites: [...this.parties.values()].filter(q => q.invites.has(id)).map(q => ({ p: q.id, from: this.card(q.invites.get(id).from), n: q.members.length })).filter(i => i.from),
     };
   }

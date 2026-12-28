@@ -1,7 +1,7 @@
 // Lobby: barra de navegação, tela inicial e o painel de cada seção, sobre a cena 3D da vitrine.
 // Para criar uma seção: um arquivo em sections/ com { id, label, icon, title, rig, render(app, lobby) } e uma linha em SECTIONS.
-// Uma seção pode definir `refresh(motivo)`, chamado quando muda 'hero', 'name', 'mode', 'link' ou 'social', e `badge(social)`, o número
-// que aparece no botão dela.
+// Uma seção pode definir `refresh(motivo)`, chamado quando muda 'hero', 'name', 'mode', 'bag', 'link' ou 'social', `leave(app)`, chamado
+// quando ela sai da tela, e `badge(social)`, o número que aparece no botão dela.
 import { $, el, esc, portrait, measure } from '../dom.js';
 import { icon } from '../icons.js';
 import { ui as snd } from '../audio.js';
@@ -46,12 +46,13 @@ export class Lobby {
   }
   /** Mostra o lobby; volta para a seção em que o jogador estava. */
   enter() { this.shown = true; this.since = performance.now(); this.node.hidden = false; this.node.classList.remove('in'); void this.node.offsetWidth; this.node.classList.add('in'); this.go(this.cur?.id || ''); this.changed('hero'); this.status(); this.people(); }
-  exit() { this.shown = false; clearToasts(); this.node.hidden = true; this.info(false); }
-  go(id) {
-    const s = SECTIONS.find(x => x.id === id) || null, n = this.node, p = $('.panel', n), f = $('.foot', n), same = this.cur === s && !!s; if (this.cur && !same) this.cur.refresh = null; this.cur = s;
+  exit() { this.shown = false; this.cur?.leave?.(this.app); clearToasts(); this.node.hidden = true; this.info(false); }
+  /** arg vai para a seção: a Loja, por exemplo, abre já filtrada. */
+  go(id, arg) {
+    const s = SECTIONS.find(x => x.id === id) || null, n = this.node, p = $('.panel', n), f = $('.foot', n), same = this.cur === s && !!s; if (this.cur && !same) { this.cur.refresh = null; this.cur.leave?.(this.app); } this.cur = s;
     n.dataset.section = s?.id || 'home'; $('.home', n).hidden = !!s; p.hidden = !s; n.querySelectorAll('[data-go]').forEach(b => b.dataset.go === (s?.id ?? '') && !b.classList.contains('close') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     const foot = s?.foot?.(this.app); f.hidden = !foot; f.innerHTML = foot || '';
-    if (!s) return; const h = $('h2', p); h.textContent = s.title; h.hidden = !!s.bare; $('.body', p).replaceChildren(s.render(this.app, this)); $('.body', p).scrollTop = 0; if (!same) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
+    if (!s) return; const h = $('h2', p); h.textContent = s.title; h.hidden = !!s.bare; $('.body', p).replaceChildren(s.render(this.app, this, arg)); $('.body', p).scrollTop = 0; if (!same) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
   }
   turn(d) { const i = CHARACTER_IDS.indexOf(this.app.settings.hero); this.app.setHero(CHARACTER_IDS[(i + d + CHARACTER_IDS.length) % CHARACTER_IDS.length]); }
   changed(what) {

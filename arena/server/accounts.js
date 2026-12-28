@@ -2,6 +2,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { FileStore } from './store.js';
 import { CHARACTERS, CHARACTER_IDS } from '../shared/characters/index.js';
+import { claim, grant, wear, publicLook } from '../shared/cosmetics.js';
 
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', DAY = 86400e3, MAX = 50000, IDLE_DAYS = 90, PER_MINUTE = 120;
 const digest = t => createHash('sha256').update(t).digest('hex');
@@ -14,7 +15,7 @@ export class Accounts {
   constructor(store = new FileStore('accounts')) {
     this.store = store; this.byToken = new Map(); this.byName = new Map(); this.made = []; const old = Date.now() - IDLE_DAYS * DAY;
     // conta criada só por abrir a página, que nunca jogou nem voltou, sai depois de 90 dias
-    for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); }
+    for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && !a.items && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); }
   }
   get(id) { return typeof id === 'string' ? this.store.get(id) : undefined; }
   index(a, old) { if (old !== undefined) this.byName.get(old)?.delete(a); const k = fold(a.name); this.byName.has(k) ? this.byName.get(k).add(a) : this.byName.set(k, new Set([a])); if (old !== undefined && !this.byName.get(old)?.size) this.byName.delete(old); }
@@ -28,10 +29,17 @@ export class Accounts {
     this.store.set(id, a); this.byToken.set(a.key, a); this.index(a); return { account: a, token };
   }
   update(a, { name, hero, open }) { if (name !== undefined) { const old = fold(a.name); a.name = cleanName(name); this.index(a, old); } if (typeof open === 'boolean') a.open = open; if (validHero(hero)) a.hero = hero; this.store.touch(); }
+  // ---- cosméticos: `items` e `looks` ficam na própria conta (contas antigas não tinham)
+  /** Pedido do jogador: pegar na Loja ou usar. Devolve o motivo quando não dá. */
+  bag(a, m) { const why = m.do === 'claim' ? claim(a, m.id) : m.do === 'wear' ? wear(a, m.hero, m.slot, m.id) : 'Não entendi o pedido.'; if (!why) this.store.touch(); return why; }
+  /** Recompensa: ponto de entrada para a progressão. Só o servidor chama. */
+  reward(a, id) { const ok = grant(a, id); if (ok) this.store.touch(); return ok; }
+  /** Aparência que os outros veem quando a conta usa este personagem. */
+  look(a, hero) { return publicLook(a, hero); }
   seen(a) { a.seen = Date.now(); this.store.touch(); }
   save() { this.store.touch(); }
   played(a) { a.joins++; this.store.touch(); }
   /** O que o próprio jogador recebe. Nunca inclui `key`. */
-  own(a) { return { id: a.id, name: a.name, hero: a.hero, created: a.created, open: !!a.open, saved: this.store.durable }; }
+  own(a) { return { id: a.id, name: a.name, hero: a.hero, created: a.created, open: !!a.open, items: a.items || {}, looks: a.looks || {}, saved: this.store.durable }; }
   flush() { this.store.flush(); }
 }

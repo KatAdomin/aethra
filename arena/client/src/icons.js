@@ -51,6 +51,7 @@ const P = {
   attract: '<path d="M14 6v26a18 18 0 0 0 36 0V6H38v26a6 6 0 0 1-12 0V6z" fill="currentColor"/><path d="M14 17h12M38 17h12" stroke="#0b0e1a" stroke-width="4"/><path d="m32 50 2 5 6 .5-4.500 3.500 1 5-4.500-3-4.500 3 1-5-4.500-3.500 6-.5z" fill="currentColor"/>',
   firmament: '<path d="M4 50a28 28 0 0 1 56 0" fill="none" stroke="currentColor" stroke-width="4"/><path d="M2 54h60" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="m32 26 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1zM12 8l2 5 5 .5-4 3 1 5-4-2.500L8 21.500l1-5-4-3 5-.5zM52 8l2 5 5 .5-4 3 1 5-4-2.500-4 2.500 1-5-4-3 5-.5z" fill="currentColor"/>',
   jump: '<path d="M32 8 52 32H40v12H24V32H12z" fill="currentColor"/><path d="M14 54h36" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
+  gesture: '<path d="M20 34V14a4 4 0 0 1 8 0v14V9a4 4 0 0 1 8 0v19V13a4 4 0 0 1 8 0v18-9a4 4 0 0 1 8 0v18q0 20-20 20-11 0-17-9L6 37q-2-4 2-6t7 2z" fill="currentColor"/>',
   // modos
   any: '<path d="M4 18h12l24 28h12M4 46h12l7-8M33 26l7-8h12" fill="none" stroke="currentColor" stroke-width="6"/><path d="M48 8l14 10-14 10zM48 36l14 10-14 10z" fill="currentColor"/>',
   altar: '<path d="M32 4 48 26 32 48 16 26z" fill="currentColor"/><path d="M6 48q26 18 52 0" fill="none" stroke="currentColor" stroke-width="6"/>',

@@ -1,6 +1,6 @@
 // Efeitos visuais: partículas, ondas, esferas de energia, projéteis e criaturas invocadas.
 import * as THREE from '../lib/three.module.min.js'; import { mergeGeometries } from '../lib/BufferGeometryUtils.js'; import { CHARACTERS } from '../../shared/characters/index.js';
-import { rand, V, UP, col, SPH, energy, basic } from './effects/parts.js'; import { SIGNATURES } from './effects/index.js';
+import { rand, V, UP, col, SPH, energy, basic } from './effects/parts.js'; import { SIGNATURES } from './effects/index.js'; import { Flakes } from './cosmetics/flakes.js';
 const tmp = new THREE.Vector3();
 
 class Particles {
@@ -27,8 +27,10 @@ function makeHound(color) {
   return { g, legs, head, tail, body };
 }
 export class Effects {
-  constructor(scene, camera = null) { this.scene = scene; this.camera = camera; this.find = () => null; this.glow = new Particles(scene, 2200, true); this.dark = new Particles(scene, 900, false); this.list = []; this.shots = new Map(); this.ents = new Map(); this.shake = 0; this.time = 0; }
+  constructor(scene, camera = null) { this.scene = scene; this.camera = camera; this.find = () => null; this.glow = new Particles(scene, 2200, true); this.dark = new Particles(scene, 900, false); this.list = []; this.shots = new Map(); this.ents = new Map(); this.pools = new Map(); this.shake = 0; this.time = 0; }
   // ---- peças básicas
+  /** Pétalas ou cacos: 'petal' | 'shard'. A malha só é criada quando alguém usa. */
+  flakes(kind) { if (!this.pools.has(kind)) this.pools.set(kind, new Flakes(this.scene, kind)); return this.pools.get(kind); }
   /** Faz algo daqui a t segundos. */
   later(t, fn) { if (t <= 0) return void fn(); this.list.push({ o: null, t: 0, life: t, fn: k => { if (k >= 1) fn(); } }); }
   put(geo, mat, pos, life, fn) { const o = new THREE.Mesh(geo, mat); o.position.copy(pos); o.renderOrder = 4; this.scene.add(o); const e = { o, t: 0, life, fn }; fn?.(0, o, 0); this.list.push(e); return e; }
@@ -123,7 +125,7 @@ export class Effects {
   aura(ch, life, color) { this.list.push({ o: null, t: 0, life, fn: () => this.trail(ch, color, 2) }); }
 
   update(dt, h) {
-    this.shake = Math.max(0, this.shake - dt * 2.2); this.glow.u.h.value = this.dark.u.h.value = h;
+    this.shake = Math.max(0, this.shake - dt * 2.2); this.glow.u.h.value = this.dark.u.h.value = h; for (const p of this.pools.values()) p.update(dt);
     for (const s of this.shots.values()) {
       s.t += dt; s.p.addScaledVector(s.v, dt); s.o.position.copy(s.p); if (s.e) for (const x of s.e) { x.material.uniforms.t.value += dt * 1.5; x.rotation.y += dt * 3; }
       const X = SIGNATURES[s.hero]; if (X) X.shotStep?.(this, s, dt); else if (s.ab.behavior === 'piercingSphere') { for (let i = 0; i < 4; i++) this.glow.add(s.p.x + rand(2.2), s.p.y + rand(2.2), s.p.z + rand(2.2), 0, rand(1), 0, col(['#6fd3ff', '#ff4d5e', '#c48bff'][i % 3]), 0.3, 0.6); this.shake = Math.max(this.shake, 0.12); }
@@ -141,5 +143,5 @@ export class Effects {
     for (const e of this.list) { e.t += dt; e.fn?.(Math.min(1, e.t / e.life), e.o, dt); if (e.t >= e.life && e.o) { this.scene.remove(e.o); e.o.material.dispose(); if (e.own) e.o.geometry.dispose(); } }
     this.list = this.list.filter(e => e.t < e.life); this.glow.update(dt); this.dark.update(dt);
   }
-  clear() { for (const s of this.shots.values()) { this.scene.remove(s.o); this.free(s.o); } this.shots.clear(); for (const e of this.ents.values()) { this.scene.remove(e.o); this.free(e.o); } this.ents.clear(); }
+  clear() { for (const p of this.pools.values()) p.clear(); for (const s of this.shots.values()) { this.scene.remove(s.o); this.free(s.o); } this.shots.clear(); for (const e of this.ents.values()) { this.scene.remove(e.o); this.free(e.o); } this.ents.clear(); }
 }

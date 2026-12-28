@@ -1,16 +1,44 @@
+// Personalização: o que cada personagem usa, escolhido entre os itens do inventário.
 import { $, el, esc, cards, markCard } from '../../dom.js';
-import { CATEGORIES, ITEMS } from '../../../../shared/cosmetics.js';
+import { ui as snd } from '../../audio.js';
+import { icon } from '../../icons.js';
+import { swap } from '../people.js';
+import { picture, offlineNote, TOTAL } from '../goods.js';
+import { CATEGORIES, ITEMS, SLOTS, SLOT_IDS, getItem } from '../../../../shared/cosmetics.js';
 import { displayName } from '../../../../shared/characters/index.js';
+
+let slot = null;
+const REAL = SLOT_IDS.filter(s => ITEMS.some(i => i.slot === s));      // espaços que já têm algum item criado
 
 export default {
   id: 'wardrobe', label: 'Personalização', short: 'Visual', icon: 'wardrobe', title: 'Personalização', rig: 'close',
   foot: app => cards(app.settings.hero),
   render(app, lobby) {
-    const n = el('<div></div>'), draw = () => {
-      const id = app.settings.hero; markCard(lobby.node, id);
-      n.innerHTML = `<h3>${esc(displayName(id))}</h3><dl class="slots">${CATEGORIES.filter(c => c.id !== 'other').map(c => { const has = ITEMS.find(i => i.category === c.id && i.character === id); return `<div class="${has ? 'on' : ''}"><dt>${esc(c.slot)}</dt><dd>${has ? `${esc(has.name)}<em>Em uso</em>` : 'Nenhum item disponível'}</dd></div>`; }).join('')}</dl>
-        <button class="btn wide" data-pose>Ver apresentação</button><p class="note">Arraste o personagem para girar. Quando houver itens novos, você troca cada espaço por aqui. Nenhum deles muda vida, dano ou velocidade.</p>`;
+    const n = el('<div></div>'), box = el('<div class="shelf"></div>'), C = app.closet; n.append(box);
+    const all = () => {
+      const id = app.settings.hero, look = C.look(id);
+      return `<h3>${esc(displayName(id))}</h3>${offlineNote(app)}<ul class="slots">${SLOT_IDS.map(s => { const S = SLOTS[s], i = getItem(look[s]); return `<li><button data-slot="${s}" data-f="s${s}" class="${i ? 'on' : ''}"><small>${esc(S.name)}${S.shared ? ', em todos os personagens' : ''}</small><b>${esc(REAL.includes(s) ? i?.name || S.none : 'Conteúdo futuro')}</b>${icon('next')}</button></li>`; }).join('')}</ul>
+        <p class="note">Você tem ${C.count} de ${TOTAL} itens da Loja. Nenhum muda vida, dano nem velocidade.</p><button class="btn wide" data-shop data-f="shop">Abrir a Loja</button>`;
     };
-    n.addEventListener('click', e => { if (e.target.closest('[data-pose]')) app.showroom.pose(); }); this.refresh = what => { if (what === 'hero') draw(); }; queueMicrotask(draw); return n;
+    const one = () => {
+      const id = app.settings.hero, S = SLOTS[slot], cur = C.look(id)[slot] || null, mine = ITEMS.filter(i => i.slot === slot && C.has(i.id) && i.slot !== 'skin'), off = !C.open || C.waiting ? 'disabled' : '', cat = CATEGORIES.find(c => c.id === S.category), more = ITEMS.some(i => i.slot === slot && !C.has(i.id));
+      const back = `<button class="back" data-back data-f="back">${icon('prev')} ${esc(displayName(id))}</button><h3 tabindex="-1">${esc(S.name)}</h3>`;
+      if (!REAL.includes(slot)) return `${back}<div class="empty"><b>Conteúdo futuro</b><p>${esc(cat.soon)}</p></div>`;
+      const opt = (i, name, pic, desc) => `<li><button data-put="${i || ''}" data-f="p${i || ''}" aria-pressed="${i === cur}" ${off}>${pic}<span><b>${esc(name)}</b><small>${esc(desc)}</small></span><em>${i === cur ? 'Em uso' : ''}</em></button></li>`;
+      return `${back}<p class="note">${esc(S.when)}</p>${offlineNote(app)}<ul class="items">${opt(null, S.none, picture(slot === 'aim' ? { slot } : getItem(`skin.${id}`)), slot === 'skin' ? 'O visual com que o personagem foi criado.' : 'O que o jogo mostra sem nenhum item.')}${mine.map(i => opt(i.id, i.name, picture(i), i.desc)).join('')}</ul>
+        ${slot === 'skin' ? `<div class="empty"><b>Conteúdo futuro</b><p>${esc(cat.soon)}</p></div>` : ''}${slot === 'aim' ? '' : `<button class="btn wide" data-again data-f="again">${icon('play')} Ver de novo</button>`}${more ? `<button class="btn wide" data-shop data-f="shop">${mine.length ? 'Buscar mais na Loja' : 'Ver opções na Loja'}</button>` : ''}`;
+    };
+    const draw = () => { markCard(lobby.node, app.settings.hero); swap(box, slot ? one() : all()); };
+    const show = i => { if (slot !== 'aim') app.showroom.preview(slot, i); };
+    n.addEventListener('click', e => {
+      const b = e.target.closest('button'), d = b?.dataset, body = n.parentElement; if (!b) return;
+      if (d.slot) { slot = d.slot; draw(); body.scrollTop = 0; $('h3', box).focus({ preventScroll: true }); if (REAL.includes(slot)) show(C.look(app.settings.hero)[slot]); }
+      else if ('back' in d) { const was = slot; slot = null; app.showroom.stopTrial(); draw(); $(`[data-slot=${was}]`, box).focus({ preventScroll: true }); }
+      else if ('put' in d) { const id = d.put || null; show(id); if (id !== (C.look(app.settings.hero)[slot] || null)) { snd('select'); C.use(app.settings.hero, slot, id); } }
+      else if ('again' in d) show(C.look(app.settings.hero)[slot]);
+      else if ('shop' in d) lobby.go('shop', slot ? { cat: SLOTS[slot].category, slot } : undefined);
+    });
+    this.refresh = what => { if (what === 'hero') app.showroom.stopTrial(); if (['hero', 'bag', 'link'].includes(what)) draw(); }; queueMicrotask(draw); return n;
   },
+  leave(app) { slot = null; app.showroom.stopTrial(); },
 };

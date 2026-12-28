@@ -1,0 +1,21 @@
+// Gera as imagens do catálogo (client/assets/cosmetics/*.webp): cada uma é um quadro da demonstração dentro do próprio jogo.
+// Uso, com o servidor ligado e o Playwright instalado:  node tools/capturas.mjs [endereço] [parte do nome do item]
+import fs from 'node:fs'; import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright'), [url = 'http://localhost:8090/client/', only = ''] = process.argv.slice(2), SIZE = 224, OUT = new URL('../client/assets/cosmetics/', import.meta.url);
+/** item: [personagem, segundo da demonstração, aproximação, altura do centro] */
+const SHOTS = {
+  'trail.embers': ['character09', 3.0, 1.3], 'trail.petals': ['character10', 3.0, 1.3], 'trail.ribbon': ['character01', 3.0, 1.3], 'trail.ink': ['character04', 3.0, 1.35, 0.66],
+  'arrival.pillar': ['character02', 0.62], 'arrival.seal': ['character03', 1.05, 1.25, 0.68], 'arrival.whirl': ['character07', 1.0],
+  'finish.shards': ['character06', 1.07, 1.3], 'finish.cross': ['character05', 1.16, 1.3], 'finish.implode': ['character01', 1.4, 1.2],
+  'intro.stretch': ['character04', 1.0, 1.25, 0.5], 'intro.combo': ['character02', 1.02, 1.25, 0.5], 'intro.leap': ['character07', 0.56, 1.1, 0.45], 'gesture.wave': ['character10', 0.74, 1.3, 0.52], 'gesture.bow': ['character05', 1.0, 1.3, 0.56], 'gesture.dance': ['character08', 0.72, 1.2, 0.52], 'gesture.call': ['character06', 0.62, 1.3, 0.54],
+};
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), p = await (await b.newContext({ viewport: { width: 640, height: 640 } })).newPage();
+p.on('pageerror', e => { console.error(e.message); process.exitCode = 1; }); await p.goto(url); await p.waitForFunction(() => window.arena?.lobby.shown, null, { timeout: 60000 });
+await p.evaluate(async () => { arena.loop = () => {}; await new Promise(r => setTimeout(r, 300)); const { RIGS } = await import(new URL('src/showroom.js', location.href)), s = arena.showroom; s.company = false; s.rig = RIGS.wide; s.pad = { l: 0, r: 0, t: 0, b: 0 }; s.lookOf = () => ({}); });
+for (const [id, [hero, t, zoom = 1, cy = 0.5]] of Object.entries(SHOTS)) if (id.includes(only)) {
+  const data = await p.evaluate(async ({ id, hero, t, zoom, cy, SIZE }) => {
+    const s = arena.showroom, step = n => { for (let i = 0; i < n; i++) s.update(1 / 60, 640, 640); }, slot = id.split('.')[0]; s.stopTrial(); await s.show(hero); step(150); s.preview(slot, id); if (slot === 'finish') await new Promise(r => setTimeout(r, 500)); step(Math.round(t * 60)); s.render();
+    const c = document.createElement('canvas'), q = s.r.domElement, w = q.width / zoom; c.width = c.height = SIZE; const y = Math.min(q.height - w, Math.max(0, q.height * cy - w / 2)); c.getContext('2d').drawImage(q, (q.width - w) / 2, y, w, w, 0, 0, SIZE, SIZE); return c.toDataURL('image/webp', 0.86);
+  }, { id, hero, t, zoom, cy, SIZE }); fs.writeFileSync(new URL(`${id}.webp`, OUT), Buffer.from(data.split(',')[1], 'base64')); console.log(id);
+}
+await b.close();

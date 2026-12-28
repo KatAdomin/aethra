@@ -5,14 +5,14 @@ class Base { constructor() { this.on = {}; } emit(k, v) { return this.on[k]?.(v)
 
 /** Treinamento e partida contra bots: a própria simulação do servidor roda aqui. */
 export class LocalSession extends Base {
-  constructor(name, hero, mode, map = FOR[mode][0], seed = (Math.random() * 1e9) | 0) { super(); Object.assign(this, { local: true, rtt: 0, name, hero, mode, map, seed, acc: 0, paused: false }); }
+  constructor(name, hero, mode, map = FOR[mode][0], look = null, seed = (Math.random() * 1e9) | 0) { super(); Object.assign(this, { local: true, rtt: 0, name, hero, mode, map, look, seed, acc: 0, paused: false }); }
   async open() {
-    await loadMap(this.map); const { name, hero, mode, map, seed } = this; this.match = new Match({ mode, map, seed, config: MODES[mode].online ? { phase: { select: 90, ended: 12 } } : {} }); this.p = this.match.addPlayer({ name, hero, team: 0 }); this.id = this.p.id; this.team = 0;
+    await loadMap(this.map); const { name, hero, mode, map, seed, look } = this; this.match = new Match({ mode, map, seed, config: MODES[mode].online ? { phase: { select: 90, ended: 12 } } : {} }); this.p = this.match.addPlayer({ name, hero, team: 0, look }); this.id = this.p.id; this.team = 0;
     await this.emit('welcome', { id: this.id, team: this.team, hero: this.p.hero, code: null, mode, map }); this.match.rosterDirty = true; this.push();
   }
   update(dt) { if (this.paused || !this.match) return; this.acc = Math.min(0.2, this.acc + dt); while (this.acc >= 1 / CONFIG.tick) { this.acc -= 1 / CONFIG.tick; this.match.step(); if (this.match.tick % CONFIG.snapshotEvery === 0) this.push(); } }
   push() { const m = this.match, s = { t: 's', ...m.sharedSnapshot(), ev: m.takeEvents(), me: m.privateSnapshot(this.id) }; if (m.rosterDirty) { s.r = m.roster(); m.rosterDirty = false; } this.emit('snap', s); }
-  sendCmds(c) { this.match.queue(this.id, c); } setHero(id) { this.match.setHero(this.id, id); } ready() { this.match.phaseT = Math.min(this.match.phaseT, 0.05); } close() { this.paused = true; }
+  sendCmds(c) { this.match.queue(this.id, c); } setHero(id) { this.match.setHero(this.id, id); } gesture() { this.match.gesture(this.id); } ready() { this.match.phaseT = Math.min(this.match.phaseT, 0.05); } close() { this.paused = true; }
 }
 export class NetSession extends Base {
   constructor(url, join) { super(); this.url = url; this.join = join; this.rtt = 0; this.local = false; }
@@ -26,5 +26,5 @@ export class NetSession extends Base {
     });
   }
   send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); } update() {}
-  sendCmds(c) { this.send({ t: 'c', c }); } setHero(id) { this.send({ t: 'hero', id }); } ready() { this.send({ t: 'ready' }); } close() { this.closed = true; clearInterval(this.pinger); this.ws?.close(); }
+  sendCmds(c) { this.send({ t: 'c', c }); } setHero(id) { this.send({ t: 'hero', id }); } gesture() { this.send({ t: 'gesture' }); } ready() { this.send({ t: 'ready' }); } close() { this.closed = true; clearInterval(this.pinger); this.ws?.close(); }
 }

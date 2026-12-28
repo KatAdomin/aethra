@@ -1,5 +1,5 @@
 // Animação por poses. Cada personagem define estilo de movimento e golpes em src/animations/character0X.js.
-import { ANIMATIONS } from './animations/index.js';
+import { ANIMATIONS } from './animations/index.js'; import { EXTRAS } from './animations/extras.js';
 
 // abreviações usadas nas poses -> ossos do modelo
 export const BONES = { hp: 'hips', sp: 'spine', ch: 'chest', nk: 'neck', hd: 'head', uL: 'upperArmL', lL: 'lowerArmL', hL: 'handL', uR: 'upperArmR', lR: 'lowerArmR', hR: 'handR', tL: 'upperLegL', kL: 'lowerLegL', fL: 'footL', tR: 'upperLegR', kR: 'lowerLegR', fR: 'footR' };
@@ -30,7 +30,7 @@ export class Animator {
     this.phase = Math.random() * 6; this.t = Math.random() * 10; this.act = null; this.move = 0; this.air = 0; this.dir = 0; this.lean = [0, 0]; this.jolt = 0; this.dead = 0; this.land = 0; this.wasGround = true; this.idle = compile(this.set.idle); this.airPose = compile(this.set.air); this.deadPose = compile(this.set.dead); this.first = true;
   }
   /** Toca um golpe. speed estica/encolhe; hold mantém o último quadro. */
-  play(name, { speed = 1, hold = false } = {}) { const c = this.set.clips[name]; if (!c) return; compileClip(c); this.act = { c, t: 0, speed, hold, w: 0, out: 0 }; }
+  play(name, { speed = 1, hold = false } = {}) { const c = this.set.clips[name] || EXTRAS[name]; if (!c) return; compileClip(c); this.act = { c, t: 0, speed, hold, w: 0, out: 0 }; }
   /** Voltas completas durante um golpe: turn = [início, fim, voltas] gira em pé; roll = [início, fim, voltas] rola para a frente. */
   whirl({ c, t }) {
     const turns = q => { const k = Math.max(0, Math.min(1, (t - q[0]) / (q[1] - q[0]))); return k * k * (3 - 2 * k) * 0.35 + k * 0.65; }, h = this.hips;

@@ -34,7 +34,7 @@ class Room {
   hold(account, team) { this.holds.set(account, { team, until: performance.now() + HOLD_MS }); }
   join(ws, name, team = null) {
     const id = ws.account?.id, kept = this.holds.get(id)?.team; this.holds.delete(id); team ??= kept ?? null; if (team === null || this.free(team) < 1) team = this.free(0) >= this.free(1) ? 0 : 1;
-    const p = this.match.addPlayer({ name, team }); ws.room = this; ws.pid = p.id; ws.needRoster = true; this.clients.set(p.id, ws);
+    const a = ws.account, p = this.match.addPlayer({ name, team, look: a && (hero => this.lobby.accounts.look(a, hero)) }); ws.room = this; ws.pid = p.id; ws.needRoster = true; this.clients.set(p.id, ws);
     ws.send(JSON.stringify({ t: 'welcome', id: p.id, code: this.code, open: this.open, hero: p.hero, team: p.team, mode: this.match.mode.id, map: this.match.map.id }));
   }
   leave(ws) { this.clients.delete(ws.pid); this.match.removePlayer(ws.pid); if (this.match.phase === 'play' && this.clients.size) this.match.fillBots(); ws.room = null; }
@@ -96,6 +96,7 @@ export class Lobby {
     const fail = msg => ws.send(JSON.stringify({ t: 'error', msg })), r = ws.room;
     if (m.t === 'hello' && !r && !ws.account) return this.hello(ws, m);
     if (m.t === 'me' && ws.account && !r) { this.accounts.update(ws.account, m); this.social.changed(ws.account.id); return ws.send(JSON.stringify({ t: 'me', me: this.accounts.own(ws.account) })); }
+    if (m.t === 'bag' && ws.account && !r) { const why = this.accounts.bag(ws.account, m); if (why) return fail(why); this.social.changed(ws.account.id); return ws.send(JSON.stringify({ t: 'me', me: this.accounts.own(ws.account) })); }
     if (m.t === 'join' && !r) {
       if (m.mode === 'code' && ++ws.tries > 8) return ws.close(1008, 'muitas tentativas');
       const a = ws.account || this.accounts.find(m.token), s = this.seat(a, m); if (s.error) return fail(s.error); if (m.map === undefined && s.room.match.map.id !== 'map01') return fail('O jogo foi atualizado. Recarregue a página para entrar nessa partida.'); if (a && !ws.account) this.bind(ws, a);
@@ -113,6 +114,7 @@ export class Lobby {
       r.match.queue(ws.pid, list);
     } else if (m.t === 'hero' && validHero(m.id)) r.match.setHero(ws.pid, m.id);
     else if (m.t === 'ping') { const p = r.match.players.get(ws.pid); if (p) p.ping = num(m.rtt, 0, 999) | 0; ws.send(JSON.stringify({ t: 'pong', ts: num(m.ts, 0, 1e15) })); }
+    else if (m.t === 'gesture') r.match.gesture(ws.pid);
     else if (m.t === 'ready' && r.match.phase === 'select' && r.expected() === 1) r.match.phaseT = Math.min(r.match.phaseT, 1);
   }
 }

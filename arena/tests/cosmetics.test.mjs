@@ -1,0 +1,53 @@
+// Cosméticos: catálogo com desenho de verdade, regras do inventário, gravação na conta e o que os outros jogadores recebem.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import { mkdtempSync, existsSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import WebSocket from 'ws';
+import { CATEGORIES, ITEMS, SLOTS, SLOT_IDS, claim, wear, grant, owns, getItem, lookOf, publicLook, emptyBag } from '../shared/cosmetics.js'; import { CHARACTERS, CHARACTER_IDS } from '../shared/characters/index.js';
+import { PROTOCOL } from '../shared/config.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { DRAWN } from '../client/src/cosmetics/index.js'; import { EXTRAS } from '../client/src/animations/extras.js'; import { BONES } from '../client/src/animator.js';
+await loadAll();
+
+test('catálogo: cada item tem espaço, texto, desenho e imagem; nenhum mexe em atributos nem tem preço', () => {
+  const cats = CATEGORIES.map(c => c.id); assert.equal(new Set(ITEMS.map(i => i.id)).size, ITEMS.length); for (const s of SLOT_IDS) assert.ok(cats.includes(SLOTS[s].category));
+  for (const i of ITEMS) {
+    assert.equal(SLOTS[i.slot].category, i.category); assert.ok(i.name && i.desc); assert.ok(['starter', 'free', 'reward'].includes(i.by)); assert.deepEqual(Object.keys(i).filter(k => !['id', 'slot', 'category', 'name', 'desc', 'by', 'how', 'character'].includes(k)), []);
+    if (i.slot === 'skin') assert.ok(CHARACTERS[i.character]); else assert.ok(DRAWN.includes(i.id) || EXTRAS[i.id], `sem desenho: ${i.id}`);
+    if (!['skin', 'aim'].includes(i.slot)) assert.ok(existsSync(new URL(`../client/assets/cosmetics/${i.id}.webp`, import.meta.url)), `sem imagem: ${i.id}`);
+  }
+  for (const id of [...DRAWN, ...Object.keys(EXTRAS)]) assert.ok(getItem(id), `fora do catálogo: ${id}`); for (const id of CHARACTER_IDS) assert.equal(ITEMS.filter(i => i.character === id && i.slot === 'skin' && i.by === 'starter').length, 1);
+  for (const [id, c] of Object.entries(EXTRAS)) { let t = -1; for (const [k, p] of c.keys) { assert.ok(k > t, id); t = k; for (const b in p) assert.ok(b === 'ease' || b === 'pos' || BONES[b], `${id} ${b}`); } }
+});
+test('regras: pegar, usar, tirar e recusar', () => {
+  const b = emptyBag(); assert.match(wear(b, 'character01', 'trail', 'trail.ink'), /inventário/); assert.equal(claim(b, 'trail.ink', 5), null); assert.equal(claim(b, 'trail.ink', 9), null); assert.equal(b.items['trail.ink'], 5);
+  assert.equal(wear(b, 'character01', 'trail', 'trail.ink'), null); assert.deepEqual(lookOf(b, 'character01'), { trail: 'trail.ink' }); assert.deepEqual(lookOf(b, 'character02'), {});
+  claim(b, 'aim.dot'); assert.equal(wear(b, 'character01', 'aim', 'aim.dot'), null); assert.equal(lookOf(b, 'character07').aim, 'aim.dot'); assert.equal(publicLook(b, 'character01').aim, undefined, 'a mira é só de quem usa');
+  for (const a of [['character01', 'arrival', 'trail.ink'], ['character99', 'trail', 'trail.ink'], ['__proto__', 'trail', 'trail.ink'], ['character01', '__proto__', 'trail.ink'], ['character01', 'trail', '__proto__'], ['character01', 'trail', undefined], ['character01', 'trail', {}], ['character02', 'skin', 'skin.character01'], [null, null, null]]) assert.equal(typeof wear(b, ...a), 'string', String(a));
+  assert.equal(wear(b, 'character01', 'trail', null), null); assert.deepEqual(b.looks, { all: { aim: 'aim.dot' } }); assert.equal(typeof claim(b, 'nada'), 'string'); assert.equal(typeof claim(b, { x: 1 }), 'string');
+  b.looks.character03 = { trail: 'item.que.saiu', finish: 'finish.shards' }; assert.deepEqual(publicLook(b, 'character03'), {}, 'item retirado do jogo ou fora do inventário não aparece');
+});
+test('recompensa: a Loja recusa, o servidor entrega', () => {
+  const i = getItem('gesture.bow'), was = i.by; i.by = 'reward'; try { const b = emptyBag(); assert.match(claim(b, i.id), /recompensa/); assert.ok(!owns(b, i)); assert.ok(grant(b, i.id)); assert.ok(!grant(b, i.id)); assert.ok(owns(b, i)); assert.equal(wear(b, 'character05', 'gesture', i.id), null); } finally { i.by = was; }
+});
+test('na partida: aparência na lista de jogadores, por personagem, e nenhum efeito na simulação', () => {
+  const b = emptyBag(); claim(b, 'trail.petals'); wear(b, 'character02', 'trail', 'trail.petals');
+  const run = look => { const m = new Match({ mode: 'altar', seed: 7 }), p = m.addPlayer({ name: 'A', hero: 'character02', team: 0, look }); m.phaseT = 0; for (let i = 0; i < 1500; i++) m.step(); return { m, p }; }, A = run(h => publicLook(b, h)), B = run(null);
+  assert.deepEqual(A.m.roster()[0].l, { trail: 'trail.petals' }); assert.equal(B.m.roster()[0].l, undefined); assert.ok(A.m.roster().slice(1).every(p => p.l === undefined), 'bots não usam cosméticos'); assert.deepEqual(A.m.sharedSnapshot(), B.m.sharedSnapshot());
+  A.m.setHero(A.p.id, 'character03'); if (A.p.hero === 'character03') assert.deepEqual(A.m.roster()[0].l, {});
+});
+test('gesto: tem intervalo e não sai morto, atordoado nem no meio de uma habilidade', () => {
+  const m = new Match({ mode: 'training', seed: 1 }), p = m.addPlayer({ name: 'A', hero: 'character01', team: 0 }); for (let i = 0; i < 90; i++) m.step(); if (m.phase === 'select') { m.phaseT = 0; m.step(); } m.takeEvents();
+  assert.ok(m.gesture(p.id)); assert.deepEqual(m.takeEvents().at(-1), ['gesture', p.id]); assert.ok(!m.gesture(p.id)); for (let i = 0; i < 100; i++) m.step(); p.stun = 1; assert.ok(!m.gesture(p.id)); p.stun = 0; p.dead = 2; assert.ok(!m.gesture(p.id)); p.dead = 0; p.cast = { ab: p.def.abilities[1], i: 2, t: 1 }; assert.ok(!m.gesture(p.id)); p.cast = null; assert.ok(m.gesture(p.id)); assert.ok(!m.gesture(999));
+});
+
+const PORT = 25000 + Math.floor(Math.random() * 2000), DIR = mkdtempSync(path.join(tmpdir(), 'arena-')), until = async (f, ms = 5000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('esperou demais: ' + f); await new Promise(r => setTimeout(r, 15)); } };
+async function server() { const p = spawn(process.execPath, [path.join(import.meta.dirname, '../server/index.js')], { env: { ...process.env, PORT, DATA_DIR: DIR }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => p.stdout.once('data', r)); return { p, stop: () => new Promise(r => { p.once('exit', r); p.kill('SIGTERM'); }) }; }
+async function open(first) { const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, got: {}, ev: [], send: m => ws.send(JSON.stringify(m)) }; ws.on('message', d => { const m = JSON.parse(d); c.got[m.t] = m; if (m.r) c.r = m.r; if (m.ev) c.ev.push(...m.ev); }); await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); c.send(first); return c; }
+const hello = async m => { const c = await open({ t: 'hello', v: PROTOCOL, ...m }); await until(() => c.got.hello); return c; }, ask = async (c, m) => { c.got.me = c.got.error = null; c.send({ t: 'bag', ...m }); await until(() => c.got.me || c.got.error); return c.got.me?.me || c.got.error.msg; };
+
+test('servidor: confere, grava, mostra para os outros e sobrevive ao reinício', async t => {
+  let s = await server(); t.after(() => s.p.kill()); const a = await hello({ name: 'Ana', hero: 'character05' }), token = a.got.hello.token; assert.deepEqual([a.got.hello.me.items, a.got.hello.me.looks], [{}, {}]);
+  assert.match(await ask(a, { do: 'wear', hero: 'character05', slot: 'trail', id: 'trail.ribbon' }), /inventário/); assert.match(await ask(a, { do: 'claim', id: 'skin.inventada' }), /não existe/); assert.equal(typeof await ask(a, { do: 'grant', id: 'trail.ribbon' }), 'string', 'o navegador não entrega itens a si mesmo');
+  assert.ok((await ask(a, { do: 'claim', id: 'trail.ribbon' })).items['trail.ribbon'] > 0); assert.deepEqual((await ask(a, { do: 'wear', hero: 'character05', slot: 'trail', id: 'trail.ribbon' })).looks, { character05: { trail: 'trail.ribbon' } });
+  a.send({ t: 'me', items: { 'trail.ink': 1 }, looks: { character05: {} } }); a.got.me = null; await until(() => a.got.me); assert.deepEqual(Object.keys(a.got.me.me.items), ['trail.ribbon'], 'a mensagem de perfil não mexe no inventário');
+  const g = await open({ t: 'join', mode: 'create', token, name: 'x' }); await until(() => g.got.welcome); g.send({ t: 'hero', id: 'character05' }); const o = await open({ t: 'join', mode: 'code', code: g.got.welcome.code, name: 'Visita' });
+  await until(() => o.r?.find(p => p.name === 'Ana' && p.hero === 'character05')); assert.deepEqual(o.r.find(p => p.name === 'Ana').l, { trail: 'trail.ribbon' }); assert.equal(o.r.find(p => p.name === 'Visita').l, undefined);
+  g.send({ t: 'ready' }); o.send({ t: 'gesture' }); await new Promise(r => setTimeout(r, 200)); assert.ok(!g.ev.some(e => e[0] === 'gesture'), 'sem gesto durante a escolha'); g.ws.close(); o.ws.close(); a.ws.close();
+  await s.stop(); assert.ok(readFileSync(path.join(DIR, 'accounts.json'), 'utf8').includes('trail.ribbon')); s = await server(); const b = await hello({ token }); assert.deepEqual(b.got.hello.me.looks, { character05: { trail: 'trail.ribbon' } }); b.ws.close();
+});

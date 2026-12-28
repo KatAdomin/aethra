@@ -24,6 +24,7 @@ A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partida
 | Habilidades 1, 2 e 3 | Shift, E, F (ou botão direito) | botões em arco |
 | Suprema | Q | botão maior do arco |
 | Trocar personagem | H | menu de pausa |
+| Gesto | G | botão com a mão, no alto à esquerda |
 | Placar / pausa | Tab / Esc | botões no canto |
 
 No toque, o ataque básico dispara sozinho quando há um inimigo visível na mira e ao alcance. Dá para desligar nas configurações.
@@ -69,7 +70,7 @@ shared/     regras do jogo, iguais no servidor e no navegador
   sim/          partida, comportamentos das habilidades, bots
   modes/        um arquivo por modo: regras, tempos, pontuação e metas dos bots
   maps/         um arquivo por mapa (metade descrita, metade espelhada) e o catálogo em index.js
-  cosmetics.js  catálogo de cosméticos
+  cosmetics.js  catálogo de cosméticos e regras do inventário
   config.js     tempos gerais, tamanho das equipes, câmera
 server/     HTTP + WebSocket, salas, validação, contas (accounts.js), amizades e equipes (social.js) e gravação (store.js)
 data/       contas dos jogadores, criada pelo servidor (fora do git e do zip)
@@ -98,6 +99,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 **Adicionar um personagem**: crie a definição e registre em `shared/characters/index.js`; crie as animações e registre em `client/src/animations/index.js`; acrescente sons em `audio.js`, ícones em `icons.js` e um arquivo em `effects/`, registrado em `effects/index.js`. `npm test` acusa o que faltar, menos os efeitos.
 
 **Ajustar um modo**: os números ficam em `RULES`, no começo de cada arquivo de `shared/modes/`.
+
+**Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para rastros, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Skins e acessórios ainda não têm desenho: o primeiro modelo novo vai pedir a carga dele em `character.js`.
 
 **Adicionar um modo**: crie o arquivo em `shared/modes/` (o contrato está no topo de `index.js`), registre em `MODES`, ponha os dados dele em `layouts` de cada mapa e os mapas em `FOR`, em `shared/maps/index.js`, crie a vista em `client/src/modes/` e um ícone com o mesmo nome em `icons.js`. `npm test` acusa o que faltar.
 

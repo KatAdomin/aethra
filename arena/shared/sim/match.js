@@ -30,18 +30,20 @@ export class Match {
   clearField() { this.projectiles.length = this.entities.length = this.timers.length = 0; this.packs.fill(0); }
 
   // ---------------------------------------------------------------- jogadores
-  addPlayer({ name, bot = false, hero = null, team = null }) {
+  addPlayer({ name, bot = false, hero = null, team = null, look = null }) {
     if (team === null) team = this.smallestTeam(bot);
     if (!bot) this.dropBotFrom(team);
     const id = this.nextId++; hero = CHARACTERS[hero] ? hero : this.freeHero(team);
     const p = {
-      id, name, bot, team, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
+      id, name, bot, team, look, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
       hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, cast: null, stun: 0, mute: 0, dragT: 0, empower: null, brace: null, boost: null, parry: null, vault: false, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
-      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, mobSeen: 0, dashHits: null, ping: 0,
+      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9,
     };
     if (bot) p.brain = new BotBrain(this, p);
     this.players.set(id, p); this.spawn(p); this.rosterDirty = true; return p;
   }
+  /** Gesto: só animação, não muda nada na luta. Não sai durante uma habilidade, atordoado ou fora do jogo. */
+  gesture(id) { const p = this.players.get(id); if (!p || this.phase === 'select' || p.dead > 0 || p.stun > 0 || p.cast || this.time - p.gestureAt < 1.5) return false; p.gestureAt = this.time; this.emit('gesture', id); return true; }
   removePlayer(id) { if (this.players.delete(id)) { this.entities = this.entities.filter(e => e.owner !== id); this.rosterDirty = true; } }
   team(t) { return [...this.players.values()].filter(p => p.team === t); }
   smallestTeam(bot) {
@@ -256,7 +258,7 @@ export class Match {
       | (p.empower ? FLAG.EMPOWER : 0) | (p.dead > 0 ? FLAG.DEAD : 0) | (p.stun > 0 ? FLAG.STUN : 0) | (s.surgeT > 0 && p.def.abilities[0].invulnerable ? FLAG.HIDDEN : 0) | (this.cloaked(p) ? FLAG.CLOAK : 0) | (s.surgeT > 0 && p.def.abilities[0].roll ? FLAG.ROLL : 0)
       | (p.brace ? FLAG.BRACE : 0) | (p.boost ? FLAG.BOOST : 0) | (p.mute > 0 ? FLAG.MUTE : 0) | (p.bot ? FLAG.BOT : 0);
   }
-  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])) })); }
+  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])), ...(p.look ? { l: p.look(p.hero) } : {}) })); }
   /** Parte igual para todos (serializada uma vez só). */
   sharedSnapshot() {
     return {
