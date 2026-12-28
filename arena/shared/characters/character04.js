@@ -1,7 +1,7 @@
 // Atiradora: crava pregos que marcam o alvo e depois detona as marcas.
 export default {
   id: 'character04', model: 'character04', role: 'duelist', tag: 'Marcas e explosões',
-  health: 225, speed: 6.5, jump: 8.8,
+  health: 450, speed: 6.5, jump: 8.8,
   colors: { main: '#ff9a3d', alt: '#5ee0ff', deep: '#c93b2b' },
   difficulty: 2,
   ai: { range: [10, 22] },

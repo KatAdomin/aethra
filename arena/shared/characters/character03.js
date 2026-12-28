@@ -1,7 +1,7 @@
 // Invocador: controla áreas com sombras e um companheiro que caça sozinho.
 export default {
   id: 'character03', model: 'character03', role: 'strategist', tag: 'Invocação e controle',
-  health: 250, speed: 6.4, jump: 8.8,
+  health: 500, speed: 6.4, jump: 8.8,
   colors: { main: '#6b78ff', alt: '#37d6c4', deep: '#1a1838' },
   difficulty: 2,
   ai: { range: [8, 18] },

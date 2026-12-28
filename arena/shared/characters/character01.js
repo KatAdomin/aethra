@@ -1,7 +1,7 @@
 // Controle à distância: atrai, repele e atravessa a linha inimiga.
 export default {
   id: 'character01', model: 'character01', role: 'duelist', tag: 'Controle de espaço',
-  health: 225, speed: 6.4, jump: 8.6, fall: 0.75,
+  health: 450, speed: 6.4, jump: 8.6, fall: 0.75,
   colors: { main: '#6fd3ff', alt: '#ff4d5e', deep: '#8a5bff' },
   difficulty: 3,
   ai: { range: [9, 20] },

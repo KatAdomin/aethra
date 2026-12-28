@@ -26,6 +26,8 @@ A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partida
 | Trocar personagem | H | menu de pausa |
 | Placar / pausa | Tab / Esc | botões no canto |
 
+No toque, o ataque básico dispara sozinho quando há um inimigo visível na mira e ao alcance. Dá para desligar nas configurações.
+
 ## Modo de jogo
 
 "Domínio": conquiste o altar no centro. Enquanto ele é da sua equipe, a pontuação sobe; vence quem chega a 100. Bots completam as vagas.

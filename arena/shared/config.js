@@ -9,7 +9,7 @@ export const CONFIG = {
   killY: -14,
   respawnTime: 6,
   regenDelay: 6,          // segundos sem levar dano até começar a regenerar
-  regenRate: 18,
+  regenRate: 36,           // vida por segundo
   phase: { select: 20, ended: 12 },
   objective: { radius: 7.5, unlock: 12, captureTime: 4, scorePerSecond: 0.8, target: 100 },
   ultimate: { passive: 0.7, perDamage: 0.095, perHeal: 0.095 },   // % por segundo e por ponto de dano/cura

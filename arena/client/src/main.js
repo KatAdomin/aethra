@@ -1,6 +1,6 @@
 // Fluxo do aplicativo: carregar, menu, escolha de personagem, partida.
 import * as THREE from '../lib/three.module.min.js'; import { Input } from './input.js'; import { Screens, Hud } from './ui.js'; import { Game } from './game.js'; import { Showroom } from './showroom.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume } from './audio.js'; import { raycast } from '../../shared/physics.js';
-const KEY = 'arena.settings', defaults = { name: '', sens: 1, volume: 0.7, fov: 70, quality: matchMedia('(pointer: coarse)').matches ? 1 : 2, invert: false, shake: true, numbers: true, hero: 'character01' };
+const KEY = 'arena.settings', defaults = { name: '', sens: 1, volume: 0.7, fov: 70, quality: matchMedia('(pointer: coarse)').matches ? 1 : 2, invert: false, shake: true, autofire: true, numbers: true, hero: 'character01' };
 const load = () => { try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...defaults }; } };
 
 class App {

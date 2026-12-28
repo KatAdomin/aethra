@@ -243,7 +243,7 @@ export class Match {
     this.map.packs.forEach((k, i) => {
       if (this.packs[i] > 0) { this.packs[i] -= dt; return; }
       for (const p of this.players.values()) if (!(p.dead > 0) && p.hp < p.def.health && dist2(p.st, k) < 1.3 && Math.abs(p.st.y - k.y) < 1.6) {
-        this.heal(null, p, k.big ? 220 : 100); this.packs[i] = k.big ? 18 : 12; this.emit('pack', i, p.id); break;
+        this.heal(null, p, k.big ? 440 : 200); this.packs[i] = k.big ? 18 : 12; this.emit('pack', i, p.id); break;
       }
     });
   }

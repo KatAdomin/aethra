@@ -1,6 +1,6 @@
 // Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
 import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js'; import { MAPS } from '../../shared/maps/map01.js';
-import { stepMove, newMoveState, cameraRay, raycast, clampRooms } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3 } from '../../shared/math.js';
+import { stepMove, newMoveState, cameraRay, raycast, clampRooms, lineOfSight } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3, aimDir } from '../../shared/math.js'; import { rayPlayer } from '../../shared/sim/match.js';
 import { World, TEAM } from './world.js'; import { Effects, makeHammer } from './fx.js'; import { makeCharacter } from './character.js'; import { sfx, ui as snd, setListener } from './audio.js';
 
 const DELAY = 0.1;                                                    // atraso de interpolação dos outros jogadores (s)
@@ -67,10 +67,25 @@ export class Game {
     this.fx.syncEntities(s.e, id => this.heroOf(id), dt); this.fx.update(dt, innerHeight * this.renderer.getPixelRatio() * 0.72); this.updateCamera(dt);
     const o = s.o; this.world.update(this.t, dt, this.camPos, { owner: o[0], cap: o[1], capTeam: o[2], contested: o[5], lock: o[6] }, this.team, s.h); this.hud.frame(this, dt);
   }
+  /** Há um oponente sob a mira, visível e ao alcance do ataque básico? (tiro automático no toque) */
+  onTarget() {
+    if (this.lastPhase !== 'play' || !this.cur || !this.input.enabled || !this.me || this.me.dead > 0 || this.me.stun > 0) return false;
+    const pr = CHARACTERS[this.heroOf(this.id)].primary, s = this.st, { origin: c, dir } = cameraRay(s, this.input.yaw, this.input.pitch), skip = CONFIG.camera.dist * 0.9, o = { x: c.x + dir.x * skip, y: c.y + dir.y * skip, z: c.z + dir.z * skip }, melee = pr.behavior === 'melee', reach = melee ? pr.range : pr.speed * pr.life * 0.95, wall = raycast(this.map, o, dir, reach + 2);
+    const foes = this.cur.e.filter(e => e[1] === 'hound' && this.roster.get(e[2])?.team === 1 - this.team).map(e => ({ x: e[3], y: e[4] - 0.4, z: e[5] }));
+    for (const [id, v] of this.views) if (v.data && this.roster.get(id)?.team === 1 - this.team && !(v.data[F.FL] & (FLAG.DEAD | FLAG.HIDDEN | FLAG.INVULN))) foes.push(v.pos());
+    const f = aimDir(this.input.yaw, clamp(this.input.pitch, -0.7, 0.7)), eye = { x: s.x, y: s.y + PLAYER.eye, z: s.z };
+    return foes.some(p => {
+      const x = p.x - s.x, y = p.y - s.y, z = p.z - s.z, L = Math.hypot(x, y, z); if (L > reach + PLAYER.radius) return false;
+      const h = rayPlayer(o, dir, { st: p }, 0.12); if (h !== null && h < wall) return true;
+      // de perto a câmera fica ao lado do personagem: no corpo a corpo vale quem está bem à frente dele
+      return melee && (x * f.x + y * f.y + z * f.z) / (L || 1) > 0.9 && lineOfSight(this.map, eye, { x: p.x, y: p.y + 1.1, z: p.z });
+    });
+  }
   sample(dt) {
+    const hot = this.input.touch && this.settings.autofire && this.onTarget(); this.autoT = hot ? 0.1 : Math.max(0, (this.autoT || 0) - dt); const auto = this.autoT > 0 && this.input.enabled; if (auto !== this.auto) { this.auto = auto; this.hud.target(auto); }
     if (!this.me) return; this.acc = Math.min(0.2, this.acc + dt); const def = CHARACTERS[this.heroOf(this.id)];
     while (this.acc >= DT) {
-      this.acc -= DT; if (this.me.dead > 0) continue; const i = this.input.read(), c = { seq: ++this.seq, b: i.b, mx: r3(i.mx), mz: r3(i.mz), yaw: r3(i.yaw), pitch: r3(i.pitch) };
+      this.acc -= DT; if (this.me.dead > 0) continue; const i = this.input.read(), c = { seq: ++this.seq, b: i.b | (auto ? BTN.PRIMARY : 0), mx: r3(i.mx), mz: r3(i.mz), yaw: r3(i.yaw), pitch: r3(i.pitch) };
       Object.assign(this.prev, { x: this.st.x, y: this.st.y, z: this.st.z }); const g = this.st.ground, vy = this.st.vy; this.predict(c, def); this.pending.push(c); if (this.pending.length > 120) this.pending.shift();
       if (g && !this.st.ground && this.st.vy > 5) snd(this.st.vy > 12 ? 'pad' : 'jump'); if (!g && this.st.ground && vy < -6) snd('land'); this.err.multiplyScalar(Math.exp(-14 * DT)); this.out.push([c.seq, c.b, c.mx, c.mz, c.yaw, c.pitch]); if (this.out.length >= 2) { this.session.sendCmds(this.out); this.out = []; }
     }
@@ -106,7 +121,7 @@ export class Game {
     const head = { x: p.x, y: pivot.y, z: p.z }, sx = pivot.x - p.x, sz = pivot.z - p.z, sl = Math.hypot(sx, sz), so = Math.max(0.05, Math.min(sl, raycast(this.map, head, { x: sx / sl, y: 0, z: sz / sl }, sl + 0.25) - 0.25)); const q = { x: p.x + sx / sl * so, y: pivot.y, z: p.z + sz / sl * so };
     const back = { x: -dir.x, y: -dir.y, z: -dir.z }, want = Math.max(0.35, raycast(this.map, q, back, c.dist + 0.3) - 0.3); this.camD = this.camD === undefined || want < this.camD ? want : lerp(this.camD, want, 1 - Math.exp(-7 * dt)); this.camClose = this.camD < 0.9 && !(this.me?.dead > 0);
     const sh = this.fx.shake * this.fx.shake * (this.settings.shake ? 0.35 : 0), S = () => (Math.random() - 0.5) * sh, D = this.camD + this.kick * 0.06; this.camera.position.set(q.x - dir.x * D + S(), q.y - dir.y * D + S(), q.z - dir.z * D + S()); this.camera.lookAt(q.x + dir.x * 40, q.y + dir.y * 40, q.z + dir.z * 40);
-    const fast = this.st.dashT > 0 || this.st.surgeT > 0 ? 1 : 0, fov = (this.settings.fov || 70) + fast * 9, wide = this.camera.aspect < 1.2 ? 12 : 0; this.camera.fov = lerp(this.camera.fov, fov + wide, 1 - Math.exp(-10 * dt)); this.camera.updateProjectionMatrix(); this.camPos.set(p.x, p.y, p.z); setListener({ x: p.x, y: p.y + 1.5, z: p.z }, yaw);
+    const fast = this.st.dashT > 0 || this.st.surgeT > 0 ? 1 : 0, base = this.settings.fov || 70, fov = base + fast * 9 * base / 70, wide = this.camera.aspect < 1.2 ? 12 * clamp((base - 50) / 20, 0, 1) : 0; this.camera.fov = lerp(this.camera.fov, fov + wide, 1 - Math.exp(-10 * dt)); this.camera.updateProjectionMatrix(); this.camPos.set(p.x, p.y, p.z); setListener({ x: p.x, y: p.y + 1.5, z: p.z }, yaw);
   }
   podium(w) { for (const v of this.views.values()) if (v.ch && this.roster.get(v.id)?.team === w) v.ch.anim.play('show'); }
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
