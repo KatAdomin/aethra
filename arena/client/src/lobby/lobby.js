@@ -1,6 +1,6 @@
 // Lobby: barra de navegação, tela inicial e o painel de cada seção, sobre a cena 3D da vitrine.
 // Para criar uma seção: um arquivo em sections/ com { id, label, icon, title, rig, render(app, lobby) } e uma linha em SECTIONS.
-// Uma seção pode definir `refresh(motivo)`, chamado quando muda 'hero', 'name', 'link' ou 'social', e `badge(social)`, o número
+// Uma seção pode definir `refresh(motivo)`, chamado quando muda 'hero', 'name', 'mode', 'link' ou 'social', e `badge(social)`, o número
 // que aparece no botão dela.
 import { $, el, esc, portrait, measure } from '../dom.js';
 import { icon } from '../icons.js';
@@ -10,7 +10,7 @@ import { RIGS } from '../showroom.js';
 import { crew, leads, notify, isFull } from './people.js';
 import { CHARACTERS, CHARACTER_IDS, ROLES, displayName } from '../../../shared/characters/index.js';
 import { MAPS } from '../../../shared/maps/map01.js';
-import play from './sections/play.js';
+import play, { modeName } from './sections/play.js';
 import heroes from './sections/heroes.js';
 import shop from './sections/shop.js';
 import wardrobe from './sections/wardrobe.js';
@@ -30,13 +30,13 @@ export class Lobby {
       <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><img alt=""><span></span></button><button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
       <main class="home"><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
-        <div class="start" data-pad="p"><div class="crew" hidden></div><p><b>Domínio</b> ${esc(MAPS.map01.name)}</p>${app.offline ? '<button class="btn main" data-now="train">Treinar</button>' : '<button class="btn main" data-now="quick">Jogar</button><button class="btn" data-now="train">Treinar</button>'}</div></main>
+        <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span>${esc(MAPS.map01.name)}</span><i>Trocar modo</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
       <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><footer class="foot" data-pad="b" hidden></footer></div>`);
     root.append(n);
     n.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) { this.info(false); return; } const d = b.dataset; if (b.type !== 'submit' && !d.h) snd('click');
       if (!b.classList.contains('conn') && !b.closest('.cinfo')) this.info(false);
-      if ('go' in d) this.go(d.go === this.cur?.id ? '' : d.go); else if (d.turn) this.turn(+d.turn); else if (d.h) app.setHero(d.h); else if (d.now) d.now === 'train' ? app.train() : app.online('quick'); else if ('copyid' in d) copyId(app); else if ('retry' in d) app.link.retry(); else if (b.classList.contains('conn')) this.info($('.cinfo', n).hidden);
+      if ('go' in d) this.go(d.go === this.cur?.id ? '' : d.go); else if (d.turn) this.turn(+d.turn); else if (d.h) app.setHero(d.h); else if (d.now) d.now === 'quick' ? app.online('quick') : app[d.now](); else if ('copyid' in d) copyId(app); else if ('retry' in d) app.link.retry(); else if (b.classList.contains('conn')) this.info($('.cinfo', n).hidden);
     });
     addEventListener('keydown', e => {
       if (!this.shown || app.screens.name || e.target.matches?.('input,select')) return; if (e.key === 'Escape') { if (!$('.cinfo', n).hidden) this.info(false); else if (this.cur) this.go(''); }
@@ -57,7 +57,7 @@ export class Lobby {
   turn(d) { const i = CHARACTER_IDS.indexOf(this.app.settings.hero); this.app.setHero(CHARACTER_IDS[(i + d + CHARACTER_IDS.length) % CHARACTER_IDS.length]); }
   changed(what) {
     const a = this.app, id = a.settings.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip img', n).src = portrait(id); $('.chip span', n).textContent = a.playerName();
-    $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; $('.switch i', n).textContent = `${CHARACTER_IDS.indexOf(id) + 1} de ${CHARACTER_IDS.length}`; if (this.shown) this.cur?.refresh?.(what);
+    $('.what b', n).textContent = modeName(a.settings.mode); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; $('.switch i', n).textContent = `${CHARACTER_IDS.indexOf(id) + 1} de ${CHARACTER_IDS.length}`; if (this.shown) this.cur?.refresh?.(what);
   }
   /** Equipe na tela inicial, contadores da barra e texto do botão Jogar. */
   people(what) {
@@ -72,7 +72,7 @@ export class Lobby {
   }
   info(open) {
     const c = $('.cinfo', this.node), k = this.app.link; c.hidden = !open; $('.conn', this.node).setAttribute('aria-expanded', open); if (!open) return;
-    c.innerHTML = k.state === 'online' ? `<dl><div><dt>Tempo de resposta</dt><dd>${Math.max(1, Math.round(k.rtt))} ms</dd></div><div><dt>Pessoas conectadas</dt><dd>${k.online}</dd></div><div><dt>Em partida</dt><dd>${k.playing}</dd></div></dl>` : k.state === 'disabled' ? '<p>Esta versão roda sem servidor. Dá para treinar contra bots; o online funciona no jogo hospedado.</p>' : k.state === 'connecting' ? '<p>Falando com o servidor.</p>' : '<p>O servidor não respondeu. O jogo tenta de novo sozinho. O treino funciona sem conexão.</p><button class="btn" data-retry>Tentar agora</button>';
+    c.innerHTML = k.state === 'online' ? `<dl><div><dt>Tempo de resposta</dt><dd>${Math.max(1, Math.round(k.rtt))} ms</dd></div><div><dt>Pessoas conectadas</dt><dd>${k.online}</dd></div><div><dt>Em partida</dt><dd>${k.playing}</dd></div></dl>` : k.state === 'disabled' ? '<p>Esta versão roda sem servidor. Dá para treinar e jogar contra bots; o online funciona no jogo hospedado.</p>' : k.state === 'connecting' ? '<p>Falando com o servidor.</p>' : '<p>O servidor não respondeu. O jogo tenta de novo sozinho. O treino funciona sem conexão.</p><button class="btn" data-retry>Tentar agora</button>';
   }
   frame(room, w, h) { room.rig = RIGS[this.cur?.rig || 'home']; room.pad = measure(this.node, w, h); room.company = !this.cur || this.cur.id === 'team'; this.tags ||= $('.tags', this.node); room.label(this.tags, w, h); }
 }

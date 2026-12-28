@@ -45,7 +45,18 @@ export const map01 = {
   packs: [...packs, ...packs.map(flip)],
   pads: [...pads, ...pads.map(flip)],
   nodes: [...mirror2(nodes), [0, 0]],
-  objective: { x: 0, y: 0.7, z: 0 },
+  /** O que cada modo usa deste mapa. Um modo sem entrada aqui não pode ser jogado nele. */
+  layouts: {
+    altar: { points: [{ x: 0, y: 0.7, z: 0, r: 7.5 }] },
+    zones: { points: [{ x: 0, y: 3.6, z: -19.4, r: 3.1, name: 'A' }, { x: 0, y: 0.7, z: 0, r: 5.6, name: 'B' }, { x: 0, y: 3.6, z: 19.4, r: 3.1, name: 'C' }] },
+    // caminho da equipe 0; o da equipe 1 é o mesmo, girado. stops: índices das paradas
+    escort: { path: [[-22.8, 0], [-18.5, 0.6], [-17.5, 5.6], [-13, 9.5], [-5.5, 11], [0, 10.2], [0, 0], [0, -10.2], [5.5, -11], [13, -9.5], [17.5, -5.6], [18.5, -0.6], [22.8, 0]], stops: [4, 8] },
+    elimination: { center: { x: 0, y: 0.7, z: 0, r: 7.5 } },
+    training: {
+      spawn: { x: -11.4, y: 0, z: 0, yaw: Math.PI / 2 },
+      targets: [{ x: -2, y: 0.7, z: 0, hero: 'character02', name: 'Alvo perto', shoots: true }, { x: 4, y: 0.7, z: -4.4, hero: 'character04', name: 'Alvo médio', phase: 1.4, shoots: true }, { x: 4, y: 0.7, z: 4.4, hero: 'character07', name: 'Alvo médio', phase: 3 }, { x: 11.6, y: 0, z: 0, hero: 'character08', name: 'Alvo longe', phase: 4.6 }],
+    },
+  },
   spawns: [
     [-8.6, -6.6, 6.6, 8.6].map((z, i) => ({ x: -46 + (i % 2) * 1.6, y: 2, z, yaw: Math.PI / 2 })),
     [8.6, 6.6, -6.6, -8.6].map((z, i) => ({ x: 46 - (i % 2) * 1.6, y: 2, z, yaw: -Math.PI / 2 })),

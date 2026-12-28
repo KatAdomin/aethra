@@ -34,8 +34,8 @@ test('invulnerável durante o mergulho nas sombras', () => { const k = duel('cha
 test('eliminação conta, renasce e o objetivo leva à vitória', () => {
   const k = duel('character01', 'character02', 6); k.m.damage(k.p, k.q, 9999); assert.ok(k.q.dead > 0); assert.equal(k.p.stats.kills, 1);
   k.run(CONFIG.respawnTime + 0.2); assert.equal(k.q.dead, 0); assert.ok(k.q.st.x > 40);
-  k.run(CONFIG.objective.unlock + CONFIG.objective.captureTime + 1); assert.equal(k.m.obj.owner, 0);
-  k.run(100 / CONFIG.objective.scorePerSecond + 1); assert.equal(k.m.winner, 0); assert.equal(k.m.phase, 'ended');
+  k.run(12 + 4 + 1); assert.equal(k.m.obj.points[0].owner, 0);
+  k.run(100 / 0.8 + 1); assert.equal(k.m.winner, 0); assert.equal(k.m.phase, 'ended');
 });
 test('character05: retorno volta ao ponto de partida e só então recarrega', () => {
   const k = duel('character05', 'character02', 14), x = k.p.st.x; k.run(0.05, BTN.A1); k.run(1); assert.ok(Math.abs(k.p.st.x - x) > 6); assert.equal(k.p.cds[0], 0, 'pronto para voltar');
@@ -60,7 +60,7 @@ test('character08: couraça guarda o dano e devolve; arremesso joga para a frent
   k = duel('character08', 'character02', 2.4); const x = k.q.st.x; k.run(0.1, BTN.A3); k.run(0.8); assert.ok(k.q.st.x - x > 3);
 });
 test('navegação: todo ponto chega ao objetivo', () => {
-  const N = navGraph(map01), bad = N.filter(n => !findPath(N, n, map01.objective)); assert.deepEqual(bad.map(n => [n.x, n.z, n.y]), []);
+  const N = navGraph(map01), bad = N.filter(n => !findPath(N, n, map01.layouts.altar.points[0])); assert.deepEqual(bad.map(n => [n.x, n.z, n.y]), []);
 });
 test('corpo não atravessa paredes em movimentos aleatórios', () => {
   let r = 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, def = CHARACTERS.character02;

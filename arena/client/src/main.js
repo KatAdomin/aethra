@@ -1,6 +1,6 @@
 // Fluxo do aplicativo: carregar, menu, escolha de personagem, partida.
-import * as THREE from '../lib/three.module.min.js'; import { Input } from './input.js'; import { Screens, Hud, copyInvite } from './ui.js'; import { Game } from './game.js'; import { Showroom, RIGS } from './showroom.js'; import { Lobby } from './lobby/lobby.js'; import { Link, serverUrl } from './net/link.js'; import { toast } from './toast.js'; import { measure } from './dom.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume, ui as playUi } from './audio.js'; import { raycast } from '../../shared/physics.js';
-const KEY = 'arena.settings', defaults = { name: '', sens: 1, volume: 0.7, fov: 70, quality: matchMedia('(pointer: coarse)').matches ? 1 : 2, invert: false, shake: true, autofire: true, numbers: true, hero: 'character01' };
+import * as THREE from '../lib/three.module.min.js'; import { Input } from './input.js'; import { Screens, Hud, copyInvite } from './ui.js'; import { Game } from './game.js'; import { Showroom, RIGS } from './showroom.js'; import { Lobby } from './lobby/lobby.js'; import { Link, serverUrl } from './net/link.js'; import { toast } from './toast.js'; import { measure } from './dom.js'; import { MODE_IDS, validMode } from '../../shared/modes/index.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume, ui as playUi } from './audio.js'; import { raycast } from '../../shared/physics.js';
+const KEY = 'arena.settings', defaults = { name: '', sens: 1, volume: 0.7, fov: 70, quality: matchMedia('(pointer: coarse)').matches ? 1 : 2, invert: false, shake: true, autofire: true, numbers: true, hero: 'character01', mode: 'any' };
 const load = () => { try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...defaults }; } };
 
 class App {
@@ -45,10 +45,14 @@ class App {
   playerName() { return this.settings.name || 'Jogador'; }
   /** Quem lidera a equipe começou: vai junto, mesmo que esteja no treino. */
   follow({ code, by }) { if (this.game && !this.game.session.local) return; if (this.game) this.leave(); this.online('code', code); toast(`${by} começou a partida.`, { kind: 'good' }); }
-  train() { this.start(new LocalSession(this.playerName(), this.settings.hero, (Math.random() * 1e9) | 0)); }
+  setMode(id) { this.settings.mode = id; this.save(); this.lobby.changed('mode'); }
+  train() { this.local('training'); }
+  /** Partida neste aparelho, sem servidor, no modo escolhido. */
+  bots() { this.local(validMode(this.settings.mode) || MODE_IDS[Math.floor(Math.random() * MODE_IDS.length)]); }
+  local(mode) { if (!this.game) this.start(new LocalSession(this.playerName(), this.settings.hero, mode)); }
   online(mode, code) {
     if (this.offline || this.game) return; if (location.protocol === 'file:') return toast('Para jogar online, abra o jogo pelo endereço do servidor.', { kind: 'bad' });
-    this.start(new NetSession(serverUrl(), { name: this.playerName(), token: this.link.token || undefined, mode, code }));
+    this.start(new NetSession(serverUrl(), { name: this.playerName(), token: this.link.token || undefined, mode, code, game: this.settings.mode }));
   }
   async start(session) {
     if (this.game) return; const g = new Game(this.renderer, session, this.input, this.hud, this.settings); let gone = false; this.lobby.exit(); if (!session.local) this.screens.loading('Conectando', () => { gone = true; session.close(); g.dispose(); this.game = null; this.toLobby(); });
@@ -67,7 +71,7 @@ class App {
   changeHero() { if (this.game) this.pickHero(this.game.me?.nh || this.game.heroOf(this.game.id), this.game.lastPhase === 'select'); }
   phase(p) { if (p === 'play' && this.screens.name === 'heroes') this.resume(); if (p === 'ended') { this.input.release(); } if (p === 'select' && this.game?.me && this.screens.name !== 'heroes') this.changeHero(); }
   resume() { this.screens.close(); this.setPlaying(true); this.input.lock(); }
-  pause() { if (!this.game) return; const back = () => this.pause(); this.screens.pause({ code: this.hud.code, resume: () => this.resume(), hero: () => this.changeHero(), settings: () => this.screens.settings(back), help: () => this.screens.help(back), invite: () => copyInvite(this.hud.code), leave: () => this.leave() }); this.setPlaying(false); }
+  pause() { if (!this.game) return; const back = () => this.pause(); this.screens.pause({ code: this.hud.code, train: this.game.mode.id === 'training' && this.game.session, resume: () => this.resume(), hero: () => this.changeHero(), settings: () => this.screens.settings(back), help: () => this.screens.help(back, this.game.mode), invite: () => copyInvite(this.hud.code), leave: () => this.leave() }); this.setPlaying(false); }
   key(k, down) {
     if (!this.game) return; const s = this.hud.q('#score'); if (k === 'Tab' && this.game.lastPhase !== 'ended') { if (down) this.hud.drawScore('Placar'); s.hidden = !down; } if (!down) return; if (k === 'Escape') { if (this.screens.name === 'pause') this.resume(); else if (!this.screens.name) this.pause(); } if (k === 'KeyH' && !this.screens.name) this.changeHero();
   }

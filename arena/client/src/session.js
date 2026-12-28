@@ -1,12 +1,12 @@
 // Dois jeitos de jogar com a mesma interface: partida local no navegador ou servidor pela rede.
-import { Match } from '../../shared/sim/match.js'; import { CONFIG } from '../../shared/config.js';
+import { Match } from '../../shared/sim/match.js'; import { CONFIG } from '../../shared/config.js'; import { MODES } from '../../shared/modes/index.js';
 
 class Base { constructor() { this.on = {}; } emit(k, v) { this.on[k]?.(v); } }
 
-/** Treino: a própria simulação do servidor roda aqui, com bots. */
+/** Treinamento e partida contra bots: a própria simulação do servidor roda aqui. */
 export class LocalSession extends Base {
-  constructor(name, hero, seed) { super(); this.local = true; this.rtt = 0; this.match = new Match({ seed, config: { phase: { select: 90, ended: 12 } } }); this.p = this.match.addPlayer({ name, hero, team: 0 }); this.id = this.p.id; this.team = 0; this.acc = 0; this.paused = false; }
-  open() { this.emit('welcome', { id: this.id, team: this.team, hero: this.p.hero, code: null }); this.match.rosterDirty = true; this.push(); return Promise.resolve(); }
+  constructor(name, hero, mode, seed = (Math.random() * 1e9) | 0) { super(); this.local = true; this.rtt = 0; this.match = new Match({ mode, seed, config: MODES[mode].online ? { phase: { select: 90, ended: 12 } } : {} }); this.p = this.match.addPlayer({ name, hero, team: 0 }); this.id = this.p.id; this.team = 0; this.acc = 0; this.paused = false; }
+  open() { this.emit('welcome', { id: this.id, team: this.team, hero: this.p.hero, code: null, mode: this.match.mode.id }); this.match.rosterDirty = true; this.push(); return Promise.resolve(); }
   update(dt) { if (this.paused) return; this.acc = Math.min(0.2, this.acc + dt); while (this.acc >= 1 / CONFIG.tick) { this.acc -= 1 / CONFIG.tick; this.match.step(); if (this.match.tick % CONFIG.snapshotEvery === 0) this.push(); } }
   push() { const m = this.match, s = { t: 's', ...m.sharedSnapshot(), ev: m.takeEvents(), me: m.privateSnapshot(this.id) }; if (m.rosterDirty) { s.r = m.roster(); m.rosterDirty = false; } this.emit('snap', s); }
   sendCmds(c) { this.match.queue(this.id, c); } setHero(id) { this.match.setHero(this.id, id); } ready() { this.match.phaseT = Math.min(this.match.phaseT, 0.05); } close() { this.paused = true; }

@@ -11,7 +11,7 @@ npm start          # http://localhost:8090
 npm test
 ```
 
-A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partidas (WebSocket em `/ws`). O treino contra bots roda inteiro no navegador, mas os arquivos precisam vir de um servidor: abrir o `index.html` direto do disco não funciona.
+A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partidas (WebSocket em `/ws`). O treinamento e as partidas contra bots rodam inteiros no navegador, mas os arquivos precisam vir de um servidor: abrir o `index.html` direto do disco não funciona.
 
 ## Controles
 
@@ -38,9 +38,17 @@ Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `i
 
 **Amigos e equipe**: procure pelo nome completo ou pelo identificador e mande um pedido. Só amigos podem ser chamados para a equipe, de até 4 pessoas. Quem lidera começa a partida, e quem estiver no lobby ou no treino vai junto, do mesmo lado.
 
-## Modo de jogo
+## Modos de jogo
 
-"Domínio": conquiste o altar no centro. Enquanto ele é da sua equipe, a pontuação sobe; vence quem chega a 100. Bots completam as vagas.
+| Modo | Como se vence |
+|---|---|
+| Conquista do Altar (o modo original, antes chamado "Domínio") | controlar o altar no centro até 100 pontos |
+| Dominação | somar 150 pontos com três áreas, ou estar na frente aos 7 minutos |
+| Escolta | levar o relicário mais longe que o adversário; as equipes trocam de papel na metade |
+| Combate em Equipe | 40 eliminações, ou estar na frente aos 7 minutos |
+| Treinamento | sozinho, sem fim: lições, alvos e opções na pausa |
+
+Os quatro primeiros são de 4 contra 4 e bots completam as vagas. Dá para jogá-los em partida rápida, em sala com código ou contra bots, sem servidor. "Qualquer modo" entra na sala que tiver mais gente.
 
 ## Onde fica cada coisa
 
@@ -48,12 +56,14 @@ Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `i
 shared/     regras do jogo, iguais no servidor e no navegador
   characters/   um arquivo por personagem: atributos, ataque e 4 habilidades
   sim/          partida, comportamentos das habilidades, bots
-  maps/         mapa (metade descrita, metade espelhada)
+  modes/        um arquivo por modo: regras, tempos, pontuação e metas dos bots
+  maps/         mapa (metade descrita, metade espelhada) e o que cada modo usa dele
   cosmetics.js  catálogo de cosméticos
-  config.js     tempos, pontuação, tamanho das equipes
+  config.js     tempos gerais, tamanho das equipes, câmera
 server/     HTTP + WebSocket, salas, validação, contas (accounts.js), amizades e equipes (social.js) e gravação (store.js)
 data/       contas dos jogadores, criada pelo servidor (fora do git e do zip)
 client/     cena 3D, animações, efeitos, sons, interface
+  src/modes/    como cada modo aparece: cena, marcadores e textos do painel
   src/lobby/    lobby: cenário, navegação e uma seção por arquivo
   src/net/      ligação permanente com o servidor
   assets/characters/   modelos .glb e retratos
@@ -75,11 +85,15 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Adicionar um personagem**: crie a definição e registre em `shared/characters/index.js`; crie as animações e registre em `client/src/animations/index.js`; acrescente sons em `audio.js`, ícones em `icons.js` e um arquivo em `effects/`, registrado em `effects/index.js`. `npm test` acusa o que faltar, menos os efeitos.
 
+**Ajustar um modo**: os números ficam em `RULES`, no começo de cada arquivo de `shared/modes/`.
+
+**Adicionar um modo**: crie o arquivo em `shared/modes/` (o contrato está no topo de `index.js`), registre em `MODES`, ponha os dados dele em `layouts` do mapa, crie a vista em `client/src/modes/` e um ícone com o mesmo nome em `icons.js`. `npm test` acusa o que faltar.
+
 **Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`. As imagens estão em `tools/reference/`.
 
 ## Hospedar na Square Cloud
 
-`bash tools/pacote.sh` cria `dist/arena-squarecloud.zip` e `dist/artefato/` (só treino, para a página de teste). No painel, crie uma aplicação nova e envie o zip. A porta vem da plataforma e as dependências são instaladas lá. O endereço sai de `SUBDOMAIN` em `squarecloud.app`; se já estiver em uso, troque e gere o zip de novo.
+`bash tools/pacote.sh` cria `dist/arena-squarecloud.zip` e `dist/artefato/` (sem servidor, para a página de teste). No painel, crie uma aplicação nova e envie o zip. A porta vem da plataforma e as dependências são instaladas lá. O endereço sai de `SUBDOMAIN` em `squarecloud.app`; se já estiver em uso, troque e gere o zip de novo.
 
 **Contas dos jogadores**: ficam em `data/accounts.json`, dentro da aplicação (`DATA_DIR` muda a pasta). Antes de enviar uma versão nova, baixe essa pasta pelo gerenciador de arquivos do painel e confira depois se ela continua lá. Apagar a aplicação apaga as contas.
 

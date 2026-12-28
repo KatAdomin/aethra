@@ -6,7 +6,7 @@ Registro das fases. Cada uma só entra aqui depois de testada.
 |---|---|---|
 | A | Lobby e navegação | pronta |
 | B | Amizades, convites e equipes | pronta |
-| C | Novos modos | a fazer |
+| C | Novos modos | pronta |
 | D | Três arenas | a fazer |
 | E | Loja, inventário e personalização | a fazer |
 | F | Perfil e estatísticas | a fazer |
@@ -72,3 +72,37 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 **Limites**
 - As equipes ficam na memória: reiniciar o servidor desfaz todas.
 - Não há bloqueio de pessoas nem conversa por texto.
+
+## Fase C
+
+**Funciona de verdade**
+- Dominação: áreas A, B e C com conquista, disputa e pontos independentes. Vence por pontuação (150) ou por tempo (7 min), com prorrogação de até 1 minuto no empate.
+- Escolta: o relicário anda com a equipe que ataca no anel, para na disputa e recua se for abandonado. Duas paradas guardam o avanço e dão mais 60 segundos. Na segunda etapa os papéis se invertem. Vence quem for mais longe ou, se as duas equipes chegarem ao fim, a mais rápida.
+- Combate em Equipe: um ponto por eliminação, limite de 40, relógio de 7 minutos; no empate a próxima eliminação decide. Cair do mapa dá o ponto ao adversário.
+- Treinamento: sete lições (andar, pular, atacar e cada habilidade), quatro alvos, medidor de dano e opções na pausa: recargas, suprema sempre pronta, não ser eliminado e alvos parados, andando ou atacando. Troca de personagem na hora. Roda no navegador, sem servidor.
+- O modo original continua, agora como "Conquista do Altar", para não ser confundido com Dominação.
+- Escolha do modo em Jogar, lembrada no aparelho. Vale para partida rápida, sala com código, equipe e partida contra bots.
+- Placar, relógio, marcadores, avisos, ajuda e resultado próprios de cada modo. Empate tem resultado próprio.
+- Bots com metas por modo: dividem-se entre as áreas, acompanham ou seguram o relicário e procuram oponentes. Também deixaram de recuar para fora do mapa.
+
+**Por baixo**
+- `shared/modes/`: um arquivo por modo, com o mesmo contrato. A partida só chama `init`, `start`, `step`, `onKill`, `goal` e `snapshot`.
+- `client/src/modes/`: a vista de cada modo. O painel pergunta a ela o que mostrar.
+- `layouts` em cada mapa: áreas, percurso e alvos. Um modo só pode ser jogado em mapa que tenha a entrada dele.
+- No `join`, o campo novo `game` pede o modo; `welcome` responde com `mode`. Quem não envia `game` joga o modo original. `PROTOCOL` subiu para 5.
+
+**Medido com partidas só de bots**
+
+| Modo | Partidas | Vitórias da equipe 1 e da equipe 2 | Duração média |
+|---|---|---|---|
+| Conquista do Altar | 40 | 20 e 20 | 3 min 38 s |
+| Dominação | 56 | 27 e 29 | 3 min 38 s |
+| Escolta | 32 | 15 e 17 | 5 min 40 s |
+| Combate em Equipe | 30 | 17 e 13 | 3 min 41 s |
+
+**Depende da fase D**
+- Todos os modos usam por enquanto o Santuário Suspenso. A escolha de mapa aparece quando houver mais de um.
+
+**Limites**
+- O relicário flutua acima dos jogadores e não serve de cobertura.
+- No treinamento os alvos usam só o ataque básico.

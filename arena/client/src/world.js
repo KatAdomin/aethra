@@ -1,6 +1,5 @@
 // Desenho do mapa: a forma vem de shared/maps (a mesma da colisão); aqui entram materiais, enfeites, céu e luz.
 import * as THREE from '../lib/three.module.min.js'; import { mergeGeometries } from '../lib/BufferGeometryUtils.js'; import { makeRng } from '../../shared/math.js';
-import { CONFIG } from '../../shared/config.js';
 
 const C = h => new THREE.Color(h);
 const PAL = { ground: 0xcfc2b8, dais: 0xe6dccf, stairs: 0xbfb1a8, wall: 0xe9e2da, crate: 0xa9784f, house: 0xefe6da, gallery: 0xd4c6ba, gate: 0xc8423a, pillar: 0xddd2c6, roof: 0x4d5d78, trim: 0x5b4038, rock: 0x8c7f8c, rockD: 0x6a6076, leaf: 0xf3a9bd, leafD: 0xe28aa6, trunk: 0x5a4238, lamp: 0xffd58a, grass: 0x9fb07a };
@@ -50,7 +49,7 @@ export class World {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), body = new THREE.Mesh(mergeGeometries(G), mat); body.castShadow = body.receiveShadow = true; s.add(body);
     const fl = new THREE.Mesh(mergeGeometries(floors), new THREE.MeshLambertMaterial({ map: groundTexture() })); fl.receiveShadow = true; s.add(fl);
     s.add(new THREE.Mesh(mergeGeometries(glow), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
-    this.objective(s); this.pickups(s); this.barriers(s); this.petals(s, rnd);
+    this.pickups(s); this.barriers(s); this.petals(s, rnd);
   }
   sky(s) {
     const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: new THREE.Vector3(-0.55, 0.32, -0.77).normalize() } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.9999;}',
@@ -103,14 +102,6 @@ export class World {
     }
   }
   gateArch(add, x, y, z) { for (const s of [-1, 1]) add(boxG(1.3, 4.6, 0.4, x, y + 2.3, z + s * 2.8), PAL.gate); add(boxG(1.5, 0.7, 6.4, x, y + 4.7, z), PAL.gate); add(boxG(1.9, 0.3, 7.2, x, y + 5.2, z), PAL.roof); }
-  objective(s) {
-    const o = this.map.objective, r = CONFIG.objective.radius; this.objU = { c: { value: C(TEAM.neutral) }, t: { value: 0 }, k: { value: 0 }, kc: { value: C(TEAM.neutral) } };
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.objU, vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 p;uniform vec3 c,kc;uniform float t,k;void main(){float r=length(p)/${r.toFixed(2)},a=atan(p.y,p.x);float e=smoothstep(.93,.96,r)*step(r,1.);float g=smoothstep(.985,1.,abs(cos(a*8.+t*.4)))*smoothstep(.5,.6,r)*step(r,.86);float w=smoothstep(.02,.0,abs(fract(r*1.-t*.12)-.5))*.35*step(r,.93);float f=step(r,.9)*step(.84,r)*step((a+3.14159)/6.28318,k);vec3 col=mix(c,kc,f);gl_FragColor=vec4(col*1.25,max(max(e*.95,g*.6),max(w,max(f,.09*step(r,1.)))));}` });
-    const d = new THREE.Mesh(new THREE.CircleGeometry(r, 64), m); d.rotation.x = -Math.PI / 2; d.position.set(o.x, o.y + 0.03, o.z); d.renderOrder = 1; s.add(d);
-    this.core = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), new THREE.MeshBasicMaterial({ color: TEAM.neutral, transparent: true, opacity: 0.92 })); this.core.position.set(o.x, 7.2, o.z); this.core.scale.y = 1.5; s.add(this.core);
-    this.ringM = new THREE.MeshBasicMaterial({ color: TEAM.neutral }); this.rings = [1.7, 2.3].map((q, i) => { const m2 = new THREE.Mesh(new THREE.TorusGeometry(q, 0.055, 6, 40), this.ringM); m2.position.copy(this.core.position); m2.rotation.x = 1.2 + i; s.add(m2); return m2; });
-  }
   pickups(s) {
     this.packs = this.map.packs.map(k => { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0x7dffb0 }), z = k.big ? 1.35 : 1; g.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 0.2), m), new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.2), m)); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.75 * z, 0.9 * z, 0.14, 8), new THREE.MeshLambertMaterial({ color: 0x5b6b78, flatShading: true })); b.position.set(k.x, k.y + 0.07, k.z); s.add(b); g.scale.setScalar(z); g.position.set(k.x, k.y + 1, k.z); s.add(g); return g; });
     this.padM = new THREE.MeshBasicMaterial({ color: 0x8fe8ff, transparent: true, opacity: 0.85 }); this.padR = []; for (const p of this.map.pads) for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(p.r * (1 - i * 0.22), 0.05, 5, 24), this.padM); r.rotation.x = Math.PI / 2; r.position.set(p.x, 0.08, p.z); r.userData.i = i; s.add(r); this.padR.push(r); }
@@ -123,12 +114,8 @@ export class World {
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.petalU, vertexShader: 'attribute float q;uniform float t;varying float a;void main(){vec3 p=position;p.y=mod(p.y-t*(.5+q*.5),18.);p.x+=sin(t*.6+q*20.)*1.6;p.z+=cos(t*.5+q*30.)*1.2;a=smoothstep(0.,1.,p.y)*.9;vec4 v=modelViewMatrix*vec4(p,1.);gl_PointSize=min(9.,(55.+q*45.)/-v.z);gl_Position=projectionMatrix*v;}', fragmentShader: 'varying float a;void main(){vec2 c=gl_PointCoord-.5;if(c.x*c.x*3.+c.y*c.y>.2)discard;gl_FragColor=vec4(.98,.72,.8,a);}' });
     const o = new THREE.Points(g, m); o.frustumCulled = false; s.add(o);
   }
-  /** obj: {owner,cap,capTeam,contested,lock}; team: equipe do jogador local. */
-  update(t, dt, focus, obj, team, packs) { const near = Math.hypot(focus.x - this.map.objective.x, focus.z - this.map.objective.z) < 13; this.core.visible = !near; for (const r of this.rings) r.visible = !near;
+  update(t, focus, packs) {
     this.dome.position.copy(focus); this.petalU.t.value = t; this.sun.target.position.copy(focus); this.sun.position.set(focus.x - 22, focus.y + 38, focus.z - 30);
-    const col = k => k < 0 ? TEAM.neutral : k === team ? TEAM.ally : TEAM.enemy; this.objU.t.value = t;
-    if (obj) { const c = C(col(obj.owner)); if (obj.lock > 0) c.multiplyScalar(0.55); if (obj.contested && Math.sin(t * 10) > 0) c.set(0xffd76a); this.objU.c.value.lerp(c, 0.12); this.core.material.color.copy(this.objU.c.value); this.ringM.color.copy(this.objU.c.value); this.objU.k.value = obj.cap; this.objU.kc.value.set(col(obj.capTeam)); }
-    this.core.rotation.y = t * 0.8; this.core.position.y = 7.2 + Math.sin(t * 1.4) * 0.2; this.rings.forEach((r, i) => { r.rotation.z = t * (0.5 + i * 0.3); r.rotation.y = t * (i ? -0.4 : 0.6); r.position.y = this.core.position.y; });
     this.packs.forEach((g, i) => { g.visible = !packs || !!packs[i]; g.rotation.y = t * 1.8; g.position.y = this.map.packs[i].y + 1 + Math.sin(t * 2 + i) * 0.1; }); for (const r of this.padR) r.position.y = 0.08 + ((t * 0.9 + r.userData.i * 0.33) % 1) * 0.8;
   }
 }

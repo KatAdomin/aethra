@@ -15,6 +15,12 @@ test('servidor: salas, previsão, segurança', async t => {
   });
   const a = await client({ name: 'Ana<script>', mode: 'create' }), b = await client({ name: 'Bia', mode: 'code', code: a.welcome.code }), x = await client({ name: 'X', mode: 'code', code: '000000' });
   await t.test('sala com código e times opostos', async () => { assert.ok(x.error); assert.equal(b.welcome.code, a.welcome.code); assert.notEqual(a.welcome.team, b.welcome.team); await wait(150); assert.equal(a.roster.find(p => p.id === a.welcome.id).name, 'Anascript'); });
+  await t.test('modo: a sala diz qual é, valida o pedido e só junta quem escolheu o mesmo', async () => {
+    const q = game => client({ name: 'Q', mode: 'quick', ...game && { game } }), [z1, e1, old, bad] = [await q('zones'), await q('escort'), await q(), await q('__proto__')], z2 = await q('zones'), any = await q('any');
+    assert.equal(z1.welcome.mode, 'zones'); assert.equal(e1.welcome.mode, 'escort'); assert.equal(old.welcome.mode, 'altar', 'cliente antigo cai no modo original'); assert.ok(['altar', 'zones', 'escort', 'elimination'].includes(bad.welcome.mode));
+    assert.equal(z2.welcome.code, z1.welcome.code); assert.equal(any.welcome.code, z1.welcome.code, 'qualquer modo entra na sala mais cheia'); const tr = await client({ name: 'T', mode: 'create', game: 'training' }); assert.notEqual(tr.welcome.mode, 'training', 'treino não existe no servidor');
+    await wait(120); assert.equal(z1.last.o.p.length, 3); assert.equal(e1.last.o.a, 0); for (const c of [z1, e1, old, bad, z2, any, tr]) c.ws.close();
+  });
   await t.test('comandos movem o jogador e são confirmados', async () => {
     a.send({ t: 'hero', id: 'character03' }); await wait(120); const x0 = a.last.me.st.x, yaw = a.welcome.team ? -Math.PI / 2 : Math.PI / 2;
     for (let i = 0; i < 30; i++) { a.send({ t: 'c', c: [[i * 2 + 1, 0, 0, 1, yaw, 0], [i * 2 + 2, 0, 0, 1, yaw, 0]] }); await wait(33); } await wait(150);

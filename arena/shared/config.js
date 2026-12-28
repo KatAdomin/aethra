@@ -1,6 +1,6 @@
 // Regras gerais da partida. Tudo que é ajuste de jogo fica aqui ou em shared/characters.
 /** Versão da conversa entre navegador e servidor. Suba quando uma mudança exigir recarregar a página. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const CONFIG = {
   tick: 60,               // passos de simulação por segundo
   snapshotEvery: 3,       // envia estado a cada N passos (20 por segundo)
@@ -13,7 +13,6 @@ export const CONFIG = {
   regenDelay: 6,          // segundos sem levar dano até começar a regenerar
   regenRate: 36,           // vida por segundo
   phase: { select: 20, ended: 12 },
-  objective: { radius: 7.5, unlock: 12, captureTime: 4, scorePerSecond: 0.8, target: 100 },
   ultimate: { passive: 0.7, perDamage: 0.095, perHeal: 0.095 },   // % por segundo e por ponto de dano/cura
   camera: { dist: 4.3, side: 0.85, height: 1.72 },
 };

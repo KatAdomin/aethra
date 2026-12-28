@@ -3,6 +3,7 @@ import { CONFIG, DT, PLAYER, BTN, ABILITY_BTN, FLAG } from '../config.js';
 import { clamp, r2, r3, dist2, makeRng } from '../math.js';
 import { CHARACTERS, CHARACTER_IDS } from '../characters/index.js';
 import { MAPS } from '../maps/map01.js';
+import { MODES } from '../modes/index.js';
 import { stepMove, newMoveState, clampRooms, raycast, cameraRay, lineOfSight } from '../physics.js';
 import { BEHAVIORS, stepProjectiles, stepEntities, landing, release } from './behaviors.js';
 import { BotBrain, botName } from './bots.js';
@@ -10,8 +11,8 @@ import { BotBrain, botName } from './bots.js';
 const IDLE = { b: 0, mx: 0, mz: 0, yaw: 0, pitch: 0 };
 
 export class Match {
-  constructor({ map = 'map01', seed = Date.now(), config = {} } = {}) {
-    this.cfg = { ...CONFIG, ...config }; this.map = MAPS[map]; this.rng = makeRng(seed);
+  constructor({ mode = 'altar', map = 'map01', seed = Date.now(), config = {} } = {}) {
+    this.mode = MODES[mode]; this.cfg = { ...CONFIG, ...this.mode.config, ...config }; this.map = MAPS[map]; this.layout = this.map.layouts[mode]; this.rng = makeRng(seed);
     this.players = new Map(); this.projectiles = []; this.entities = []; this.timers = []; this.events = [];
     this.tick = 0; this.time = 0; this.nextId = 1; this.rosterDirty = true;
     this.packs = this.map.packs.map(() => 0);
@@ -19,11 +20,13 @@ export class Match {
   }
   resetRound() {
     this.phase = 'select'; this.phaseT = this.cfg.phase.select;
-    this.obj = { owner: -1, cap: 0, capTeam: -1, score: [0, 0], contested: 0, lock: this.cfg.objective.unlock, n: [0, 0] };
-    this.winner = -1; this.projectiles.length = this.entities.length = this.timers.length = 0; this.packs.fill(0);
+    this.obj = this.mode.init(this); this.winner = -1; this.clearField();
     for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; this.spawn(p); }
     this.rosterDirty = true;
   }
+
+  /** Tira do mapa tudo que está no ar e devolve as curas. */
+  clearField() { this.projectiles.length = this.entities.length = this.timers.length = 0; this.packs.fill(0); }
 
   // ---------------------------------------------------------------- jogadores
   addPlayer({ name, bot = false, hero = null, team = null }) {
@@ -63,6 +66,7 @@ export class Match {
     if (!this.cfg.allowDuplicateHeroes && this.team(p.team).some(o => o !== p && !o.bot && o.hero === hero)) return false;
     if (hero === p.hero) { p.nextHero = null; return true; }
     if (this.phase === 'select' || p.dead > 0 || this.inSpawn(p)) { this.applyHero(p, hero); if (!(p.dead > 0)) this.spawn(p); }
+    else if (this.mode.freeSwap) { this.applyHero(p, hero); p.hp = p.def.health; p.cast = p.empower = p.brace = p.boost = p.parry = null; p.st.mobCd = p.st.rT = p.st.surgeT = 0; }
     else p.nextHero = hero;                                          // troca no próximo renascimento
     return true;
   }
@@ -73,7 +77,7 @@ export class Match {
   inSpawn(p) { const r = this.map.spawnRoom[p.team]; return p.st.x > r.x0 && p.st.x < r.x1 && p.st.z > r.z0 && p.st.z < r.z1; }
   spawn(p) {
     if (p.nextHero) this.applyHero(p, p.nextHero);
-    const list = this.map.spawns[p.team], s = list[this.team(p.team).indexOf(p) % list.length] || list[0];
+    const list = this.map.spawns[p.team], s = this.mode.spawnAt?.(this, p) || list[this.team(p.team).indexOf(p) % list.length] || list[0];
     const ms = p.st.mobSeq; Object.assign(p.st, newMoveState(), { x: s.x, y: s.y, z: s.z, yaw: s.yaw, mobSeq: ms, ground: 1 });
     p.cmd = { ...IDLE, yaw: s.yaw }; p.hp = p.def.health; p.shield = 0; p.dead = 0; p.stun = p.mute = p.dragT = 0; p.cast = p.empower = p.brace = p.boost = p.parry = null; p.vault = false; p.marks.clear(); p.hurtBy.clear(); p.combo = 0; p.dashHits = null; p.mobSeen = ms;
     this.emit('spawn', p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.yaw));
@@ -93,14 +97,14 @@ export class Match {
   step() {
     this.tick++; this.time += DT;
     this.phaseT -= DT;
-    if (this.phase === 'select' && this.phaseT <= 0) { this.phase = 'play'; this.phaseT = 0; this.fillBots(); this.emit('phase', 'play'); this.rosterDirty = true; }
+    if (this.phase === 'select' && this.phaseT <= 0) { this.phase = 'play'; this.phaseT = 0; this.fillBots(); this.mode.start?.(this); this.emit('phase', 'play'); this.rosterDirty = true; }
     if (this.phase === 'ended' && this.phaseT <= 0) { this.resetRound(); this.emit('phase', 'select'); }
     for (const p of this.players.values()) this.stepPlayer(p);
     if (this.phase !== 'ended') {
       stepProjectiles(this, DT); stepEntities(this, DT);
       if (this.timers.length) { const due = this.timers.filter(x => x.t <= this.time); this.timers = this.timers.filter(x => x.t > this.time); for (const x of due) x.fn(); }
     }
-    if (this.phase === 'play') { this.stepObjective(DT); this.stepPacks(DT); }
+    if (this.phase === 'play') { this.mode.step(this, DT); this.stepPacks(DT); }
   }
   stepPlayer(p) {
     if (p.dead > 0) {
@@ -128,7 +132,7 @@ export class Match {
     if (p.stun > 0) st.root = Math.max(st.root, DT * 1.5);
     stepMove(st, cmd, p.def, this.map, DT);
     this.keepInBounds(p);
-    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); p.vault = !!p.def.abilities[0].land; this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); }
+    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); p.vault = !!p.def.abilities[0].land; this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); this.mode.onCast?.(this, p, 1); }
     const mob = p.def.abilities[0];
     const charging = st.dashT > 0 && !(p.dragT > 0), rolling = mob.roll && st.surgeT > 0;
     if ((charging || rolling) && mob.damage) for (const e of this.enemiesOf(p)) if (!p.dashHits?.has(e.id) && Math.hypot(e.st.x - st.x, e.st.z - st.z) < mob.radius && Math.abs(e.st.y - st.y) < 2) {
@@ -149,7 +153,7 @@ export class Match {
       const ab = A[i]; if (ab.ultimate ? p.ult < 100 : p.cds[i] > 0) continue;
       if (ab.behavior === 'detonate' && !BEHAVIORS.detonate.ready(this, p, ab)) continue;
       if (ab.ultimate) p.ult = 0; else p.cds[i] = ab.cooldown;
-      p.cast = { ab, i: i + 1, t: ab.cast }; this.emit('cast', p.id, i + 1, r2(p.st.x), r2(p.st.y), r2(p.st.z)); return;
+      p.cast = { ab, i: i + 1, t: ab.cast }; this.emit('cast', p.id, i + 1, r2(p.st.x), r2(p.st.y), r2(p.st.z)); this.mode.onCast?.(this, p, i + 1); return;
     }
     if (cmd.b & BTN.PRIMARY && p.attackT <= 0) {
       const pr = p.def.primary; p.attackT = pr.interval / (p.empower ? p.empower.haste : 1);
@@ -188,7 +192,7 @@ export class Match {
     amount = Math.round(amount); const real = Math.min(amount, dst.hp + dst.shield);
     const s = Math.min(dst.shield, amount); dst.shield -= s; dst.hp -= amount - s; dst.lastHurt = this.time;
     src.stats.damage += real; src.ult = Math.min(100, src.ult + real * this.cfg.ultimate.perDamage);
-    dst.hurtBy.set(src.id, this.time);
+    dst.hurtBy.set(src.id, this.time); this.mode.onDamage?.(this, src, dst, real);
     if (knock) { const [x, z, f, lift = 0] = knock, L = Math.hypot(x, z) || 1; dst.st.vx += x / L * f; dst.st.vz += z / L * f; if (lift) { dst.st.vy = Math.max(dst.st.vy, lift); dst.st.ground = 0; dst.st.y += 0.03; } }
     if (stun) { dst.stun = Math.max(dst.stun, stun); dst.cast = null; }
     if (mute) { dst.mute = Math.max(dst.mute, mute); dst.cast = null; }
@@ -211,7 +215,7 @@ export class Match {
     p.hp = 0; p.dead = this.cfg.respawnTime; p.stats.deaths++; p.cast = p.empower = p.brace = p.boost = p.parry = null;
     if (by) by.stats.kills++;
     for (const [id, w] of p.hurtBy) if (w > this.time - 8 && id !== by?.id) { const a = this.players.get(id); if (a) a.stats.assists++; }
-    this.emit('kill', by ? by.id : 0, p.id, how); this.rosterDirty = true;
+    this.emit('kill', by ? by.id : 0, p.id, how); this.rosterDirty = true; this.mode.onKill?.(this, p, by);
   }
 
   // ---------------------------------------------------------------- mira
@@ -230,23 +234,8 @@ export class Match {
   aimFrom(p, o) { const a = this.aimPoint(p), dx = a.x - o.x, dy = a.y - o.y, dz = a.z - o.z, L = Math.hypot(dx, dy, dz) || 1; return { x: dx / L, y: dy / L, z: dz / L, L }; }
   sees(p, e, y = 1.1) { return lineOfSight(this.map, { x: p.st.x, y: p.st.y + PLAYER.eye, z: p.st.z }, { x: e.st.x, y: e.st.y + y, z: e.st.z }); }
 
-  // ---------------------------------------------------------------- objetivo e curas
-  stepObjective(dt) {
-    const o = this.obj, c = this.map.objective, cfg = this.cfg.objective; if (o.lock > 0) { o.lock -= dt; if (o.lock <= 0) this.emit('unlock'); return; }
-    const n = [0, 0];
-    for (const p of this.players.values()) if (!(p.dead > 0) && dist2(p.st, c) < cfg.radius && Math.abs(p.st.y - c.y) < 3) { n[p.team]++; p.stats.objective += dt; }
-    o.n = n; o.contested = n[0] && n[1] ? 1 : 0;
-    const t = n[0] && !n[1] ? 0 : n[1] && !n[0] ? 1 : -1;
-    if (t >= 0 && t !== o.owner) {
-      if (o.capTeam !== t) { o.cap = Math.max(0, o.cap - dt / cfg.captureTime * 2); if (o.cap <= 0) o.capTeam = t; }
-      if (o.capTeam === t) { o.cap += dt / cfg.captureTime * (1 + 0.25 * (n[t] - 1)); if (o.cap >= 1) { o.owner = t; o.cap = 0; o.capTeam = -1; this.emit('capture', t); } }
-    } else if (!o.contested) o.cap = Math.max(0, o.cap - dt / cfg.captureTime);
-    if (o.owner >= 0) {
-      const s = o.score, other = n[1 - o.owner] > 0;
-      s[o.owner] = Math.min(other ? cfg.target - 0.5 : cfg.target, s[o.owner] + cfg.scorePerSecond * dt);   // prorrogação enquanto houver disputa
-      if (s[o.owner] >= cfg.target) this.finish(o.owner);
-    }
-  }
+  // ---------------------------------------------------------------- fim e curas
+  /** team: 0, 1 ou -1 (empate). */
   finish(team) { this.winner = team; this.phase = 'ended'; this.phaseT = this.cfg.phase.ended; this.emit('phase', 'ended', team); this.rosterDirty = true; }
   stepPacks(dt) {
     this.map.packs.forEach((k, i) => {
@@ -266,10 +255,8 @@ export class Match {
   roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])) })); }
   /** Parte igual para todos (serializada uma vez só). */
   sharedSnapshot() {
-    const o = this.obj;
     return {
-      k: this.tick, ph: this.phase, pt: r2(Math.max(0, this.phaseT)), w: this.winner,
-      o: [o.owner, r3(o.cap), o.capTeam, r2(o.score[0]), r2(o.score[1]), o.contested, r2(Math.max(0, o.lock)), o.n[0], o.n[1]],
+      k: this.tick, ph: this.phase, pt: r2(Math.max(0, this.phaseT)), w: this.winner, o: this.mode.snapshot(this),
       p: [...this.players.values()].map(p => { const s = p.st; let m = 0; for (const x of p.marks.values()) m = Math.max(m, x.n); return [p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), r3(s.yaw), r3(s.pitch), Math.ceil(p.hp), Math.ceil(p.shield), this.flags(p), Math.floor(p.ult), m]; }),
       e: this.entities.map(e => [e.id, e.kind, e.owner, r2(e.x), r2(e.y), r2(e.z), r2(e.yaw || 0), r2(e.life), e.hp ? Math.ceil(e.hp) : 0]),
       h: this.packs.map(t => t > 0 ? 0 : 1),

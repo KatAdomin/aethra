@@ -41,6 +41,12 @@ const P = {
   toss: '<circle cx="46" cy="14" r="10" fill="currentColor"/><path d="M8 54q4-24 26-31" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="9 8" stroke-linecap="round"/><path d="M4 44h14v14H4z" fill="currentColor"/><path d="M44 36l14 4M40 44l12 10" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
   colossus: '<circle cx="17" cy="13" r="8" fill="currentColor"/><circle cx="47" cy="13" r="8" fill="currentColor"/><path d="M32 10q22 0 22 22T32 56 10 32t22-22z" fill="currentColor"/><path d="M18 28l10 4-7 7zM46 28l-10 4 7 7z" fill="#0b0e1a"/><path d="M27 46h10" stroke="#0b0e1a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
   jump: '<path d="M32 8 52 32H40v12H24V32H12z" fill="currentColor"/><path d="M14 54h36" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
+  // modos
+  any: '<path d="M4 18h12l24 28h12M4 46h12l7-8M33 26l7-8h12" fill="none" stroke="currentColor" stroke-width="6"/><path d="M48 8l14 10-14 10zM48 36l14 10-14 10z" fill="currentColor"/>',
+  altar: '<path d="M32 4 48 26 32 48 16 26z" fill="currentColor"/><path d="M6 48q26 18 52 0" fill="none" stroke="currentColor" stroke-width="6"/>',
+  zones: '<path d="M32 4 44 18 32 32 20 18zM15 30l12 14-12 14L3 44zM49 30l12 14-12 14-12-14z" fill="currentColor"/>',
+  escort: '<path d="M8 22 26 6l18 16v4H8zM12 30h6v14h-6zM34 30h6v14h-6zM8 46h36v7H8z" fill="currentColor"/><path d="M48 20l14 14-14 14z" fill="currentColor"/>',
+  elimination: '<path d="M8 8l40 40M56 8 16 48" stroke="currentColor" stroke-width="7"/><path d="M38 52l14-14M12 38l14 14" stroke="currentColor" stroke-width="6"/>',
   // navegação do lobby
   play: '<path d="M16 8 54 32 16 56z" fill="currentColor"/>',
   heroes: '<circle cx="32" cy="19" r="12" fill="currentColor"/><path d="M10 58q2-22 22-22t22 22z" fill="currentColor"/>',
