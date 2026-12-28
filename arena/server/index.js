@@ -1,0 +1,38 @@
+// Servidor da arena: entrega o jogo (HTTP) e roda as partidas (WebSocket) no mesmo endereço.
+//   npm start            -> http://localhost:8090      (PORT=xxxx para mudar)
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws';
+import { Lobby } from './lobby.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = +process.env.PORT || 8090;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const PUBLIC = ['client', 'shared'];                                  // só estas pastas saem pela rede
+const gz = new Map();
+
+const server = http.createServer((req, res) => {
+  let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); return res.end(); }
+  if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, ...lobby.stats() })); }
+  if (p === '/') { res.writeHead(302, { location: '/client/' }); return res.end(); }
+  if (p.endsWith('/')) p += 'index.html';
+  const f = path.resolve(ROOT, '.' + p), rel = path.relative(ROOT, f), top = rel.split(path.sep)[0];
+  if (rel.startsWith('..') || !PUBLIC.includes(top) || rel.split(path.sep).some(s => s.startsWith('.')) || req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(404); return res.end('não encontrado'); }
+  fs.stat(f, (e, st) => {
+    if (e || !st.isFile()) { res.writeHead(404); return res.end('não encontrado'); }
+    const ext = path.extname(f), tag = `"${st.size.toString(36)}-${st.mtimeMs.toString(36)}"`, h = { 'content-type': TYPES[ext] || 'application/octet-stream', etag: tag, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' };
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, h); return res.end(); }
+    if (/\.(js|css|html|json|glb)$/.test(ext) && /gzip/.test(req.headers['accept-encoding'] || '')) {
+      const send = b => { res.writeHead(200, { ...h, 'content-encoding': 'gzip', 'content-length': b.length, vary: 'accept-encoding' }); res.end(req.method === 'HEAD' ? undefined : b); }, c = gz.get(f);
+      if (c?.tag === tag) return send(c.b);
+      return fs.readFile(f, (er, d) => er ? (res.writeHead(500), res.end()) : zlib.gzip(d, (e2, b) => { if (e2) { res.writeHead(500); return res.end(); } gz.set(f, { tag, b }); send(b); }));
+    }
+    res.writeHead(200, { ...h, 'content-length': st.size }); req.method === 'HEAD' ? res.end() : fs.createReadStream(f).pipe(res);
+  });
+});
+
+const lobby = new Lobby();
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096, perMessageDeflate: false });
+wss.on('connection', ws => lobby.connect(ws));
+const beat = setInterval(() => { for (const ws of wss.clients) { if (ws.dead) { ws.terminate(); continue; } ws.dead = true; ws.ping(); } }, 15000);
+server.listen(PORT, () => console.log(`Arena no ar: http://localhost:${server.address().port}`));
+const stop = () => { clearInterval(beat); lobby.close(); for (const ws of wss.clients) ws.close(1001, 'reinício'); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
+process.on('SIGTERM', stop); process.on('SIGINT', stop);

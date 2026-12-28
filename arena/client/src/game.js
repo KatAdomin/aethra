@@ -1,0 +1,116 @@
+// Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
+import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js'; import { MAPS } from '../../shared/maps/map01.js';
+import { stepMove, newMoveState, cameraRay, raycast, clampRooms } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3 } from '../../shared/math.js';
+import { World, TEAM } from './world.js'; import { Effects, makeHammer } from './fx.js'; import { makeCharacter } from './character.js'; import { sfx, ui as snd, setListener } from './audio.js';
+
+const DELAY = 0.1;                                                    // atraso de interpolação dos outros jogadores (s)
+const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 9, SH: 10, FL: 11, ULT: 12, MK: 13 };
+
+export class Game {
+  constructor(renderer, session, input, hud, settings) {
+    Object.assign(this, { renderer, session, input, hud, settings }); this.map = MAPS.map01; this.world = new World(this.map, { shadows: settings.quality > 0 }); this.scene = this.world.scene; this.fx = new Effects(this.scene);
+    this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 500); this.views = new Map(); this.roster = new Map(); this.snaps = []; this.clock = null; this.seq = 0; this.pending = []; this.out = []; this.acc = 0; this.t = 0;
+    this.st = newMoveState(); this.prev = { x: 0, y: 0, z: 0 }; this.err = new THREE.Vector3(); this.me = null; this.team = 0; this.lastPhase = null; this.camPos = new THREE.Vector3(); this.kick = 0; this.steps = 0; this.dmgDir = []; this.cam = null; this.disposed = false;
+    session.on.welcome = m => { this.id = m.id; this.team = m.team; this.world.setTeam(m.team); this.hud.welcome(m); }; session.on.snap = s => this.onSnap(s);
+  }
+  heroOf(id) { return this.roster.get(id)?.hero || 'character01'; }
+
+  // ---------------------------------------------------------------- rede
+  onSnap(s) {
+    if (this.disposed) return; const now = performance.now() / 1000, st = s.k * DT;
+    if (s.r) { this.roster = new Map(s.r.map(r => [r.id, r])); this.team = this.roster.get(this.id)?.team ?? this.team; this.world.setTeam(this.team); }
+    if (this.clock === null || Math.abs(now - st - this.clock) > 0.5) this.clock = now - st; else this.clock += (now - st - this.clock) * (now - st < this.clock ? 0.2 : 0.02);
+    s.time = st; s.map = new Map(s.p.map(p => [p[0], p])); this.snaps.push(s); if (this.snaps.length > 40) this.snaps.shift(); this.cur = s;
+    if (s.me) this.reconcile(s.me);
+    if (s.ph !== this.lastPhase) { const first = this.lastPhase === null; this.lastPhase = s.ph; if (s.ph === 'select') { this.fx.clear(); this.input.yaw = this.map.spawns[this.team][0].yaw; this.input.pitch = 0; } this.hud.phase(s.ph, s.w, this.team, first); if (s.ph === 'ended') this.podium(s.w); }
+    for (const e of s.ev) this.event(e); this.hud.snapshot(s, this);
+  }
+  reconcile(me) {
+    const was = this.me; this.me = me; const old = this.pos(1), def = CHARACTERS[this.heroOf(this.id)];
+    if (me.dead > 0) { this.pending.length = 0; Object.assign(this.st, me.st); this.err.set(0, 0, 0); return; }
+    if (!was || was.dead > 0) { this.pending.length = 0; Object.assign(this.st, me.st); this.input.yaw = me.st.yaw; this.input.pitch = 0; this.err.set(0, 0, 0); Object.assign(this.prev, { x: this.st.x, y: this.st.y, z: this.st.z }); return; }
+    this.pending = this.pending.filter(c => c.seq > me.q); Object.assign(this.st, me.st); for (const c of this.pending) this.predict(c, def);
+    const dx = old.x - this.st.x, dy = old.y - this.st.y, dz = old.z - this.st.z; if (Math.hypot(dx, dy, dz) < 4) this.err.set(dx, dy, dz); else { this.err.set(0, 0, 0); Object.assign(this.prev, { x: this.st.x, y: this.st.y, z: this.st.z }); }
+  }
+  predict(c, def) {
+    let k = c; const ph = this.lastPhase; if (ph === 'ended' || this.me?.stun > 0) k = { ...c, b: 0, mx: 0, mz: 0 }; else if (ph === 'select') k = { ...c, b: c.b & BTN.JUMP };
+    stepMove(this.st, k, def, this.map, DT); clampRooms(this.st, this.team, ph, this.map);
+  }
+  pos(a) { return { x: lerp(this.prev.x, this.st.x, a) + this.err.x, y: lerp(this.prev.y, this.st.y, a) + this.err.y, z: lerp(this.prev.z, this.st.z, a) + this.err.z }; }
+
+  // ---------------------------------------------------------------- eventos da simulação
+  event(e) {
+    const [k, a, b, c, d, f, g, h, i] = e, me = this.id, view = this.views.get(a), P = (x, y, z) => ({ x, y, z });
+    switch (k) {
+      case 'cast': {
+        if (!view?.ch) break; const hero = view.hero; view.ch.anim.play(b === 0 ? `primary${c % 3}` : `a${b}`) ?? 0; if (b === 0 && !view.ch.anim.set.clips[`primary${c % 3}`]) view.ch.anim.play(`primary${c % 2}`);
+        const from = b === 1 ? [view.last?.x ?? c, view.last?.y ?? d, view.last?.z ?? f] : null; this.fx.cast(hero, b, view.ch, from); sfx(hero, b, a === me ? null : view.ch.root.position, a === me ? 0.8 : 1);
+        if (a === me) { this.kick = Math.max(this.kick, b === 0 ? 0.25 : 0.6); this.hud.cast(b); } if (view.hammer) view.hammerT = view.ch.anim.set.clips[b === 0 ? 'primary0' : `a${b}`]?.prop ? 1.3 : view.hammerT; if (b === 4) this.hud.ultCall(this.roster.get(a), this.team); break;
+      }
+      case 'ps': this.fx.shoot(a, this.heroOf(b), c, [d, f, g], [h, i, e[9]], b === me); break;
+      case 'pe': { const s = this.fx.endShot(a, [b, c, d], f); if (s && f) sfx(s.hero, 'hit', P(b, c, d), 0.7); break; }
+      case 'fx': { const hero = this.heroOf(b); this.fx.ability(hero, a, c, d, f, g, h, this.camera.position); if (hero === 'character03' && a === 2) sfx(hero, 'bite', P(c, d, f)); break; }
+      case 'hit': { const hero = this.heroOf(a); this.fx.hit(hero, b, c, d, f); sfx(hero, 'hit', P(c, d, f), 0.8); break; }
+      case 'dmg': { const v = this.views.get(b); v?.ch?.flash('#ff8a7a', 0.3); v?.ch?.anim.hit(c / 50); if (a === me && b !== me) { this.hud.hitmark(d); snd(d ? 'crit' : 'hitmark'); if (v) this.hud.number(v.pos(), c, d); } if (b === me) { snd('hurt', Math.min(1, 0.5 + c / 80)); const s = this.views.get(a)?.pos(); this.hud.hurt(s ? Math.atan2(s.x - this.st.x, s.z - this.st.z) : null, c); this.fx.shake = Math.min(1, this.fx.shake + c / 160); } break; }
+      case 'heal': { const v = this.views.get(a); if (v?.ch) this.fx.heal(v.ch.root.position); if (a === me) snd('heal', 0.7); break; }
+      case 'kill': { const v = this.views.get(b), t = this.roster.get(b), s = this.roster.get(a); if (v?.ch) { this.fx.death(v.ch.root.position, CHARACTERS[v.hero].colors.main); } this.hud.kill(s, t, this.team, me, c); if (a === me) snd('kill'); if (b === me) snd('death', 0.7); break; }
+      case 'spawn': { const v = this.views.get(a); if (v) { v.snap = true; if (v.ch) this.fx.ring({ x: b, y: c, z: d }, '#bfe6ff', 0.3, 1.8, 0.5); } break; }
+      case 'pack': snd('heal', 0.8, this.map.packs[a]); break;
+      case 'capture': this.hud.banner(a === this.team ? 'Objetivo conquistado' : 'O inimigo tomou o objetivo', a === this.team ? 'ally' : 'enemy'); snd(a === this.team ? 'capture' : 'lost'); this.fx.ring(this.map.objective, a === this.team ? '#3fa9ff' : '#ff4757', 1, 12, 0.8); break;
+      case 'unlock': this.hud.banner('Objetivo liberado', 'neutral'); snd('capture', 0.7); break;
+    }
+  }
+
+  // ---------------------------------------------------------------- quadro
+  update(dt) {
+    this.t += dt; this.session.update(dt); this.sample(dt); const s = this.cur; if (!s) return; this.sync(dt, s);
+    this.fx.syncEntities(s.e, id => this.heroOf(id), dt); this.fx.update(dt, innerHeight * this.renderer.getPixelRatio() * 0.72); this.updateCamera(dt);
+    const o = s.o; this.world.update(this.t, dt, this.camPos, { owner: o[0], cap: o[1], capTeam: o[2], contested: o[5], lock: o[6] }, this.team, s.h); this.hud.frame(this, dt);
+  }
+  sample(dt) {
+    if (!this.me) return; this.acc = Math.min(0.2, this.acc + dt); const def = CHARACTERS[this.heroOf(this.id)];
+    while (this.acc >= DT) {
+      this.acc -= DT; if (this.me.dead > 0) continue; const i = this.input.read(), c = { seq: ++this.seq, b: i.b, mx: r3(i.mx), mz: r3(i.mz), yaw: r3(i.yaw), pitch: r3(i.pitch) };
+      Object.assign(this.prev, { x: this.st.x, y: this.st.y, z: this.st.z }); const g = this.st.ground, vy = this.st.vy; this.predict(c, def); this.pending.push(c); if (this.pending.length > 120) this.pending.shift();
+      if (g && !this.st.ground && this.st.vy > 5) snd(this.st.vy > 12 ? 'pad' : 'jump'); if (!g && this.st.ground && vy < -6) snd('land'); this.err.multiplyScalar(Math.exp(-14 * DT)); this.out.push([c.seq, c.b, c.mx, c.mz, c.yaw, c.pitch]); if (this.out.length >= 2) { this.session.sendCmds(this.out); this.out = []; }
+    }
+  }
+  sync(dt, s) {
+    const rt = performance.now() / 1000 - this.clock - DELAY; let i = this.snaps.length - 1; while (i > 0 && this.snaps[i].time > rt) i--; const A = this.snaps[i], B = this.snaps[Math.min(i + 1, this.snaps.length - 1)], k = B === A ? 0 : clamp((rt - A.time) / (B.time - A.time), 0, 1);
+    for (const p of s.p) if (!this.views.has(p[0])) this.views.set(p[0], this.newView(p[0]));
+    for (const [id, v] of this.views) {
+      const p = s.map.get(id); if (!p) { v.ch?.dispose(); this.views.delete(id); continue; } const hero = this.heroOf(id); if (v.hero !== hero) this.loadView(v, hero); const mine = id === this.id; v.data = p; if (!v.ch) continue;
+      let x, y, z, yaw, pitch, vx, vy, vz, fl = p[F.FL];
+      if (mine && !(this.me?.dead > 0)) { const q = this.pos(this.acc / DT); ({ x, y, z } = q); yaw = this.input.yaw; pitch = this.input.pitch; vx = this.st.vx; vy = this.st.vy; vz = this.st.vz; if (this.st.dashT > 0) { vx = this.st.dvx; vz = this.st.dvz; } fl = fl & ~FLAG.GROUND | (this.st.ground ? 1 : 0); }
+      else { const a = A.map.get(id) || p, b = B.map.get(id) || p, far = Math.hypot(a[1] - b[1], a[3] - b[3]) > 5, q = far ? 1 : k; x = lerp(a[1], b[1], q); y = lerp(a[2], b[2], q); z = lerp(a[3], b[3], q); yaw = a[7] + wrapAngle(b[7] - a[7]) * q; pitch = lerp(a[8], b[8], q); vx = lerp(a[4], b[4], q); vy = lerp(a[5], b[5], q); vz = lerp(a[6], b[6], q); }
+      const r = v.ch.root, dead = !!(fl & FLAG.DEAD), dist = Math.hypot(vx, vz); v.last = { x: r.position.x, y: r.position.y, z: r.position.z }; r.position.set(x, y, z); r.rotation.y = yaw; const sn = Math.sin(yaw), cs = Math.cos(yaw);
+      // velocidade no referencial do personagem (x = esquerda, z = frente)
+      v.ch.update(dt, { vx: vx * cs - vz * sn, vz: vx * sn + vz * cs, vy, ground: !!(fl & FLAG.GROUND), pitch, dead }); v.deadT = dead ? (v.deadT || 0) + dt : 0;
+      const hid = fl & FLAG.HIDDEN ? 1 : 0; v.sink = lerp(v.sink || 0, hid, 1 - Math.exp(-16 * dt)); v.ch.model.position.y = -1.55 * v.sink; v.ch.u.fade.value = Math.max(v.sink * 0.95, dead ? clamp((v.deadT - 1.6) / 0.8, 0, 1) : 0); r.visible = !(dead && v.deadT > 2.6) && !(mine && this.camClose);
+      if (hid && Math.random() < 0.8) this.fx.trail(v.ch, '#15122c', 2, true); if (fl & FLAG.EMPOWER) { v.ch.u.rim.value.set(CHARACTERS[hero].colors.main); v.ch.u.rimK.value = 1.5 + Math.sin(this.t * 9) * 0.4; if (Math.random() < 0.7) this.fx.trail(v.ch, Math.random() < 0.5 ? CHARACTERS[hero].colors.main : CHARACTERS[hero].colors.alt, 1); } else { v.ch.u.rim.value.set(0x9fb4ff); v.ch.u.rimK.value = 0.32; }
+      if (fl & FLAG.ROOT && !(fl & FLAG.STUN) && Math.random() < 0.4) this.fx.dark.add(x + (Math.random() - 0.5) * 0.8, y + 0.2, z + (Math.random() - 0.5) * 0.8, 0, 1.4, 0, new THREE.Color('#15122c'), 0.35, 0.5, 0, 1, 0.8);
+      if (v.hammer) { v.hammerT = Math.max(0, (v.hammerT || 0) - dt); const h = v.hammerT > 0 ? 1 : 0; v.hammer.scale.setScalar(lerp(v.hammer.scale.x, h, 1 - Math.exp(-22 * dt))); v.hammer.visible = v.hammer.scale.x > 0.05; }
+      if (fl & FLAG.GROUND && dist > 2 && !dead && !hid) { const q = v.ch.anim.phase, w = Math.floor(q / Math.PI); if (w !== v.stepN) { v.stepN = w; snd('step', mine ? 0.7 : 1, mine ? null : r.position); } }
+    }
+  }
+  newView(id) { const v = { id, hero: null, ch: null, data: null, pos: () => v.ch ? v.ch.root.position : v.data ? { x: v.data[1], y: v.data[2], z: v.data[3] } : { x: 0, y: 0, z: 0 } }; return v; }
+  async loadView(v, hero) {
+    v.hero = hero; v.ch?.dispose(); v.ch = null; v.hammer = null; const mine = v.id === this.id, ally = this.roster.get(v.id)?.team === this.team; let ch; try { ch = await makeCharacter(hero, { outline: mine ? 0x0c0a14 : ally ? TEAM.ally : TEAM.enemy, width: mine ? 0.007 : 0.014 }); } catch { v.hero = null; return; }
+    if (this.disposed || this.views.get(v.id) !== v || v.hero !== hero) { ch.dispose(); return; } v.ch = ch; this.scene.add(ch.root); if (hero === 'character04') { v.hammer = makeHammer(); v.hammer.scale.setScalar(0.01); ch.bones.handR.add(v.hammer); }
+  }
+  updateCamera(dt) {
+    const v = this.views.get(this.id), c = CONFIG.camera; this.kick = lerp(this.kick, 0, 1 - Math.exp(-12 * dt)); let p = this.pos(this.acc / DT), yaw = this.input.yaw, pitch = this.input.pitch;
+    if (this.lastPhase === 'ended') { const t = this.t * 0.25; this.camera.position.set(Math.cos(t) * 15, 6.5, Math.sin(t) * 15); this.camera.lookAt(0, 2, 0); this.camPos.set(0, 0, 0); return; }
+    if (this.me?.dead > 0 && v?.ch) p = v.ch.root.position; const { pivot, dir } = cameraRay({ x: p.x, y: p.y, z: p.z }, yaw, pitch);
+    // a câmera se aproxima quando há parede atrás; o ombro também não atravessa paredes
+    const head = { x: p.x, y: pivot.y, z: p.z }, sx = pivot.x - p.x, sz = pivot.z - p.z, sl = Math.hypot(sx, sz), so = Math.max(0.05, Math.min(sl, raycast(this.map, head, { x: sx / sl, y: 0, z: sz / sl }, sl + 0.25) - 0.25)); const q = { x: p.x + sx / sl * so, y: pivot.y, z: p.z + sz / sl * so };
+    const back = { x: -dir.x, y: -dir.y, z: -dir.z }, want = Math.max(0.35, raycast(this.map, q, back, c.dist + 0.3) - 0.3); this.camD = this.camD === undefined || want < this.camD ? want : lerp(this.camD, want, 1 - Math.exp(-7 * dt)); this.camClose = this.camD < 0.9 && !(this.me?.dead > 0);
+    const sh = this.fx.shake * this.fx.shake * (this.settings.shake ? 0.35 : 0), S = () => (Math.random() - 0.5) * sh, D = this.camD + this.kick * 0.06; this.camera.position.set(q.x - dir.x * D + S(), q.y - dir.y * D + S(), q.z - dir.z * D + S()); this.camera.lookAt(q.x + dir.x * 40, q.y + dir.y * 40, q.z + dir.z * 40);
+    const fast = this.st.dashT > 0 || this.st.surgeT > 0 ? 1 : 0, fov = (this.settings.fov || 70) + fast * 9, wide = this.camera.aspect < 1.2 ? 12 : 0; this.camera.fov = lerp(this.camera.fov, fov + wide, 1 - Math.exp(-10 * dt)); this.camera.updateProjectionMatrix(); this.camPos.set(p.x, p.y, p.z); setListener({ x: p.x, y: p.y + 1.5, z: p.z }, yaw);
+  }
+  podium(w) { for (const v of this.views.values()) if (v.ch && this.roster.get(v.id)?.team === w) v.ch.anim.play('show'); }
+  resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  render() { this.renderer.render(this.scene, this.camera); }
+  dispose() { this.disposed = true; this.session.close(); for (const v of this.views.values()) v.ch?.dispose(); this.fx.clear(); this.scene.traverse(o => { if (o.geometry && o.isMesh) o.geometry.dispose(); }); }
+}
+export { F, PLAYER };

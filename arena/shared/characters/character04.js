@@ -5,7 +5,7 @@ export default {
   colors: { main: '#ff9a3d', alt: '#5ee0ff', deep: '#c93b2b' },
   difficulty: 2,
   ai: { range: [10, 22] },
-  primary: { id: 'c4_primary', name: 'Pregos', desc: 'Arremessa pregos. Cada acerto deixa uma marca (até 5).', icon: 'nail', behavior: 'projectile', interval: 0.38, damage: 25, speed: 72, radius: 0.2, life: 1.1, hand: 1, mark: 1, embed: 6, fx: 'nail' },
+  primary: { id: 'c4_primary', name: 'Pregos', desc: 'Arremessa pregos. Cada acerto deixa uma marca (até 5).', icon: 'nail', behavior: 'projectile', interval: 0.38, damage: 23, speed: 72, radius: 0.2, life: 1.1, hand: 1, mark: 1, embed: 6, fx: 'nail' },
   maxMarks: 5, markTime: 8,
   abilities: [
     { id: 'c4_leap', name: 'Recuo Ágil', desc: 'Salta para trás (ou na direção do movimento).', icon: 'leap', behavior: 'leap', cooldown: 7.5, distance: 9, duration: 0.42, lift: 5.5, ai: 'escape' },

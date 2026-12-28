@@ -1,0 +1,69 @@
+# Arena
+
+Hero shooter 3D multiplayer, 4 contra 4, no navegador. Projeto de fã independente e gratuito: não há loja, pagamento nem anúncio.
+
+## Rodar
+
+```bash
+cd arena
+npm install
+npm start          # http://localhost:8090
+npm test
+```
+
+A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partidas (WebSocket em `/ws`). O treino contra bots roda inteiro no navegador, mas os arquivos precisam vir de um servidor: abrir o `index.html` direto do disco não funciona.
+
+## Controles
+
+| Ação | Teclado e mouse | Toque |
+|---|---|---|
+| Andar | WASD | arrastar no lado esquerdo |
+| Mirar | mouse | arrastar no lado direito |
+| Ataque básico | clique | botão vermelho (arraste para mirar) |
+| Pular | Espaço | botão de seta |
+| Habilidades 1, 2 e 3 | Shift, E, F (ou botão direito) | botões em arco |
+| Suprema | Q | botão maior do arco |
+| Trocar personagem | H | menu de pausa |
+| Placar / pausa | Tab / Esc | botões no canto |
+
+## Modo de jogo
+
+"Domínio": conquiste o altar no centro. Enquanto ele é da sua equipe, a pontuação sobe; vence quem chega a 100. Bots completam as vagas.
+
+## Onde fica cada coisa
+
+```
+shared/     regras do jogo, iguais no servidor e no navegador
+  characters/   um arquivo por personagem: atributos, ataque e 4 habilidades
+  sim/          partida, comportamentos das habilidades, bots
+  maps/         mapa (metade descrita, metade espelhada)
+  config.js     tempos, pontuação, tamanho das equipes
+server/     HTTP + WebSocket, salas, validação
+client/     cena 3D, animações, efeitos, sons, interface
+  assets/characters/   modelos .glb e retratos
+tools/      gerador dos modelos a partir das imagens de referência
+tests/      simulação, rede e conteúdo
+```
+
+O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia comandos e prevê o próprio movimento.
+
+## Mudanças comuns
+
+**Colocar o nome de um personagem**: preencha `displayName` em `shared/characters/character0X.js`. Enquanto estiver `null`, aparece "Personagem 0X". Os identificadores internos não mudam.
+
+**Ajustar uma habilidade**: edite os números no mesmo arquivo (`damage`, `cooldown`, `radius`, `range`...). `name`, `desc` e `icon` também saem dali.
+
+**Trocar uma habilidade**: mude o `behavior` para outro que exista em `shared/sim/behaviors.js` ou, para movimento, em `MOBILITY` de `shared/physics.js`. Efeito, som e animação ficam em `client/src/fx.js`, `audio.js` e `animations/character0X.js`. A quarta habilidade é sempre a suprema.
+
+**Usar um modelo 3D próprio**: substitua `client/assets/characters/character0X.glb`. O arquivo precisa ter uma única malha com pele, olhar para +Z, medir cerca de 1,8 m e trazer estes 17 ossos sem rotação na pose de descanso: `hips spine chest neck head` e, para `L` e `R`, `upperArm lowerArm hand upperLeg lowerLeg foot`. Com outro esqueleto, ajuste `BONES` em `client/src/animator.js`.
+
+**Adicionar um personagem**: crie a definição e registre em `shared/characters/index.js`; crie as animações e registre em `client/src/animations/index.js`; acrescente sons em `audio.js`, ícones em `icons.js` e efeitos em `fx.js`. `npm test` acusa o que faltar, menos os efeitos.
+
+**Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`. As imagens estão em `tools/reference/`.
+
+## Limites conhecidos
+
+- Os quatro modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
+- Os tiros não compensam o atraso da rede: com ping alto é preciso mirar à frente do alvo.
+- As salas ficam na memória do servidor; reiniciar encerra as partidas.
+- Os bots jogam pior com o personagem 02, que depende de chegar perto.

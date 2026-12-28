@@ -3,7 +3,7 @@ import { CONFIG, DT, PLAYER, BTN, ABILITY_BTN, FLAG } from '../config.js';
 import { clamp, r2, r3, dist2, makeRng } from '../math.js';
 import { CHARACTERS, CHARACTER_IDS } from '../characters/index.js';
 import { MAPS } from '../maps/map01.js';
-import { stepMove, newMoveState, raycast, cameraRay, lineOfSight } from '../physics.js';
+import { stepMove, newMoveState, clampRooms, raycast, cameraRay, lineOfSight } from '../physics.js';
 import { BEHAVIORS, stepProjectiles, stepEntities } from './behaviors.js';
 import { BotBrain, botName } from './bots.js';
 
@@ -109,11 +109,11 @@ export class Match {
     }
     if (p.brain) { p.brain.think(DT); this.runCommand(p, p.cmd); }
     else {
-      // um comando por passo; se a fila cresceu (rede irregular), consome dois
-      const n = p.cmds.length > 5 ? 2 : 1;
+      // um comando por passo; atrasos da rede viram crédito, então mandar comandos demais não acelera ninguém
+      p.credit = Math.min(12, (p.credit || 0) + 1.01); const n = p.cmds.length > 4 && p.credit >= 2 ? 2 : 1;
       for (let i = 0; i < n; i++) {
         const c = p.cmds.shift();
-        if (c) { p.cmd = c; p.seq = c.seq; p.starve = 0; }
+        if (c) { p.cmd = c; p.seq = c.seq; p.starve = 0; p.credit--; }
         else { p.starve = (p.starve || 0) + 1; if (p.starve > 12) p.cmd = { ...p.cmd, b: 0, mx: 0, mz: 0 }; else break; }
         this.runCommand(p, p.cmd);
       }
@@ -136,9 +136,7 @@ export class Match {
     if (cmd.b) this.useAbilities(p, cmd); else p.primaryHeld = 0;
   }
   keepInBounds(p) {
-    const r = this.map.spawnRoom[1 - p.team], s = p.st;
-    if (s.x > r.x0 && s.x < r.x1 && s.z > r.z0 && s.z < r.z1) { s.x = p.team === 0 ? r.x0 : r.x1; s.vx = 0; }
-    if (this.phase === 'select') { const h = this.map.spawnRoom[p.team]; s.x = clamp(s.x, h.x0 + 1, h.x1 - 1); }
+    const s = p.st; clampRooms(s, p.team, this.phase, this.map);
     if (s.y < this.cfg.killY) { const by = this.lastAttacker(p); this.kill(p, by, 'fall'); }
   }
   useAbilities(p, cmd) {

@@ -98,7 +98,7 @@ export function cameraRay(p, yaw = p.yaw, pitch = p.pitch) {
 export const newMoveState = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: 0, dashT: 0, dvx: 0, dvy: 0, dvz: 0, mobCd: 0, root: 0, slow: 0, spd: 1, jumpHeld: 0, mobSeq: 0, surgeT: 0, busy: 0 });
 
 /** Habilidades de movimento: rodam dentro do passo para que o cliente possa prevê-las. */
-const MOBILITY = {
+export const MOBILITY = {
   blink(st, ab, cmd, map) {
     const d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) };
     const q = { x: st.x, y: st.y, z: st.z };
@@ -159,4 +159,11 @@ export function stepMove(st, cmd, def, map, dt) {
   if (st.vy <= 0 && (st.y <= g + 0.001 || (was && y0 - g < 0.45 && y0 >= g))) { st.y = g; st.vy = 0; st.ground = 1; if (st.dashT > 0 && st.dvy < 0) st.dvy = 0; }
   else st.ground = 0;
   for (const p of map.pads) if (st.vy <= 0.01 && Math.hypot(st.x - p.x, st.z - p.z) < p.r && Math.abs(st.y - p.y) < 0.4) { st.vy = p.power; st.ground = 0; st.y += 0.05; st.vx += p.vx || 0; st.vz += p.vz || 0; }
+}
+
+/** Salas de renascimento: o adversário não entra; na escolha de personagem ninguém sai. */
+export function clampRooms(s, team, phase, map) {
+  const r = map.spawnRoom[1 - team];
+  if (s.x > r.x0 && s.x < r.x1 && s.z > r.z0 && s.z < r.z1) { s.x = team === 0 ? r.x0 : r.x1; s.vx = 0; }
+  if (phase === 'select') { const h = map.spawnRoom[team]; s.x = clamp(s.x, h.x0 + 1, h.x1 - 1); }
 }

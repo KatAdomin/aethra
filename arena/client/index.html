@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#14112a">
+<title>Arena</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Jogo"></canvas>
+<div id="ui"></div>
+<div id="boot"><b>Carregando personagens</b><i><u></u></i><p id="bootmsg"></p></div>
+<noscript>O jogo precisa de JavaScript.</noscript>
+<script>
+// falha visível em vez de tela parada
+addEventListener('error',function(e){var m=document.getElementById('bootmsg');if(m&&document.getElementById('boot'))m.textContent='Erro ao iniciar: '+(e.message||'arquivo não carregou')+(location.protocol==='file:'?' — abra pelo servidor (npm start), não direto do arquivo.':'');},true);
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

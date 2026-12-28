@@ -1,0 +1,33 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import WebSocket from 'ws';
+const PORT = 18000 + Math.floor(Math.random() * 2000), url = `http://localhost:${PORT}`;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function client(join) {
+  const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, last: null, ev: [], send: m => ws.send(JSON.stringify(m)) };
+  ws.on('message', d => { const m = JSON.parse(d); if (m.t === 's') { c.last = m; c.ev.push(...m.ev); if (m.r) c.roster = m.r; } else c[m.t] = m; }); ws.on('close', k => { c.closed = k; });
+  await new Promise(r => ws.on('open', r)); if (join) { c.send({ t: 'join', ...join }); for (let i = 0; i < 50 && !c.welcome && !c.error; i++) await wait(20); } return c;
+}
+test('servidor: salas, previsão, segurança', async t => {
+  const srv = spawn(process.execPath, [path.join(import.meta.dirname, '../server/index.js')], { env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => srv.kill()); await new Promise(r => srv.stdout.once('data', r));
+  await t.test('arquivos: só client/ e shared/', async () => {
+    assert.equal((await fetch(url + '/client/')).status, 200); assert.equal((await fetch(url + '/shared/config.js')).status, 200);
+    for (const p of ['/server/index.js', '/package.json', '/client/%2e%2e/package.json', '/client/..%2f..%2fREADME.md', '/tools/reference/character01.png']) assert.equal((await fetch(url + p)).status, 404, p);
+  });
+  const a = await client({ name: 'Ana<script>', mode: 'create' }), b = await client({ name: 'Bia', mode: 'code', code: a.welcome.code }), x = await client({ name: 'X', mode: 'code', code: '000000' });
+  await t.test('sala com código e times opostos', async () => { assert.ok(x.error); assert.equal(b.welcome.code, a.welcome.code); assert.notEqual(a.welcome.team, b.welcome.team); await wait(150); assert.equal(a.roster.find(p => p.id === a.welcome.id).name, 'Anascript'); });
+  await t.test('comandos movem o jogador e são confirmados', async () => {
+    a.send({ t: 'hero', id: 'character03' }); await wait(120); const x0 = a.last.me.st.x, yaw = a.welcome.team ? -Math.PI / 2 : Math.PI / 2;
+    for (let i = 0; i < 30; i++) { a.send({ t: 'c', c: [[i * 2 + 1, 0, 0, 1, yaw, 0], [i * 2 + 2, 0, 0, 1, yaw, 0]] }); await wait(33); } await wait(150);
+    assert.equal(a.last.me.q, 60); assert.ok(Math.abs(a.last.me.st.x - x0) > 3); const seen = b.last.p.find(p => p[0] === a.welcome.id); assert.ok(Math.abs(seen[1] - a.last.me.st.x) < 0.5); assert.equal(b.roster.find(p => p.id === a.welcome.id).hero, 'character03');
+  });
+  await t.test('entrada maliciosa não derruba nem quebra', async () => {
+    for (const m of ['x', '[]', 'null', '{"t":"c","c":[[null],[1e99,1],["a"],[70,99999,1e9,null,"z",{}]]}', '{"t":"hero","id":"__proto__"}', '{"t":"hero","id":{}}', '{"t":"join","name":{}}']) b.ws.send(m);
+    await wait(150); assert.equal(b.closed, undefined); assert.ok(b.last.p.every(p => p.slice(1).every(Number.isFinite)));
+  });
+  await t.test('acelerar comandos não acelera o jogador', async () => {
+    const x0 = b.last.me.st.x, yaw = b.welcome.team ? -Math.PI / 2 : Math.PI / 2; let q = 1000;
+    const t0 = Date.now(); for (let i = 0; i < 40; i++) { b.send({ t: 'c', c: Array.from({ length: 12 }, () => [++q, 0, 0, 1, yaw, 0]) }); await wait(16); } await wait(60); const max = 7.1 * ((Date.now() - t0) / 1000 + 0.3); assert.ok(Math.abs(b.last.me.st.x - x0) < Math.min(max, 11), `andou ${Math.abs(b.last.me.st.x - x0)}`);
+  });
+  await t.test('inundação de mensagens desconecta só o autor', async () => { for (let i = 0; i < 400; i++) x.send({ t: 'ping', ts: 1 }); await wait(200); assert.ok(x.closed); assert.equal(a.closed, undefined); });
+  a.ws.close(); await wait(100); assert.ok(!b.last.p.some(p => p[0] === a.welcome.id)); b.ws.close();
+});

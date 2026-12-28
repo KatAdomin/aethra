@@ -47,8 +47,8 @@ export const map01 = {
   nodes: [...mirror2(nodes), [0, 0]],
   objective: { x: 0, y: 0.7, z: 0 },
   spawns: [
-    [-6, -2, 2, 6].map((z, i) => ({ x: -48 + (i % 2) * 2, y: 2, z, yaw: Math.PI / 2 })),
-    [6, 2, -2, -6].map((z, i) => ({ x: 48 - (i % 2) * 2, y: 2, z, yaw: -Math.PI / 2 })),
+    [-8.6, -6.6, 6.6, 8.6].map((z, i) => ({ x: -46 + (i % 2) * 1.6, y: 2, z, yaw: Math.PI / 2 })),
+    [8.6, 6.6, -6.6, -8.6].map((z, i) => ({ x: 46 - (i % 2) * 1.6, y: 2, z, yaw: -Math.PI / 2 })),
   ],
   /** Sala de cada equipe: o adversário não entra. */
   spawnRoom: [{ x0: -56, x1: -37.1, z0: -18, z1: 18 }, { x0: 37.1, x1: 56, z0: -18, z1: 18 }],
