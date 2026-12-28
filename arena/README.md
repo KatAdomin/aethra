@@ -63,7 +63,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 ## Mudanças comuns
 
-**Mudar o nome de um personagem**: edite `shared/characters/names.js`, o único arquivo com os nomes. Sem nome, aparece "Personagem 0X": é o caso de `character05` a `character08`, que ainda não receberam nome. Os identificadores internos não mudam.
+**Mudar o nome de um personagem**: edite `shared/characters/names.js`, o único arquivo com os nomes. Quem não estiver lá aparece como "Personagem 0X". Os identificadores internos não mudam.
 
 **Ajustar uma habilidade**: edite os números no mesmo arquivo (`damage`, `cooldown`, `radius`, `range`...). `name`, `desc` e `icon` também saem dali.
 
