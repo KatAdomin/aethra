@@ -6,25 +6,32 @@ import { CHARACTERS, CHARACTER_IDS } from '../shared/characters/index.js';
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', DAY = 86400e3, MAX = 50000, IDLE_DAYS = 90, PER_MINUTE = 120;
 const digest = t => createHash('sha256').update(t).digest('hex');
 export const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || 'Jogador';
+/** Nome sem acento nem maiúscula, para procurar. */
+const fold = s => cleanName(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export const validHero = id => typeof id === 'string' && Object.hasOwn(CHARACTERS, id);
 
 export class Accounts {
   constructor(store = new FileStore('accounts')) {
-    this.store = store; this.byToken = new Map(); this.made = []; const old = Date.now() - IDLE_DAYS * DAY;
+    this.store = store; this.byToken = new Map(); this.byName = new Map(); this.made = []; const old = Date.now() - IDLE_DAYS * DAY;
     // conta criada só por abrir a página, que nunca jogou nem voltou, sai depois de 90 dias
-    for (const a of [...store.values()]) if (!a.joins && a.seen < old) store.delete(a.id); else this.byToken.set(a.key, a);
+    for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); }
   }
+  get(id) { return typeof id === 'string' ? this.store.get(id) : undefined; }
+  index(a, old) { if (old !== undefined) this.byName.get(old)?.delete(a); const k = fold(a.name); this.byName.has(k) ? this.byName.get(k).add(a) : this.byName.set(k, new Set([a])); if (old !== undefined && !this.byName.get(old)?.size) this.byName.delete(old); }
+  /** Contas com exatamente este nome (sem contar acento e maiúscula). */
+  named(name) { return name ? [...this.byName.get(fold(name)) || []] : []; }
   find(token) { return typeof token === 'string' && token.length < 100 ? this.byToken.get(digest(token)) : undefined; }
   create({ name, hero }) {
     const now = Date.now(); this.made = this.made.filter(t => now - t < 60000); if (this.made.length >= PER_MINUTE || this.store.size >= MAX) return null; this.made.push(now);
     let id; do id = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''); while (this.store.has(id));
     const token = randomBytes(24).toString('base64url'), a = { id, key: digest(token), name: cleanName(name), hero: validHero(hero) ? hero : CHARACTER_IDS[0], created: now, seen: now, joins: 0 };
-    this.store.set(id, a); this.byToken.set(a.key, a); return { account: a, token };
+    this.store.set(id, a); this.byToken.set(a.key, a); this.index(a); return { account: a, token };
   }
-  update(a, { name, hero }) { if (name !== undefined) a.name = cleanName(name); if (validHero(hero)) a.hero = hero; this.store.touch(); }
+  update(a, { name, hero, open }) { if (name !== undefined) { const old = fold(a.name); a.name = cleanName(name); this.index(a, old); } if (typeof open === 'boolean') a.open = open; if (validHero(hero)) a.hero = hero; this.store.touch(); }
   seen(a) { a.seen = Date.now(); this.store.touch(); }
+  save() { this.store.touch(); }
   played(a) { a.joins++; this.store.touch(); }
   /** O que o próprio jogador recebe. Nunca inclui `key`. */
-  own(a) { return { id: a.id, name: a.name, hero: a.hero, created: a.created, saved: this.store.durable }; }
+  own(a) { return { id: a.id, name: a.name, hero: a.hero, created: a.created, open: !!a.open, saved: this.store.durable }; }
   flush() { this.store.flush(); }
 }

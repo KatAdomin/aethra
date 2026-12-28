@@ -1,15 +1,16 @@
-// Conexões do lobby (identidade e presença), salas e o laço de cada partida.
+// Conexões do lobby (identidade e presença), salas e o laço de cada partida. Amizades e equipes ficam em social.js.
 import { randomInt } from 'node:crypto';
 import { Match } from '../shared/sim/match.js';
 import { CONFIG, PROTOCOL } from '../shared/config.js';
+import { Social } from './social.js';
 import { Accounts, cleanName, validHero } from './accounts.js';
 
-const MAX_ROOMS = +process.env.MAX_ROOMS || 20;
+const MAX_ROOMS = +process.env.MAX_ROOMS || 20, HOLD_MS = 20000;
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : 0;
 
 class Room {
   constructor(lobby, code, open) {
-    this.lobby = lobby; this.code = code; this.open = open; this.match = new Match(); this.clients = new Map(); this.empty = 0;
+    this.lobby = lobby; this.code = code; this.open = open; this.match = new Match(); this.clients = new Map(); this.holds = new Map(); this.empty = 0;
     this.last = performance.now(); this.acc = 0; this.timer = setInterval(() => this.loop(), 1000 / CONFIG.tick);
   }
   loop() {
@@ -22,25 +23,41 @@ class Room {
     const body = JSON.stringify(msg).slice(0, -1);
     for (const [id, ws] of this.clients) if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(`${body},"me":${JSON.stringify(m.privateSnapshot(id))}${ws.needRoster && !msg.r ? `,"r":${JSON.stringify(m.roster())}` : ''}}`), ws.needRoster = false;
   }
-  join(ws, name) {
-    const p = this.match.addPlayer({ name }); ws.room = this; ws.pid = p.id; ws.needRoster = true; this.clients.set(p.id, ws);
+  /** Lugares livres de um lado, descontando os guardados para outras pessoas. */
+  free(team, account) { const now = performance.now(); let n = this.match.cfg.teamSize; for (const p of this.match.players.values()) if (!p.bot && p.team === team) n--; for (const [id, h] of this.holds) if (h.until < now) this.holds.delete(id); else if (h.team === team && id !== account) n--; return n; }
+  /** Pessoas na sala ou a caminho dela. */
+  expected() { this.free(0); return this.match.humans() + this.holds.size; }
+  isFull(account) { return this.free(0, account) + this.free(1, account) <= 0; }
+  hold(account, team) { this.holds.set(account, { team, until: performance.now() + HOLD_MS }); }
+  join(ws, name, team = null) {
+    const id = ws.account?.id, kept = this.holds.get(id)?.team; this.holds.delete(id); team ??= kept ?? null; if (team === null || this.free(team) < 1) team = this.free(0) >= this.free(1) ? 0 : 1;
+    const p = this.match.addPlayer({ name, team }); ws.room = this; ws.pid = p.id; ws.needRoster = true; this.clients.set(p.id, ws);
     ws.send(JSON.stringify({ t: 'welcome', id: p.id, code: this.code, open: this.open, hero: p.hero, team: p.team }));
   }
   leave(ws) { this.clients.delete(ws.pid); this.match.removePlayer(ws.pid); if (this.match.phase === 'play' && this.clients.size) this.match.fillBots(); ws.room = null; }
 }
 
 export class Lobby {
-  constructor(accounts = new Accounts()) { this.rooms = new Map(); this.accounts = accounts; this.links = new Set(); this.told = ''; this.news = setInterval(() => this.tell(), 2000); }
+  constructor(accounts = new Accounts()) { this.rooms = new Map(); this.accounts = accounts; this.links = new Set(); this.people = new Map(); this.social = new Social(accounts, { at: id => this.at(id), push: (id, m) => this.push(id, m), error: (id, msg) => this.push(id, { t: 'error', msg }) }); this.told = ''; this.news = setInterval(() => { this.tell(); this.social.tick(); }, 2000); }
   stats() { let n = 0; for (const r of this.rooms.values()) n += r.clients.size; return { rooms: this.rooms.size, players: n }; }
   /** Números reais do servidor: gente conectada (sem contar duas vezes a mesma conta) e gente em partida. */
   presence() { const on = new Set(), { players } = this.stats(); for (const ws of this.links) on.add(ws.account.id); for (const r of this.rooms.values()) for (const ws of r.clients.values()) on.add(ws.account?.id ?? ws); return { online: on.size, playing: players }; }
+  // ---- quem está onde
+  bind(ws, a) { ws.account = a; this.people.has(a.id) ? this.people.get(a.id).add(ws) : this.people.set(a.id, new Set([ws])); }
+  gone(ws) { const a = ws.account, s = a && this.people.get(a.id); if (!s) return; s.delete(ws); if (!s.size) { this.people.delete(a.id); this.accounts.seen(a); } this.social.changed(a.id); }
+  at(id) { const s = this.people.get(id); if (!s) return 'off'; let at = 'lobby'; for (const ws of s) if (ws.room) return 'playing'; else if (ws.training) at = 'train'; return at; }
+  /** Sala e lado em que a conta está jogando. */
+  playing(id) { for (const ws of this.people.get(id) || []) if (ws.room) return { room: ws.room, team: ws.room.match.players.get(ws.pid)?.team ?? 0 }; }
+  /** Conexão de lobby mais recente da conta. */
+  link(id) { return [...this.people.get(id) || []].filter(ws => this.links.has(ws) && ws.readyState === 1).pop(); }
+  push(id, m) { const s = JSON.stringify(m); for (const ws of this.people.get(id) || []) if (this.links.has(ws) && ws.readyState === 1) { if (m.t === 'social') { if (ws.saw === s) continue; ws.saw = s; } ws.send(s); } }
   tell() { const s = JSON.stringify({ t: 'lobby', ...this.presence() }); if (s === this.told) return; this.told = s; for (const ws of this.links) if (ws.readyState === 1) ws.send(s); }
-  close() { clearInterval(this.news); for (const r of this.rooms.values()) clearInterval(r.timer); this.accounts.flush(); }
+  close() { clearInterval(this.news); for (const r of this.rooms.values()) clearInterval(r.timer); this.social.close(); this.accounts.flush(); }
   closeRoom(r) { clearInterval(r.timer); this.rooms.delete(r.code); }
   newRoom(open) { if (this.rooms.size >= MAX_ROOMS) return null; let c; do c = String(randomInt(100000, 1000000)); while (this.rooms.has(c)); const r = new Room(this, c, open); this.rooms.set(c, r); return r; }
   connect(ws) {
     ws.budget = 90; ws.tries = 0; ws.refill = performance.now();
-    ws.on('pong', () => { ws.dead = false; }); ws.on('error', () => {}); ws.on('close', () => { this.links.delete(ws); ws.room?.leave(ws); });
+    ws.on('pong', () => { ws.dead = false; }); ws.on('error', () => {}); ws.on('close', () => { this.links.delete(ws); ws.room?.leave(ws); this.gone(ws); });
     ws.on('message', (d, bin) => {
       const now = performance.now(); ws.budget = Math.min(90, ws.budget + (now - ws.refill) * 0.07); ws.refill = now; if (--ws.budget < 0) return ws.close(1008, 'excesso de mensagens');
       if (bin) return; let m; try { m = JSON.parse(d); } catch { return; } if (m && typeof m === 'object') this.handle(ws, m);
@@ -50,19 +67,38 @@ export class Lobby {
   hello(ws, m) {
     let token, a = this.accounts.find(m.token);
     if (a) this.accounts.seen(a); else { const made = this.accounts.create(m); if (!made) return ws.send(JSON.stringify({ t: 'error', msg: 'Muita gente entrando agora. Tente de novo em um minuto.' })); a = made.account; token = made.token; }
-    ws.account = a; this.links.add(ws); ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token, me: this.accounts.own(a), ...this.presence() }));
+    this.bind(ws, a); this.links.add(ws); ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token, me: this.accounts.own(a), ...this.presence() })); this.social.changed(a.id);
+  }
+  /** Escolhe sala e lado. Quem lidera uma equipe leva junto quem estiver no lobby: os lugares ficam guardados.
+   *  Devolve { error } ou { room, team, crew }. */
+  seat(a, m) {
+    const p = a && this.social.party(a.id), group = p?.members.length > 1 ? p : null, lead = !group || group.lead === a.id, name = group && this.accounts.get(group.lead)?.name, busy = 'O servidor está lotado. Tente de novo em instantes.';
+    const crew = group && lead ? group.members.filter(id => id !== a.id && this.link(id) && !this.playing(id)) : [], need = 1 + crew.length, fits = (r, n = need) => { const f = [0, 1].map(t => r.free(t, a?.id)); return f[0] >= f[1] ? f[0] >= n ? 0 : null : f[1] >= n ? 1 : null; };
+    if (m.mode === 'code') {
+      const room = this.rooms.get(String(m.code)); if (!room) return { error: 'Não achei essa sala. Confira o código.' }; if (room.isFull(a?.id)) return { error: 'Essa sala está cheia.' };
+      const mate = group?.members.map(id => id !== a.id && this.playing(id)).find(x => x?.room === room), team = room.holds.get(a?.id)?.team ?? (mate && room.free(mate.team) >= need ? mate.team : fits(room)); if (crew.length && team === null) return { error: 'Essa sala não tem lugar para a equipe inteira do mesmo lado.' }; return { room, team, crew };
+    }
+    if (group && m.mode !== 'create') {
+      const mates = group.members.map(id => id !== a.id && this.playing(id)).filter(Boolean), mate = mates.find(x => x.room.free(x.team, a.id) > 0);
+      if (mate) return { ...mate, crew: mate.room.free(mate.team, a.id) >= need ? crew : [] }; if (mates.length && !lead) return { error: 'A partida da sua equipe está cheia.' };
+    }
+    if (!lead) return { error: `Quem começa a partida é ${name}, que lidera a equipe.` };
+    if (m.mode === 'create') { const room = this.newRoom(false); return room ? { room, team: 0, crew } : { error: busy }; }
+    const room = [...this.rooms.values()].filter(r => r.open && fits(r) !== null).sort((x, y) => y.clients.size - x.clients.size)[0] || this.newRoom(true); return room ? { room, team: fits(room), crew } : { error: busy };
   }
   handle(ws, m) {
     const fail = msg => ws.send(JSON.stringify({ t: 'error', msg })), r = ws.room;
     if (m.t === 'hello' && !r && !ws.account) return this.hello(ws, m);
-    if (m.t === 'me' && ws.account && !r) { this.accounts.update(ws.account, m); return ws.send(JSON.stringify({ t: 'me', me: this.accounts.own(ws.account) })); }
+    if (m.t === 'me' && ws.account && !r) { this.accounts.update(ws.account, m); this.social.changed(ws.account.id); return ws.send(JSON.stringify({ t: 'me', me: this.accounts.own(ws.account) })); }
     if (m.t === 'join' && !r) {
-      ws.account ||= this.accounts.find(m.token); const name = ws.account?.name ?? cleanName(m.name); let room;
-      if (m.mode === 'code') { if (++ws.tries > 8) return ws.close(1008, 'muitas tentativas'); room = this.rooms.get(String(m.code)); if (!room) return fail('Não achei essa sala. Confira o código.'); if (room.match.isFull()) return fail('Essa sala está cheia.'); }
-      else if (m.mode === 'create') room = this.newRoom(false);
-      else room = [...this.rooms.values()].filter(x => x.open && !x.match.isFull()).sort((a, b) => b.clients.size - a.clients.size)[0] || this.newRoom(true);
-      if (!room) return fail('O servidor está lotado. Tente de novo em instantes.');
-      this.links.delete(ws); room.join(ws, name); if (ws.account) this.accounts.played(ws.account); return;
+      if (m.mode === 'code' && ++ws.tries > 8) return ws.close(1008, 'muitas tentativas');
+      const a = ws.account || this.accounts.find(m.token), s = this.seat(a, m); if (s.error) return fail(s.error); if (a && !ws.account) this.bind(ws, a);
+      this.links.delete(ws); s.room.join(ws, a?.name ?? cleanName(m.name), s.team); if (!a) return; this.accounts.played(a); this.social.changed(a.id);
+      for (const id of s.crew) { s.room.hold(id, s.room.match.players.get(ws.pid).team); this.link(id)?.send(JSON.stringify({ t: 'go', code: s.room.code, by: a.name })); } return;
+    }
+    if (ws.account && !r && ['find', 'friend', 'party', 'at'].includes(m.t)) {
+      const now = performance.now(), a = ws.account; ws.calls = Math.min(15, (ws.calls ?? 15) + (now - (ws.called || now)) / 1000); ws.called = now; if (ws.calls < 1) return fail('Muitos pedidos seguidos. Espere alguns segundos.'); ws.calls--;
+      if (m.t === 'find') this.social.find(a, m.q); else if (m.t === 'friend') this.social.friend(a, m); else if (m.t === 'party') this.social.team(a, m); else { ws.training = m.v === 'train'; this.social.changed(a.id); } return;
     }
     if (m.t === 'ping' && !r) return ws.send(JSON.stringify({ t: 'pong', ts: num(m.ts, 0, 1e15) }));
     if (!r) return;
@@ -71,6 +107,6 @@ export class Lobby {
       r.match.queue(ws.pid, list);
     } else if (m.t === 'hero' && validHero(m.id)) r.match.setHero(ws.pid, m.id);
     else if (m.t === 'ping') { const p = r.match.players.get(ws.pid); if (p) p.ping = num(m.rtt, 0, 999) | 0; ws.send(JSON.stringify({ t: 'pong', ts: num(m.ts, 0, 1e15) })); }
-    else if (m.t === 'ready' && r.match.phase === 'select' && r.match.humans() === 1) r.match.phaseT = Math.min(r.match.phaseT, 1);
+    else if (m.t === 'ready' && r.match.phase === 'select' && r.expected() === 1) r.match.phaseT = Math.min(r.match.phaseT, 1);
   }
 }

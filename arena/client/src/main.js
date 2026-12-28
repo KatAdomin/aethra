@@ -21,16 +21,17 @@ class App {
   loop(t) {
     requestAnimationFrame(q => this.loop(q)); const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000)); this.last = t; const show = !this.game || this.screens.name === 'heroes' || this.screens.name === 'loading';
     if (this.game) this.game.update(dt);
-    if (show) { const w = innerWidth, h = innerHeight; if ((this.framed = (this.framed || 0) - dt) <= 0) { this.framed = 0.12; if (this.game) { this.showroom.rig = RIGS.heroes; this.showroom.pad = measure(this.screens.cur, w, h); } else this.lobby.frame(this.showroom, w, h); } this.showroom.update(dt, w, h); this.showroom.render(); } else this.game.render();
+    if (show) { const w = innerWidth, h = innerHeight; if ((this.framed = (this.framed || 0) - dt) <= 0) { this.framed = 0.12; if (this.game) { this.showroom.rig = RIGS.heroes; this.showroom.company = false; this.showroom.pad = measure(this.screens.cur, w, h); } else this.lobby.frame(this.showroom, w, h); } this.showroom.update(dt, w, h); this.showroom.render(); } else this.game.render();
   }
 
   // ---- identidade: o servidor guarda nome e personagem; sem ele, valem os deste aparelho
   account() {
     const k = this.link; k.addEventListener('hello', e => {
       if (e.detail.newer) toast('Saiu uma versão nova do jogo.', { time: 15000, action: { label: 'Recarregar', run: () => location.reload() } });
+      if (this.game?.session.local) k.send({ t: 'at', v: 'train' });
       if (this.settings.unsent) this.push(); else this.adopt(k.me);
     });
-    k.addEventListener('me', () => this.adopt(k.me)); k.addEventListener('problem', e => toast(e.detail, { kind: 'bad' }));
+    k.addEventListener('me', () => this.adopt(k.me)); k.addEventListener('go', e => this.follow(e.detail)); k.addEventListener('problem', e => toast(e.detail, { kind: 'bad' }));
   }
   adopt(me) { if (this.sending) return; const s = this.settings; s.name = me.name; if (me.hero !== s.hero && !this.game) { s.hero = me.hero; this.showroom.show(me.hero).catch(() => {}); } this.save(); this.lobby.changed('name'); this.lobby.changed('hero'); }
   push() { clearTimeout(this.sending); this.settings.unsent = !this.offline; this.save(); this.sending = setTimeout(() => { this.sending = 0; if (this.link.update({ name: this.settings.name, hero: this.settings.hero })) { this.settings.unsent = false; this.save(); } }, 350); }
@@ -42,6 +43,8 @@ class App {
 
   // ---- começar
   playerName() { return this.settings.name || 'Jogador'; }
+  /** Quem lidera a equipe começou: vai junto, mesmo que esteja no treino. */
+  follow({ code, by }) { if (this.game && !this.game.session.local) return; if (this.game) this.leave(); this.online('code', code); toast(`${by} começou a partida.`, { kind: 'good' }); }
   train() { this.start(new LocalSession(this.playerName(), this.settings.hero, (Math.random() * 1e9) | 0)); }
   online(mode, code) {
     if (this.offline || this.game) return; if (location.protocol === 'file:') return toast('Para jogar online, abra o jogo pelo endereço do servidor.', { kind: 'bad' });
@@ -50,11 +53,11 @@ class App {
   async start(session) {
     if (this.game) return; const g = new Game(this.renderer, session, this.input, this.hud, this.settings); let gone = false; this.lobby.exit(); if (!session.local) this.screens.loading('Conectando', () => { gone = true; session.close(); g.dispose(); this.game = null; this.toLobby(); });
     g.canSee = p => { const c = g.camera.position, dx = p.x - c.x, dy = p.y + 1.4 - c.y, dz = p.z - c.z, L = Math.hypot(dx, dy, dz); return raycast(g.map, c, { x: dx / L, y: dy / L, z: dz / L }, L) >= L - 0.3; };
-    session.on.lost = () => this.leave('A conexão com o servidor caiu.'); this.game = g; this.resize();
+    session.on.lost = () => this.leave('A conexão com o servidor caiu.'); this.game = g; this.resize(); if (session.local) this.link.send({ t: 'at', v: 'train' });
     try { await session.open(); } catch (e) { if (gone) return; g.dispose(); this.game = null; return this.toLobby(e.message); } if (gone) return; this.lobby.code = '';
     if (!session.local) { const want = this.settings.hero; session.setHero(want); } this.hud.show(true); this.pickHero(this.settings.hero, true);
   }
-  leave(msg = '') { this.setPlaying(false); this.game?.dispose(); this.game = null; this.hud.show(false); this.toLobby(msg); }
+  leave(msg = '') { if (this.game?.session.local) this.link.send({ t: 'at', v: 'lobby' }); this.setPlaying(false); this.game?.dispose(); this.game = null; this.hud.show(false); this.toLobby(msg); }
 
   // ---- telas durante a partida
   setPlaying(v) { this.input.enabled = v; if (!v) { this.input.release(); if (this.input.locked) { this.noPause = true; this.input.unlock(); } } if (this.game?.session.local) this.game.session.paused = !v && this.screens.name !== 'heroes' && this.screens.name !== ''; }
