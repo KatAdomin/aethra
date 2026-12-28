@@ -5,7 +5,7 @@ import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './mo
 
 const DELAY = 0.1;                                                    // atraso de interpolação dos outros jogadores (s)
 /** Sons extras de um efeito já em andamento: [personagem][habilidade](valor do evento). */
-const EXTRA = { character03: { 2: () => 'bite' }, character05: { 4: a => a && 'strike' }, character06: { 1: () => 'land' }, character08: { 2: a => a && 'release', 4: a => a && 'quake' } };
+const EXTRA = { character03: { 2: () => 'bite' }, character05: { 4: a => a && 'strike' }, character06: { 1: () => 'land' }, character08: { 2: a => a && 'release', 4: a => a && 'quake' }, character09: { 4: () => 'prize' }, character10: { 3: a => a && 'pull' } };
 const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 9, SH: 10, FL: 11, ULT: 12, MK: 13 };
 
 export class Game {
@@ -18,7 +18,7 @@ export class Game {
   /** Só aqui se sabe o modo e o mapa: baixa esse mapa e monta a cena. O que chega enquanto isso fica guardado. */
   async enter(m) {
     this.id = m.id; this.team = m.team; this.mode = MODES[m.mode] || MODES.altar; const w = await loadWorld(m.map || 'map01'); if (this.disposed) return;
-    this.map = w.map; this.world = new World(w, { shadows: this.settings.quality > 0 }); this.scene = this.world.scene; this.fx = new Effects(this.scene); this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m);
+    this.map = w.map; this.world = new World(w, { shadows: this.settings.quality > 0 }); this.scene = this.world.scene; this.fx = new Effects(this.scene, this.camera); this.fx.find = id => this.views.get(id)?.ch; this.fx.friend = id => this.roster.get(id)?.team === this.team; this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m);
     this.renderer.compile(this.scene, this.camera); if (this.early) this.onSnap(this.early);
   }
   heroOf(id) { return this.roster.get(id)?.hero || 'character01'; }
@@ -130,7 +130,8 @@ export class Game {
     if (fl & FLAG.BOOST && Math.random() < dt * 26) this.fx.trail(ch, Math.random() < 0.5 ? '#ffd34a' : '#ff8ad0', 1);
     if (fl & FLAG.MUTE && (v.muteT = (v.muteT || 0) - dt) <= 0) { v.muteT = 0.3; this.fx.ring({ x: q.x, y: q.y + 2.05, z: q.z }, '#ffd34a', 0.38, 0.2, 0.34, { y: 0 }); }
     // só quem usou vê o ponto para onde pode voltar
-    if (mine && this.st.rT > 0 && (this.echoT = (this.echoT || 0) - dt) <= 0) { this.echoT = 0.16; const o = { x: this.st.rx, y: this.st.ry, z: this.st.rz }; this.fx.ring(o, C.main, 0.9, 0.5, 0.4); for (let i = 0; i < 3; i++) this.fx.glow.add(o.x + (Math.random() - 0.5) * 0.7, o.y + Math.random() * 1.6, o.z + (Math.random() - 0.5) * 0.7, 0, 0.9, 0, new THREE.Color(C.main), 0.2, 0.55, 0, 0.5); }
+    if (mine && this.st.rT > 0 && def.abilities[0].behavior === 'double') { if (Math.random() < dt * 40) this.fx.trail(ch, C.alt, 1); }
+    else if (mine && this.st.rT > 0 && (this.echoT = (this.echoT || 0) - dt) <= 0) { this.echoT = 0.16; const o = { x: this.st.rx, y: this.st.ry, z: this.st.rz }; this.fx.ring(o, C.main, 0.9, 0.5, 0.4); for (let i = 0; i < 3; i++) this.fx.glow.add(o.x + (Math.random() - 0.5) * 0.7, o.y + Math.random() * 1.6, o.z + (Math.random() - 0.5) * 0.7, 0, 0.9, 0, new THREE.Color(C.main), 0.2, 0.55, 0, 0.5); }
   }
   newView(id) { const v = { id, hero: null, ch: null, data: null, pos: () => v.ch ? v.ch.root.position : v.data ? { x: v.data[1], y: v.data[2], z: v.data[3] } : { x: 0, y: 0, z: 0 } }; return v; }
   async loadView(v, hero) {

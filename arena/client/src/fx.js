@@ -27,7 +27,7 @@ function makeHound(color) {
   return { g, legs, head, tail, body };
 }
 export class Effects {
-  constructor(scene) { this.scene = scene; this.glow = new Particles(scene, 2200, true); this.dark = new Particles(scene, 900, false); this.list = []; this.shots = new Map(); this.ents = new Map(); this.shake = 0; this.time = 0; }
+  constructor(scene, camera = null) { this.scene = scene; this.camera = camera; this.find = () => null; this.glow = new Particles(scene, 2200, true); this.dark = new Particles(scene, 900, false); this.list = []; this.shots = new Map(); this.ents = new Map(); this.shake = 0; this.time = 0; }
   // ---- peças básicas
   /** Faz algo daqui a t segundos. */
   later(t, fn) { if (t <= 0) return void fn(); this.list.push({ o: null, t: 0, life: t, fn: k => { if (k >= 1) fn(); } }); }
@@ -43,7 +43,8 @@ export class Effects {
 
   // ---- projéteis (o servidor avisa nascimento e fim; o caminho é reto)
   shoot(id, hero, slot, p, v, own, ch) {
-    const def = CHARACTERS[hero], act = slot ? def.abilities[slot - 1] : def.primary, ab = act.wave || act, own3d = SIGNATURES[hero]?.shot, C = def.colors, s = { hero, slot, ab, p: V(...p), v: V(...v), t: 0, life: (ab.life || (ab.range || 20) / ab.speed) + 0.25, own, ch }; let o;
+    const old = this.shots.get(id); if (old) { this.scene.remove(old.o); this.free(old.o); }        // quicou: segue do novo ponto
+    const def = CHARACTERS[hero], act = slot ? def.abilities[slot - 1] : def.primary, ab = act.wave || act, own3d = SIGNATURES[hero]?.shot, C = def.colors, s = { bounced: !!old, hero, slot, ab, p: V(...p), v: V(...v), t: 0, life: (ab.life || (ab.range || 20) / ab.speed) + 0.25, own, ch }; let o;
     if (own3d) o = own3d(this, s);
     else if (ab.behavior === 'piercingSphere') { o = new THREE.Group(); const a = new THREE.Mesh(SPH, energy('#c48bff', '#5a1fff', 1)), b = new THREE.Mesh(SPH, energy('#ffffff', '#a06bff', 1)), c = new THREE.Mesh(SPH, basic(0x7a3bff, 0.16)); a.scale.setScalar(ab.radius * 0.85); b.scale.setScalar(ab.radius * 0.45); c.scale.setScalar(ab.radius * 1.25); o.add(a, b, c); s.e = [a, b]; }
     else if (ab.behavior === 'pullField') { o = new THREE.Mesh(SPH, energy('#bfeaff', '#1667ff', 1.3)); o.scale.setScalar(0.32); s.e = [o]; }
@@ -63,9 +64,9 @@ export class Effects {
   // ---- entidades enviadas a cada foto do mundo
   syncEntities(list, heroOf, dt) {
     const seen = new Set(); this.time += dt;
-    for (const [id, kind, owner, x, y, z, yaw, life, hp] of list) {
-      seen.add(id); let e = this.ents.get(id); if (!e) { e = this.makeEntity(kind, heroOf(owner), x, y, z, yaw); e.kind = kind; e.owner = owner; this.ents.set(id, e); }
-      e.hp = hp; e.life = life; e.tx = x; e.ty = y; e.tz = z; e.tyaw = yaw;
+    for (const [id, kind, owner, x, y, z, yaw, life, hp, on] of list) {
+      seen.add(id); let e = this.ents.get(id); if (!e) { e = this.makeEntity(kind, heroOf(owner), x, y, z, yaw); e.kind = kind; e.owner = owner; e.X?.ready?.(this, e); this.ents.set(id, e); }
+      e.hp = hp; e.life = life; e.on = on; e.tx = x; e.ty = y; e.tz = z; e.tyaw = yaw;
     }
     for (const [id, e] of this.ents) if (!seen.has(id)) { this.ents.delete(id); this.endEntity(e); }
   }

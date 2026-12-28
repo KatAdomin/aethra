@@ -114,7 +114,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 ## Limites conhecidos
 
 - As passarelas do Complexo Industrial não têm parapeito, de propósito: dá para saltar delas. Telhados altos e o lado de fora das arenas são fechados por barreiras invisíveis.
-- Os oito modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
+- Os dez modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
 - Os tiros não compensam o atraso da rede: com ping alto é preciso mirar à frente do alvo.
 - As salas ficam na memória do servidor; reiniciar encerra as partidas e desfaz as equipes. As amizades ficam.
 - Os bots eliminam menos com os personagens 05, 06 e 07 do que com os outros.

@@ -8,5 +8,5 @@ const srv=http.createServer((q,s)=>{const f=path.join(root,decodeURIComponent(q.
 await new Promise(r=>srv.once('listening',r));
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:1536,height:1024}});p.on('console',m=>m.type()=='error'&&console.log(m.text()));p.on('pageerror',e=>console.log(e.message));
-for(const c of (process.argv[3]||'1234')){await p.goto(`http://localhost:${srv.address().port}/tools/compare.html?c=${c}&${process.argv[4]||''}`);await p.waitForFunction('window.ready');await p.screenshot({path:`${out}/model${c}.png`});}
+for(const c of (process.argv[3]||'1,2,3,4,5,6,7,8,9,10').split(',')){await p.goto(`http://localhost:${srv.address().port}/tools/compare.html?c=${c}&${process.argv[4]||''}`);await p.waitForFunction('window.ready');await p.screenshot({path:`${out}/model${c}.png`});}
 await b.close();srv.close();

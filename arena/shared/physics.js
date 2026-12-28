@@ -123,6 +123,12 @@ export const MOBILITY = {
     const d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) }, v = ab.distance / ab.duration;
     st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = ab.lift;
   },
+  /** Primeiro uso: investida curta. Segundo uso, dentro da janela: investida mais longa, e só então recarrega. */
+  double(st, ab, cmd) {
+    const again = st.rT > 0, d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) }, v = ab.distance * (again ? ab.raise : 1) / ab.duration;
+    if (again) st.rT = 0; else { st.rT = ab.window; st.mobCd = ab.duration + 0.08; }
+    st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = 1;
+  },
   /** Primeiro uso: avança e guarda a posição. Segundo uso, dentro da janela: volta para ela. */
   recall(st, ab, cmd) {
     if (st.rT > 0) { st.x = st.rx; st.y = st.ry; st.z = st.rz; st.vx = st.vy = st.vz = 0; st.dashT = 0; st.rT = 0; return; }

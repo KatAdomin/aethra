@@ -25,7 +25,7 @@ const v = new THREE.Vector3();
 
 export class Showroom {
   constructor(renderer) {
-    this.r = renderer; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.fx = new Effects(this.scene);
+    this.r = renderer; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.fx = new Effects(this.scene, this.camera);
     this.id = null; this.ch = null; this.t = 0; this.rig = RIGS.home; this.pad = { l: 0, r: 0, t: 0, b: 0 }; this.cam = null; this.turn = 0; this.spin = 0; this.mouse = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.poseT = 9; this.enter = 1; this.mates = []; this.company = true;
     const s = this.scene; s.add(new THREE.HemisphereLight(0xe6dcff, 0x9a6a66, 2.1));
     const key = this.key = new THREE.DirectionalLight(0xffe2c4, 2.7); key.position.set(3, 5, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, far: 20 }); s.add(key);

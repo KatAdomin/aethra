@@ -12,8 +12,8 @@ const duel = (a, b, d = 6) => {                                       // dois jo
   return { m, p, q, run(t, b = 0) { for (let i = 0; i < t * 60; i++) { const [y, k] = aim(); m.queue(p.id, [[++s, b, 0, 0, y, k]]); m.step(); } } };
 };
 
-test('definições: 8 personagens, 4 habilidades cada, comportamentos existentes', () => {
-  assert.equal(CHARACTER_IDS.length, 8);
+test('definições: 10 personagens, 4 habilidades cada, comportamentos existentes', () => {
+  assert.equal(CHARACTER_IDS.length, 10);
   for (const c of Object.values(CHARACTERS)) {
     assert.equal(c.abilities.length, 4); assert.equal(c.abilities.filter(a => a.ultimate).length, 1); assert.ok(BEHAVIORS[c.primary.behavior]);
     for (const a of c.abilities.slice(1)) assert.ok(BEHAVIORS[a.behavior], a.behavior);
@@ -25,8 +25,9 @@ for (const id of CHARACTER_IDS) test(`${id}: ataque básico e habilidades causam
   let k = duel(id, 'character02', d); k.run(1.5, BTN.PRIMARY); assert.ok(k.q.hp < CHARACTERS.character02.health, 'básico');
   const B = [BTN.A2, BTN.A3, BTN.A4];
   CHARACTERS[id].abilities.slice(1).forEach((ab, i) => {
-    k = duel(id, 'character02', d); k.p.ult = 100; if (ab.behavior === 'detonate' || ab.behavior === 'resonance') k.run(1, BTN.PRIMARY);
-    const h = k.q.hp; k.p.ult = 100; k.run(0.2, B[i]); k.run(2.6); if (['empower', 'colossus'].includes(ab.behavior)) assert.ok(k.p.empower); else if (ab.behavior === 'ward') assert.ok(k.p.shield > 0); else if (ab.behavior === 'rally') assert.ok(k.p.boost); else assert.ok(k.q.hp < h || k.q.dead > 0, ab.id);
+    k = duel(id, 'character02', d); k.p.ult = 100; if (['detonate', 'resonance', 'attract'].includes(ab.behavior)) k.run(1, BTN.PRIMARY);
+    if (ab.behavior === 'constellation') { const a = k.m.addPlayer({ name: 'C', hero: 'character01', team: 0 }); Object.assign(a.st, { x: d, y: 0.7, z: 0 }); }
+    const h = k.q.hp; k.p.ult = 100; k.run(0.2, B[i]); k.run(2.6); if (['empower', 'colossus', 'fortune'].includes(ab.behavior)) assert.ok(k.p.empower); else if (ab.behavior === 'ward') assert.ok(k.p.shield > 0); else if (ab.behavior === 'rally') assert.ok(k.p.boost); else assert.ok(k.q.hp < h || k.q.dead > 0, ab.id);
     assert.ok(ab.ultimate ? k.p.ult < 60 : k.p.cds[i + 1] > 0, 'recarga ' + ab.id);
   });
 });
@@ -60,9 +61,33 @@ test('character08: couraça guarda o dano e devolve; arremesso joga para a frent
   let k = duel('character08', 'character02', 3); k.run(0.1, BTN.A2); k.run(0.2); const h = k.p.hp, e = k.q.hp; k.m.damage(k.q, k.p, 200); assert.ok(h - k.p.hp < 100, 'reduziu'); k.run(3); assert.ok(e - k.q.hp > 100, 'devolveu');
   k = duel('character08', 'character02', 2.4); const x = k.q.st.x; k.run(0.1, BTN.A3); k.run(0.8); assert.ok(k.q.st.x - x > 3);
 });
+test('character09: segunda investida vai mais longe, fere em dobro e só então recarrega', () => {
+  const k = duel('character09', 'character02', 14), go = () => { const x = k.p.st.x; k.run(0.05, BTN.A1); k.run(0.5); return k.p.st.x - x; }, a = go(); assert.equal(k.p.cds[0], 0, 'pronto de novo'); const h = k.q.hp, b = go(); assert.ok(b > a * 1.25, `${a} ${b}`); assert.ok(h - k.q.hp > 45); assert.ok(k.p.cds[0] > 7);
+});
+test('character09: a porta barra projéteis inimigos, deixa passar os da equipe e quebra', () => {
+  const k = duel('character09', 'character01', 8); k.run(0.1, BTN.A2); k.run(0.3); const door = k.m.entities.find(e => e.kind === 'shutter'), h = k.p.hp, e = k.q.hp; assert.ok(door); Object.assign(k.q.st, { x: 6, z: 0, yaw: -Math.PI / 2 });
+  for (let i = 0; i < 4; i++) { BEHAVIORS.projectile.fire(k.m, k.q, CHARACTERS.character01.primary, 0); k.run(0.3); } assert.equal(k.p.hp, h, 'protegido'); assert.ok(door.hp < 380);
+  k.run(0.1, BTN.A3); k.run(0.8); assert.ok(k.q.hp < e, 'as esferas passam pela própria porta'); door.hp = 1; BEHAVIORS.projectile.fire(k.m, k.q, CHARACTERS.character01.primary, 0); k.run(0.4); assert.ok(!k.m.entities.includes(door), 'quebrou');
+});
+test('character09: esferas quicam e ficam mais fortes; golpe de sorte vem uma hora', () => {
+  const k = duel('character09', 'character02', 3); Object.assign(k.q.st, { x: 0, z: -20 }); k.run(0.1, BTN.A3); let power = 1; for (let i = 0; i < 100; i++) { k.run(1 / 60); for (const q of k.m.projectiles) power = Math.max(power, q.power || 1); } assert.ok(power > 1.3, 'quicou');
+  const j = duel('character09', 'character08', 2.4); j.run(6, BTN.PRIMARY); const crit = j.m.takeEvents().filter(e => e[0] === 'dmg' && e[4]).length; assert.ok(crit >= 1 && crit < 12, `${crit}`);
+});
+test('character09: a última cura sem parar e sorteia um dos três prêmios', () => {
+  const got = new Set(); for (let seed = 0; seed < 14; seed++) { const k = duel('character09', 'character02', 14); for (let i = 0; i < seed; i++) k.m.rng(); k.p.ult = 100; k.p.hp = 200; k.run(0.1, BTN.A4); k.run(3); got.add(k.p.empower.name); assert.ok(k.p.hp > 280); } assert.deepEqual([...got].sort(), ['Fortuna', 'Força', 'Ritmo'].sort());
+});
+test('character10: salto empurra; atração exige marcas, junta os alvos e gasta as marcas', () => {
+  let k = duel('character10', 'character02', 3); const x = k.q.st.x; k.run(0.05, BTN.A1); k.run(0.6); assert.ok(k.p.st.x < -6 && k.q.st.x > x + 2);
+  k = duel('character10', 'character02', 10); k.run(0.1, BTN.A3); k.run(0.4); assert.equal(k.p.cds[2], 0, 'sem marca não gasta'); const o = k.m.addPlayer({ name: 'C', hero: 'character08', team: 1 }); Object.assign(o.st, { x: 5, y: 0.7, z: 7 }); o.marks.set(k.p.id, { n: 3, t: 7 }); const h = o.hp;
+  k.run(0.1, BTN.A3); k.run(0.9); assert.ok(Math.hypot(o.st.x - k.q.st.x, o.st.z - k.q.st.z) < 4, 'juntou'); assert.ok(h - o.hp > 70); assert.equal(o.marks.size, 0);
+});
+test('character10: constelação cura aliados ligados; firmamento afasta e apaga projéteis', () => {
+  let k = duel('character10', 'character02', 6); const a = k.m.addPlayer({ name: 'C', hero: 'character01', team: 0 }); Object.assign(a.st, { x: 6, y: 0.7, z: 0 }); a.hp = 100; const h = k.q.hp; k.run(0.1, BTN.A2); k.run(3); assert.ok(a.hp > 160 && k.q.hp < h - 40, 'cura e corta');
+  k = duel('character10', 'character01', 4); k.p.ult = 100; k.run(0.1, BTN.A4); k.run(2.5); assert.ok(Math.hypot(k.q.st.x - k.p.st.x, k.q.st.z - k.p.st.z) > 6); const w = k.p.hp + k.p.shield; Object.assign(k.q.st, { x: 8, z: 0, yaw: -Math.PI / 2 }); BEHAVIORS.projectile.fire(k.m, k.q, CHARACTERS.character01.primary, 0); k.run(0.5); assert.ok(k.p.hp + k.p.shield > w - 10);
+});
 test('partida só de bots termina com combate e disputa', () => {
   const m = new Match({ seed: 3, config: { phase: { select: 0.1, ended: 3 } } }); CHARACTER_IDS.forEach((hero, i) => m.addPlayer({ name: hero, bot: true, team: i % 2, hero })); let kills = 0, casts = new Set();
   for (let i = 0; i < 60 * 600 && m.phase !== 'ended'; i++) { m.step(); for (const e of m.takeEvents()) { if (e[0] === 'kill') kills++; if (e[0] === 'cast') casts.add(m.players.get(e[1])?.hero + e[2]); } }
-  console.log(`   duração ${m.time.toFixed(0)}s, abates ${kills}, placar ${m.obj.score.map(Math.round)}, ações usadas ${casts.size}/40`);
-  assert.equal(m.phase, 'ended'); assert.ok(kills > 8); assert.ok(casts.size >= 36, [...casts].sort().join());
+  console.log(`   duração ${m.time.toFixed(0)}s, abates ${kills}, placar ${m.obj.score.map(Math.round)}, ações usadas ${casts.size}/50`);
+  assert.equal(m.phase, 'ended'); assert.ok(kills > 8); assert.ok(casts.size >= 45, [...casts].sort().join());
 });

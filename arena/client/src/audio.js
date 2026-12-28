@@ -83,6 +83,24 @@ const SFX = {
     4: o => { T(o, { f: 72, to: 105, d: 0.9, v: 0.45, type: 'sawtooth', a: 0.35, fm: 16, fr: 21 }); T(o, { f: 144, to: 84, d: 0.8, v: 0.3, type: 'sawtooth', at: 0.7, fm: 26, fr: 29 }); for (let i = 0; i < 3; i++) T(o, { f: 110, to: 48, d: 0.13, v: 0.6, at: 0.95 + i * 0.16 }); Z(o, { f: 200, to: 900, d: 0.8, v: 0.3, a: 0.4 }); },
     hit: o => { T(o, { f: 130, to: 42, d: 0.16, v: 0.65 }); Z(o, { f: 700, to: 220, d: 0.1, v: 0.4, type: 'lowpass' }); }, quake: o => { T(o, { f: 82, to: 28, d: 0.4, v: 0.7, at: 0.14 }); Z(o, { f: 600, to: 80, d: 0.4, v: 0.45, type: 'lowpass', at: 0.14 }); }, release: o => { T(o, { f: 160, to: 34, d: 0.6, v: 0.8 }); Z(o, { f: 2000, to: 120, d: 0.5, v: 0.55 }); T(o, { f: 380, to: 190, d: 0.4, v: 0.16 }); },
   },
+  // Character09: lixa no metal, aço que bate e sinos de máquina
+  character09: {
+    0: o => { Z(o, { f: 900, to: 3300, d: 0.12, v: 0.24, q: 0.7 }); T(o, { f: 150, to: 95, d: 0.12, v: 0.2, type: 'sawtooth', fm: 60, fr: 90 }); },
+    1: o => { Z(o, { f: 350, to: 2600, d: 0.26, v: 0.36, q: 0.6 }); T(o, { f: 140, to: 300, d: 0.2, v: 0.22, type: 'sawtooth', fm: 50, fr: 70 }); T(o, { f: 1175, d: 0.12, v: 0.08, at: 0.03, type: 'triangle' }); },
+    2: o => { for (let i = 0; i < 6; i++) Z(o, { f: 2100 + i * 160, d: 0.035, v: 0.24, at: 0.05 + i * 0.032, q: 3 }); T(o, { f: 120, to: 48, d: 0.4, v: 0.65, at: 0.2 }); T(o, { f: 610, to: 560, d: 0.6, v: 0.13, at: 0.2, type: 'square', fm: 90, fr: 143 }); Z(o, { f: 1400, to: 260, d: 0.3, v: 0.4, at: 0.2 }); },
+    3: o => { for (let i = 0; i < 5; i++) { T(o, { f: 1900 + (i * 370) % 800, d: 0.16, v: 0.12, at: 0.16 + i * 0.03, type: 'triangle' }); } Z(o, { f: 1200, to: 3400, d: 0.18, v: 0.25, at: 0.14 }); },
+    4: o => { for (let i = 0; i < 12; i++) T(o, { f: i % 2 ? 880 : 740, d: 0.045, v: 0.12, at: i * 0.07, type: 'square' }); Z(o, { f: 600, to: 2400, d: 0.8, v: 0.14, a: 0.3 }); T(o, { f: 98, to: 196, d: 0.8, v: 0.25, a: 0.4, type: 'triangle' }); },
+    hit: o => { T(o, { f: 165, to: 50, d: 0.13, v: 0.55 }); Z(o, { f: 2600, to: 900, d: 0.1, v: 0.4, q: 0.6 }); T(o, { f: 420, to: 260, d: 0.06, v: 0.1, type: 'sawtooth' }); }, prize: o => { [659, 784, 988, 1319, 1568].forEach((f, i) => { T(o, { f, d: 0.4, v: 0.14, at: i * 0.075, type: 'triangle' }); T(o, { f: f * 2, d: 0.2, v: 0.05, at: i * 0.075 }); }); T(o, { f: 82, to: 41, d: 0.7, v: 0.6 }); Z(o, { f: 900, to: 4200, d: 0.5, v: 0.2 }); },
+  },
+  // Character10: caixinha de música com um zumbido magnético por baixo
+  character10: {
+    0: o => { T(o, { f: 1319, to: 1397, d: 0.18, v: 0.14 }); T(o, { f: 2637, d: 0.1, v: 0.06 }); Z(o, { f: 6200, to: 3600, d: 0.08, v: 0.1, q: 2 }); },
+    1: o => { T(o, { f: 98, to: 220, d: 0.24, v: 0.45, type: 'triangle', fm: 40, fr: 55 }); Z(o, { f: 700, to: 4200, d: 0.26, v: 0.26 }); T(o, { f: 1047, to: 1568, d: 0.25, v: 0.12, at: 0.04 }); },
+    2: o => { [784, 988, 1175, 1568].forEach((f, i) => { T(o, { f, d: 0.7, v: 0.13, at: 0.12 + i * 0.09 }); T(o, { f: f * 2.01, d: 0.3, v: 0.05, at: 0.12 + i * 0.09 }); }); T(o, { f: 196, d: 0.9, v: 0.12, a: 0.2, type: 'triangle' }); },
+    3: o => { T(o, { f: 440, to: 1760, d: 0.24, v: 0.13 }); T(o, { f: 70, to: 140, d: 0.3, v: 0.35, type: 'sawtooth', fm: 20, fr: 50 }); },
+    4: o => { [523, 659, 784, 988, 1175, 1319].forEach((f, i) => T(o, { f, d: 1.6, v: 0.1, a: 0.06, at: i * 0.11, fm: 4, fr: 5 })); T(o, { f: 65, to: 98, d: 1.8, v: 0.5, a: 0.5, type: 'triangle', fm: 14, fr: 6 }); Z(o, { f: 1800, to: 7000, d: 1.2, v: 0.12, a: 0.6, q: 2 }); },
+    hit: o => { T(o, { f: 1760, to: 1480, d: 0.09, v: 0.16 }); T(o, { f: 180, to: 90, d: 0.07, v: 0.2, type: 'triangle' }); }, pull: o => { T(o, { f: 980, to: 160, d: 0.3, v: 0.2, fm: 60, fr: 48 }); T(o, { f: 120, to: 50, d: 0.3, v: 0.45, at: 0.06 }); T(o, { f: 1568, d: 0.35, v: 0.08, at: 0.12 }); },
+  },
 };
 const UI = {
   click: o => T(o, { f: 660, to: 880, d: 0.06, v: 0.12, type: 'triangle' }), select: o => { T(o, { f: 440, d: 0.12, v: 0.14, type: 'triangle' }); T(o, { f: 660, d: 0.2, v: 0.14, at: 0.07, type: 'triangle' }); },

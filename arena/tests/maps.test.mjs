@@ -32,7 +32,7 @@ for (const id of MAP_IDS) {
   test(`${id}: corpo não atravessa paredes nem sai da arena`, () => {
     const m = getMap(id), at = m.spawns[0][1], X = m.spawnRoom[1].x1 + 1, low = Math.min(...m.solids.map(s => s.y0)); let r = 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, walls = m.solids.filter(s => s.t === 'b' && s.y1 > 0);
     for (let n = 0; n < 60; n++) {
-      const def = CHARACTERS[`character0${n % 8 + 1}`], from = n % 2 ? at : m.nodes[n * 7 % m.nodes.length], st = Object.assign(newMoveState(), Array.isArray(from) ? { x: from[0], y: groundAt(m, from[0], from[1], from[2] ?? 5), z: from[1] } : { x: from.x, y: from.y, z: from.z }); let c = {};
+      const def = CHARACTERS[`character${String(n % 10 + 1).padStart(2, '0')}`], from = n % 2 ? at : m.nodes[n * 7 % m.nodes.length], st = Object.assign(newMoveState(), Array.isArray(from) ? { x: from[0], y: groundAt(m, from[0], from[1], from[2] ?? 5), z: from[1] } : { x: from.x, y: from.y, z: from.z }); let c = {};
       for (let i = 0; i < 900; i++) {
         if (i % 40 === 0) c = { b: rnd() < .4 ? BTN.JUMP : rnd() < .3 ? BTN.A1 : 0, mx: rnd() * 2 - 1, mz: 1, yaw: rnd() * 6.28, pitch: rnd() - 0.3 }; if (i % 90 === 0) st.mobCd = 0; stepMove(st, c, def, m, 1 / 60);
         assert.ok(Number.isFinite(st.x + st.y + st.z)); for (const s of walls) assert.ok(!(st.x > s.x0 + .05 && st.x < s.x1 - .05 && st.z > s.z0 + .05 && st.z < s.z1 - .05 && st.y + .6 < s.y1 && st.y + 1 > s.y0), `dentro de ${s.mat} ${st.x} ${st.y} ${st.z}`);

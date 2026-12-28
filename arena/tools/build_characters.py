@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Gera client/assets/characters/character0X.glb a partir das folhas de referência.
+"""Gera client/assets/characters/characterNN.glb a partir das folhas de referência.
 
 Tudo é modelado em "pixels da folha" (X: esquerda do personagem, Y: linha da imagem,
 Z: para a frente) e convertido para metros no fim. A textura é a própria folha de
 referência, projetada na malha a partir das quatro vistas.
 
-Uso:  pip install numpy pillow scipy && python3 tools/build_characters.py [1 2 … 8]
+Uso:  pip install numpy pillow scipy && python3 tools/build_characters.py [1 2 … 10]
 """
 import io, json, math, struct, sys
 from pathlib import Path
@@ -25,7 +25,8 @@ ZRH = None               # eixo da cabeça na última vista, quando não é o do
 SIDE1 = -1               # sentido de z na segunda vista (-1: o rosto aponta para a esquerda da folha)
 # Folhas em que os eixos ou a escala fogem do padrão acima
 AXES = {5: dict(CX=226.5, CB=975.0, ZL=621.0, ZR=1370.0, ZRH=1360.0), 6: dict(CX=224.0, CB=974.0, ZL=622.0, ZR=1368.0, ZRH=1365.0),
-        7: dict(CX=224.5, CB=982.0, ZL=622.0, ZR=1365.0, ZRH=1362.0), 8: dict(CX=234.0, CB=1007.0, ZL=628.0, ZR=1378.0, SIDE1=1, GROUND=976, SCALE=.00200)}
+        7: dict(CX=224.5, CB=982.0, ZL=622.0, ZR=1365.0, ZRH=1362.0), 8: dict(CX=234.0, CB=1007.0, ZL=628.0, ZR=1378.0, SIDE1=1, GROUND=976, SCALE=.00200),
+        9: dict(CX=234.0, CB=987.0, ZL=622.0, ZR=1358.0, ZRH=1357.0, GROUND=1000), 10: dict(CX=236.0, CB=980.5, ZL=620.0, ZR=1357.0, GROUND=1008)}
 ATLAS, ATLAS_H = 2048, 2560
 SHEET_K = 4 / 3
 HEAD_Y0, HEAD_TOP, HEAD_PX, HEAD_CELL = 1368, 15, 200, 512
@@ -81,7 +82,7 @@ def rigid(b): return lambda p: {b: 1.0}
 # ------------------------------------------------------------------ medição das silhuetas
 class Sheet:
     def __init__(self, idx):
-        self.img = Image.open(REF / f'character0{idx}.png').convert('RGB')
+        self.img = Image.open(REF / f'character{idx:02d}.png').convert('RGB')
         self.a = np.asarray(self.img)
         self.mask = ndimage.binary_opening(self.a.max(2) > 13, iterations=1)
     def seg(self, y, x):
@@ -270,6 +271,7 @@ def hand(m, s, mir, R):
     t = [oval(y0 + 12, X(92), X(107), zf - 24, zf - 2, 6, 3), oval(y0 + 32, X(95), X(108), zf - 15, zf + 1, 6, 3),
          oval(y0 + 46, X(94), X(105), zf - 12, zf - 1, 6, 3)]
     m.loft([mir(r) for r in t], w, p)
+    if 'nail' in R: m.loft([mir(oval(y0 + k, X(95.5), X(105.5), zf - 11, zf, 6, 3)) for k in (40.5, 47)], w, solid(R['nail']))
 
 def legs(m, sh, rows, side_from=565, over=None, cap=True, inside=True, keep=None, ymin=None):
     def one(s, mir):
@@ -310,7 +312,7 @@ def collar(m, rings, paint, inner_col, rim, depth=22, thick=.88, n=14):
     low = inn + np.array([0, depth, 0]); low = c + (low - c) * np.array([.92, 1, .92]); low[:, 1] = inn[:, 1] + depth
     m.loft([inn, low], w, solid(inner_col), cap0=False, cap1=False, inward=True)
 
-def head(m, H, skin, skin_d, ymax=None, bias=2.4, **kw):
+def head(m, H, skin, skin_d, ymax=None, bias=2.4, neck=((25, -30, 22), (27, -30, 22)), **kw):
     """H: linhas (y, meia largura, z da frente, z de trás, saliência do centro)."""
     rings = []
     for y, w, zf, zb, nose in H:
@@ -324,7 +326,7 @@ def head(m, H, skin, skin_d, ymax=None, bias=2.4, **kw):
     m.loft(rings, rigid('head'), project(head=True, front_bias=bias, ymax=ymax, **kw), cap0=True, cap1=True)
     m.normal_fn = None
     y = H[-1][0]
-    nk = [oval(yy, -r, r, -30, 22, 8, 2.3) for yy, r in ((y - 16, 25), (215, 27))]
+    nk = [oval(yy, -r, r, a, b, 8, 2.3) for yy, (r, a, b) in zip((y - 16, 215), neck)]
     m.loft(nk, lambda p: {'neck': .6, 'head': .4 * (p[1] < 180), 'chest': .4 * (p[1] >= 180)}, solid(skin_d), cap0=False, cap1=False)
 
 def ears(m, x, y0, y1, z0, z1, out=13):
@@ -391,7 +393,7 @@ def crown(m, n, el0, el1, c, skull, rad, width, thick, paint, seed, lift=4, skip
         b = c + d * skull * .86; tip = c + d * L + np.array([rnd.uniform(-5, 5), -lf, rnd.uniform(-5, 5)])
         spike(m, b, tip, width * rnd.uniform(.88, 1.12), thick, d + np.array([0, -.6, 0]), paint, bend=np.array([0, lf * .5, 0]) + d * 2, mid=.46, mid_w=.84)
 
-def shoe(m, sole_paint, upper_paint, sole_y, foot, levels, top_ring):
+def shoe(m, sole_paint, upper_paint, sole_y, foot, levels, top_ring, bottom=997.5):
     """foot: contorno da sola (lado direito); levels: (y, z máx. do bico, encolhimento)."""
     def one(s, mir):
         w = rigid(f'foot{s}')
@@ -406,7 +408,7 @@ def shoe(m, sole_paint, upper_paint, sole_y, foot, levels, top_ring):
             r[:, 0] = np.where(abs(b0 - a0) < 1, (a1 + b1) / 2, a1 + (F[:, 0] - a0) / d * (b1 - a1)); r[:, 2] = nz
             cc = r.mean(0); r = cc + (r - cc) * np.array([k, 0, k]); r[:, 1] = y
             return mir([tuple(v) for v in r])
-        m.loft([ring(sole_y, 999, 1.0), ring(997.5, 999, 1.0)], w, sole_paint)
+        m.loft([ring(sole_y, 999, 1.0), ring(bottom, 999, 1.0)], w, sole_paint)
         rs = [ring(y, z, k) for y, z, k in levels]
         t = np.array(top_ring_fit(top_ring, F)); rs.append(mir([tuple(v) for v in t]))
         m.loft(list(reversed(rs)), lambda p: {f'foot{s}': 1.0}, upper_paint, cap1=False)
@@ -552,7 +554,7 @@ def character04(m, sh):
     ears(m, 41, 118, 152, -17, 0, 11)
     bob(m)
 
-def shell(m, cols, Y, RX, RF, RB, p, dark, dz=-1, y_max=180, top=28, inset=60):
+def shell(m, cols, Y, RX, RF, RB, p, dark, dz=-1, y_max=180, top=28, inset=60, tuck=None):
     """Casca de cabelo facetada. cols: (ângulo em graus, 0 = frente, + = esquerda do personagem; linha onde a mecha termina)."""
     def at(a, y, inset=0):
         t = math.radians(a); s, c = math.sin(t), math.cos(t); yy = min(y, y_max)
@@ -563,13 +565,13 @@ def shell(m, cols, Y, RX, RF, RB, p, dark, dz=-1, y_max=180, top=28, inset=60):
     for (a0, e0), (a1, e1) in zip(cols, cols[1:]):
         am = (a0 + a1) / 2; prev = None
         for t in (0, .06, .16, .3, .46, .64, .82, 1):
-            q0, q1 = at(a0, top + (e0 - top) * t), at(a1, top + (e1 - top) * t)
+            q0, q1 = (at(a, top + (e - top) * t, tuck(a) * t ** 4 if tuck else 0) for a, e in ((a0, e0), (a1, e1)))   # tuck: encosta a raiz do cabelo na testa
             if prev is not None:
                 o = (q0 + q1 + prev[0] + prev[1]) / 4 - np.array([0, 105, 0]); 
                 m.quad(prev[0], prev[1], q1, q0, w, p, o)
             prev = (q0, q1)
         # espessura na barra: face interna mais escura
-        i0, i1 = at(a0, e0 - 3, 7), at(a1, e1 - 3, 7); u0, u1 = at(a0, max(50, e0 - inset), 5), at(a1, max(50, e1 - inset), 5)
+        k0, k1 = (tuck(a0), tuck(a1)) if tuck else (0, 0); i0, i1 = at(a0, e0 - 3, 7 + k0), at(a1, e1 - 3, 7 + k1); u0, u1 = at(a0, max(50, e0 - inset), 5), at(a1, max(50, e1 - inset), 5)
         if abs(a1 - a0) > 2:
             m.quad(prev[0], prev[1], i1, i0, w, dark, (0, 1, 0)); m.quad(i0, i1, u1, u0, w, dark, -(i0 + i1) / 2 * np.array([1, 0, 1]))
     return at
@@ -835,6 +837,146 @@ def character08(m, sh):
             j = (i + 1) % 10; q = (np.array(r0[i]) + r0[j] + r1[i] + r1[j]) / 4 - c; m.quad(r0[i], r0[j], r1[j], r1[i], w, fur, q)
     for i in range(10): m.tri(c + (0, 0, -28), r[0][i], r[0][(i + 1) % 10], w, fur, (0, 0, -1))
 
+# ---- personagens 09 e 10
+SKIN |= {9: ((196, 152, 130), (218, 180, 154), (230, 194, 168)), 10: ((196, 158, 154), (216, 184, 177), (226, 196, 188))}
+HAIR |= {9: ((176, 149, 115), (192, 166, 128), (206, 181, 141), (216, 191, 150), (225, 201, 160)), 10: ((34, 33, 50), (39, 38, 58), (44, 43, 65), (49, 49, 73), (56, 56, 82))}
+SKIN_ROWS |= {9: dict(cuff_end=503, cuff_x=(65, 119), cuff_z=(588, 654), hand_z=(588, 637), hand_dx=6),
+              10: dict(cuff_end=482, cuff_x=(91, 120), cuff_z=(603, 632), hand_z=(591, 632), hand_dx=14, nail=(34, 31, 38))}
+FOOT_9 = [(60, -58), (70, -72), (106, -72), (122, -56), (138, -10), (166, 34), (176, 60), (166, 82), (128, 90), (92, 76), (72, 36), (62, -5)]
+FOOT_10 = [(65, -56), (74, -68), (106, -68), (117, -52), (126, -10), (146, 28), (154, 54), (148, 75), (126, 82), (100, 73), (80, 36), (67, -5)]
+
+def torus(m, c, r, tube, w, paint, n=12, k=6, ez=1.0, tilt=(0, 0)):
+    """Argola deitada (pulseiras, coleira). tilt inclina a argola em x e z."""
+    R = []
+    for i in range(n):
+        a = 2 * math.pi * i / n; s, q = math.sin(a), math.cos(a)
+        R.append([(c[0] + (r + tube * math.cos(b)) * s, c[1] + tube * math.sin(b) + tilt[0] * s + tilt[1] * q, c[2] + (r * ez + tube * math.cos(b)) * q) for b in (2 * math.pi * j / k for j in range(k))])
+    for i in range(n):
+        r0, r1 = np.array(R[i]), np.array(R[(i + 1) % n]); q = (r0.mean(0) + r1.mean(0)) / 2
+        for j in range(k):
+            j1 = (j + 1) % k; m.quad(r0[j], r0[j1], r1[j1], r1[j], w, paint, (r0[j] + r0[j1] + r1[j] + r1[j1]) / 4 - q)
+
+def flowing(m, C, K, dirs, paint, seed, length=30, width=13, thick=5, lift=1.16, flow=(0, .35, -1), droop=0):
+    """Mechas penteadas para trás: nascem deitadas no couro cabeludo e soltam só a ponta."""
+    rnd = np.random.RandomState(seed); C, K = np.array(C, float), np.array(K, float); flow = np.array(flow, float)
+    for el, az, *o in dirs:
+        ln, wd, lf = (o + [None] * 3)[:3]; ln = (ln or length) * rnd.uniform(.88, 1.12); e, a = math.radians(el), math.radians(az)
+        d = np.array([math.cos(e) * math.sin(a), -math.sin(e), math.cos(e) * math.cos(a)]); n = d / K; n /= np.linalg.norm(n)
+        f = flow + np.array([.35 * d[0], 0, 0]); f = f - n * np.dot(f, n); f /= np.linalg.norm(f)
+        on = lambda p, k: C + (p - C) / np.linalg.norm((p - C) / K) * k
+        b = on(C + d * K - f * ln * .55, .94); md = on(C + d * K + f * ln * .05, 1.07); tip = on(C + d * K + f * ln * .6, (lf or lift) * rnd.uniform(.97, 1.03)) + np.array([0, droop, 0])
+        spike(m, b, tip, (wd or width) * rnd.uniform(.9, 1.12), thick, md - C, paint, bend=md - (b + (tip - b) * .5), mid=.5, mid_w=1.0)
+
+def character09(m, sh):
+    """Jaqueta larga de gola alta, calça folgada e botas de sola grossa; cabelo penteado para trás."""
+    m.dark = (15, 19, 19); m.skin = SKIN[9]; P = project
+    m.joints = {'upperArmR': (-96, 238, -18), 'lowerArmR': (-124, 374, -22), 'handR': (-141, 499, 4), 'upperLegR': (-50, 520, 0), 'lowerLegR': (-72, 702, -8), 'footR': (-96, 934, -28)}
+    torso(m, sh, [350, 380, 412, 446, 476, 500, 516],
+          [(198, -80, 80, -62, 42), (207, -103, 103, -64, 40), (215, -115, 115, -58, 32), (237, -101, 101, -69, 51), (266, -93, 93, -68, 60), (302, -89, 89, -64, 68)], paint=P('fb', ymin={0: 214, 2: 236}, ymax={0: 513, 2: 515}))
+    m.loft([oval(y, -h, h, a, b, 14, 2.6) for y, h, a, b in ((470, 90, -52, 52), (520, 94, -55, 55), (552, 60, -36, 36))], lambda p: {'hips': 1}, P('fb', ymin={0: 526, 2: 526}, ymax={0: 545, 2: 545}))
+    arms(m, sh, {217: (604, 664), 250: (600, 672), 300: (602, 676), 352: (606, 680), 366: (606, 683), 412: (598, 676), 484: (583, 657)}, SKIN_ROWS[9], solid((22, 26, 27), (28, 32, 33), (33, 38, 38)), ymin={0: 224, 2: 228}, keep=.9)
+    legs(m, sh, [482, 512, 545, 600, 656, 692, 710, 746, 782, 820, 854, 872, 890, 906, 917], side_from=600, ymin={0: 526, 1: 526, 2: 526, 3: 526}, keep=.94,
+         over={482: (140, 236, -52, 50), 512: (139, 236, -55, 54), 545: (136, 235, -55, 54), 906: (101, 184, -80, 11), 917: (106, 181, -76, 7)})
+    shoe(m, solid((74, 66, 51), (84, 75, 58), (94, 85, 66)), P(ymax={0: 962, 1: 964, 2: 966, 3: 964}), 973, FOOT_9, [(973, 86, .98), (962, 82, .96), (950, 56, .93), (930, 28, .92)], (906, 62, 134, -72, 14, 0), bottom=999.5)
+    # gola alta e larga, mais baixa na frente
+    rings = [(226, 68, -66, 44, -4), (212, 85, -83, 55, -3), (197, 88, -85, 59, 3), (182, 84, -84, 60, 9), (170, 87, -86, 62, 13), (155, 84, -83, 60, 17)]
+    collar(m, rings, P('all', front_bias=1.5, ymin={0: 171, 1: (-85, 144, 61, 180), 3: (-85, 144, 61, 180), 2: 141}, ymax={2: 228}), (15, 18, 19), (30, 36, 37), depth=34, thick=.86, n=18)
+    # aba da frente com o botão
+    F = [[(-14 - k, y, z), (21 + k, y, z), (21 + k, y, z + 5), (-14 - k, y, z + 5)] for y, z, k in ((168, 58, 0), (184, 57, .5), (208, 54, .5))]
+    m.loft(F, lambda p: {'chest': .75, 'neck': .25}, P('fb', ymin={0: 171}))
+    button(m, 9, 188, 60, 8.4, 0)
+    head(m, [(54, 37, 48, -44, 2), (88, 40, 53, -46, 3), (110, 40, 54, -46, 3), (122, 39, 54, -44, 4), (131, 37, 58, -42, 7), (138, 35.5, 61, -40, 9.5), (145, 32.5, 54, -37, 4), (153, 28, 53, -34, 4), (161, 21, 48, -30, 4), (169, 12, 42, -25, 4)], (228, 190, 164), (160, 118, 104), ymax={0: 163, 1: (-30, 130, 40, 158), 2: 122, 3: (-30, 130, 40, 158)}, bias=7, xmax=lambda y: np.interp(y, [66, 100, 120, 132, 145, 155, 163], [35, 33.5, 32, 29, 25, 18, 10]))
+    ears(m, 39.5, 99, 132, -14, 5, 11)
+    m.hair_layer = lambda r, g, b: (r > 140) & (g > .82 * r) & (r > b + 30)
+    hair = solid(*HAIR[9]); half = [(0, 72), (12, 72), (24, 71), (35, 71), (46, 72), (55, 75), (61, 88), (67, 97), (72, 108), (76, 119), (80, 108), (85, 99), (95, 98), (103, 101), (108, 124), (118, 134), (132, 142), (150, 146), (166, 144)]
+    cols = [(-180, 146)] + [(-a, y) for a, y in reversed(half[1:])] + half + [(180, 146)]
+    shell(m, cols, [25, 31, 43, 56, 70, 82, 96, 112, 128, 146], [10, 29, 43, 49, 51, 51, 50, 48, 44, 40], [10, 33, 48, 56, 57, 57, 56, 55, 54, 54], [10, 32, 47, 56, 60, 62, 59, 51, 41, 31], P(head=True, front_bias=1.0, hair=True), solid((140, 116, 88), (152, 127, 97)), dz=0, top=25, inset=46,
+          tuck=lambda a: np.interp(abs(a), [0, 35, 50, 60, 76, 85, 180], [4, 5, 9, 9, 6, 3, 0]))
+    C, K = (0, 78, 0), (50, 52, 59); D = []
+    for el, n, ph, az0, ln, wd, lf in ((66, 7, .5, 60, 50, 13, 1.1), (42, 10, .5, 50, 52, 13, 1.12), (20, 11, .5, 62, 46, 12, 1.15), (0, 11, .1, 78, 42, 11, 1.16), (-20, 10, .5, 112, 32, 11, 1.12)):
+        for i in range(n):
+            az = (360 * (i + ph) / n + 180) % 360 - 180
+            if abs(az) >= az0: D.append((el, az, ln, wd, lf))
+    flowing(m, C, K, D, hair, 9)
+
+def character10(m, sh):
+    """Blusa de ombros à mostra, calça de boca larga e coturnos; cabelo em camadas com mecha colorida."""
+    m.dark = (170, 164, 168); m.skin = SKIN[10]; P = project
+    m.joints = {'hips': (0, 470, 2), 'spine': (0, 420, 4), 'neck': (0, 200, -14), 'head': (0, 172, -10), 'upperArmR': (-84, 246, -8), 'lowerArmR': (-101, 376, -13), 'handR': (-131, 478, 2), 'upperLegR': (-46, 500, 0), 'lowerLegR': (-71, 700, -12), 'footR': (-89, 930, -32)}
+    # colo e ombros
+    m.loft([oval(y, -h, h, a, b, 16, 2.4) for y, h, a, b in ((190, 23, -29, 10), (199, 38, -34, 11), (206, 66, -42, 12), (213, 84, -46, 19), (222, 94, -48, 26), (232, 95, -44, 34), (246, 86, -44, 34))], w_torso, lambda q, t, n: (P('fb', ymin={0: 194}, ymax={0: 229}) if n[2] > -.05 and not (abs(t[0][0] + t[1][0] + t[2][0]) > 130 and t[0][1] + t[1][1] + t[2][1] < 660) else solid((206, 172, 166), (219, 188, 181)))(q, t, n), cap0=False, cap1=False)
+    COLO = [(202, 52, -38, 11), (206, 66, -42, 12), (213, 84, -46, 19), (222, 94, -48, 26), (232, 95, -44, 34), (240, 90, -44, 34)]
+    def zs(x, y, k): h, a, b = (np.interp(y, [q[0] for q in COLO], [q[i] for q in COLO]) for i in (1, 2, 3)); return (a + b) / 2 + k * (b - a) / 2 * max(0, 1 - (abs(x) / h) ** 2.4) ** (1 / 2.4)
+    for k in (1, -1):                                          # alças
+        A = [(47, y, zs(47, y, 1) + 1.6) for y in (238, 228, 219, 211, 206)] + [(46, 200.5, -4), (45, 200.5, -20)] + [(44, y, zs(44, y, -1) - 1.6) for y in (207, 215, 226, 240)]
+        for a, b in zip(A, A[1:]): m.quad(*(((x + d) * k, y, z) for (x, y, z), d in ((a, -5), (b, -5), (b, 5), (a, 5))), w_torso, solid((112, 32, 70), (128, 38, 80), (142, 45, 90)), (0, -1, (a[2] + b[2]) * .02 + .2))
+    # blusa
+    B = [(231, -100, 100, -47, 38), (241, -99, 99, -52, 44), (260, -81, 81, -54, 55), (280, -75, 75, -50, 67), (298, -72, 72, -48, 67), (318, -69, 69, -46, 64), (338, -66, 66, -45, 63), (352, -62, 62, -42, 59)]
+    torso(m, sh, [], B, n=18, paint=lambda q, t, n: (P('fb', ymin={0: 236, 2: 252}, ymax={0: 346, 2: 356}, squeeze=lambda p: p[0] * .93) if n[2] > 0 or t[0][1] + t[1][1] + t[2][1] > 738 else solid((186, 180, 183), (200, 195, 197), (212, 208, 209)))(q, t, n))
+    sleeve(m, [(236, 140, 168, 600, 654), (250, 131, 166, 594, 664), (268, 126, 164, 597, 663), (288, 120, 165, 600, 664), (308, 115, 167, 600, 665), (328, 109, 169, 599, 668), (343, 111, 170, 601, 667), (355, 118, 167, 606, 661)], keep=.68, kz=.8, ymin={0: 246, 1: 250, 2: 256, 3: 250}, ymax={0: 346, 1: 337, 2: 350, 3: 338})
+    def hem(s, mir):
+        r = np.array(mir(oval(355, 118 - CX, 167 - CX, ZL - 661, ZL - 606, 8, 3.2))); c = r.mean(0)
+        m.loft([r, c + (r - c) * .74 - np.array([0, 4, 0])], w_arm(s), solid((150, 142, 148), (168, 160, 165)), cap0=False, cap1=False, inward=True)
+    both(hem)
+    sleeve(m, [(342, 122, 152, 618, 653), (368, 118, 153, 616, 651), (388, 110, 151, 613, 650), (404, 107, 146, 611, 647), (422, 103, 139, 607, 642), (440, 100, 131, 604, 637), (458, 96, 124, 603, 634), (482, 91, 120, 602, 632)], keep=.8, kz=.72, e=2.7, ymin={0: 364, 1: 362, 2: 368, 3: 362}, ymax={0: 462, 1: 462, 2: 462, 3: 462}, cap0=False)
+    both(lambda s, mir: hand(m, s, mir, SKIN_ROWS[10]))
+    red = solid((74, 26, 36), (98, 34, 46), (118, 42, 54))
+    for s, k in (('L', 1), ('R', -1)):
+        for y, r in ((470, 20), (480, 20.5)): torus(m, (131.5 * k, y, 3), r, 3.9, rigid(f'lowerArm{s}'), red, n=14, ez=1.02, tilt=(-1.5 * k, 0))
+    # cintura
+    m.loft([oval(y, -h, h, a, b, 14, 2.5) for y, h, a, b in ((338, 52, -33, 45), (368, 52, -33, 47), (386, 59, -33, 49), (404, 66.5, -37, 50), (424, 70, -40, 48))], w_torso, P('fb', ymin={0: 360, 2: 370}, ymax={0: 401, 2: 398}, squeeze=lambda p: p[0] * .92), cap0=False, cap1=False)
+    # quadril, cós e cintos
+    m.loft([oval(y, -h, h, a, b, 16, 2.6) for y, h, a, b in ((411, 80, -44, 52), (424, 80, -48, 53), (442, 80, -52, 53), (460, 83, -54, 52), (480, 88, -55, 50), (498, 90, -50, 50), (511, 52, -34, 34))], w_torso, P('fb', ymin={0: 416, 2: 412}, ymax={0: 502, 2: 502}, squeeze=lambda p: p[0] * .95))
+    m.loft([oval(y, -h, h, a, b, 16, 2.6, t) for y, h, a, b, t in ((419, 80, -47, 53, 0), (420, 82.5, -50, 56, 0), (437, 82.5, -53, 56, 0), (438, 80, -52, 53, 0))], w_torso, P('fb', ymin={0: 422, 2: 416}, ymax={0: 436, 2: 428}, squeeze=lambda p: p[0] * .93), cap0=False, cap1=False)
+    gold = solid((104, 84, 38), (136, 112, 52), (164, 138, 70)); w = lambda p: {'hips': .8, 'spine': .2}; O = [[(-9 + 18.5 * k * math.sin(t), 440 - 13.5 * k * math.cos(t), 54 + d) for t in (2 * math.pi * i / 12 for i in range(12))] for k, d in ((1, 0), (1, 5), (.82, 7))]
+    for r0, r1 in zip(O, O[1:]):
+        for i in range(12):
+            j = (i + 1) % 12; m.quad(r0[i], r0[j], r1[j], r1[i], w, gold, (np.array(r0[i]) + r0[j]) / 2 - (-9, 440, 52))
+    for i in range(12): m.tri((-9, 440, 61.5), O[2][i], O[2][(i + 1) % 12], w, P('fb'), (0, 0, 1))
+    # segundo cinto: faixa solta que cai para o lado esquerdo, com a ponta pendurada
+    def strap(path, h, paint):
+        for (a, ya), (b, yb) in zip(path, path[1:]):
+            q = lambda an, y, d: (lambda s, c: (lambda e: ((86 + d) * s * e, y, (55 + d) * c * e))((abs(s) ** 2.6 + abs(c) ** 2.6) ** (-1 / 2.6)))(math.sin(math.radians(an)), math.cos(math.radians(an)))
+            A, Bq, D, E = q(a, ya - h, 1.5), q(b, yb - h, 1.5), q(b, yb + h, 2.5), q(a, ya + h, 2.5); o = np.array([math.sin(math.radians((a + b) / 2)), 0, math.cos(math.radians((a + b) / 2))]); m.quad(A, Bq, D, E, w, paint, o)
+            for u, v, z in ((A, Bq, -1), (E, D, 1)): m.quad(u, v, tuple(np.array(v) * (.95, 1, .95)), tuple(np.array(u) * (.95, 1, .95)), w, paint, (0, z, 0))
+    strap([(4, 441), (22, 443), (40, 447), (58, 451), (76, 453), (92, 455), (106, 456)], 7, solid((78, 20, 34), (92, 25, 41), (106, 30, 48)))
+    strap([(8, 444), (22, 449), (34, 456), (43, 465), (47, 472)], 6, solid((84, 22, 37), (98, 27, 44), (112, 33, 51)))
+    # calça
+    lin = m.dark; m.dark = (20, 17, 25)
+    legs(m, sh, [470, 500, 530, 566, 610, 656, 692, 712, 746, 782, 820, 848, 862], side_from=585, keep=.93, ymin={0: 480, 1: 480, 2: 480, 3: 480}, over={470: (152, 237, -52, 46), 500: (146, 237, -49, 49), 862: (106, 195, -71, 12)})
+    m.dark = lin
+    # meias e coturnos
+    legs(m, sh, [836, 872, 890, 912], side_from=0, inside=False, ymin={0: 872, 1: 874, 2: 874, 3: 874}, over={836: (132, 166, -50, -9), 872: (132, 165, -50, -9), 890: (131, 162, -49, -9), 912: (130, 161, -48, -10)})
+    shoe(m, solid((32, 27, 38), (38, 32, 44), (45, 39, 52)), P(ymin={0: 908, 1: 913, 2: 908, 3: 913}, ymax={0: 974, 1: 976, 2: 974, 3: 976}), 980, FOOT_10, [(980, 79, .97), (967, 74, .95), (954, 48, .93), (932, 20, .93), (912, 8, .92)], (897, 67, 118, -63, 4, 0), bottom=1007.5)
+    def cuff(s, mir):
+        w = rigid(f'foot{s}'); r = np.array(mir([(-(67 + 118) / 2 + 25.5 * math.sin(t) * q, 897, -29.5 + 33.5 * math.cos(t) * q) for t in (2 * math.pi * (i + .5) / 12 for i in range(12)) for q in ((abs(math.sin(t)) ** 3 + abs(math.cos(t)) ** 3) ** (-1 / 3),)])); c = r.mean(0); q = c + (r - c) * .84
+        m.loft([r, q, q + np.array([0, 18, 0])], w, solid((22, 20, 26), (34, 31, 38), (44, 41, 48)), cap0=False, cap1=False, inward=True)
+        T = [mir([(x0, y, z), (x1, y, z), (x1, y, z + 4), (x0, y, z + 4)]) for y, x0, x1, z in ((890, -108, -76, -2), (902, -109, -76, 1), (914, -110, -76, 5))]
+        m.loft(T, w, P('fb', ymin={0: 896}))
+    both(cuff)
+    # pescoço, coleira e tachas
+    head(m, [(60, 40, 40, -44, 2), (96, 43, 44, -46, 3), (112, 43, 43.5, -46, 3), (124, 42.5, 45, -44, 3.5), (131, 41, 49, -42, 6), (137, 39.5, 53, -40, 8.5), (145, 36.5, 47, -36, 4), (152, 32.5, 46, -33, 3.5), (160, 25.5, 43, -29, 3.5), (168, 16, 39, -25, 4), (173, 8, 34, -20, 4)], (238, 210, 200), (190, 150, 148), ymax={0: 166, 1: 160, 2: 150, 3: 160}, bias=7, xmax=lambda y: np.interp(y, [60, 105, 118, 126, 140, 150, 157, 163, 169], [38, 43, 41.5, 37, 34, 28, 18, 9, 4]), neck=((22, -30, 7), (23.5, -32, 9)))
+    ck = lambda p: {'neck': .8, 'head': .2}; K0 = [oval(y, -h, h, a, b, 16, 2.2, 5) for y, h, a, b in ((174, 26, -34, 12), (175, 28, -36, 14), (187, 28, -36, 14.5), (188, 26, -34, 12))]
+    m.loft(K0, ck, solid((26, 23, 30), (34, 31, 39), (42, 39, 47)), cap0=False, cap1=False)
+    for a in range(-150, 180, 30):
+        t = math.radians(a); s, c = math.sin(t), math.cos(t); o = np.array([s, 0, c]); q = np.array([28 * s, 181 + 5 * c, -11 + 25.5 * c]); u, v = np.array([c, 0, -s]) * 2.9, np.array([0, 2.9, 0]); V = [q + u, q + v, q - u, q - v]
+        for i in range(4): m.tri(V[i], V[(i + 1) % 4], q + o * 3.6, ck, solid((120, 118, 128), (168, 166, 176), (206, 205, 214)), (V[i] + V[(i + 1) % 4]) / 2 - q + o)
+    ears(m, 42, 108, 139, -22, -5, 12)
+    # cabelo: calota com franja reta, mechas na frente das orelhas e camadas viradas para fora atrás
+    m.hair_layer = lambda r, g, b: (b > r + 10) & (r < 92) & (g > r - 8); p = P(head=True, front_bias=2.2, hair=True, zmax=12)
+    half = [(0, 103), (8, 104), (8.5, 98), (17, 103), (26, 103), (26.5, 97), (35, 104), (45, 106), (55, 107), (63, 108), (66, 126), (71, 146), (76, 140), (80, 122), (84, 125), (88, 109), (97, 107), (107, 109), (108, 152), (116, 174), (130, 183), (148, 187), (164, 184)]
+    cols = [(-180, 187)] + [(-a, y) for a, y in reversed(half[1:])] + half + [(180, 187)]
+    shell(m, cols, [24, 31, 39, 47, 55, 71, 87, 103, 119, 135, 152, 172, 190], [12, 35, 45, 51, 56, 62, 65, 63.5, 58, 51, 45, 38, 35], [10, 30, 40, 46, 51, 58, 63, 64, 61, 56, 50, 46, 44], [10, 43, 54, 61, 65, 69, 71, 70, 67, 63, 57, 49, 44], p, solid((24, 23, 36), (31, 30, 45)), dz=0, top=24, y_max=190, inset=46)
+    hair = solid(*HAIR[10])
+    def wh(p): s = .5 * smooth(172, 232, p[1]); return {'head': 1 - s, 'neck': s * .5, 'chest': s * .5}
+    def lock(b, md, t, wd, th):
+        b, md, t = (np.array(v, float) for v in (b, md, t)); pts = [b * (1 - k) ** 2 + 2 * k * (1 - k) * md + t * k * k for k in (0, .22, .44, .64, .82, 1)]
+        strand(m, pts, [wd * v for v in (.2, .7, 1, .86, .5, .04)], [th * v for v in (.3, .8, 1, .8, .45, .04)], hair, wh)
+    for b, md, t, wd in (((36, 112, -40), (56, 150, -52), (92, 145, -62), 12), ((37, 138, -40), (62, 176, -60), (98, 181, -66), 12), ((32, 146, -40), (54, 196, -58), (93, 207, -56), 12), ((24, 142, -50), (44, 196, -70), (64, 219, -80), 13), ((12, 144, -54), (24, 200, -72), (34, 231, -80), 13),
+                         ((22, 108, -52), (32, 150, -74), (54, 142, -98), 12), ((14, 122, -54), (26, 172, -78), (46, 181, -110), 13), ((6, 144, -58), (14, 196, -84), (22, 211, -98), 12)):
+        for k in (1, -1): lock((b[0] * k, *b[1:]), (md[0] * k, *md[1:]), (t[0] * k, *t[1:]), wd, 6)
+    lock((0, 136, -62), (0, 184, -80), (0, 212, -84), 12, 6)
+
 # ------------------------------------------------------------------ saída
 def atlas(sh, mesh):
     A = Image.new('RGB', (ATLAS, ATLAS_H), (20, 16, 24)); f = sh.filled(mesh.erase, mesh.wipe); fh = sh.hair_filled(mesh.hair_layer) if mesh.hair_layer else None
@@ -887,14 +1029,14 @@ def write_glb(path, name, mesh, tex):
 
 def portrait(sh, idx):
     """Retrato da interface: recorte da vista de frente com fundo transparente."""
-    box = (125, 8, 325, 208); a = np.asarray(sh.img.crop(box)).astype(float)
+    x = 125 if idx < 9 else int(CX) - 100; box = (x, 8, x + 200, 208); a = np.asarray(sh.img.crop(box)).astype(float)
     m = np.asarray(Image.fromarray(((np.asarray(sh.img.crop(box)).max(2) > 13) * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.8)))
     lift = 255 * (a / 255) ** .82
-    Image.fromarray(np.dstack([lift, m]).astype('uint8'), 'RGBA').resize((320, 320), Image.LANCZOS).save(OUT / f'character0{idx}.webp', quality=90)
+    Image.fromarray(np.dstack([lift, m]).astype('uint8'), 'RGBA').resize((320, 320), Image.LANCZOS).save(OUT / f'character{idx:02d}.webp', quality=90)
 
 DEFAULT_AXES = {k: globals()[k] for k in ('CX', 'CB', 'ZL', 'ZR', 'ZRH', 'SIDE1', 'GROUND', 'SCALE')}
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    for i in [int(a) for a in sys.argv[1:]] or range(1, 9):
-        globals().update(DEFAULT_AXES | AXES.get(i, {})); sh = Sheet(i); mesh = Mesh(); globals()[f'character0{i}'](mesh, sh)
-        write_glb(OUT / f'character0{i}.glb', f'Character0{i}', mesh, atlas(sh, mesh)); portrait(sh, i)
+    for i in [int(a) for a in sys.argv[1:]] or range(1, 11):
+        globals().update(DEFAULT_AXES | AXES.get(i, {})); sh = Sheet(i); mesh = Mesh(); globals()[f'character{i:02d}'](mesh, sh)
+        write_glb(OUT / f'character{i:02d}.glb', f'Character{i:02d}', mesh, atlas(sh, mesh)); portrait(sh, i)

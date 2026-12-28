@@ -47,7 +47,7 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 - Mecânicas novas na simulação: retorno ao ponto de partida, escudo em área, gancho, espírito que luta ao lado, arma que rebate projéteis, lâmina que volta, chuva de armas, silêncio, camuflagem, aceleração de aliados, dano guardado e devolvido, arremesso e golpes que tremem o chão.
 - `PROTOCOL` subiu para 3: quem estiver com a página antiga aberta é avisado para recarregar.
 - A abertura baixa só o personagem escolhido; os outros chegam em seguida.
-- A escolha de personagem comporta oito cartas em todos os tamanhos de tela testados.
+- A escolha de personagem comportava oito cartas em todos os tamanhos de tela testados.
 
 ## Fase B
 
@@ -133,3 +133,25 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 **Limites**
 - Os bots usam pouco as partes altas: menos de 5% das eliminações acontecem lá.
 - Janelas, vitrines e veículos são cenário: não abrem nem quebram.
+
+## Personagens 09 e 10 (pedido entre as fases D e E)
+
+| | Função | Vida | Ataque básico | Habilidades |
+|---|---|---|---|---|
+| 09 | Vanguarda | 950 | três socos de energia áspera, com chance de golpe de sorte | Dobrar a Aposta, Porta de Aço, Esferas da Casa, **Sorte Grande** |
+| 10 | Estrategista | 520 | estrelas que prendem marcas no alvo (até 3) | Polo Contrário, Constelação, Atração, **Firmamento** |
+
+**Mecânicas novas**
+- Investida em dois tempos: a segunda vai mais longe e fere em dobro.
+- Porta que barra projéteis inimigos, deixa passar os da própria equipe, empurra quem tenta atravessar e quebra com dano.
+- Projétil que quica e fica mais forte a cada ricochete.
+- Golpe de sorte: a chance sobe a cada acerto comum e volta ao início quando sai. O sorteio usa o gerador da partida, no servidor.
+- Prêmio sorteado na última habilidade: Força, Ritmo ou Fortuna. É só tema: nada é apostado nem comprado.
+- Linhas entre aliados que curam as pontas e ferem quem as cruza; atração de todos os marcados para um ponto; campo móvel que afasta e marca.
+
+**Por baixo**
+- Entidades novas: `shutter`, `link` e `dome`. A foto do mundo ganhou um campo opcional, a lista de quem está ligado. `PROTOCOL` subiu para 7.
+- As cartas cabem em uma fila de dez ou em duas de cinco, conforme a tela.
+- Os nomes ainda não foram definidos: aparecem como "Personagem 09" e "Personagem 10". Basta acrescentar em `shared/characters/names.js`.
+
+**Medido com 168 partidas só de bots:** o 09 venceu 42% das partidas em que esteve e o 10, 57%. Os outros oito ficaram entre 39% e 59%.

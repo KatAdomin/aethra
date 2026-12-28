@@ -91,3 +91,6 @@
 @media (min-aspect-ratio:1/1){body:has(#lobby:not([hidden]) .panel:not([hidden])) #toasts,body:has(.heroes) #toasts{left:29vw;max-width:54vw}}
 @media (max-width:400px){.conn span{display:none!important}.chip{max-width:150px}}
 @media (prefers-reduced-motion:reduce){#lobby *,.toast{animation:none!important;transition:none!important}}
+/* dez cartas: uma fila onde cabe, senão duas de cinco */
+.foot .cards{--cols:5}@media (min-width:1500px) and (min-height:521px){.foot .cards{--cols:10}}
+@media (max-width:760px),(max-aspect-ratio:1/1){.heroes .cards{--cols:5}}

@@ -5,7 +5,7 @@ import { CHARACTERS, CHARACTER_IDS } from '../characters/index.js';
 import { getMap, FOR } from '../maps/index.js';
 import { MODES } from '../modes/index.js';
 import { stepMove, newMoveState, clampRooms, raycast, cameraRay, lineOfSight } from '../physics.js';
-import { BEHAVIORS, stepProjectiles, stepEntities, landing, release } from './behaviors.js';
+import { BEHAVIORS, stepProjectiles, stepEntities, landing, release, repel } from './behaviors.js';
 import { BotBrain, botName } from './bots.js';
 
 const IDLE = { b: 0, mx: 0, mz: 0, yaw: 0, pitch: 0 };
@@ -80,7 +80,7 @@ export class Match {
     if (p.nextHero) this.applyHero(p, p.nextHero);
     const list = this.map.spawns[p.team], s = this.mode.spawnAt?.(this, p) || list[this.team(p.team).indexOf(p) % list.length] || list[0];
     const ms = p.st.mobSeq; Object.assign(p.st, newMoveState(), { x: s.x, y: s.y, z: s.z, yaw: s.yaw, mobSeq: ms, ground: 1 });
-    p.cmd = { ...IDLE, yaw: s.yaw }; p.hp = p.def.health; p.shield = 0; p.dead = 0; p.stun = p.mute = p.dragT = 0; p.cast = p.empower = p.brace = p.boost = p.parry = null; p.vault = false; p.marks.clear(); p.hurtBy.clear(); p.combo = 0; p.dashHits = null; p.mobSeen = ms;
+    p.cmd = { ...IDLE, yaw: s.yaw }; p.hp = p.def.health; p.shield = 0; p.dead = 0; p.stun = p.mute = p.dragT = 0; p.cast = p.empower = p.brace = p.boost = p.parry = null; p.vault = false; p.marks.clear(); p.hurtBy.clear(); p.combo = p.fortune = 0; p.dashHits = null; p.raised = false; p.mobSeen = ms;
     this.emit('spawn', p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.yaw));
   }
 
@@ -133,11 +133,11 @@ export class Match {
     if (p.stun > 0) st.root = Math.max(st.root, DT * 1.5);
     stepMove(st, cmd, p.def, this.map, DT);
     this.keepInBounds(p);
-    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); p.vault = !!p.def.abilities[0].land; this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); this.mode.onCast?.(this, p, 1); }
+    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); p.vault = !!p.def.abilities[0].land; p.raised = !!p.def.abilities[0].raise && !(st.rT > 0); this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); if (p.def.abilities[0].burst) repel(this, p, p.def.abilities[0].burst); this.mode.onCast?.(this, p, 1); }
     const mob = p.def.abilities[0];
     const charging = st.dashT > 0 && !(p.dragT > 0), rolling = mob.roll && st.surgeT > 0;
     if ((charging || rolling) && mob.damage) for (const e of this.enemiesOf(p)) if (!p.dashHits?.has(e.id) && Math.hypot(e.st.x - st.x, e.st.z - st.z) < mob.radius && Math.abs(e.st.y - st.y) < 2) {
-      p.dashHits?.add(e.id); this.damage(p, e, mob.damage, { knock: rolling ? [st.vx, st.vz, mob.knock, mob.lift] : [st.dvx, st.dvz, mob.knock, mob.lift] }); this.emit('hit', p.id, 1, r2(e.st.x), r2(e.st.y + 1), r2(e.st.z));
+      p.dashHits?.add(e.id); this.damage(p, e, mob.damage * (p.raised ? mob.raiseDamage : 1), { knock: rolling ? [st.vx, st.vz, mob.knock, mob.lift] : [st.dvx, st.dvz, mob.knock, mob.lift] }); this.emit('hit', p.id, 1, r2(e.st.x), r2(e.st.y + 1), r2(e.st.z));
     }
     if (p.vault && st.ground && st.dashT <= 0.05) { p.vault = false; landing(this, p, mob.land); }
     if (cmd.b) this.useAbilities(p, cmd); else p.primaryHeld = 0;
@@ -152,7 +152,7 @@ export class Match {
     if (p.cast || p.st.surgeT > 0 || p.st.dashT > 0.05) return;
     if (!(p.mute > 0)) for (let i = 3; i >= 1; i--) if (cmd.b & ABILITY_BTN[i]) {
       const ab = A[i]; if (ab.ultimate ? p.ult < 100 : p.cds[i] > 0) continue;
-      if (ab.behavior === 'detonate' && !BEHAVIORS.detonate.ready(this, p, ab)) continue;
+      if (BEHAVIORS[ab.behavior].ready && !BEHAVIORS[ab.behavior].ready(this, p, ab)) continue;
       if (ab.ultimate) p.ult = 0; else p.cds[i] = ab.cooldown;
       p.cast = { ab, i: i + 1, t: ab.cast }; this.emit('cast', p.id, i + 1, r2(p.st.x), r2(p.st.y), r2(p.st.z)); this.mode.onCast?.(this, p, i + 1); return;
     }
@@ -167,6 +167,7 @@ export class Match {
     const st = p.st; p.attackT -= dt; p.comboT -= dt; p.stun = Math.max(0, p.stun - dt); p.mute = Math.max(0, p.mute - dt); p.dragT -= dt; if (p.parry && (p.parry.t -= dt) <= 0) p.parry = null; st.root = Math.max(0, st.root - dt);
     p.cds[0] = st.mobCd; for (let i = 1; i < 4; i++) p.cds[i] = Math.max(0, p.cds[i] - dt);
     st.slow = 0;                                                     // as zonas reaplicam a cada passo
+    if (p.empower?.regen) this.heal(p, p, p.empower.regen * dt, true);
     if (p.empower && (p.empower.t -= dt) <= 0) p.empower = null;
     if (p.boost && (p.boost.t -= dt) <= 0) p.boost = null;
     if (p.brace && (p.brace.t -= dt) <= 0) { const b = p.brace; p.brace = null; release(this, p, b); }
@@ -209,6 +210,8 @@ export class Match {
     dst.hp += v; if (src && src !== dst) { src.stats.healing += v; src.ult = Math.min(100, src.ult + v * this.cfg.ultimate.perHeal); }
     if (!quiet && v >= 1) this.emit('heal', dst.id, Math.round(v)); return v;
   }
+  /** Golpe de sorte: a chance cresce a cada acerto comum e volta ao início quando sai. */
+  lucky(p, { chance, step }) { if (this.rng() < chance + (p.fortune || 0) * step + (p.empower?.luck || 0)) { p.fortune = 0; return true; } p.fortune = (p.fortune || 0) + 1; return false; }
   lastAttacker(p) { let b = null, t = this.time - 8; for (const [id, w] of p.hurtBy) if (w > t && this.players.has(id)) { t = w; b = this.players.get(id); } return b; }
   kill(p, by, how = '') {
     if (p.dead > 0) return;
@@ -259,14 +262,14 @@ export class Match {
     return {
       k: this.tick, ph: this.phase, pt: r2(Math.max(0, this.phaseT)), w: this.winner, o: this.mode.snapshot(this),
       p: [...this.players.values()].map(p => { const s = p.st; let m = 0; for (const x of p.marks.values()) m = Math.max(m, x.n); return [p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), r3(s.yaw), r3(s.pitch), Math.ceil(p.hp), Math.ceil(p.shield), this.flags(p), Math.floor(p.ult), m]; }),
-      e: this.entities.map(e => [e.id, e.kind, e.owner, r2(e.x), r2(e.y), r2(e.z), r2(e.yaw || 0), r2(e.life), e.hp ? Math.ceil(e.hp) : 0]),
+      e: this.entities.map(e => [e.id, e.kind, e.owner, r2(e.x), r2(e.y), r2(e.z), r2(e.yaw || 0), r2(e.life), e.hp ? Math.ceil(e.hp) : 0, ...(e.on ? [e.on] : [])]),
       h: this.packs.map(t => t > 0 ? 0 : 1),
     };
   }
   /** Parte exclusiva do dono: estado completo de movimento para a previsão, recargas e renascimento. */
   privateSnapshot(id) {
     const p = this.players.get(id); if (!p) return null; const s = {}; for (const k in p.st) s[k] = Math.round(p.st[k] * 1e4) / 1e4;
-    return { q: p.seq, st: s, cd: p.cds.map(r2), dead: r2(Math.max(0, p.dead)), nh: p.nextHero, stun: r2(p.stun), emp: p.empower ? r2(p.empower.t) : 0 };
+    return { q: p.seq, st: s, cd: p.cds.map(r2), dead: r2(Math.max(0, p.dead)), nh: p.nextHero, stun: r2(p.stun), emp: p.empower ? r2(p.empower.t) : 0, prize: p.empower?.name };
   }
   takeEvents() { const e = this.events; this.events = []; return e; }
 }
