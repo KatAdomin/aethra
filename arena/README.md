@@ -27,7 +27,7 @@ A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partida
 | Gesto | G | botão com a mão, no alto à esquerda |
 | Placar / pausa | Tab / Esc | botões no canto |
 
-No toque, o ataque básico dispara sozinho quando há um inimigo visível na mira e ao alcance. Dá para desligar nas configurações.
+No toque, a mira trava no inimigo visível que passar perto dela, a câmera o acompanha e o ataque básico dispara sozinho quando ele está ao alcance. Arrastar o dedo solta a trava, com um pouco de resistência. A trava, a força dela e o disparo mudam nas configurações. Os ajustes finos ficam em `TUNE`, em `client/src/aimlock.js`. Teclado e mouse não têm trava.
 
 ## Lobby
 

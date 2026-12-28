@@ -6,6 +6,7 @@ export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigato
 export class Input {
   constructor(canvas, settings) {
     this.canvas = canvas; this.set = settings; this.keys = {}; this.b = 0; this.tb = 0; this.mx = 0; this.mz = 0; this.yaw = 0; this.pitch = 0; this.enabled = false; this.touch = isTouch(); this.locked = false; this.onKey = null; this.onLock = null;
+    this.grip = 1; this.drag = 0; this.dragAt = -1e3;               // trava de mira: quanto o arrasto vale, quanto ele andou e quando foi o último
     addEventListener('keydown', e => { if (e.target.matches?.('input')) return; if (this.enabled && (e.code in KEYS || e.code in BTNS || e.code === 'Tab')) e.preventDefault(); if (!e.repeat) this.onKey?.(e.code, true); if (e.code in KEYS) this.keys[KEYS[e.code]] = 1; if (e.code in BTNS) this.b |= BTNS[e.code]; });
     addEventListener('keyup', e => { this.onKey?.(e.code, false); if (e.code in KEYS) this.keys[KEYS[e.code]] = 0; if (e.code in BTNS) this.b &= ~BTNS[e.code]; });
     addEventListener('blur', () => this.release());
@@ -17,6 +18,8 @@ export class Input {
     document.addEventListener('pointerlockerror', () => this.refused()); document.addEventListener('mouseleave', () => { this.cx = 0.5; });
   }
   turn(dx, dy, k) { k *= this.set.sens; this.yaw -= dx * k; if (this.yaw > Math.PI) this.yaw -= Math.PI * 2; if (this.yaw < -Math.PI) this.yaw += Math.PI * 2; this.pitch = clamp(this.pitch - dy * k * (this.set.invert ? -1 : 1), -1.3, 1.3); }
+  swipe(dx, dy) { const k = 0.0062; this.drag += Math.hypot(dx, dy) * k * this.set.sens; this.dragAt = performance.now(); this.turn(dx, dy, k * this.grip); }
+  get dragging() { return performance.now() - this.dragAt < 220; }
   /** Algumas páginas incorporadas proíbem capturar o mouse: depois de duas recusas, a mira segue o cursor solto e continua girando nas bordas. */
   refused() { const t = performance.now(); if (t - (this.failT || -1e3) < 200) return; this.failT = t; this.fails = (this.fails || 0) + 1; if (this.fails >= 2) this.free = true; }
   lock() { if (!this.touch) { try { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => this.refused()); } catch { this.refused(); } } }
@@ -26,7 +29,7 @@ export class Input {
   bindTouch(root) {
     const stick = root.querySelector('#stick'), knob = stick.firstElementChild, area = root.querySelector('#look'), left = root.querySelector('#move'); let sid = null, sx = 0, sy = 0; const looks = new Map(), R = 52;
     left.addEventListener('touchstart', e => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; stick.classList.add('on'); }, { passive: false });
-    const move = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { const dx = t.clientX - sx, dy = t.clientY - sy, L = Math.hypot(dx, dy) || 1, k = Math.min(1, L / R); this.mx = dx / L * k; this.mz = -dy / L * k; knob.style.transform = `translate(${dx / L * k * R}px,${dy / L * k * R}px)`; } const o = looks.get(t.identifier); if (o) { this.turn(t.clientX - o.x, t.clientY - o.y, 0.0062); o.x = t.clientX; o.y = t.clientY; } } };
+    const move = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { const dx = t.clientX - sx, dy = t.clientY - sy, L = Math.hypot(dx, dy) || 1, k = Math.min(1, L / R); this.mx = dx / L * k; this.mz = -dy / L * k; knob.style.transform = `translate(${dx / L * k * R}px,${dy / L * k * R}px)`; } const o = looks.get(t.identifier); if (o) { this.swipe(t.clientX - o.x, t.clientY - o.y); o.x = t.clientX; o.y = t.clientY; } } };
     const end = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; this.mx = this.mz = 0; knob.style.transform = ''; stick.classList.remove('on'); } const o = looks.get(t.identifier); if (o) { looks.delete(t.identifier); if (o.b) { this.tb &= ~o.b; o.el.classList.remove('press'); } } } };
     addEventListener('touchmove', e => { if (sid !== null || looks.size) { if (e.cancelable) e.preventDefault(); move(e); } }, { passive: false }); addEventListener('touchend', end); addEventListener('touchcancel', end);
     area.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) looks.set(t.identifier, { x: t.clientX, y: t.clientY }); }, { passive: false });

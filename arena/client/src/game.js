@@ -1,7 +1,7 @@
 // Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
 import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js';
 import { stepMove, newMoveState, cameraRay, raycast, clampRooms, lineOfSight } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3, aimDir } from '../../shared/math.js'; import { rayPlayer } from '../../shared/sim/match.js';
-import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { sfx, ui as snd, setListener } from './audio.js';
+import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { AimLock } from './aimlock.js'; import { sfx, ui as snd, setListener } from './audio.js';
 
 const DELAY = 0.1;                                                    // atraso de interpolação dos outros jogadores (s)
 /** Sons extras de um efeito já em andamento: [personagem][habilidade](valor do evento). */
@@ -18,7 +18,7 @@ export class Game {
   /** Só aqui se sabe o modo e o mapa: baixa esse mapa e monta a cena. O que chega enquanto isso fica guardado. */
   async enter(m) {
     this.id = m.id; this.team = m.team; this.mode = MODES[m.mode] || MODES.altar; const w = await loadWorld(m.map || 'map01'); if (this.disposed) return;
-    this.map = w.map; this.world = new World(w, { shadows: this.settings.quality > 0 }); this.scene = this.world.scene; this.fx = new Effects(this.scene, this.camera); this.fx.find = id => this.views.get(id)?.ch; this.fx.friend = id => this.roster.get(id)?.team === this.team; this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m);
+    this.map = w.map; this.lock = new AimLock(w.map); this.world = new World(w, { shadows: this.settings.quality > 0 }); this.scene = this.world.scene; this.fx = new Effects(this.scene, this.camera); this.fx.find = id => this.views.get(id)?.ch; this.fx.friend = id => this.roster.get(id)?.team === this.team; this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m);
     this.renderer.compile(this.scene, this.camera); if (this.early) this.onSnap(this.early);
   }
   /** Cosméticos que o jogador está usando: { espaço: item }. Vêm do servidor junto com a lista de jogadores. */
@@ -76,16 +76,27 @@ export class Game {
 
   // ---------------------------------------------------------------- quadro
   update(dt) {
-    if (!this.world) return; this.t += dt; this.session.update(dt); this.sample(dt); const s = this.cur; if (!s) return; this.sync(dt, s);
+    if (!this.world) return; this.t += dt; this.session.update(dt); this.sample(dt); const s = this.cur; if (!s) return; this.sync(dt, s); this.aim(dt);
     this.fx.syncEntities(s.e, id => this.heroOf(id), dt); this.fx.update(dt, innerHeight * this.renderer.getPixelRatio() * 0.72); this.updateCamera(dt);
     this.world.update(this.t, dt, this.camPos, s.h); this.view.update(this.t, dt, s.o, this.camPos); this.hud.frame(this, dt);
   }
+  /** Oponentes que a mira pode seguir: em pé, à vista e fora da base. */
+  foes() { const out = []; for (const [id, v] of this.views) if (v.data && this.roster.get(id)?.team === 1 - this.team && !(v.data[F.FL] & (FLAG.DEAD | FLAG.HIDDEN | FLAG.INVULN | FLAG.CLOAK))) { const p = v.pos(); out.push({ id, x: p.x, y: p.y, z: p.z, vx: v.data[F.VX], vz: v.data[F.VZ] }); } return out; }
+  get reach() { const pr = CHARACTERS[this.heroOf(this.id)].primary; return pr.behavior === 'melee' ? pr.range : pr.speed * pr.life * 0.95; }
+  get able() { return this.lastPhase === 'play' && !!this.cur && this.input.enabled && !!this.me && !(this.me.dead > 0) && !(this.me.stun > 0); }
+  /** Trava de mira, só no toque. Corpo a corpo também gruda de longe, para acompanhar a aproximação. */
+  aim(dt) {
+    const L = this.lock, on = this.input.touch && this.settings.aimlock && this.able; if (on) L.update(dt, this.pos(this.acc / DT), this.foes(), this.input, { range: clamp(this.reach, 14, 40), force: this.settings.grip || 1 }); else L.drop(this.input);
+    if ((L.id !== null) !== this.isLocked) { this.isLocked = L.id !== null; this.hud.locked(this.isLocked); }
+  }
+  /** Presa no alvo, com ele à vista e ao alcance? */
+  lockHit() { const L = this.lock, p = L.foe; return !!p && this.able && !L.unseen && L.off < 0.03 && Math.hypot(p.x - this.st.x, p.y - this.st.y, p.z - this.st.z) < this.reach + PLAYER.radius; }
   /** Há um oponente sob a mira, visível e ao alcance do ataque básico? (tiro automático no toque) */
   onTarget() {
-    if (this.lastPhase !== 'play' || !this.cur || !this.input.enabled || !this.me || this.me.dead > 0 || this.me.stun > 0) return false;
-    const pr = CHARACTERS[this.heroOf(this.id)].primary, s = this.st, { origin: c, dir } = cameraRay(s, this.input.yaw, this.input.pitch), skip = CONFIG.camera.dist * 0.9, o = { x: c.x + dir.x * skip, y: c.y + dir.y * skip, z: c.z + dir.z * skip }, melee = pr.behavior === 'melee', reach = melee ? pr.range : pr.speed * pr.life * 0.95, wall = raycast(this.map, o, dir, reach + 2);
+    if (!this.able) return false;
+    const pr = CHARACTERS[this.heroOf(this.id)].primary, s = this.st, { origin: c, dir } = cameraRay(s, this.input.yaw, this.input.pitch), skip = CONFIG.camera.dist * 0.9, o = { x: c.x + dir.x * skip, y: c.y + dir.y * skip, z: c.z + dir.z * skip }, melee = pr.behavior === 'melee', reach = this.reach, wall = raycast(this.map, o, dir, reach + 2);
     const foes = this.cur.e.filter(e => e[1] === 'hound' && this.roster.get(e[2])?.team === 1 - this.team).map(e => ({ x: e[3], y: e[4] - 0.4, z: e[5] }));
-    for (const [id, v] of this.views) if (v.data && this.roster.get(id)?.team === 1 - this.team && !(v.data[F.FL] & (FLAG.DEAD | FLAG.HIDDEN | FLAG.INVULN | FLAG.CLOAK))) foes.push(v.pos());
+    foes.push(...this.foes());
     const f = aimDir(this.input.yaw, clamp(this.input.pitch, -0.7, 0.7)), eye = { x: s.x, y: s.y + PLAYER.eye, z: s.z };
     return foes.some(p => {
       const x = p.x - s.x, y = p.y - s.y, z = p.z - s.z, L = Math.hypot(x, y, z); if (L > reach + PLAYER.radius) return false;
@@ -95,10 +106,12 @@ export class Game {
     });
   }
   sample(dt) {
-    const hot = this.input.touch && this.settings.autofire && this.onTarget(); this.autoT = hot ? 0.1 : Math.max(0, (this.autoT || 0) - dt); const auto = this.autoT > 0 && this.input.enabled; if (auto !== this.auto) { this.auto = auto; this.hud.target(auto); }
-    if (!this.me) return; this.acc = Math.min(0.2, this.acc + dt); const def = CHARACTERS[this.heroOf(this.id)];
+    const hot = this.input.touch && this.settings.autofire && (this.lockHit() || this.onTarget()); this.autoT = hot ? 0.1 : Math.max(0, (this.autoT || 0) - dt); const auto = this.autoT > 0 && this.input.enabled; if (auto !== this.auto) { this.auto = auto; this.hud.target(auto); }
+    if (!this.me) return; this.acc = Math.min(0.2, this.acc + dt); const def = CHARACTERS[this.heroOf(this.id)], shot = this.lock.foe && this.able ? this.lock.shot(this.st, this.input, def.primary, DELAY + (this.session.local ? 0 : this.session.rtt / 1000)) : null;
     while (this.acc >= DT) {
       this.acc -= DT; if (this.me.dead > 0) continue; const i = this.input.read(), c = { seq: ++this.seq, b: i.b | (auto ? BTN.PRIMARY : 0), mx: r3(i.mx), mz: r3(i.mz), yaw: r3(i.yaw), pitch: r3(i.pitch) };
+      // com a mira travada, o golpe comum sai para onde o alvo vai estar; a câmera e a direção do passo não mudam
+      if (shot && c.b & BTN.PRIMARY && !(c.b & (BTN.A1 | BTN.A2 | BTN.A3 | BTN.A4))) { const q = wrapAngle(shot.yaw - i.yaw), sn = Math.sin(q), cs = Math.cos(q); c.yaw = r3(shot.yaw); c.pitch = r3(shot.pitch); c.mx = r3(i.mz * sn + i.mx * cs); c.mz = r3(i.mz * cs - i.mx * sn); }
       Object.assign(this.prev, { x: this.st.x, y: this.st.y, z: this.st.z }); const g = this.st.ground, vy = this.st.vy; this.predict(c, def); this.pending.push(c); if (this.pending.length > 120) this.pending.shift();
       if (g && !this.st.ground && this.st.vy > 5) snd(this.st.vy > 12 ? 'pad' : 'jump'); if (!g && this.st.ground && vy < -6) snd('land'); this.err.multiplyScalar(Math.exp(-14 * DT)); this.out.push([c.seq, c.b, c.mx, c.mz, c.yaw, c.pitch]); if (this.out.length >= 2) { this.session.sendCmds(this.out); this.out = []; }
     }

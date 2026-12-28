@@ -180,6 +180,15 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 - Bots não usam cosméticos.
 - As imagens do catálogo são quadros do próprio jogo, gerados por `tools/capturas.mjs`.
 
+## Pedido à parte: trava de mira no celular
+
+- Quando a mira passa a até 4,5° do corpo de um inimigo visível, ela gruda nele e a câmera o acompanha. Quatro cantos vermelhos aparecem em volta da mira.
+- O arrasto continua valendo, a 42% do normal. Passando de 8° do corpo, solta. Também solta quando o alvo cai, se esconde por 0,4 s, usa teleporte ou sai do alcance.
+- O ataque básico sai para onde o alvo vai estar, contando a velocidade do disparo e o atraso da rede. Mudar de direção ainda desvia.
+- Não gruda através de parede, em quem está camuflado nem em quem está na própria base. O servidor continua decidindo todos os acertos.
+- Configurações: ligar ou desligar, força de 50% a 200% e o disparo automático, separados. Teclado e mouse não usam.
+- Arquivos: `client/src/aimlock.js` (novo), `client/src/game.js`, `client/src/input.js`, `client/src/settings-form.js`, `client/src/ui.js`, `tests/aimlock.test.mjs`.
+
 ## Oito skins (pedido entre as fases E e F)
 
 | Skin | Arquivo em `client/assets/skins/` |
