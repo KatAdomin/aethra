@@ -1,54 +1,71 @@
 // Fluxo do aplicativo: carregar, menu, escolha de personagem, partida.
-import * as THREE from '../lib/three.module.min.js'; import { Input } from './input.js'; import { Screens, Hud } from './ui.js'; import { Game } from './game.js'; import { Showroom } from './showroom.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume } from './audio.js'; import { raycast } from '../../shared/physics.js';
+import * as THREE from '../lib/three.module.min.js'; import { Input } from './input.js'; import { Screens, Hud, copyInvite } from './ui.js'; import { Game } from './game.js'; import { Showroom, RIGS } from './showroom.js'; import { Lobby } from './lobby/lobby.js'; import { Link, serverUrl } from './net/link.js'; import { toast } from './toast.js'; import { measure } from './dom.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume, ui as playUi } from './audio.js'; import { raycast } from '../../shared/physics.js';
 const KEY = 'arena.settings', defaults = { name: '', sens: 1, volume: 0.7, fov: 70, quality: matchMedia('(pointer: coarse)').matches ? 1 : 2, invert: false, shake: true, autofire: true, numbers: true, hero: 'character01' };
 const load = () => { try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...defaults }; } };
 
 class App {
   constructor() {
     this.settings = load(); this.offline = !!globalThis.ARENA_OFFLINE; this.canvas = document.getElementById('view'); this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.settings.quality > 0, powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.toneMapping = THREE.NoToneMapping;
-    this.input = new Input(this.canvas, this.settings); const root = document.getElementById('ui'); this.hud = new Hud(root, this); this.screens = new Screens(root, this); this.showroom = new Showroom(this.renderer); this.game = null; this.last = 0; this.applySettings(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    this.input = new Input(this.canvas, this.settings); const root = document.getElementById('ui'); this.hud = new Hud(root, this); this.screens = new Screens(root, this); this.showroom = new Showroom(this.renderer); this.game = null; this.showroom.bind(this.canvas, () => !this.game && !this.screens.name || this.screens.name === 'heroes'); this.link = new Link(() => ({ name: this.settings.name, hero: this.settings.hero }), this.offline || location.protocol === 'file:'); this.lobby = new Lobby(root, this); this.account(); this.last = 0; this.applySettings(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     for (const e of ['pointerdown', 'touchend', 'keydown']) addEventListener(e, unlockAudio, { passive: true });
     this.input.onKey = (k, d) => this.key(k, d); this.input.onLock = l => { if (!l && this.game && this.input.enabled && !this.screens.name && !this.noPause) this.pause(); this.noPause = false; }; document.addEventListener('visibilitychange', () => { if (document.hidden && this.game?.session.local && this.input.enabled) this.pause(); });
   }
   async boot() {
-    const bar = document.querySelector('#boot u'); let n = 0; await Promise.all(CHARACTER_IDS.map(id => loadCharacter(id).then(() => { bar.style.width = ++n / CHARACTER_IDS.length * 100 + '%'; }))); await this.showroom.show(this.settings.hero in Object.fromEntries(CHARACTER_IDS.map(i => [i, 1])) ? this.settings.hero : CHARACTER_IDS[0]); document.getElementById('boot').remove(); this.screens.menu(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
+    const bar = document.querySelector('#boot u'); let n = 0; await Promise.all(CHARACTER_IDS.map(id => loadCharacter(id).then(() => { bar.style.width = ++n / CHARACTER_IDS.length * 100 + '%'; }))); await this.showroom.show(this.settings.hero in Object.fromEntries(CHARACTER_IDS.map(i => [i, 1])) ? this.settings.hero : CHARACTER_IDS[0]); document.getElementById('boot').remove(); this.link.start(); this.invited(); this.toLobby(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.settings)); } catch { /* navegação privada */ } }
   applySettings() { setVolume(this.settings.volume); this.renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.quality])); this.resize(); }
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.game?.resize(w, h); }
   loop(t) {
-    requestAnimationFrame(q => this.loop(q)); const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000)); this.last = t; const show = !this.game || this.screens.name === 'heroes';
-    if (this.game) this.game.update(dt); if (show) { this.showroom.update(dt, innerWidth, innerHeight, this.screens.name === 'menu' || this.screens.name === '' ? -0.16 : this.screens.name === 'heroes' ? 0.14 : 0, this.screens.name === 'heroes' ? 0.09 : 0); this.showroom.render(); } else this.game.render();
+    requestAnimationFrame(q => this.loop(q)); const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000)); this.last = t; const show = !this.game || this.screens.name === 'heroes' || this.screens.name === 'loading';
+    if (this.game) this.game.update(dt);
+    if (show) { const w = innerWidth, h = innerHeight; if ((this.framed = (this.framed || 0) - dt) <= 0) { this.framed = 0.12; if (this.game) { this.showroom.rig = RIGS.heroes; this.showroom.pad = measure(this.screens.cur, w, h); } else this.lobby.frame(this.showroom, w, h); } this.showroom.update(dt, w, h); this.showroom.render(); } else this.game.render();
   }
+
+  // ---- identidade: o servidor guarda nome e personagem; sem ele, valem os deste aparelho
+  account() {
+    const k = this.link; k.addEventListener('hello', e => {
+      if (e.detail.newer) toast('Saiu uma versão nova do jogo.', { time: 15000, action: { label: 'Recarregar', run: () => location.reload() } });
+      if (this.settings.unsent) this.push(); else this.adopt(k.me);
+    });
+    k.addEventListener('me', () => this.adopt(k.me)); k.addEventListener('problem', e => toast(e.detail, { kind: 'bad' }));
+  }
+  adopt(me) { if (this.sending) return; const s = this.settings; s.name = me.name; if (me.hero !== s.hero && !this.game) { s.hero = me.hero; this.showroom.show(me.hero).catch(() => {}); } this.save(); this.lobby.changed('name'); this.lobby.changed('hero'); }
+  push() { clearTimeout(this.sending); this.settings.unsent = !this.offline; this.save(); this.sending = setTimeout(() => { this.sending = 0; if (this.link.update({ name: this.settings.name, hero: this.settings.hero })) { this.settings.unsent = false; this.save(); } }, 350); }
+  setHero(id) { if (id === this.settings.hero) return; this.settings.hero = id; this.showroom.show(id).catch(() => {}); this.lobby.changed('hero'); playUi('select'); this.push(); }
+  rename(name) { this.settings.name = name.replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim(); this.lobby.changed('name'); this.push(); toast(this.link.up ? 'Nome salvo.' : this.offline ? 'Nome salvo neste aparelho.' : 'Nome guardado. Vai para o servidor quando a conexão voltar.', { kind: 'good' }); }
+  /** Endereço de convite (?sala=123456): abre Jogar com o código preenchido. */
+  invited() { const u = new URL(location.href), c = u.searchParams.get('sala'); if (c === null) return; u.searchParams.delete('sala'); try { history.replaceState(null, '', u); } catch { /* página incorporada */ } if (this.offline || !/^\d{6}$/.test(c)) return; this.lobby.code = c; this.lobby.cur = { id: 'play' }; toast(`Você recebeu um convite para a sala ${c}.`, { time: 9000, action: { label: 'Entrar', run: () => this.online('code', c) } }); }
+  toLobby(msg = '') { this.screens.close(); this.lobby.enter(); this.showroom.show(this.settings.hero).catch(() => {}); if (msg) toast(msg, { kind: 'bad', time: 7000 }); }
 
   // ---- começar
   playerName() { return this.settings.name || 'Jogador'; }
   train() { this.start(new LocalSession(this.playerName(), this.settings.hero, (Math.random() * 1e9) | 0)); }
   online(mode, code) {
-    if (this.offline) return; if (location.protocol === 'file:') return this.screens.menu('Para jogar online, abra o jogo pelo endereço do servidor.'); const url = new URLSearchParams(location.search).get('server') || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-    this.screens.loading('Conectando'); this.start(new NetSession(url, { name: this.playerName(), mode, code }));
+    if (this.offline || this.game) return; if (location.protocol === 'file:') return toast('Para jogar online, abra o jogo pelo endereço do servidor.', { kind: 'bad' });
+    this.start(new NetSession(serverUrl(), { name: this.playerName(), token: this.link.token || undefined, mode, code }));
   }
   async start(session) {
-    const g = new Game(this.renderer, session, this.input, this.hud, this.settings); g.canSee = p => { const c = g.camera.position, dx = p.x - c.x, dy = p.y + 1.4 - c.y, dz = p.z - c.z, L = Math.hypot(dx, dy, dz); return raycast(g.map, c, { x: dx / L, y: dy / L, z: dz / L }, L) >= L - 0.3; };
+    if (this.game) return; const g = new Game(this.renderer, session, this.input, this.hud, this.settings); let gone = false; this.lobby.exit(); if (!session.local) this.screens.loading('Conectando', () => { gone = true; session.close(); g.dispose(); this.game = null; this.toLobby(); });
+    g.canSee = p => { const c = g.camera.position, dx = p.x - c.x, dy = p.y + 1.4 - c.y, dz = p.z - c.z, L = Math.hypot(dx, dy, dz); return raycast(g.map, c, { x: dx / L, y: dy / L, z: dz / L }, L) >= L - 0.3; };
     session.on.lost = () => this.leave('A conexão com o servidor caiu.'); this.game = g; this.resize();
-    try { await session.open(); } catch (e) { g.dispose(); this.game = null; return this.screens.menu(e.message); }
+    try { await session.open(); } catch (e) { if (gone) return; g.dispose(); this.game = null; return this.toLobby(e.message); } if (gone) return; this.lobby.code = '';
     if (!session.local) { const want = this.settings.hero; session.setHero(want); } this.hud.show(true); this.pickHero(this.settings.hero, true);
   }
-  leave(msg = '') { this.setPlaying(false); this.game?.dispose(); this.game = null; this.hud.show(false); this.screens.menu(msg); }
+  leave(msg = '') { this.setPlaying(false); this.game?.dispose(); this.game = null; this.hud.show(false); this.toLobby(msg); }
 
   // ---- telas durante a partida
   setPlaying(v) { this.input.enabled = v; if (!v) { this.input.release(); if (this.input.locked) { this.noPause = true; this.input.unlock(); } } if (this.game?.session.local) this.game.session.paused = !v && this.screens.name !== 'heroes' && this.screens.name !== ''; }
   pickHero(cur, starting) {
-    const s = this.game.session, choose = id => { this.settings.hero = id; this.save(); s.setHero(id); }; this.screens.heroes(cur, 'match', { code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting && (s.local || this.game.roster.size === 1)) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
+    const s = this.game.session, choose = id => { this.settings.hero = id; this.push(); s.setHero(id); }; this.screens.heroes(cur, { code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting && (s.local || this.game.roster.size === 1)) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
   }
   changeHero() { if (this.game) this.pickHero(this.game.me?.nh || this.game.heroOf(this.game.id), this.game.lastPhase === 'select'); }
   phase(p) { if (p === 'play' && this.screens.name === 'heroes') this.resume(); if (p === 'ended') { this.input.release(); } if (p === 'select' && this.game?.me && this.screens.name !== 'heroes') this.changeHero(); }
   resume() { this.screens.close(); this.setPlaying(true); this.input.lock(); }
-  pause() { if (!this.game) return; const back = () => this.pause(); this.screens.pause({ code: this.hud.code, resume: () => this.resume(), hero: () => this.changeHero(), settings: () => this.screens.settings(back), help: () => this.screens.help(back), leave: () => this.leave() }); this.setPlaying(false); }
+  pause() { if (!this.game) return; const back = () => this.pause(); this.screens.pause({ code: this.hud.code, resume: () => this.resume(), hero: () => this.changeHero(), settings: () => this.screens.settings(back), help: () => this.screens.help(back), invite: () => copyInvite(this.hud.code), leave: () => this.leave() }); this.setPlaying(false); }
   key(k, down) {
     if (!this.game) return; const s = this.hud.q('#score'); if (k === 'Tab' && this.game.lastPhase !== 'ended') { if (down) this.hud.drawScore('Placar'); s.hidden = !down; } if (!down) return; if (k === 'Escape') { if (this.screens.name === 'pause') this.resume(); else if (!this.screens.name) this.pause(); } if (k === 'KeyH' && !this.screens.name) this.changeHero();
   }
-  heroes() { this.screens.heroes(this.settings.hero, 'gallery', { onPick: id => { this.settings.hero = id; this.save(); }, onDone: () => this.screens.menu() }); }
-  openSettings() { this.screens.settings(() => this.screens.menu()); } openHelp() { this.screens.help(() => this.screens.menu()); }
+  openHelp() { this.lobby.exit(); this.screens.help(() => this.toLobby()); }
 }
 const app = new App(); window.arena = app; app.boot().catch(e => { document.getElementById('bootmsg').textContent = 'Não consegui carregar os personagens. Recarregue a página. (' + e.message + ')'; });

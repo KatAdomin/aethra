@@ -28,6 +28,14 @@ A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partida
 
 No toque, o ataque básico dispara sozinho quando há um inimigo visível na mira e ao alcance. Dá para desligar nas configurações.
 
+## Lobby
+
+O jogo abre no lobby, com as seções Jogar, Personagens, Loja, Personalização, Amigos, Equipe, Perfil e Configurações. O que cada uma já faz está em `docs/ATUALIZACAO-02.md`.
+
+Na primeira visita o servidor cria uma conta com identificador único, sem senha. Ela fica ligada ao navegador: limpar os dados do site ou trocar de aparelho cria outra.
+
+Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `id`, `label`, `icon`, `title`, `rig` e `render(app, lobby)` e registre em `SECTIONS`, em `client/src/lobby/lobby.js`.
+
 ## Modo de jogo
 
 "Domínio": conquiste o altar no centro. Enquanto ele é da sua equipe, a pontuação sobe; vence quem chega a 100. Bots completam as vagas.
@@ -39,9 +47,13 @@ shared/     regras do jogo, iguais no servidor e no navegador
   characters/   um arquivo por personagem: atributos, ataque e 4 habilidades
   sim/          partida, comportamentos das habilidades, bots
   maps/         mapa (metade descrita, metade espelhada)
+  cosmetics.js  catálogo de cosméticos
   config.js     tempos, pontuação, tamanho das equipes
-server/     HTTP + WebSocket, salas, validação
+server/     HTTP + WebSocket, salas, validação, contas (accounts.js) e gravação (store.js)
+data/       contas dos jogadores, criada pelo servidor (fora do git e do zip)
 client/     cena 3D, animações, efeitos, sons, interface
+  src/lobby/    lobby: cenário, navegação e uma seção por arquivo
+  src/net/      ligação permanente com o servidor
   assets/characters/   modelos .glb e retratos
 tools/      gerador dos modelos a partir das imagens de referência
 tests/      simulação, rede e conteúdo
@@ -66,6 +78,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 ## Hospedar na Square Cloud
 
 `bash tools/pacote.sh` cria `dist/arena-squarecloud.zip` e `dist/artefato/` (só treino, para a página de teste). No painel, crie uma aplicação nova e envie o zip. A porta vem da plataforma e as dependências são instaladas lá. O endereço sai de `SUBDOMAIN` em `squarecloud.app`; se já estiver em uso, troque e gere o zip de novo.
+
+**Contas dos jogadores**: ficam em `data/accounts.json`, dentro da aplicação (`DATA_DIR` muda a pasta). Antes de enviar uma versão nova, baixe essa pasta pelo gerenciador de arquivos do painel e confira depois se ela continua lá. Apagar a aplicação apaga as contas.
 
 ## Limites conhecidos
 

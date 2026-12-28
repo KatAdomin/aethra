@@ -1,22 +1,59 @@
-// Vitrine 3D usada no menu e na escolha de personagem.
-import * as THREE from '../lib/three.module.min.js'; import { makeCharacter } from './character.js'; import { Effects, makeHammer } from './fx.js'; import { CHARACTERS } from '../../shared/characters/index.js'; import { sfx } from './audio.js';
+// Vitrine 3D: mostra o personagem escolhido no lobby e na escolha de personagem.
+// A câmera recebe só um enquadramento (`rig`) e as margens ocupadas pela interface (`pad`), e se ajusta sozinha.
+import * as THREE from '../lib/three.module.min.js';
+import { makeCharacter } from './character.js';
+import { Effects, makeHammer } from './fx.js';
+import { CHARACTERS } from '../../shared/characters/index.js';
+import { sfx } from './audio.js';
+import { LobbyEnvironment } from './lobby/environment.js';
+
+const FOV = 30, TAN = 2 * Math.tan(FOV / 2 * Math.PI / 180);
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const RIGS = {
+  home: { fill: 0.8, look: 0.98, yaw: -0.3 },
+  heroes: { fill: 0.84, look: 0.98, yaw: -0.35 },
+  wide: { fill: 0.66, look: 1.05, yaw: -0.2 },
+  close: { fill: 0.86, look: 1.0, yaw: -0.15 },
+  bust: { fill: 1.9, look: 1.42, yaw: -0.25 },
+};
+
 export class Showroom {
   constructor(renderer) {
-    this.r = renderer; const s = this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100); this.fx = new Effects(s); this.id = null; this.ch = null; this.yaw = -0.35; this.t = 0;
-    s.add(new THREE.HemisphereLight(0xe6e0ff, 0x8a6a74, 2.2)); const k = new THREE.DirectionalLight(0xffe6cc, 2.6); k.position.set(3, 5, 5); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, far: 20 }); k.shadow.normalBias = 0.02; s.add(k); this.back = new THREE.DirectionalLight(0xffffff, 2.2); this.back.position.set(-4, 3, -5); s.add(this.back);
-    this.bg = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { c: { value: new THREE.Color('#6fd3ff') } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 c;void main(){float y=normalize(d).y;vec3 a=mix(vec3(.93,.66,.56),vec3(.42,.36,.60),smoothstep(-.12,.42,y));float g=exp(-pow((y-.02)*5.,2.));gl_FragColor=vec4(mix(a,c,.22*g)*(1.-smoothstep(0.,-.4,y)*.6),1.);\n#include <colorspace_fragment>\n}' })); s.add(this.bg);
-    const m = new THREE.MeshLambertMaterial({ color: 0xd9cdc2, flatShading: true }), p = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.4, 0.3, 24), m); p.position.y = -0.15; p.receiveShadow = true; const p2 = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.1, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xb3a49d, flatShading: true })); p2.position.y = -0.42; p2.receiveShadow = true; this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.29, 0.025, 6, 60).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial()); s.add(p, p2, this.ring);
-    for (let i = 0; i < 2; i++) { const g = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 16, 8), new THREE.MeshLambertMaterial({ color: 0xc8423a })); g.position.set(i ? 3 : -3, -3.7, -4); s.add(g); } const top = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.4, 0.5), new THREE.MeshLambertMaterial({ color: 0xc8423a })); top.position.set(0, 4.3, -4); const roof = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.25, 0.8), new THREE.MeshLambertMaterial({ color: 0x4d5d78 })); roof.position.set(0, 4.65, -4); s.add(top, roof);
+    this.r = renderer; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400); this.fx = new Effects(this.scene);
+    this.id = null; this.ch = null; this.t = 0; this.rig = RIGS.home; this.pad = { l: 0, r: 0, t: 0, b: 0 }; this.cam = null; this.turn = 0; this.spin = 0; this.mouse = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.poseT = 9; this.enter = 1;
+    const s = this.scene; s.add(new THREE.HemisphereLight(0xe6dcff, 0x9a6a66, 2.1));
+    const key = this.key = new THREE.DirectionalLight(0xffe2c4, 2.7); key.position.set(3, 5, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, far: 20 }); s.add(key);
+    this.back = new THREE.DirectionalLight(0xffffff, 2.2); this.back.position.set(-4, 3, -5); s.add(this.back);
+    this.env = new LobbyEnvironment(s);
+    this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.025, 6, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false })); this.ring.position.y = 0.005; s.add(this.ring);
+  }
+  /** Arrastar na cena gira o personagem; o ponteiro solto move a câmera de leve. */
+  bind(canvas, active) {
+    let id = null, x = 0; canvas.addEventListener('pointerdown', e => { if (!active()) return; id = e.pointerId; x = e.clientX; });
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { this.mouse.x = e.clientX / innerWidth - 0.5; this.mouse.y = e.clientY / innerHeight - 0.5; } if (e.pointerId !== id) return; const d = (e.clientX - x) * 0.011; x = e.clientX; this.turn += d; this.spin = d * 30; });
+    for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === id) id = null; });
   }
   async show(id) {
-    if (this.id === id) return; this.id = id; const c = await makeCharacter(id, { outline: 0x0c0a14, width: 0.005 }); if (this.id !== id) return c.dispose(); this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.hammer = null; if (id === 'character04') { this.hammer = makeHammer(); c.bones.handR.add(this.hammer); this.hammer.visible = false; }
-    const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.bg.material.uniforms.c.value.set(col.main); c.anim.play('show'); this.hT = 2.2; this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
+    if (this.id === id) return; this.id = id; const c = await makeCharacter(id, { outline: 0x0c0a14, width: 0.005 }); if (this.id !== id) return c.dispose();
+    this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.hammer = null; if (id === 'character04') { this.hammer = makeHammer(); c.bones.handR.add(this.hammer); this.hammer.visible = false; }
+    const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.env.tint.value.set(col.main); c.u.fadeColor.value.set(col.main); this.enter = 0; this.turn = 0; this.spin = 0; this.pose(); this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
   }
+  pose() { if (!this.ch) return; this.ch.anim.play('show'); this.hT = 2.2; this.poseT = 11 + Math.random() * 6; }
   /** Demonstra a animação e o preparo de uma habilidade (0 = ataque básico). */
-  demo(slot) { if (!this.ch) return; const a = this.ch.anim; a.play(slot ? `a${slot}` : 'primary0'); this.hT = 1.2; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0]); }
-  update(dt, w, h, focus = 0, lift = 0) {
-    this.t += dt; const wide = w / h > 1; this.camera.aspect = w / h; this.camera.fov = 30; const d = wide ? (lift ? 6.6 : 5.4) : Math.min(8.6, 4.4 / (w / h) * 1.35 + 1.6); this.camera.position.set(0, 1.25, d); this.camera.lookAt(0, 0.98, 0); if (wide) this.camera.setViewOffset(w, h, w * focus, h * lift, w, h); else this.camera.setViewOffset(w, h, 0, h * (lift ? 0.22 : 0.2), w, h); this.camera.updateProjectionMatrix();
-    if (this.ch) { this.ch.root.rotation.y = this.yaw + Math.sin(this.t * 0.35) * 0.12; this.ch.update(dt, { ground: true }); if (this.hammer) { this.hT -= dt; this.hammer.visible = this.hT > 0; } } this.fx.update(dt, h * this.r.getPixelRatio() * 1.6);
+  demo(slot) { if (!this.ch) return; const a = this.ch.anim; a.play(slot ? `a${slot}` : 'primary0'); this.hT = 1.2; this.poseT = 12; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0]); }
+  update(dt, w, h) {
+    this.t += dt; const quiet = calm(), k = this.cam ? 1 - Math.exp(-(quiet ? 60 : 5.5) * dt) : 1, P = this.pad, fw = Math.max(120, w - P.l - P.r), fh = Math.max(120, h - P.t - P.b), R = this.rig;
+    // distância em que 1,95 m de personagem ocupa a fração pedida da área livre, sem cortar na largura
+    const want = { d: Math.max(1.95 * h / (TAN * fh * R.fill), (R.fill > 1 ? 0.8 : 1.35) * h / (TAN * fw)), look: R.look, x: -(P.l - P.r) / 2 / w, y: (P.b - P.t) / 2 / h, yaw: R.yaw };
+    const c = this.cam ||= { ...want }; for (const q in want) c[q] += (want[q] - c[q]) * k;
+    this.look.x += ((quiet ? 0 : this.mouse.x * 0.5 + Math.sin(this.t * 0.23) * 0.16) - this.look.x) * Math.min(1, dt * 3); this.look.y += ((quiet ? 0 : -this.mouse.y * 0.2 + Math.sin(this.t * 0.31) * 0.05) - this.look.y) * Math.min(1, dt * 3);
+    this.camera.aspect = w / h; this.camera.position.set(this.look.x, c.look + 0.28 + this.look.y, c.d); this.camera.lookAt(0, c.look, 0); this.camera.setViewOffset(w, h, w * c.x, h * c.y, w, h); this.camera.updateProjectionMatrix();
+    this.turn += this.spin * dt; this.spin *= Math.exp(-4 * dt); this.enter = Math.min(1, this.enter + dt / 0.4);
+    if (this.ch) {
+      const e = 1 - (1 - this.enter) ** 3; this.ch.u.fade.value = (1 - e) * 0.9; this.ch.root.scale.set(1, 0.9 + e * 0.1, 1); this.ch.root.rotation.y = c.yaw + this.turn + (quiet ? 0 : Math.sin(this.t * 0.35) * 0.1); if ((this.poseT -= dt) <= 0) this.pose();
+      this.ch.update(dt, { ground: true }); if (this.hammer) { this.hT -= dt; this.hammer.visible = this.hT > 0; }
+    }
+    this.env.dpr.value = this.r.getPixelRatio(); this.env.update(this.t); this.fx.update(dt, h * this.r.getPixelRatio() * 1.6);
   }
   render() { this.r.render(this.scene, this.camera); }
 }

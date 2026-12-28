@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import WebSocket from 'ws';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import WebSocket from 'ws';
 const PORT = 18000 + Math.floor(Math.random() * 2000), url = `http://localhost:${PORT}`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function client(join) {
@@ -7,7 +7,7 @@ async function client(join) {
   await new Promise(r => ws.on('open', r)); if (join) { c.send({ t: 'join', ...join }); for (let i = 0; i < 50 && !c.welcome && !c.error; i++) await wait(20); } return c;
 }
 test('servidor: salas, previsão, segurança', async t => {
-  const srv = spawn(process.execPath, [path.join(import.meta.dirname, '../server/index.js')], { env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const srv = spawn(process.execPath, [path.join(import.meta.dirname, '../server/index.js')], { env: { ...process.env, PORT, DATA_DIR: mkdtempSync(path.join(tmpdir(), 'arena-')) }, stdio: ['ignore', 'pipe', 'inherit'] });
   t.after(() => srv.kill()); await new Promise(r => srv.stdout.once('data', r));
   await t.test('arquivos: só client/ e shared/', async () => {
     assert.equal((await fetch(url + '/client/')).status, 200); assert.equal((await fetch(url + '/shared/config.js')).status, 200);

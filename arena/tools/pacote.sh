@@ -11,7 +11,7 @@ def r(a, b):
     global s
     assert a in s, a
     s = s.replace(a, b, 1)
-r('href="style.css"', 'href="client/style.css"'); r('src="src/main.js"', 'src="client/src/main.js"')
+r('href="style.css"', 'href="client/style.css"'); r('href="lobby.css"', 'href="client/lobby.css"'); r('src="src/main.js"', 'src="client/src/main.js"')
 r('<title>Arena</title>', '<title>Arena</title>\n<meta name="claude:search" content="Hero shooter 3D em terceira pessoa, em português, para jogar no navegador. Quatro personagens com habilidades próprias disputam um altar em partidas de 4 contra 4 com bots. Tem escolha de personagem, placar e controles de teclado, mouse e toque. Também chamado de jogo de tiro com heróis ou arena shooter.">')
 # sem servidor: esconde o online. As texturas passam por <img>, porque a página não pode ler endereços blob: com fetch.
 r('<script>', '<script>globalThis.ARENA_OFFLINE = true; globalThis.createImageBitmap = undefined;</script>\n<script>')
