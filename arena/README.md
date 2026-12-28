@@ -63,15 +63,15 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 ## Mudanças comuns
 
-**Mudar o nome de um personagem**: edite `shared/characters/names.js`, o único arquivo com os nomes. Sem nome, aparece "Personagem 0X". Os identificadores internos não mudam.
+**Mudar o nome de um personagem**: edite `shared/characters/names.js`, o único arquivo com os nomes. Sem nome, aparece "Personagem 0X": é o caso de `character05` a `character08`, que ainda não receberam nome. Os identificadores internos não mudam.
 
 **Ajustar uma habilidade**: edite os números no mesmo arquivo (`damage`, `cooldown`, `radius`, `range`...). `name`, `desc` e `icon` também saem dali.
 
-**Trocar uma habilidade**: mude o `behavior` para outro que exista em `shared/sim/behaviors.js` ou, para movimento, em `MOBILITY` de `shared/physics.js`. Efeito, som e animação ficam em `client/src/fx.js`, `audio.js` e `animations/character0X.js`. A quarta habilidade é sempre a suprema.
+**Trocar uma habilidade**: mude o `behavior` para outro que exista em `shared/sim/behaviors.js` ou, para movimento, em `MOBILITY` de `shared/physics.js`. Som e animação ficam em `client/src/audio.js` e `animations/character0X.js`. Os efeitos dos personagens 01 a 04 estão em `fx.js`; os dos demais, em `effects/character0X.js`. Armas que aparecem na mão durante o golpe estão em `props.js`. A quarta habilidade é sempre a suprema.
 
 **Usar um modelo 3D próprio**: substitua `client/assets/characters/character0X.glb`. O arquivo precisa ter uma única malha com pele, olhar para +Z, medir cerca de 1,8 m e trazer estes 17 ossos sem rotação na pose de descanso: `hips spine chest neck head` e, para `L` e `R`, `upperArm lowerArm hand upperLeg lowerLeg foot`. Com outro esqueleto, ajuste `BONES` em `client/src/animator.js`.
 
-**Adicionar um personagem**: crie a definição e registre em `shared/characters/index.js`; crie as animações e registre em `client/src/animations/index.js`; acrescente sons em `audio.js`, ícones em `icons.js` e efeitos em `fx.js`. `npm test` acusa o que faltar, menos os efeitos.
+**Adicionar um personagem**: crie a definição e registre em `shared/characters/index.js`; crie as animações e registre em `client/src/animations/index.js`; acrescente sons em `audio.js`, ícones em `icons.js` e um arquivo em `effects/`, registrado em `effects/index.js`. `npm test` acusa o que faltar, menos os efeitos.
 
 **Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`. As imagens estão em `tools/reference/`.
 
@@ -83,7 +83,9 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 ## Limites conhecidos
 
-- Os quatro modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
+- Os oito modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
 - Os tiros não compensam o atraso da rede: com ping alto é preciso mirar à frente do alvo.
 - As salas ficam na memória do servidor; reiniciar encerra as partidas.
-- Os bots jogam pior com o personagem 02, que depende de chegar perto.
+- Os bots eliminam menos com os personagens 05, 06 e 07 do que com os outros.
+- A camuflagem do personagem 07 é feita na tela: o servidor continua enviando a posição dele a todos.
+- Na Forma Colossal, o personagem 08 cresce só na aparência; a área que recebe tiros continua a mesma.

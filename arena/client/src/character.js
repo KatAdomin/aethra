@@ -3,8 +3,9 @@ import * as THREE from '../lib/three.module.min.js'; import { GLTFLoader } from 
 import { CHARACTERS } from '../../shared/characters/index.js'; import { Animator } from './animator.js';
 
 const loader = new GLTFLoader(), cache = new Map();
-export function loadCharacter(id) {
-  if (!cache.has(id)) cache.set(id, loader.loadAsync(new URL(`../assets/characters/${CHARACTERS[id].model}.glb`, import.meta.url).href).then(prepare).catch(e => { cache.delete(id); throw e; }));
+/** Baixa o modelo uma vez só. progress recebe de 0 a 1 quando o tamanho é conhecido. */
+export function loadCharacter(id, progress) {
+  if (!cache.has(id)) cache.set(id, loader.loadAsync(new URL(`../assets/characters/${CHARACTERS[id].model}.glb`, import.meta.url).href, e => { if (e.lengthComputable) progress?.(e.loaded / e.total); }).then(prepare).catch(e => { cache.delete(id); throw e; }));
   return cache.get(id);
 }
 function prepare(gltf) {
@@ -44,6 +45,8 @@ export class Character {
     }
     this.u = this.material.userData.u; this.flashT = 0; this.anim = new Animator(this);
   }
+  /** 1 = sólido. Abaixo disso fica translúcido, sem contorno nem sombra. */
+  setAlpha(a) { if (a === this.alpha) return; this.alpha = a; const m = this.material, clear = a < 0.99; if (m.transparent !== clear) { m.transparent = clear; m.needsUpdate = true; } m.opacity = a; this.body.castShadow = !clear; if (this.outline) this.outline.visible = !clear; }
   setOutline(c) { this.outline?.material.color.set(c); }
   flash(color, k = 0.5) { this.u.flash.value.set(color).multiplyScalar(k); this.flashT = 0.12; }
   update(dt, s) { if (this.flashT > 0 && (this.flashT -= dt) <= 0) this.u.flash.value.setRGB(0, 0, 0); this.anim.update(dt, s); }

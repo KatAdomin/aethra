@@ -44,9 +44,9 @@ export class BotBrain {
     if ((this.repath -= dt) <= 0) { this.repath = 1 + r(); this.goalJ = [(r() - 0.5) * 9, (r() - 0.5) * 9]; this.plan(seen ? t : null); }
     let wx = 0, wz = 0; const d = t ? dist2(st, t.st) : 99;
     const onPoint = dist2(st, m.map.objective) < 6.5;
-    if (seen && (range[1] < 4 ? d < 9 : onPoint || d < range[0])) {
+    if (seen && (range[1] < 5 ? d < 9 : onPoint || d < range[0])) {
       const dx = (t.st.x - st.x) / d, dz = (t.st.z - st.z) / d; if ((this.strafeT -= dt) <= 0) { this.strafeT = 0.5 + r(); this.strafe = r() < 0.5 ? -1 : 1; }
-      const f = d > range[1] ? 1 : d < range[0] ? -0.9 : 0, s = range[1] < 4 ? 0.25 : 0.9; wx = dx * f - dz * this.strafe * s; wz = dz * f + dx * this.strafe * s;
+      const f = d > range[1] ? 1 : d < range[0] ? -0.9 : 0, s = range[1] < 5 ? 0.25 : 0.9; wx = dx * f - dz * this.strafe * s; wz = dz * f + dx * this.strafe * s;
       const ex = st.x + wx * 2.2, ez = st.z + wz * 2.2; if (Math.abs(ez) > 22 || (Math.abs(ex) > 30 && Math.abs(ez) > 16)) { this.strafe *= -1; wx = -st.x * 0.05; wz = -Math.sign(st.z); }
       if (r() < 0.006) c.b |= BTN.JUMP;
     } else if (this.path?.length) {
@@ -71,13 +71,15 @@ export class BotBrain {
       this.useSkills(c, t, d);
     }
     if (p.hp < p.def.health * 0.35 && p.def.abilities[0].ai === 'escape' && this.m.time - p.lastHurt < 0.6) { c.b |= BTN.A1; c.mz = -1; c.mx = 0; }
-    else if (p.def.abilities[0].ai === 'mobility' && (seen && d > 5 && d < 15 && range[1] < 4 || p.def.role === 'duelist' && m.time - p.lastHurt < 0.3 && p.hp < p.def.health * 0.5) && r() < 0.05) c.b |= BTN.A1;
+    else if (p.def.abilities[0].ai === 'mobility' && (seen && d > 5 && d < 15 && range[1] < 5 || p.def.role === 'duelist' && m.time - p.lastHurt < 0.3 && p.hp < p.def.health * 0.5) && r() < 0.05) c.b |= BTN.A1;
   }
   useSkills(c, t, d) {
     const { p, m } = this; if (m.rng() > 0.05 + this.skill * 0.05) return;
     p.def.abilities.forEach((ab, i) => {
       if (!i || (ab.ultimate ? p.ult < 100 : p.cds[i] > 0)) return;
       if (ab.ai === 'marks') { let n = 0; for (const e of m.enemiesOf(p)) n += e.marks.get(p.id)?.n || 0; if (n >= (ab.ultimate ? 5 : 3)) c.b |= ABILITY_BTN[i]; return; }
+      if (ab.ai.support) { if (m.alliesOf(p).filter(a => dist2(a.st, p.st) < ab.ai.support && a.hp < a.def.health * 0.7).length) c.b |= ABILITY_BTN[i]; return; }
+      if (ab.ai.hurt && m.time - p.lastHurt > 0.8) return;
       if (d < ab.ai.range[0] || d > ab.ai.range[1]) return;
       if (ab.ultimate) { const near = m.enemiesOf(p).filter(e => dist2(e.st, t.st) < 7).length; if (near < 2 && m.rng() > 0.05) return; }
       c.b |= ABILITY_BTN[i];
@@ -85,13 +87,13 @@ export class BotBrain {
   }
   pick() {
     const { m, p } = this; let b = null, bs = 1e9; this.canSee = false;
-    for (const e of m.enemiesOf(p)) { const d = dist2(p.st, e.st); if (d > 38 || m.invulnerable(e)) continue; const v = lineOfSight(m.map, { x: p.st.x, y: p.st.y + PLAYER.eye, z: p.st.z }, { x: e.st.x, y: e.st.y + 1.2, z: e.st.z }); const s = d + (v ? 0 : 60) + e.hp / e.def.health * 6 - (e === this.target ? 4 : 0); if (s < bs) { bs = s; b = e; this.canSee = v; } }
+    for (const e of m.enemiesOf(p)) { const d = dist2(p.st, e.st); if (d > 38 || m.invulnerable(e) || m.cloaked(e) && d > 4) continue; const v = lineOfSight(m.map, { x: p.st.x, y: p.st.y + PLAYER.eye, z: p.st.z }, { x: e.st.x, y: e.st.y + 1.2, z: e.st.z }); const s = d + (v ? 0 : 60) + e.hp / e.def.health * 6 - (e === this.target ? 4 : 0); if (s < bs) { bs = s; b = e; this.canSee = v; } }
     if (b !== this.target) this.react = 0; this.target = b;
   }
   plan(t) {
     const { m, p } = this; let g = { x: m.map.objective.x + this.goalJ[0] * 0.5, z: m.map.objective.z + this.goalJ[1] * 0.5, y: 0.7 };
     if (p.hp < p.def.health * 0.4) { let bd = 22; m.map.packs.forEach((k, i) => { const d = dist2(k, p.st); if (!(m.packs[i] > 0) && d < bd) { bd = d; g = { ...k, exact: true }; } }); }
-    else if (t && p.def.ai.range[1] < 4) g = t.st;
+    else if (t && p.def.ai.range[1] < 5) g = t.st;
     if (dist2(g, p.st) < 5 && !g.exact) { this.path = null; return; }
     this.path = findPath(navGraph(m.map), p.st, g); if (this.path) { if (this.path.length > 1 && dist2(p.st, this.path[1]) < dist2(this.path[0], this.path[1]) + 0.5) this.path.shift(); if (g.exact) this.path.push(g); }
   }

@@ -12,7 +12,7 @@ for (const id of CHARACTER_IDS) test(`${id} está completo`, () => {
   assert.ok(existsSync(file(`${d.model}.webp`))); const b = readFileSync(file(`${d.model}.glb`)); assert.equal(b.toString('latin1', 0, 4), 'glTF');
   const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); assert.equal(j.skins[0].joints.length, 17);
 });
-test('os quatro kits não repetem ícones nem nomes', () => { const all = CHARACTER_IDS.flatMap(id => [CHARACTERS[id].primary, ...CHARACTERS[id].abilities]); assert.equal(new Set(all.map(a => a.icon)).size, all.length); assert.equal(new Set(all.map(a => a.name)).size, all.length); });
+test('os kits não repetem ícones nem nomes', () => { const all = CHARACTER_IDS.flatMap(id => [CHARACTERS[id].primary, ...CHARACTERS[id].abilities]); assert.equal(new Set(all.map(a => a.icon)).size, all.length); assert.equal(new Set(all.map(a => a.name)).size, all.length); });
 test('cosméticos: só itens que existem, uma aparência original por personagem', async () => {
   const { CATEGORIES, ITEMS } = await import('../shared/cosmetics.js'), cats = CATEGORIES.map(c => c.id); assert.equal(new Set(ITEMS.map(i => i.id)).size, ITEMS.length);
   for (const i of ITEMS) { assert.ok(cats.includes(i.category)); assert.ok(CHARACTERS[i.character]); assert.deepEqual(Object.keys(i).filter(k => ['damage', 'health', 'speed', 'price'].includes(k)), []); }

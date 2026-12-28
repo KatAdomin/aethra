@@ -1,5 +1,5 @@
 // Peças pequenas de interface usadas pelo lobby e pelas telas da partida.
-import { CHARACTERS, CHARACTER_IDS, ROLES, displayName } from '../../shared/characters/index.js';
+import { CHARACTERS, CHARACTER_IDS, ROLES, displayName, shortName } from '../../shared/characters/index.js';
 import { icon } from './icons.js';
 
 export const KEYS = ['Shift', 'E', 'F', 'Q'];
@@ -10,7 +10,7 @@ export function el(html) { const t = document.createElement('template'); t.inner
 const comma = n => String(n).replace('.', ',');
 
 /** Fileira para escolher personagem. */
-export const cards = sel => `<div class="cards" role="radiogroup" aria-label="Personagens">${CHARACTER_IDS.map(id => `<button class="card" role="radio" aria-checked="${id === sel}" data-h="${id}" style="--c:${CHARACTERS[id].colors.main}"><img src="${portrait(id)}" alt=""><span>${esc(displayName(id))}</span><small>${ROLES[CHARACTERS[id].role]}</small></button>`).join('')}</div>`;
+export const cards = sel => `<div class="cards" role="radiogroup" aria-label="Personagens">${CHARACTER_IDS.map(id => `<button class="card" role="radio" aria-checked="${id === sel}" aria-label="${esc(displayName(id))}, ${ROLES[CHARACTERS[id].role]}" data-h="${id}" style="--c:${CHARACTERS[id].colors.main}"><img src="${portrait(id)}" alt=""><span>${esc(shortName(id))}</span><small>${ROLES[CHARACTERS[id].role]}</small></button>`).join('')}</div>`;
 export const markCard = (node, id) => node.querySelectorAll('.card').forEach(c => c.setAttribute('aria-checked', c.dataset.h === id));
 
 /** Ficha do personagem: atributos, ataque e habilidades. */

@@ -31,6 +31,12 @@ export class Animator {
   }
   /** Toca um golpe. speed estica/encolhe; hold mantém o último quadro. */
   play(name, { speed = 1, hold = false } = {}) { const c = this.set.clips[name]; if (!c) return; compileClip(c); this.act = { c, t: 0, speed, hold, w: 0, out: 0 }; }
+  /** Voltas completas durante um golpe: turn = [início, fim, voltas] gira em pé; roll = [início, fim, voltas] rola para a frente. */
+  whirl({ c, t }) {
+    const turns = q => { const k = Math.max(0, Math.min(1, (t - q[0]) / (q[1] - q[0]))); return k * k * (3 - 2 * k) * 0.35 + k * 0.65; }, h = this.hips;
+    if (c.turn) h.rotation.y += turns(c.turn) * c.turn[2] * Math.PI * 2;
+    if (c.roll) { const g = turns(c.roll) * c.roll[2] * Math.PI * 2, y = 0.3, z = 0.12, cs = Math.cos(g), sn = Math.sin(g); h.rotation.x += g; h.position.y += y - (y * cs - z * sn); h.position.z += z - (y * sn + z * cs); }
+  }
   stop() { if (this.act) this.act.hold = false; }
   hit(k = 1) { this.jolt = Math.min(1, this.jolt + 0.5 * k); }
   update(dt, s) {
@@ -58,5 +64,6 @@ export class Animator {
     if (this.dead > 0.01) for (let i = 0; i < N; i++) o[i] += (this.deadPose[i] - o[i]) * this.dead;
     const r = this.first ? 1 : 1 - Math.exp(-32 * dt); this.first = false; for (let i = 0; i < N; i++) this.cur[i] += (o[i] - this.cur[i]) * r;
     for (let i = 0; i < this.b.length; i++) this.b[i].rotation.set(this.cur[i * 3], this.cur[i * 3 + 1], this.cur[i * 3 + 2]); this.hips.position.set(this.hipY.x + this.cur[POS], this.hipY.y + this.cur[POS + 1], this.hipY.z + this.cur[POS + 2]);
+    if (a) this.whirl(a);
   }
 }

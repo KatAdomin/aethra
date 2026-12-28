@@ -1,6 +1,7 @@
 // Efeitos visuais: partículas, ondas, esferas de energia, projéteis e criaturas invocadas.
 import * as THREE from '../lib/three.module.min.js'; import { mergeGeometries } from '../lib/BufferGeometryUtils.js'; import { CHARACTERS } from '../../shared/characters/index.js';
-const rand = (a = 1, b) => b === undefined ? (Math.random() - 0.5) * 2 * a : a + Math.random() * (b - a), V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = new THREE.Vector3(), Zp = V(0, 0, 1);
+import { rand, V, UP, col, SPH, energy, basic } from './effects/parts.js'; import { SIGNATURES } from './effects/index.js';
+const tmp = new THREE.Vector3();
 
 class Particles {
   constructor(scene, n, additive) {
@@ -15,22 +16,7 @@ class Particles {
     for (const a of ['position', 'c', 's']) this.geo.attributes[a].needsUpdate = true;
   }
 }
-const COL = new Map(), col = h => { if (!COL.has(h)) COL.set(h, new THREE.Color(h)); return COL.get(h); };
-const SPH = new THREE.IcosahedronGeometry(1, 4), RING = new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2), DISC = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), NAIL = mergeGeometries([new THREE.CylinderGeometry(0.022, 0.008, 0.42, 6).rotateX(-Math.PI / 2), new THREE.CylinderGeometry(0.06, 0.06, 0.03, 8).rotateX(Math.PI / 2).translate(0, 0, -0.21)]), BLADE = new THREE.OctahedronGeometry(1).scale(0.045, 0.16, 0.55), CONE = new THREE.ConeGeometry(1, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
-/** Esfera de energia. core = 1: corpo cheio e brilhante; core = 0: só uma casca leve (ondas grandes). */
-function energy(c1, c2, k = 1, core = 1) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { a: { value: new THREE.Color(c1) }, b: { value: new THREE.Color(c2) }, t: { value: Math.random() * 9 }, k: { value: k }, core: { value: core } },
-    vertexShader: 'varying vec3 n,v,p;varying float z;void main(){p=position;n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);v=normalize(-q.xyz);z=-q.z;gl_Position=projectionMatrix*q;}',
-    fragmentShader: `varying vec3 n,v,p;varying float z;uniform vec3 a,b;uniform float t,k,core;void main(){float d=abs(dot(normalize(n),normalize(v))),f=1.-d;
-      float w=sin(p.y*7.+t*7.+sin(p.x*6.-t*5.)*1.7+p.z*5.)*.5+.5,s=smoothstep(.45,.95,w);
-      vec3 full=mix(b,a,s*.75);full=mix(full,vec3(1.),pow(d,5.)*.75);float fa=smoothstep(0.,.42,d)*(.72+s*.28);
-      vec3 shell=mix(b,a,s);float sa=pow(f,1.8)*smoothstep(0.,.16,d)*.75+s*.10;
-      float al=clamp(mix(sa,fa,core)*k,0.,1.)*smoothstep(.8,3.2,z);gl_FragColor=vec4(mix(shell,full,core),al);
-      #include <colorspace_fragment>
-      gl_FragColor=vec4(gl_FragColor.rgb*al,al*mix(.8,.86,core));}` });
-}
-const basic = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending });
-
+const RING = new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2), DISC = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), NAIL = mergeGeometries([new THREE.CylinderGeometry(0.022, 0.008, 0.42, 6).rotateX(-Math.PI / 2), new THREE.CylinderGeometry(0.06, 0.06, 0.03, 8).rotateX(Math.PI / 2).translate(0, 0, -0.21)]), BLADE = new THREE.OctahedronGeometry(1).scale(0.045, 0.16, 0.55), CONE = new THREE.ConeGeometry(1, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
 /** Fera de sombra: corpo facetado com pernas articuladas. */
 function makeHound(color) {
   const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0x1c1a33, flatShading: true, emissive: 0x14122a }), e = new THREE.MeshBasicMaterial({ color }), add = (geo, x, y, z, p = g, mt = m) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
@@ -40,14 +26,11 @@ function makeHound(color) {
   for (const [x, z] of [[-0.17, 0.4], [0.17, 0.4], [-0.17, -0.4], [0.17, -0.4]]) { const l = new THREE.Group(); l.position.set(x, 0.65, z); g.add(l); add(new THREE.CylinderGeometry(0.085, 0.045, 0.66, 5), 0, -0.32, 0, l); legs.push(l); }
   return { g, legs, head, tail, body };
 }
-export function makeHammer() {
-  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0x8a5a3a, flatShading: true }), iron = new THREE.MeshLambertMaterial({ color: 0x5d6270, flatShading: true, emissive: 0x15161c }), h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.42, 6), wood), k = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.2), iron), c = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 4).rotateX(-Math.PI / 2), iron);
-  h.position.y = -0.12; k.position.y = -0.33; c.position.set(0, -0.33, -0.15); g.add(h, k, c); g.position.set(0, -0.09, 0.02); g.rotation.x = -1.35; return g;
-}
-
 export class Effects {
   constructor(scene) { this.scene = scene; this.glow = new Particles(scene, 2200, true); this.dark = new Particles(scene, 900, false); this.list = []; this.shots = new Map(); this.ents = new Map(); this.shake = 0; this.time = 0; }
   // ---- peças básicas
+  /** Faz algo daqui a t segundos. */
+  later(t, fn) { if (t <= 0) return void fn(); this.list.push({ o: null, t: 0, life: t, fn: k => { if (k >= 1) fn(); } }); }
   put(geo, mat, pos, life, fn) { const o = new THREE.Mesh(geo, mat); o.position.copy(pos); o.renderOrder = 4; this.scene.add(o); const e = { o, t: 0, life, fn }; fn?.(0, o, 0); this.list.push(e); return e; }
   burst(p, color, n, speed, size, life, { grav = 0, up = 0, drag = 2, dark = false, alpha = 1, spread = 0 } = {}) { const c = col(color), S = dark ? this.dark : this.glow; for (let i = 0; i < n; i++) { const a = rand(0, 6.283), z = rand(), r = Math.sqrt(1 - z * z), k = speed * rand(0.35, 1); S.add(p.x + rand(spread), p.y + rand(spread), p.z + rand(spread), Math.cos(a) * r * k, z * k + up, Math.sin(a) * r * k, c, size * rand(0.6, 1.2), life * rand(0.6, 1.1), grav, drag, alpha); } }
   ring(p, color, r0, r1, life, { y = 0.08, o = 0.9, dark = false, normal = null } = {}) { const m = basic(color, o); return this.put(RING, m, V(p.x, p.y + y, p.z), life, (k, q) => { q.scale.setScalar(r0 + (r1 - r0) * (1 - (1 - k) ** 3)); m.opacity = o * (1 - k); if (normal) q.quaternion.setFromUnitVectors(UP, normal); }); }
@@ -59,9 +42,10 @@ export class Effects {
   trail(ch, color, n = 1, dark = false) { for (let i = 0; i < n; i++) { const p = ch.root.position; (dark ? this.dark : this.glow).add(p.x + rand(0.3), p.y + rand(0.1, 1.6), p.z + rand(0.3), 0, rand(0.2, 0.8), 0, col(color), rand(0.12, 0.3), rand(0.25, 0.5), 0, 1, dark ? 0.6 : 0.8); } }
 
   // ---- projéteis (o servidor avisa nascimento e fim; o caminho é reto)
-  shoot(id, hero, slot, p, v, own) {
-    const def = CHARACTERS[hero], ab = slot ? def.abilities[slot - 1] : def.primary, C = def.colors, s = { hero, slot, ab, p: V(...p), v: V(...v), t: 0, life: (ab.life || (ab.range || 20) / ab.speed) + 0.25, own }; let o;
-    if (ab.behavior === 'piercingSphere') { o = new THREE.Group(); const a = new THREE.Mesh(SPH, energy('#c48bff', '#5a1fff', 1)), b = new THREE.Mesh(SPH, energy('#ffffff', '#a06bff', 1)), c = new THREE.Mesh(SPH, basic(0x7a3bff, 0.16)); a.scale.setScalar(ab.radius * 0.85); b.scale.setScalar(ab.radius * 0.45); c.scale.setScalar(ab.radius * 1.25); o.add(a, b, c); s.e = [a, b]; }
+  shoot(id, hero, slot, p, v, own, ch) {
+    const def = CHARACTERS[hero], act = slot ? def.abilities[slot - 1] : def.primary, ab = act.wave || act, own3d = SIGNATURES[hero]?.shot, C = def.colors, s = { hero, slot, ab, p: V(...p), v: V(...v), t: 0, life: (ab.life || (ab.range || 20) / ab.speed) + 0.25, own, ch }; let o;
+    if (own3d) o = own3d(this, s);
+    else if (ab.behavior === 'piercingSphere') { o = new THREE.Group(); const a = new THREE.Mesh(SPH, energy('#c48bff', '#5a1fff', 1)), b = new THREE.Mesh(SPH, energy('#ffffff', '#a06bff', 1)), c = new THREE.Mesh(SPH, basic(0x7a3bff, 0.16)); a.scale.setScalar(ab.radius * 0.85); b.scale.setScalar(ab.radius * 0.45); c.scale.setScalar(ab.radius * 1.25); o.add(a, b, c); s.e = [a, b]; }
     else if (ab.behavior === 'pullField') { o = new THREE.Mesh(SPH, energy('#bfeaff', '#1667ff', 1.3)); o.scale.setScalar(0.32); s.e = [o]; }
     else if (ab.fx === 'orb') { o = new THREE.Group(); const a = new THREE.Mesh(SPH, basic('#ffffff', 1)), b = new THREE.Mesh(SPH, energy('#8fe0ff', '#1b7dff', 0.9)); a.scale.set(0.09, 0.09, 0.2); b.scale.set(0.2, 0.2, 0.34); o.add(a, b); }
     else if (ab.fx === 'blade') { o = new THREE.Group(); const a = new THREE.Mesh(BLADE, new THREE.MeshBasicMaterial({ color: 0x15122c })), b = new THREE.Mesh(BLADE, basic(C.main, 0.7)); b.scale.set(2, 1.35, 1.12); o.add(b, a); o.userData.roll = rand(3); }
@@ -69,12 +53,12 @@ export class Effects {
     o.position.copy(s.p); o.lookAt(tmp.copy(s.p).add(s.v)); if (o.userData.roll) o.rotateZ(o.userData.roll); this.scene.add(o); s.o = o; this.shots.set(id, s);
   }
   endShot(id, p, hit) {
-    const s = this.shots.get(id); if (!s) return null; this.shots.delete(id); this.scene.remove(s.o); this.free(s.o); const q = V(...p), C = CHARACTERS[s.hero].colors;
+    const s = this.shots.get(id); if (!s) return null; this.shots.delete(id); this.scene.remove(s.o); this.free(s.o); const q = V(...p), C = CHARACTERS[s.hero].colors, X = SIGNATURES[s.hero]; if (X?.shotEnd) { X.shotEnd(this, s, q, hit); return s; }
     if (s.ab.behavior === 'pullField') return s; if (s.ab.behavior === 'piercingSphere') { this.ball(q, '#e5c8ff', '#6a2bff', 2, 5, 0.5); this.burst(q, '#b98aff', 40, 12, 0.35, 0.7); return s; }
     if (s.ab.fx === 'orb') { this.ball(q, '#bfeaff', '#2b8dff', 0.15, 0.6, 0.18); this.burst(q, C.main, 9, 5, 0.13, 0.3); } else if (s.ab.fx === 'blade') { this.burst(q, '#1d1a3a', 7, 3, 0.28, 0.4, { dark: true, alpha: 0.8 }); this.burst(q, C.main, 6, 6, 0.1, 0.25); } else { this.burst(q, '#ffd9a0', 8, 7, 0.07, 0.25, { grav: 9 }); if (hit) this.ring(q, C.main, 0.1, 0.5, 0.2, { y: 0, normal: s.v.clone().normalize() }); }
     return s;
   }
-  free(o) { o.traverse(x => { if (x.material) x.material.dispose(); }); }
+  free(o) { o.traverse(x => { if (x.material) x.material.dispose(); if (x.userData.own) x.geometry.dispose(); }); }
 
   // ---- entidades enviadas a cada foto do mundo
   syncEntities(list, heroOf, dt) {
@@ -86,7 +70,7 @@ export class Effects {
     for (const [id, e] of this.ents) if (!seen.has(id)) { this.ents.delete(id); this.endEntity(e); }
   }
   makeEntity(kind, hero, x, y, z, yaw) {
-    const def = CHARACTERS[hero] || CHARACTERS.character03, p = V(x, y, z), e = { o: new THREE.Group(), def, t: 0 }; e.o.position.copy(p); this.scene.add(e.o);
+    const def = CHARACTERS[hero] || CHARACTERS.character03, p = V(x, y, z), e = { o: new THREE.Group(), def, t: 0 }; e.o.position.copy(p); this.scene.add(e.o); const X = SIGNATURES[hero]?.entities?.[kind]; if (X) { e.X = X; X.make(this, e, yaw); return e; }
     if (kind === 'pull') { const a = new THREE.Mesh(SPH, energy('#c8f0ff', '#0a49ff', 1.2)), c = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0x06104a })); a.scale.setScalar(0.9); c.scale.setScalar(0.42); e.o.add(a, c); e.a = a; }
     if (kind === 'nail') { const n = new THREE.Mesh(NAIL, new THREE.MeshBasicMaterial({ color: 0xc9ced8 })); n.scale.setScalar(1.4); const g = new THREE.Mesh(SPH, basic(def.colors.main, 0.35)); g.scale.setScalar(0.12); e.o.add(n, g); e.o.rotation.y = yaw; e.g = g; }
     if (kind === 'hound') { const h = makeHound(def.colors.alt); e.h = h; e.o.add(h.g); e.o.rotation.y = yaw; this.burst(p, '#17142f', 30, 4, 0.5, 0.7, { dark: true, up: 2, alpha: 0.8 }); this.disc(p, '#100d26', 1.4, 0.9, { o: 0.8, dark: true }); }
@@ -97,13 +81,14 @@ export class Effects {
     return e;
   }
   endEntity(e) {
-    const p = e.o.position.clone(); if (e.kind === 'pull') { this.ball(p, '#c8f0ff', '#1a5bff', 0.9, 2.4, 0.3); this.burst(p, '#8fd8ff', 26, 9, 0.2, 0.45); } if (e.kind === 'hound') this.burst(p.setY(p.y + 0.6), '#17142f', 34, 4, 0.5, 0.7, { dark: true, up: 1.5, alpha: 0.85 }); if (e.kind === 'zone') this.ring(p, e.def.colors.main, e.r, e.r * 0.2, 0.5, { y: 0.2 });
+    const p = e.o.position.clone(); e.X?.end?.(this, e, p); if (e.kind === 'pull') { this.ball(p, '#c8f0ff', '#1a5bff', 0.9, 2.4, 0.3); this.burst(p, '#8fd8ff', 26, 9, 0.2, 0.45); } if (e.kind === 'hound') this.burst(p.setY(p.y + 0.6), '#17142f', 34, 4, 0.5, 0.7, { dark: true, up: 1.5, alpha: 0.85 }); if (e.kind === 'zone') this.ring(p, e.def.colors.main, e.r, e.r * 0.2, 0.5, { y: 0.2 });
     this.scene.remove(e.o); this.free(e.o); if (e.w) e.w.geometry.dispose();
   }
 
   // ---- assinatura visual de cada personagem
   /** Início da ação (preparação). ch: modelo 3D de quem age. */
-  cast(hero, slot, ch, from) {
+  cast(hero, slot, ch, from, combo = 0) {
+    const X = SIGNATURES[hero]; if (X) { X.cast[slot]?.(this, ch, { from, combo, p: ch.root.position.clone(), yaw: ch.root.rotation.y, def: CHARACTERS[hero] }); return; }
     const C = CHARACTERS[hero].colors, p = ch.root.position.clone(), hand = b => ch.boneWorld(b);
     const F = {
       character01: { 0: () => this.ball(hand('handR'), '#e4f8ff', '#3aa0ff', 0.05, 0.28, 0.14), 1: () => { const a = V(from[0], from[1] + 1, from[2]), b = p.clone().setY(p.y + 1); for (const q of [a, b]) { this.ball(q, '#cfe9ff', '#5a5bff', 0.3, 1.5, 0.28, 0.8); this.burst(q, C.main, 18, 5, 0.16, 0.4); } this.line(a, b, '#a9dcff', 0.12, 0.25); },
@@ -114,8 +99,9 @@ export class Effects {
     }; F[hero]?.[slot]?.();
   }
   /** Momento do efeito, avisado pela simulação. a e b dependem da habilidade. */
-  ability(hero, slot, x, y, z, a, b, cam) {
+  ability(hero, slot, x, y, z, a, b, cam, ch = null, find = () => null) {
     const p = V(x, y, z), C = CHARACTERS[hero].colors, ab = CHARACTERS[hero].abilities[slot - 1]; if (!ab) return;
+    const X = SIGNATURES[hero]; if (X) { X.ability[slot]?.(this, p, { a, b, cam, ch, find, ab, C }); return; }
     const F = {
       coneBlast: () => { const d = V(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)); this.cone(p, d, '#ff5a6a', ab.range, ab.angle * 0.8, 0.3); this.ball(p.clone().addScaledVector(d, 1), '#ffe0e0', '#ff1f3a', 0.3, 2, 0.28); for (let i = 1; i < 4; i++) this.ring(p.clone().addScaledVector(d, i * 2.2), '#ff7a86', 0.3 * i, 1.7 * i, 0.3 + i * 0.05, { y: 0, normal: d }); for (let i = 0; i < 40; i++) { const s = rand(10, 24), q = d.clone().add(V(rand(0.5), rand(0.4), rand(0.5))); this.glow.add(p.x, p.y, p.z, q.x * s, q.y * s, q.z * s, col(i % 3 ? '#ff4d5e' : '#ffd0d0'), 0.18, 0.4, 0, 3); } this.jolt(0.5, p, cam); },
       slam: () => { this.ring(p, C.alt, 0.5, ab.radius, 0.45); this.ring(p, C.main, 0.3, ab.radius * 0.7, 0.35); this.burst(p, '#cdbfb4', 40, 9, 0.45, 0.7, { dark: true, alpha: 0.6, up: 3, grav: 9 }); this.burst(p, C.alt, 26, 11, 0.14, 0.45, { up: 4, grav: 14 }); for (let i = 0; i < 9; i++) { const g = i / 9 * 6.28 + rand(0.2), r = rand(1.5, ab.radius * 0.8), m = new THREE.MeshLambertMaterial({ color: 0xb8aaa0, flatShading: true, transparent: true }); const e = this.put(new THREE.ConeGeometry(0.28, 1.3, 4), m, V(p.x + Math.cos(g) * r, p.y - 0.2, p.z + Math.sin(g) * r), 1.1, (k, q) => { q.position.y = p.y - 0.9 + Math.min(1, k * 9) * 1.1 - Math.max(0, k - 0.6) * 2.4; }); e.own = true; e.o.rotation.set(rand(0.5), g, rand(0.5)); } this.jolt(0.9, p, cam); },
@@ -127,7 +113,7 @@ export class Effects {
       resonance: () => { if (!b) { this.ring(p, C.alt, 0.5, 26, 0.9, { y: -0.6 }); this.ring(p, C.main, 0.5, 18, 0.7, { y: -0.4 }); this.ball(p, '#e8fbff', C.alt, 0.4, 3, 0.4); this.jolt(0.7, p, cam); } else { for (let i = 0; i < 7; i++) { const g = i / 7 * 6.28; this.line(V(p.x + Math.cos(g) * 2.6, p.y + rand(0.5, 2.5), p.z + Math.sin(g) * 2.6), p, i % 2 ? C.main : '#d7f6ff', 0.06, 0.4); } this.ball(p, '#ffffff', C.alt, 0.3, 2.6, 0.45, 1.3); this.burst(p, C.alt, 40, 13, 0.2, 0.6); this.burst(p, C.main, 20, 9, 0.2, 0.6); } },
     }; F[ab.behavior]?.();
   }
-  hit(hero, slot, x, y, z) { const p = V(x, y, z), C = CHARACTERS[hero].colors; if (hero === 'character02') { this.ring(p, '#ffffff', 0.15, 0.9, 0.16, { y: 0, normal: V(rand(), rand(), rand()).normalize() }); this.burst(p, C.alt, 9, 8, 0.12, 0.2); } else this.burst(p, C.main, 6, 5, 0.12, 0.2); }
+  hit(hero, slot, x, y, z) { const p = V(x, y, z), C = CHARACTERS[hero].colors, X = SIGNATURES[hero]; if (X) X.hit(this, p, slot); else if (hero === 'character02') { this.ring(p, '#ffffff', 0.15, 0.9, 0.16, { y: 0, normal: V(rand(), rand(), rand()).normalize() }); this.burst(p, C.alt, 9, 8, 0.12, 0.2); } else this.burst(p, C.main, 6, 5, 0.12, 0.2); }
   death(p, color) { this.burst(p.clone().setY(p.y + 1), color, 40, 5, 0.22, 0.9, { up: 1.5, spread: 0.3 }); this.ring(p, color, 0.3, 2.2, 0.5); }
   heal(p) { for (let i = 0; i < 10; i++) this.glow.add(p.x + rand(0.4), p.y + rand(0.2, 1.4), p.z + rand(0.4), 0, rand(0.8, 1.8), 0, col('#7dffb0'), 0.16, 0.7, 0, 0.5); }
   gather(p, life, colors, r = 2.6) { let n = 0; const c = V(p.x, p.y + 1.2, p.z); this.list.push({ o: null, t: 0, life, fn: (k, o, dt) => { for (n += dt * 70; n > 1; n--) { const a = rand(0, 6.28), y = rand(-0.9, 1.6), q = V(c.x + Math.cos(a) * r, c.y + y, c.z + Math.sin(a) * r), d = c.clone().sub(q).multiplyScalar(2.6); this.glow.add(q.x, q.y, q.z, d.x, d.y, d.z, col(colors[Math.random() * colors.length | 0]), 0.15, 0.36, 0, 0); } } }); }
@@ -139,13 +125,13 @@ export class Effects {
     this.shake = Math.max(0, this.shake - dt * 2.2); this.glow.u.h.value = this.dark.u.h.value = h;
     for (const s of this.shots.values()) {
       s.t += dt; s.p.addScaledVector(s.v, dt); s.o.position.copy(s.p); if (s.e) for (const x of s.e) { x.material.uniforms.t.value += dt * 1.5; x.rotation.y += dt * 3; }
-      if (s.ab.behavior === 'piercingSphere') { for (let i = 0; i < 4; i++) this.glow.add(s.p.x + rand(2.2), s.p.y + rand(2.2), s.p.z + rand(2.2), 0, rand(1), 0, col(['#6fd3ff', '#ff4d5e', '#c48bff'][i % 3]), 0.3, 0.6); this.shake = Math.max(this.shake, 0.12); }
+      const X = SIGNATURES[s.hero]; if (X) X.shotStep?.(this, s, dt); else if (s.ab.behavior === 'piercingSphere') { for (let i = 0; i < 4; i++) this.glow.add(s.p.x + rand(2.2), s.p.y + rand(2.2), s.p.z + rand(2.2), 0, rand(1), 0, col(['#6fd3ff', '#ff4d5e', '#c48bff'][i % 3]), 0.3, 0.6); this.shake = Math.max(this.shake, 0.12); }
       else if (s.ab.fx === 'blade') this.dark.add(s.p.x, s.p.y, s.p.z, 0, 0, 0, col('#1d1a3a'), 0.16, 0.22, 0, 0, 0.6); else if (s.ab.fx === 'orb') this.glow.add(s.p.x, s.p.y, s.p.z, 0, 0, 0, col('#5fbaff'), 0.16, 0.16);
       if (s.t > s.life) this.endShotSoon = s;
     }
     if (this.endShotSoon) { for (const [id, s] of this.shots) if (s.t > s.life) this.endShot(id, s.p.toArray(), 0); this.endShotSoon = null; }
     for (const e of this.ents.values()) {
-      e.t += dt; const p = e.o.position, k = 1 - Math.exp(-14 * dt);
+      e.t += dt; const p = e.o.position, k = 1 - Math.exp(-14 * dt); if (e.X) { e.X.step(this, e, dt, k); continue; }
       if (e.kind === 'pull') { e.a.material.uniforms.t.value += dt * 3; e.a.scale.setScalar(0.9 + Math.sin(e.t * 18) * 0.08); for (let i = 0; i < 3; i++) { const a = rand(0, 6.28), r = rand(2.5, 6), q = V(Math.cos(a) * r, rand(1.5), Math.sin(a) * r); this.glow.add(p.x + q.x, p.y + q.y, p.z + q.z, -q.x * 2.4 - q.z * 0.8, -q.y * 2.4, -q.z * 2.4 + q.x * 0.8, col(i ? '#6fc6ff' : '#dff5ff'), 0.16, 0.38, 0, 0); } }
       if (e.kind === 'nail') e.g.scale.setScalar(0.1 + Math.sin(e.t * 6) * 0.03);
       if (e.kind === 'zone') { const u = e.d.material.uniforms; u.t.value = e.t; u.k.value = Math.min(1, e.t * 2, e.life * 2); if (Math.random() < dt * 40) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * e.r; this.dark.add(p.x + Math.cos(a) * r, p.y + 0.1, p.z + Math.sin(a) * r, 0, rand(0.8, 2), 0, col('#17142f'), rand(0.3, 0.7), 1.1, 0, 0.4, 0.75); } if (Math.random() < dt * 14) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * e.r; this.glow.add(p.x + Math.cos(a) * r, p.y + 0.2, p.z + Math.sin(a) * r, 0, rand(1, 2), 0, col(e.def.colors.main), 0.12, 1); } }

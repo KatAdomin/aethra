@@ -2,7 +2,8 @@
 // A câmera recebe só um enquadramento (`rig`) e as margens ocupadas pela interface (`pad`), e se ajusta sozinha.
 import * as THREE from '../lib/three.module.min.js';
 import { makeCharacter } from './character.js';
-import { Effects, makeHammer } from './fx.js';
+import { Effects } from './fx.js';
+import { holdProp } from './props.js';
 import { CHARACTERS } from '../../shared/characters/index.js';
 import { sfx } from './audio.js';
 import { LobbyEnvironment } from './lobby/environment.js';
@@ -35,12 +36,12 @@ export class Showroom {
   }
   async show(id) {
     if (this.id === id) return; this.id = id; const c = await makeCharacter(id, { outline: 0x0c0a14, width: 0.005 }); if (this.id !== id) return c.dispose();
-    this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.hammer = null; if (id === 'character04') { this.hammer = makeHammer(); c.bones.handR.add(this.hammer); this.hammer.visible = false; }
+    this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.prop = holdProp(c);
     const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.env.tint.value.set(col.main); c.u.fadeColor.value.set(col.main); this.enter = 0; this.turn = 0; this.spin = 0; this.pose(); this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
   }
-  pose() { if (!this.ch) return; this.ch.anim.play('show'); this.hT = 2.2; this.poseT = 11 + Math.random() * 6; }
+  pose() { if (!this.ch) return; this.ch.anim.play('show'); this.prop?.use('show'); this.poseT = 11 + Math.random() * 6; }
   /** Demonstra a animação e o preparo de uma habilidade (0 = ataque básico). */
-  demo(slot) { if (!this.ch) return; const a = this.ch.anim; a.play(slot ? `a${slot}` : 'primary0'); this.hT = 1.2; this.poseT = 12; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0]); }
+  demo(slot) { if (!this.ch) return; const a = this.ch.anim, combo = slot ? 0 : this.combo = ((this.combo ?? -1) + 1) % 3, clip = slot ? `a${slot}` : a.set.clips[`primary${combo}`] ? `primary${combo}` : 'primary0'; a.play(clip); this.prop?.use(clip); this.poseT = 12; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0], combo); }
   update(dt, w, h) {
     this.t += dt; const quiet = calm(), k = this.cam ? 1 - Math.exp(-(quiet ? 60 : 5.5) * dt) : 1, P = this.pad, fw = Math.max(120, w - P.l - P.r), fh = Math.max(120, h - P.t - P.b), R = this.rig;
     // distância em que 1,95 m de personagem ocupa a fração pedida da área livre, sem cortar na largura
@@ -51,7 +52,7 @@ export class Showroom {
     this.turn += this.spin * dt; this.spin *= Math.exp(-4 * dt); this.enter = Math.min(1, this.enter + dt / 0.4);
     if (this.ch) {
       const e = 1 - (1 - this.enter) ** 3; this.ch.u.fade.value = (1 - e) * 0.9; this.ch.root.scale.set(1, 0.9 + e * 0.1, 1); this.ch.root.rotation.y = c.yaw + this.turn + (quiet ? 0 : Math.sin(this.t * 0.35) * 0.1); if ((this.poseT -= dt) <= 0) this.pose();
-      this.ch.update(dt, { ground: true }); if (this.hammer) { this.hT -= dt; this.hammer.visible = this.hT > 0; }
+      this.ch.update(dt, { ground: true }); this.prop?.update(dt);
     }
     this.env.dpr.value = this.r.getPixelRatio(); this.env.update(this.t); this.fx.update(dt, h * this.r.getPixelRatio() * 1.6);
   }

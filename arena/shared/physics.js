@@ -95,7 +95,7 @@ export function cameraRay(p, yaw = p.yaw, pitch = p.pitch) {
 }
 
 /** Estado de movimento que o servidor envia e o cliente prevê. */
-export const newMoveState = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: 0, dashT: 0, dvx: 0, dvy: 0, dvz: 0, mobCd: 0, root: 0, slow: 0, spd: 1, jumpHeld: 0, mobSeq: 0, surgeT: 0, busy: 0 });
+export const newMoveState = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: 0, dashT: 0, dvx: 0, dvy: 0, dvz: 0, mobCd: 0, root: 0, slow: 0, spd: 1, jumpHeld: 0, mobSeq: 0, surgeT: 0, busy: 0, a1Held: 0, rT: 0, rx: 0, ry: 0, rz: 0 });
 
 /** Habilidades de movimento: rodam dentro do passo para que o cliente possa prevê-las. */
 export const MOBILITY = {
@@ -119,6 +119,17 @@ export const MOBILITY = {
     const d = moveDir(cmd) || { x: -Math.sin(st.yaw), z: -Math.cos(st.yaw) }, v = ab.distance / ab.duration;
     st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = ab.lift;
   },
+  vault(st, ab, cmd) {
+    const d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) }, v = ab.distance / ab.duration;
+    st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = ab.lift;
+  },
+  /** Primeiro uso: avança e guarda a posição. Segundo uso, dentro da janela: volta para ela. */
+  recall(st, ab, cmd) {
+    if (st.rT > 0) { st.x = st.rx; st.y = st.ry; st.z = st.rz; st.vx = st.vy = st.vz = 0; st.dashT = 0; st.rT = 0; return; }
+    const d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) }, v = ab.distance / ab.duration;
+    st.rx = st.x; st.ry = st.y; st.rz = st.z; st.rT = ab.window; st.mobCd = ab.duration + 0.08;
+    st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = 1;
+  },
 };
 function moveDir(cmd) {
   const L = Math.hypot(cmd.mx, cmd.mz); if (L < 0.15) return null;
@@ -131,9 +142,12 @@ export function stepMove(st, cmd, def, map, dt) {
   st.yaw = cmd.yaw; st.pitch = clamp(cmd.pitch, -1.35, 1.35);
   st.mobCd = Math.max(0, st.mobCd - dt); st.surgeT = Math.max(0, (st.surgeT || 0) - dt);
   const mob = def.abilities[0];
-  if (cmd.b & BTN.A1 && st.mobCd <= 0 && !(st.root > 0) && !st.busy) {
+  if (st.rT > 0 && (st.rT = Math.max(0, st.rT - dt)) === 0) st.mobCd = mob.cooldown;            // a janela de retorno acabou
+  const held = st.a1Held; st.a1Held = cmd.b & BTN.A1 ? 1 : 0;
+  if (cmd.b & BTN.A1 && st.mobCd <= 0 && !(st.root > 0) && !st.busy && !(held && mob.window)) {
     st.mobCd = mob.cooldown; st.mobSeq = (st.mobSeq + 1) & 255; MOBILITY[mob.behavior](st, mob, cmd, map);
   }
+  if (st.surgeT > 0 && mob.roll && !moveDir(cmd)) cmd = { ...cmd, mx: 0, mz: 1 };                // parado, rola para a frente
   const rooted = st.root > 0, d = rooted ? null : moveDir(cmd);
   const amt = d ? Math.min(1, Math.hypot(cmd.mx, cmd.mz)) : 0;
   let sp = def.speed * st.spd * (1 - st.slow) * (cmd.mz < -0.3 ? 0.88 : 1);

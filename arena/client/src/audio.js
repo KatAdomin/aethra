@@ -47,6 +47,42 @@ const SFX = {
     4: o => { T(o, { f: 180, to: 540, d: 0.8, v: 0.2, a: 0.5, type: 'triangle' }); T(o, { f: 1480, d: 1.4, v: 0.25, at: 0.88 }); T(o, { f: 2217, d: 1.1, v: 0.15, at: 0.88 }); T(o, { f: 2960, d: 0.8, v: 0.1, at: 0.88 }); T(o, { f: 90, to: 32, d: 0.9, v: 0.7, at: 0.9 }); Z(o, { f: 1500, to: 120, d: 0.7, v: 0.4, at: 0.9 }); },
     hit: o => { T(o, { f: 2600, to: 2300, d: 0.07, v: 0.16, type: 'triangle' }); Z(o, { f: 4000, d: 0.04, v: 0.2 }); },
   },
+  // Character05: aço que canta e um coro distante
+  character05: {
+    0: o => { Z(o, { f: 6200, to: 2200, d: 0.13, v: 0.2, q: 2.5 }); T(o, { f: 2350, to: 1760, d: 0.22, v: 0.08, type: 'triangle' }); T(o, { f: 440, to: 330, d: 0.14, v: 0.07 }); },
+    1: o => { Z(o, { f: 1200, to: 5200, d: 0.18, v: 0.2, q: 1.6 }); T(o, { f: 392, to: 784, d: 0.2, v: 0.14, type: 'triangle' }); T(o, { f: 784, to: 392, d: 0.4, v: 0.07, at: 0.12 }); },
+    2: o => { [392, 494, 587, 784].forEach((f, i) => T(o, { f, d: 0.8, v: 0.1, a: 0.12, at: 0.2 + i * 0.05, fm: 5, fr: 5.5 })); Z(o, { f: 900, to: 3400, d: 0.6, v: 0.08, a: 0.2 }); },
+    3: o => { T(o, { f: 130, to: 70, d: 0.55, v: 0.35, type: 'sawtooth', fm: 26, fr: 19 }); Z(o, { f: 700, to: 2600, d: 0.3, v: 0.28, at: 0.2, q: 1.4 }); T(o, { f: 587, to: 294, d: 0.4, v: 0.1, at: 0.22 }); },
+    4: o => { [147, 220, 294, 440, 587].forEach((f, i) => T(o, { f, to: f * 1.02, d: 1.6, v: 0.13, a: 0.5, at: i * 0.06, fm: 4, fr: 5 })); T(o, { f: 65, to: 42, d: 1.5, v: 0.6, a: 0.1, at: 0.75 }); Z(o, { f: 300, to: 2600, d: 1.1, v: 0.22, a: 0.6 }); },
+    hit: o => { Z(o, { f: 4200, to: 1600, d: 0.08, v: 0.26, q: 2 }); T(o, { f: 1760, to: 1320, d: 0.1, v: 0.1, type: 'triangle' }); }, strike: o => { Z(o, { f: 2600, to: 420, d: 0.2, v: 0.34 }); T(o, { f: 170, to: 62, d: 0.24, v: 0.45, type: 'triangle' }); T(o, { f: 587, to: 392, d: 0.3, v: 0.08 }); },
+  },
+  // Character06: vento cortado, madeira e ferro
+  character06: {
+    0: o => { Z(o, { f: 520, to: 1900, d: 0.15, v: 0.26, q: 1.1 }); T(o, { f: 980, to: 860, d: 0.07, v: 0.09, type: 'square', at: 0.09 }); },
+    1: o => { T(o, { f: 340, to: 300, d: 0.06, v: 0.3, type: 'triangle' }); Z(o, { f: 400, to: 2200, d: 0.4, v: 0.22, a: 0.08 }); },
+    2: o => { for (let i = 0; i < 3; i++) { Z(o, { f: 700 + i * 160, to: 2600, d: 0.17, v: 0.28, at: 0.1 + i * 0.22, q: 1.3 }); T(o, { f: 1480 + i * 130, to: 1300, d: 0.1, v: 0.07, at: 0.16 + i * 0.22, type: 'triangle' }); } },
+    3: o => { for (let i = 0; i < 6; i++) Z(o, { f: 2300, to: 3400, d: 0.05, v: 0.2, at: 0.18 + i * 0.085, q: 4 }); T(o, { f: 1250, to: 1100, d: 0.4, v: 0.09, at: 0.18, type: 'triangle', fm: 120, fr: 12 }); },
+    4: o => { T(o, { f: 523, to: 1046, d: 0.55, v: 0.14, a: 0.3, type: 'triangle' }); for (let i = 0; i < 11; i++) { T(o, { f: 1500 + (i * 397) % 900, d: 0.12, v: 0.1, at: 1.1 + i * 0.32, type: 'triangle' }); T(o, { f: 150, to: 60, d: 0.12, v: 0.3, at: 1.12 + i * 0.32 }); } },
+    hit: o => { T(o, { f: 1180, to: 980, d: 0.06, v: 0.16, type: 'square' }); Z(o, { f: 1500, to: 600, d: 0.08, v: 0.34 }); }, land: o => { T(o, { f: 210, to: 48, d: 0.3, v: 0.55 }); Z(o, { f: 1400, to: 160, d: 0.28, v: 0.4, type: 'lowpass' }); T(o, { f: 1320, d: 0.2, v: 0.08, type: 'triangle' }); },
+  },
+  // Character07: voz sintetizada, com vogais e eco
+  character07: {
+    0: o => { T(o, { f: 330, to: 262, d: 0.13, v: 0.16, type: 'sawtooth', fm: 14, fr: 38 }); T(o, { f: 990, to: 786, d: 0.12, v: 0.07 }); T(o, { f: 330, to: 262, d: 0.1, v: 0.05, at: 0.12, type: 'sawtooth' }); },
+    1: o => { Z(o, { f: 5200, to: 7600, d: 0.42, v: 0.13, a: 0.08, q: 3 }); T(o, { f: 523, to: 131, d: 0.5, v: 0.1 }); },
+    2: o => { T(o, { f: 175, to: 165, d: 0.42, v: 0.34, type: 'sawtooth', at: 0.28, fm: 9, fr: 27 }); T(o, { f: 700, to: 660, d: 0.38, v: 0.16, at: 0.28, fm: 14, fr: 27 }); T(o, { f: 1100, to: 1040, d: 0.34, v: 0.09, at: 0.28 }); T(o, { f: 88, to: 40, d: 0.5, v: 0.5, at: 0.3 }); },
+    3: o => { [262, 330, 392, 523].forEach((f, i) => { T(o, { f, to: f * 1.01, d: 0.4, v: 0.12, type: 'sawtooth', at: 0.18 + i * 0.07, fm: 6, fr: 6 }); T(o, { f: f * 2, d: 0.4, v: 0.06, at: 0.18 + i * 0.07 }); }); },
+    4: o => { Z(o, { f: 900, to: 3600, d: 0.7, v: 0.16, a: 0.5 }); for (const f of [147, 220, 294]) T(o, { f, to: f * 0.72, d: 1.5, v: 0.24, type: 'sawtooth', at: 0.9, fm: f * 0.09, fr: 31 }); T(o, { f: 880, to: 520, d: 1.2, v: 0.14, at: 0.9, fm: 60, fr: 17 }); T(o, { f: 80, to: 26, d: 1.4, v: 0.75, at: 0.9 }); Z(o, { f: 2400, to: 200, d: 1.1, v: 0.35, at: 0.9 }); },
+    hit: o => { T(o, { f: 660, to: 440, d: 0.08, v: 0.16, type: 'sawtooth', fm: 40, fr: 60 }); },
+  },
+  // Character08: graves pesados e abafados, de quem pesa muito
+  character08: {
+    0: o => { Z(o, { f: 260, to: 1100, d: 0.18, v: 0.34, q: 0.8 }); T(o, { f: 120, to: 85, d: 0.15, v: 0.2, type: 'triangle' }); },
+    1: o => { for (let i = 0; i < 5; i++) { T(o, { f: 92, to: 45, d: 0.14, v: 0.42, at: i * 0.21 }); Z(o, { f: 320, to: 140, d: 0.16, v: 0.24, at: i * 0.21, type: 'lowpass' }); } },
+    2: o => { T(o, { f: 95, to: 190, d: 0.3, v: 0.4, type: 'triangle' }); T(o, { f: 285, to: 380, d: 0.4, v: 0.12, at: 0.05 }); Z(o, { f: 500, to: 200, d: 0.25, v: 0.3, type: 'lowpass' }); },
+    3: o => { Z(o, { f: 420, to: 200, d: 0.12, v: 0.4 }); T(o, { f: 105, to: 70, d: 0.18, v: 0.45, type: 'sawtooth', at: 0.16, fm: 18, fr: 24 }); Z(o, { f: 300, to: 1700, d: 0.3, v: 0.3, at: 0.2 }); },
+    4: o => { T(o, { f: 72, to: 105, d: 0.9, v: 0.45, type: 'sawtooth', a: 0.35, fm: 16, fr: 21 }); T(o, { f: 144, to: 84, d: 0.8, v: 0.3, type: 'sawtooth', at: 0.7, fm: 26, fr: 29 }); for (let i = 0; i < 3; i++) T(o, { f: 110, to: 48, d: 0.13, v: 0.6, at: 0.95 + i * 0.16 }); Z(o, { f: 200, to: 900, d: 0.8, v: 0.3, a: 0.4 }); },
+    hit: o => { T(o, { f: 130, to: 42, d: 0.16, v: 0.65 }); Z(o, { f: 700, to: 220, d: 0.1, v: 0.4, type: 'lowpass' }); }, quake: o => { T(o, { f: 82, to: 28, d: 0.4, v: 0.7, at: 0.14 }); Z(o, { f: 600, to: 80, d: 0.4, v: 0.45, type: 'lowpass', at: 0.14 }); }, release: o => { T(o, { f: 160, to: 34, d: 0.6, v: 0.8 }); Z(o, { f: 2000, to: 120, d: 0.5, v: 0.55 }); T(o, { f: 380, to: 190, d: 0.4, v: 0.16 }); },
+  },
 };
 const UI = {
   click: o => T(o, { f: 660, to: 880, d: 0.06, v: 0.12, type: 'triangle' }), select: o => { T(o, { f: 440, d: 0.12, v: 0.14, type: 'triangle' }); T(o, { f: 660, d: 0.2, v: 0.14, at: 0.07, type: 'triangle' }); },

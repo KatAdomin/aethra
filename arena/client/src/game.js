@@ -1,9 +1,11 @@
 // Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
 import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js'; import { MAPS } from '../../shared/maps/map01.js';
 import { stepMove, newMoveState, cameraRay, raycast, clampRooms, lineOfSight } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3, aimDir } from '../../shared/math.js'; import { rayPlayer } from '../../shared/sim/match.js';
-import { World, TEAM } from './world.js'; import { Effects, makeHammer } from './fx.js'; import { makeCharacter } from './character.js'; import { sfx, ui as snd, setListener } from './audio.js';
+import { World, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter } from './character.js'; import { sfx, ui as snd, setListener } from './audio.js';
 
 const DELAY = 0.1;                                                    // atraso de interpolação dos outros jogadores (s)
+/** Sons extras de um efeito já em andamento: [personagem][habilidade](valor do evento). */
+const EXTRA = { character03: { 2: () => 'bite' }, character05: { 4: a => a && 'strike' }, character06: { 1: () => 'land' }, character08: { 2: a => a && 'release', 4: a => a && 'quake' } };
 const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 9, SH: 10, FL: 11, ULT: 12, MK: 13 };
 
 export class Game {
@@ -43,13 +45,13 @@ export class Game {
     const [k, a, b, c, d, f, g, h, i] = e, me = this.id, view = this.views.get(a), P = (x, y, z) => ({ x, y, z });
     switch (k) {
       case 'cast': {
-        if (!view?.ch) break; const hero = view.hero; view.ch.anim.play(b === 0 ? `primary${c % 3}` : `a${b}`) ?? 0; if (b === 0 && !view.ch.anim.set.clips[`primary${c % 3}`]) view.ch.anim.play(`primary${c % 2}`);
-        const from = b === 1 ? [view.last?.x ?? c, view.last?.y ?? d, view.last?.z ?? f] : null; this.fx.cast(hero, b, view.ch, from); sfx(hero, b, a === me ? null : view.ch.root.position, a === me ? 0.8 : 1);
-        if (a === me) { this.kick = Math.max(this.kick, b === 0 ? 0.25 : 0.6); this.hud.cast(b); } if (view.hammer) view.hammerT = view.ch.anim.set.clips[b === 0 ? 'primary0' : `a${b}`]?.prop ? 1.3 : view.hammerT; if (b === 4) this.hud.ultCall(this.roster.get(a), this.team); break;
+        if (!view?.ch) break; const hero = view.hero, clips = view.ch.anim.set.clips, clip = b ? `a${b}` : clips[`primary${c % 3}`] ? `primary${c % 3}` : `primary${c % 2}`; view.ch.anim.play(clip);
+        const from = b === 1 ? [view.last?.x ?? c, view.last?.y ?? d, view.last?.z ?? f] : null; this.fx.cast(hero, b, view.ch, from, b ? 0 : c); sfx(hero, b, a === me ? null : view.ch.root.position, a === me ? 0.8 : 1);
+        if (a === me) { this.kick = Math.max(this.kick, b === 0 ? 0.25 : 0.6); this.hud.cast(b); } view.prop?.use(clip); if (b === 4) this.hud.ultCall(this.roster.get(a), this.team); break;
       }
-      case 'ps': this.fx.shoot(a, this.heroOf(b), c, [d, f, g], [h, i, e[9]], b === me); break;
+      case 'ps': this.fx.shoot(a, this.heroOf(b), c, [d, f, g], [h, i, e[9]], b === me, this.views.get(b)?.ch); break;
       case 'pe': { const s = this.fx.endShot(a, [b, c, d], f); if (s && f) sfx(s.hero, 'hit', P(b, c, d), 0.7); break; }
-      case 'fx': { const hero = this.heroOf(b); this.fx.ability(hero, a, c, d, f, g, h, this.camera.position); if (hero === 'character03' && a === 2) sfx(hero, 'bite', P(c, d, f)); break; }
+      case 'fx': { const hero = this.heroOf(b); this.fx.ability(hero, a, c, d, f, g, h, this.camera.position, this.views.get(b)?.ch, id => this.views.get(id)?.ch); const x = EXTRA[hero]?.[a]?.(g); if (x) sfx(hero, x, P(c, d, f)); break; }
       case 'hit': { const hero = this.heroOf(a); this.fx.hit(hero, b, c, d, f); sfx(hero, 'hit', P(c, d, f), 0.8); break; }
       case 'dmg': { const v = this.views.get(b); v?.ch?.flash('#ff8a7a', 0.3); v?.ch?.anim.hit(c / 50); if (a === me && b !== me) { this.hud.hitmark(d); snd(d ? 'crit' : 'hitmark'); if (v) this.hud.number(v.pos(), c, d); } if (b === me) { snd('hurt', Math.min(1, 0.5 + c / 80)); const s = this.views.get(a)?.pos(); this.hud.hurt(s ? Math.atan2(s.x - this.st.x, s.z - this.st.z) : null, c); this.fx.shake = Math.min(1, this.fx.shake + c / 160); } break; }
       case 'heal': { const v = this.views.get(a); if (v?.ch) this.fx.heal(v.ch.root.position); if (a === me) snd('heal', 0.7); break; }
@@ -72,7 +74,7 @@ export class Game {
     if (this.lastPhase !== 'play' || !this.cur || !this.input.enabled || !this.me || this.me.dead > 0 || this.me.stun > 0) return false;
     const pr = CHARACTERS[this.heroOf(this.id)].primary, s = this.st, { origin: c, dir } = cameraRay(s, this.input.yaw, this.input.pitch), skip = CONFIG.camera.dist * 0.9, o = { x: c.x + dir.x * skip, y: c.y + dir.y * skip, z: c.z + dir.z * skip }, melee = pr.behavior === 'melee', reach = melee ? pr.range : pr.speed * pr.life * 0.95, wall = raycast(this.map, o, dir, reach + 2);
     const foes = this.cur.e.filter(e => e[1] === 'hound' && this.roster.get(e[2])?.team === 1 - this.team).map(e => ({ x: e[3], y: e[4] - 0.4, z: e[5] }));
-    for (const [id, v] of this.views) if (v.data && this.roster.get(id)?.team === 1 - this.team && !(v.data[F.FL] & (FLAG.DEAD | FLAG.HIDDEN | FLAG.INVULN))) foes.push(v.pos());
+    for (const [id, v] of this.views) if (v.data && this.roster.get(id)?.team === 1 - this.team && !(v.data[F.FL] & (FLAG.DEAD | FLAG.HIDDEN | FLAG.INVULN | FLAG.CLOAK))) foes.push(v.pos());
     const f = aimDir(this.input.yaw, clamp(this.input.pitch, -0.7, 0.7)), eye = { x: s.x, y: s.y + PLAYER.eye, z: s.z };
     return foes.some(p => {
       const x = p.x - s.x, y = p.y - s.y, z = p.z - s.z, L = Math.hypot(x, y, z); if (L > reach + PLAYER.radius) return false;
@@ -104,14 +106,28 @@ export class Game {
       const hid = fl & FLAG.HIDDEN ? 1 : 0; v.sink = lerp(v.sink || 0, hid, 1 - Math.exp(-16 * dt)); v.ch.model.position.y = -1.55 * v.sink; v.ch.u.fade.value = Math.max(v.sink * 0.95, dead ? clamp((v.deadT - 1.6) / 0.8, 0, 1) : 0); r.visible = !(dead && v.deadT > 2.6) && !(mine && this.camClose);
       if (hid && Math.random() < 0.8) this.fx.trail(v.ch, '#15122c', 2, true); if (fl & FLAG.EMPOWER) { v.ch.u.rim.value.set(CHARACTERS[hero].colors.main); v.ch.u.rimK.value = 1.5 + Math.sin(this.t * 9) * 0.4; if (Math.random() < 0.7) this.fx.trail(v.ch, Math.random() < 0.5 ? CHARACTERS[hero].colors.main : CHARACTERS[hero].colors.alt, 1); } else { v.ch.u.rim.value.set(0x9fb4ff); v.ch.u.rimK.value = 0.32; }
       if (fl & FLAG.ROOT && !(fl & FLAG.STUN) && Math.random() < 0.4) this.fx.dark.add(x + (Math.random() - 0.5) * 0.8, y + 0.2, z + (Math.random() - 0.5) * 0.8, 0, 1.4, 0, new THREE.Color('#15122c'), 0.35, 0.5, 0, 1, 0.8);
-      if (v.hammer) { v.hammerT = Math.max(0, (v.hammerT || 0) - dt); const h = v.hammerT > 0 ? 1 : 0; v.hammer.scale.setScalar(lerp(v.hammer.scale.x, h, 1 - Math.exp(-22 * dt))); v.hammer.visible = v.hammer.scale.x > 0.05; }
+      v.prop?.update(dt); this.dress(v, p, fl, dt, mine, dead);
       if (fl & FLAG.GROUND && dist > 2 && !dead && !hid) { const q = v.ch.anim.phase, w = Math.floor(q / Math.PI); if (w !== v.stepN) { v.stepN = w; snd('step', mine ? 0.7 : 1, mine ? null : r.position); } }
     }
   }
+  /** Estados que mudam a aparência: escudo, couraça, tamanho, camuflagem, impulso e silêncio. */
+  dress(v, p, fl, dt, mine, dead) {
+    const def = CHARACTERS[v.hero], C = def.colors, ch = v.ch, q = ch.root.position, near = k => 1 - Math.exp(-k * dt), ally = mine || this.roster.get(v.id)?.team === this.team;
+    const big = fl & FLAG.EMPOWER && def.abilities[3].scale || 1; v.size = lerp(v.size || 1, big, near(7)); ch.root.scale.setScalar(Math.abs(v.size - 1) < 0.004 ? 1 : v.size);
+    v.alpha = lerp(v.alpha ?? 1, fl & FLAG.CLOAK && !dead ? ally ? 0.42 : 0.07 : 1, near(12)); ch.setAlpha(v.alpha > 0.985 ? 1 : v.alpha);
+    const brace = !!(fl & FLAG.BRACE), want = !dead && ch.root.visible && !(fl & (FLAG.HIDDEN | FLAG.CLOAK)) ? brace ? 1 : p[F.SH] > 0 ? 0.5 : 0 : 0;
+    if (want && !v.shell) { v.shell = new THREE.Mesh(SPH, energy('#ffffff', '#ffffff', 0, 0)); v.shell.position.y = 0.98; v.shell.renderOrder = 4; ch.root.add(v.shell); }
+    if (v.shell) { const u = v.shell.material.uniforms, c = brace ? C : { alt: '#ffffff', main: ally ? '#7cc4ff' : '#ff8d96' }; u.a.value.set(c.alt); u.b.value.set(c.main); u.t.value += dt * (brace ? 1.6 : 0.6); u.k.value = lerp(u.k.value, want, near(10)); v.shell.visible = u.k.value > 0.02; const s = 1 + Math.sin(this.t * 6) * (brace ? 0.03 : 0); v.shell.scale.set(0.88 * s, 1.18 * s, 0.88 * s); }
+    if (dead) return;
+    if (fl & FLAG.BOOST && Math.random() < dt * 26) this.fx.trail(ch, Math.random() < 0.5 ? '#ffd34a' : '#ff8ad0', 1);
+    if (fl & FLAG.MUTE && (v.muteT = (v.muteT || 0) - dt) <= 0) { v.muteT = 0.3; this.fx.ring({ x: q.x, y: q.y + 2.05, z: q.z }, '#ffd34a', 0.38, 0.2, 0.34, { y: 0 }); }
+    // só quem usou vê o ponto para onde pode voltar
+    if (mine && this.st.rT > 0 && (this.echoT = (this.echoT || 0) - dt) <= 0) { this.echoT = 0.16; const o = { x: this.st.rx, y: this.st.ry, z: this.st.rz }; this.fx.ring(o, C.main, 0.9, 0.5, 0.4); for (let i = 0; i < 3; i++) this.fx.glow.add(o.x + (Math.random() - 0.5) * 0.7, o.y + Math.random() * 1.6, o.z + (Math.random() - 0.5) * 0.7, 0, 0.9, 0, new THREE.Color(C.main), 0.2, 0.55, 0, 0.5); }
+  }
   newView(id) { const v = { id, hero: null, ch: null, data: null, pos: () => v.ch ? v.ch.root.position : v.data ? { x: v.data[1], y: v.data[2], z: v.data[3] } : { x: 0, y: 0, z: 0 } }; return v; }
   async loadView(v, hero) {
-    v.hero = hero; v.ch?.dispose(); v.ch = null; v.hammer = null; const mine = v.id === this.id, ally = this.roster.get(v.id)?.team === this.team; let ch; try { ch = await makeCharacter(hero, { outline: mine ? 0x0c0a14 : ally ? TEAM.ally : TEAM.enemy, width: mine ? 0.007 : 0.014 }); } catch { v.hero = null; return; }
-    if (this.disposed || this.views.get(v.id) !== v || v.hero !== hero) { ch.dispose(); return; } v.ch = ch; this.scene.add(ch.root); if (hero === 'character04') { v.hammer = makeHammer(); v.hammer.scale.setScalar(0.01); ch.bones.handR.add(v.hammer); }
+    v.hero = hero; v.ch?.dispose(); v.ch = null; v.prop = v.shell = null; const mine = v.id === this.id, ally = this.roster.get(v.id)?.team === this.team; let ch; try { ch = await makeCharacter(hero, { outline: mine ? 0x0c0a14 : ally ? TEAM.ally : TEAM.enemy, width: mine ? 0.007 : 0.014 }); } catch { v.hero = null; return; }
+    if (this.disposed || this.views.get(v.id) !== v || v.hero !== hero) { ch.dispose(); return; } v.ch = ch; this.scene.add(ch.root); v.prop = holdProp(ch);
   }
   updateCamera(dt) {
     const v = this.views.get(this.id), c = CONFIG.camera; this.kick = lerp(this.kick, 0, 1 - Math.exp(-12 * dt)); let p = this.pos(this.acc / DT), yaw = this.input.yaw, pitch = this.input.pitch;

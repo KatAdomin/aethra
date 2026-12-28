@@ -11,7 +11,9 @@ class App {
     this.input.onKey = (k, d) => this.key(k, d); this.input.onLock = l => { if (!l && this.game && this.input.enabled && !this.screens.name && !this.noPause) this.pause(); this.noPause = false; }; document.addEventListener('visibilitychange', () => { if (document.hidden && this.game?.session.local && this.input.enabled) this.pause(); });
   }
   async boot() {
-    const bar = document.querySelector('#boot u'); let n = 0; await Promise.all(CHARACTER_IDS.map(id => loadCharacter(id).then(() => { bar.style.width = ++n / CHARACTER_IDS.length * 100 + '%'; }))); await this.showroom.show(this.settings.hero in Object.fromEntries(CHARACTER_IDS.map(i => [i, 1])) ? this.settings.hero : CHARACTER_IDS[0]); document.getElementById('boot').remove(); this.link.start(); this.invited(); this.toLobby(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
+    const bar = document.querySelector('#boot u'); if (!CHARACTER_IDS.includes(this.settings.hero)) this.settings.hero = CHARACTER_IDS[0]; bar.style.width = '15%';
+    // só o personagem escolhido segura a abertura; os outros chegam em seguida, dois por vez
+    await loadCharacter(this.settings.hero, k => { bar.style.width = 15 + k * 80 + '%'; }); await this.showroom.show(this.settings.hero); bar.style.width = '100%'; const rest = CHARACTER_IDS.filter(id => id !== this.settings.hero), next = async () => { while (rest.length) await loadCharacter(rest.shift()).catch(() => {}); }; next(); next(); document.getElementById('boot').remove(); this.link.start(); this.invited(); this.toLobby(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.settings)); } catch { /* navegação privada */ } }
   applySettings() { setVolume(this.settings.volume); this.renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][this.settings.quality])); this.resize(); }

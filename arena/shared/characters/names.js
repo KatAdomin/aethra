@@ -1,5 +1,6 @@
 // Nomes mostrados na tela. É o único lugar do projeto em que eles aparecem:
-// o resto do código usa só os identificadores character01 a character04.
+// o resto do código usa só os identificadores character01 a character08.
+// Quem não estiver na lista aparece como "Personagem 05", "Personagem 06"…
 export const NAMES = {
   character01: 'Gojou',
   character02: 'Yuuji',

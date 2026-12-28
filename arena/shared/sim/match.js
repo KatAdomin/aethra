@@ -4,7 +4,7 @@ import { clamp, r2, r3, dist2, makeRng } from '../math.js';
 import { CHARACTERS, CHARACTER_IDS } from '../characters/index.js';
 import { MAPS } from '../maps/map01.js';
 import { stepMove, newMoveState, clampRooms, raycast, cameraRay, lineOfSight } from '../physics.js';
-import { BEHAVIORS, stepProjectiles, stepEntities } from './behaviors.js';
+import { BEHAVIORS, stepProjectiles, stepEntities, landing, release } from './behaviors.js';
 import { BotBrain, botName } from './bots.js';
 
 const IDLE = { b: 0, mx: 0, mz: 0, yaw: 0, pitch: 0 };
@@ -32,7 +32,7 @@ export class Match {
     const id = this.nextId++; hero = CHARACTERS[hero] ? hero : this.freeHero(team);
     const p = {
       id, name, bot, team, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
-      hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, cast: null, stun: 0, empower: null, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
+      hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, cast: null, stun: 0, mute: 0, dragT: 0, empower: null, brace: null, boost: null, parry: null, vault: false, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
       stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, mobSeen: 0, dashHits: null, ping: 0,
     };
     if (bot) p.brain = new BotBrain(this, p);
@@ -75,7 +75,7 @@ export class Match {
     if (p.nextHero) this.applyHero(p, p.nextHero);
     const list = this.map.spawns[p.team], s = list[this.team(p.team).indexOf(p) % list.length] || list[0];
     const ms = p.st.mobSeq; Object.assign(p.st, newMoveState(), { x: s.x, y: s.y, z: s.z, yaw: s.yaw, mobSeq: ms, ground: 1 });
-    p.cmd = { ...IDLE, yaw: s.yaw }; p.hp = p.def.health; p.shield = 0; p.dead = 0; p.stun = 0; p.cast = null; p.empower = null; p.marks.clear(); p.hurtBy.clear(); p.combo = 0; p.dashHits = null; p.mobSeen = ms;
+    p.cmd = { ...IDLE, yaw: s.yaw }; p.hp = p.def.health; p.shield = 0; p.dead = 0; p.stun = p.mute = p.dragT = 0; p.cast = p.empower = p.brace = p.boost = p.parry = null; p.vault = false; p.marks.clear(); p.hurtBy.clear(); p.combo = 0; p.dashHits = null; p.mobSeen = ms;
     this.emit('spawn', p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.yaw));
   }
 
@@ -124,15 +124,17 @@ export class Match {
     const st = p.st, frozen = this.phase === 'ended';
     if (p.stun > 0 || frozen) cmd = { ...cmd, b: 0, mx: 0, mz: 0 };
     if (this.phase === 'select') cmd = { ...cmd, b: cmd.b & BTN.JUMP };
-    st.busy = p.cast || p.stun > 0 ? 1 : 0; st.spd = (p.empower ? p.empower.speed : 1) * (p.cast ? 0.6 : 1);
+    st.busy = p.cast || p.stun > 0 ? 1 : 0; st.spd = (p.empower ? p.empower.speed : 1) * (p.boost ? p.boost.speed : 1) * (p.cast ? 0.6 : 1);
     if (p.stun > 0) st.root = Math.max(st.root, DT * 1.5);
     stepMove(st, cmd, p.def, this.map, DT);
     this.keepInBounds(p);
-    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); }
+    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); p.vault = !!p.def.abilities[0].land; this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); }
     const mob = p.def.abilities[0];
-    if (st.dashT > 0 && mob.damage) for (const e of this.enemiesOf(p)) if (!p.dashHits?.has(e.id) && Math.hypot(e.st.x - st.x, e.st.z - st.z) < mob.radius && Math.abs(e.st.y - st.y) < 2) {
-      p.dashHits?.add(e.id); this.damage(p, e, mob.damage, { knock: [st.dvx, st.dvz, mob.knock, mob.lift] }); this.emit('hit', p.id, 1, r2(e.st.x), r2(e.st.y + 1), r2(e.st.z));
+    const charging = st.dashT > 0 && !(p.dragT > 0), rolling = mob.roll && st.surgeT > 0;
+    if ((charging || rolling) && mob.damage) for (const e of this.enemiesOf(p)) if (!p.dashHits?.has(e.id) && Math.hypot(e.st.x - st.x, e.st.z - st.z) < mob.radius && Math.abs(e.st.y - st.y) < 2) {
+      p.dashHits?.add(e.id); this.damage(p, e, mob.damage, { knock: rolling ? [st.vx, st.vz, mob.knock, mob.lift] : [st.dvx, st.dvz, mob.knock, mob.lift] }); this.emit('hit', p.id, 1, r2(e.st.x), r2(e.st.y + 1), r2(e.st.z));
     }
+    if (p.vault && st.ground && st.dashT <= 0.05) { p.vault = false; landing(this, p, mob.land); }
     if (cmd.b) this.useAbilities(p, cmd); else p.primaryHeld = 0;
   }
   keepInBounds(p) {
@@ -140,9 +142,10 @@ export class Match {
     if (s.y < this.cfg.killY) { const by = this.lastAttacker(p); this.kill(p, by, 'fall'); }
   }
   useAbilities(p, cmd) {
-    if (p.cast || p.st.surgeT > 0 || p.st.dashT > 0.05) return;
     const A = p.def.abilities;
-    for (let i = 3; i >= 1; i--) if (cmd.b & ABILITY_BTN[i]) {
+    if (p.st.surgeT > 0 && A[0].cloak && cmd.b & ~(BTN.JUMP | BTN.A1)) p.st.surgeT = 0;          // atacar revela
+    if (p.cast || p.st.surgeT > 0 || p.st.dashT > 0.05) return;
+    if (!(p.mute > 0)) for (let i = 3; i >= 1; i--) if (cmd.b & ABILITY_BTN[i]) {
       const ab = A[i]; if (ab.ultimate ? p.ult < 100 : p.cds[i] > 0) continue;
       if (ab.behavior === 'detonate' && !BEHAVIORS.detonate.ready(this, p, ab)) continue;
       if (ab.ultimate) p.ult = 0; else p.cds[i] = ab.cooldown;
@@ -156,10 +159,12 @@ export class Match {
     }
   }
   stepStatus(p, dt) {
-    const st = p.st; p.attackT -= dt; p.comboT -= dt; p.stun = Math.max(0, p.stun - dt); st.root = Math.max(0, st.root - dt);
+    const st = p.st; p.attackT -= dt; p.comboT -= dt; p.stun = Math.max(0, p.stun - dt); p.mute = Math.max(0, p.mute - dt); p.dragT -= dt; if (p.parry && (p.parry.t -= dt) <= 0) p.parry = null; st.root = Math.max(0, st.root - dt);
     p.cds[0] = st.mobCd; for (let i = 1; i < 4; i++) p.cds[i] = Math.max(0, p.cds[i] - dt);
     st.slow = 0;                                                     // as zonas reaplicam a cada passo
     if (p.empower && (p.empower.t -= dt) <= 0) p.empower = null;
+    if (p.boost && (p.boost.t -= dt) <= 0) p.boost = null;
+    if (p.brace && (p.brace.t -= dt) <= 0) { const b = p.brace; p.brace = null; release(this, p, b); }
     if (p.shield > 0) p.shield = Math.max(0, p.shield - 9 * dt);
     for (const [k, m] of p.marks) if ((m.t -= dt) <= 0) p.marks.delete(k);
     if (p.cast && (p.cast.t -= dt) <= 0) { const c = p.cast; p.cast = null; BEHAVIORS[c.ab.behavior].fire(this, p, c.ab, c.i); }
@@ -171,18 +176,22 @@ export class Match {
   // ---------------------------------------------------------------- combate
   alive(p) { return p && !(p.dead > 0) && this.players.has(p.id); }
   invulnerable(p) { return p.st.surgeT > 0 && p.def.abilities[0].invulnerable || (this.inSpawn(p) && this.phase === 'play'); }
+  cloaked(p) { return p.st.surgeT > 0 && !!p.def.abilities[0].cloak; }
   enemiesOf(p) { const o = []; for (const e of this.players.values()) if (e.team !== p.team && !(e.dead > 0)) o.push(e); return o; }
   alliesOf(p) { const o = []; for (const e of this.players.values()) if (e.team === p.team && !(e.dead > 0)) o.push(e); return o; }
-  damage(src, dst, amount, { knock, stun, root, mark, crit } = {}) {
+  damage(src, dst, amount, { knock, stun, root, mute, mark, crit } = {}) {
     if (!this.alive(dst) || this.phase === 'ended' || dst.team === src.team || this.invulnerable(dst)) return 0;
     if (src.empower) amount *= src.empower.power;
     if (dst.def.resist) amount *= 1 - dst.def.resist;
+    if (dst.st.surgeT > 0 && dst.def.abilities[0].guard) amount *= 1 - dst.def.abilities[0].guard;
+    if (dst.brace) { dst.brace.stored += amount * dst.brace.ab.store; amount *= 1 - dst.brace.ab.guard; }
     amount = Math.round(amount); const real = Math.min(amount, dst.hp + dst.shield);
     const s = Math.min(dst.shield, amount); dst.shield -= s; dst.hp -= amount - s; dst.lastHurt = this.time;
     src.stats.damage += real; src.ult = Math.min(100, src.ult + real * this.cfg.ultimate.perDamage);
     dst.hurtBy.set(src.id, this.time);
     if (knock) { const [x, z, f, lift = 0] = knock, L = Math.hypot(x, z) || 1; dst.st.vx += x / L * f; dst.st.vz += z / L * f; if (lift) { dst.st.vy = Math.max(dst.st.vy, lift); dst.st.ground = 0; dst.st.y += 0.03; } }
     if (stun) { dst.stun = Math.max(dst.stun, stun); dst.cast = null; }
+    if (mute) { dst.mute = Math.max(dst.mute, mute); dst.cast = null; }
     if (root) dst.st.root = Math.max(dst.st.root, root);
     if (mark) { const m = dst.marks.get(src.id) || { n: 0 }; m.n = Math.min(src.def.maxMarks || 5, m.n + mark); m.t = src.def.markTime || 8; dst.marks.set(src.id, m); }
     if (src.empower?.lifesteal) this.heal(src, src, real * src.empower.lifesteal, true);
@@ -199,7 +208,7 @@ export class Match {
   kill(p, by, how = '') {
     if (p.dead > 0) return;
     if (this.phase === 'select') { this.spawn(p); return; }
-    p.hp = 0; p.dead = this.cfg.respawnTime; p.stats.deaths++; p.cast = null; p.empower = null;
+    p.hp = 0; p.dead = this.cfg.respawnTime; p.stats.deaths++; p.cast = p.empower = p.brace = p.boost = p.parry = null;
     if (by) by.stats.kills++;
     for (const [id, w] of p.hurtBy) if (w > this.time - 8 && id !== by?.id) { const a = this.players.get(id); if (a) a.stats.assists++; }
     this.emit('kill', by ? by.id : 0, p.id, how); this.rosterDirty = true;
@@ -215,7 +224,7 @@ export class Match {
     return { x: o.x + dir.x * d, y: o.y + dir.y * d, z: o.z + dir.z * d, d };
   }
   muzzle(p, hand = 1) {
-    const s = p.st, side = hand === 2 ? (p.combo % 2 ? -0.38 : 0.38) : 0.38, cx = -Math.cos(s.yaw), cz = Math.sin(s.yaw);
+    const s = p.st, side = hand === 2 ? (p.combo % 2 ? -0.38 : 0.38) : hand ? 0.38 : 0, cx = -Math.cos(s.yaw), cz = Math.sin(s.yaw);
     return { x: s.x + cx * side + Math.sin(s.yaw) * 0.45, y: s.y + 1.35, z: s.z + cz * side + Math.cos(s.yaw) * 0.45 };
   }
   aimFrom(p, o) { const a = this.aimPoint(p), dx = a.x - o.x, dy = a.y - o.y, dz = a.z - o.z, L = Math.hypot(dx, dy, dz) || 1; return { x: dx / L, y: dy / L, z: dz / L, L }; }
@@ -251,7 +260,8 @@ export class Match {
   // ---------------------------------------------------------------- estado para os clientes
   flags(p) {
     const s = p.st; return (s.ground ? FLAG.GROUND : 0) | (s.dashT > 0 ? FLAG.DASH : 0) | (s.root > 0 ? FLAG.ROOT : 0) | (s.slow > 0 ? FLAG.SLOW : 0) | (this.invulnerable(p) ? FLAG.INVULN : 0)
-      | (p.empower ? FLAG.EMPOWER : 0) | (p.dead > 0 ? FLAG.DEAD : 0) | (p.stun > 0 ? FLAG.STUN : 0) | (s.surgeT > 0 ? FLAG.HIDDEN : 0) | (p.bot ? FLAG.BOT : 0);
+      | (p.empower ? FLAG.EMPOWER : 0) | (p.dead > 0 ? FLAG.DEAD : 0) | (p.stun > 0 ? FLAG.STUN : 0) | (s.surgeT > 0 && p.def.abilities[0].invulnerable ? FLAG.HIDDEN : 0) | (this.cloaked(p) ? FLAG.CLOAK : 0) | (s.surgeT > 0 && p.def.abilities[0].roll ? FLAG.ROLL : 0)
+      | (p.brace ? FLAG.BRACE : 0) | (p.boost ? FLAG.BOOST : 0) | (p.mute > 0 ? FLAG.MUTE : 0) | (p.bot ? FLAG.BOT : 0);
   }
   roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])) })); }
   /** Parte igual para todos (serializada uma vez só). */
