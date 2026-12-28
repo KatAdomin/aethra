@@ -33,6 +33,6 @@ const lobby = new Lobby();
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096, perMessageDeflate: false });
 wss.on('connection', ws => lobby.connect(ws));
 const beat = setInterval(() => { for (const ws of wss.clients) { if (ws.dead) { ws.terminate(); continue; } ws.dead = true; ws.ping(); } }, 15000);
-server.listen(PORT, () => console.log(`Arena no ar: http://localhost:${server.address().port}`));
+server.listen(PORT, '0.0.0.0', () => console.log(`Arena no ar: http://localhost:${server.address().port}`));
 const stop = () => { clearInterval(beat); lobby.close(); for (const ws of wss.clients) ws.close(1001, 'reinício'); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
 process.on('SIGTERM', stop); process.on('SIGINT', stop);

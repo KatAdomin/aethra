@@ -9,14 +9,17 @@ export class Input {
     addEventListener('keydown', e => { if (e.target.matches?.('input')) return; if (this.enabled && (e.code in KEYS || e.code in BTNS || e.code === 'Tab')) e.preventDefault(); if (!e.repeat) this.onKey?.(e.code, true); if (e.code in KEYS) this.keys[KEYS[e.code]] = 1; if (e.code in BTNS) this.b |= BTNS[e.code]; });
     addEventListener('keyup', e => { this.onKey?.(e.code, false); if (e.code in KEYS) this.keys[KEYS[e.code]] = 0; if (e.code in BTNS) this.b &= ~BTNS[e.code]; });
     addEventListener('blur', () => this.release());
-    canvas.addEventListener('mousedown', e => { if (!this.enabled || this.touch) return; if (!this.locked) { this.lock(); return; } if (e.button === 0) this.b |= BTN.PRIMARY; if (e.button === 2) this.b |= BTN.A3; });
+    canvas.addEventListener('mousedown', e => { if (!this.enabled || this.touch) return; if (!this.locked && !this.free) { this.lock(); return; } if (e.button === 0) this.b |= BTN.PRIMARY; if (e.button === 2) this.b |= BTN.A3; });
     addEventListener('mouseup', e => { if (e.button === 0) this.b &= ~BTN.PRIMARY; if (e.button === 2) this.b &= ~BTN.A3; });
     addEventListener('contextmenu', e => { if (!e.target.matches?.('input')) e.preventDefault(); });
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; if (!this.locked) this.release(); this.onLock?.(this.locked); });
-    addEventListener('mousemove', e => { if (this.locked && this.enabled) this.turn(e.movementX, e.movementY, 0.0022); });
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; if (this.locked) { this.fails = -99; this.free = false; } if (!this.locked) this.release(); this.onLock?.(this.locked); });
+    addEventListener('mousemove', e => { this.cx = e.clientX / innerWidth; if ((this.locked || this.free) && this.enabled) this.turn(e.movementX, e.movementY, this.free ? 0.0045 : 0.0022); });
+    document.addEventListener('pointerlockerror', () => this.refused()); document.addEventListener('mouseleave', () => { this.cx = 0.5; });
   }
   turn(dx, dy, k) { k *= this.set.sens; this.yaw -= dx * k; if (this.yaw > Math.PI) this.yaw -= Math.PI * 2; if (this.yaw < -Math.PI) this.yaw += Math.PI * 2; this.pitch = clamp(this.pitch - dy * k * (this.set.invert ? -1 : 1), -1.3, 1.3); }
-  lock() { if (!this.touch) { try { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* o navegador pode recusar logo após o Esc */ } } }
+  /** Algumas páginas incorporadas proíbem capturar o mouse: depois de duas recusas, a mira segue o cursor solto e continua girando nas bordas. */
+  refused() { const t = performance.now(); if (t - (this.failT || -1e3) < 200) return; this.failT = t; this.fails = (this.fails || 0) + 1; if (this.fails >= 2) this.free = true; }
+  lock() { if (!this.touch) { try { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => this.refused()); } catch { this.refused(); } } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
   release() { this.b = 0; this.keys = {}; this.tb = 0; this.mx = this.mz = 0; }
   /** Liga os controles de toque aos elementos da interface. */
@@ -32,6 +35,7 @@ export class Input {
   }
   read() {
     if (!this.enabled || (!this.touch && !this.locked && !this.free)) return { b: 0, mx: 0, mz: 0, yaw: this.yaw, pitch: this.pitch };
+    if (this.free && !this.touch && this.cx !== undefined) { const c = this.cx, e = c < 0.08 ? c - 0.08 : c > 0.92 ? c - 0.92 : 0; if (e) this.turn(e * 90, 0, 0.0045); }
     const k = this.keys; let mx = (k.r ? 1 : 0) - (k.l ? 1 : 0) + this.mx, mz = (k.f ? 1 : 0) - (k.b ? 1 : 0) + this.mz; const L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; }
     return { b: this.b | this.tb, mx, mz, yaw: this.yaw, pitch: this.pitch };
   }

@@ -49,7 +49,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 ## Mudanças comuns
 
-**Colocar o nome de um personagem**: preencha `displayName` em `shared/characters/character0X.js`. Enquanto estiver `null`, aparece "Personagem 0X". Os identificadores internos não mudam.
+**Mudar o nome de um personagem**: edite `shared/characters/names.js`, o único arquivo com os nomes. Sem nome, aparece "Personagem 0X". Os identificadores internos não mudam.
 
 **Ajustar uma habilidade**: edite os números no mesmo arquivo (`damage`, `cooldown`, `radius`, `range`...). `name`, `desc` e `icon` também saem dali.
 
@@ -60,6 +60,10 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 **Adicionar um personagem**: crie a definição e registre em `shared/characters/index.js`; crie as animações e registre em `client/src/animations/index.js`; acrescente sons em `audio.js`, ícones em `icons.js` e efeitos em `fx.js`. `npm test` acusa o que faltar, menos os efeitos.
 
 **Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`. As imagens estão em `tools/reference/`.
+
+## Hospedar na Square Cloud
+
+`bash tools/pacote.sh` cria `dist/arena-squarecloud.zip` e `dist/artefato/` (só treino, para a página de teste). No painel, crie uma aplicação nova e envie o zip. A porta vem da plataforma e as dependências são instaladas lá. O endereço sai de `SUBDOMAIN` em `squarecloud.app`; se já estiver em uso, troque e gere o zip de novo.
 
 ## Limites conhecidos
 

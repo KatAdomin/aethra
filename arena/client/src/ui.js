@@ -1,6 +1,6 @@
 // Interface: telas (menu, escolha, pausa, placar, fim) e o painel da partida.
 import * as THREE from '../lib/three.module.min.js'; import { CONFIG, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS, CHARACTER_IDS, ROLES, displayName } from '../../shared/characters/index.js'; import { icon } from './icons.js'; import { ui as snd } from './audio.js';
-const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), KEYS = ['Shift', 'E', 'F', 'Q'], portrait = id => `assets/characters/${id}.webp`, v3 = new THREE.Vector3(), fmt = n => n >= 10 ? Math.ceil(n) : n.toFixed(1);
+const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), KEYS = ['Shift', 'E', 'F', 'Q'], portrait = id => new URL(`../assets/characters/${id}.webp`, import.meta.url).href, v3 = new THREE.Vector3(), fmt = n => n >= 10 ? Math.ceil(n) : n.toFixed(1);
 export function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 
 // -------------------------------------------------------------------- telas
@@ -11,12 +11,12 @@ export class Screens {
   menu(msg = '') {
     const a = this.app, n = el(`<section class="screen menu"><div class="mpanel"><h1>Arena</h1><p class="lead">Quatro contra quatro pelo controle do santuário.</p>
       <label class="field">Seu nome<input id="nm" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(a.settings.name)}" placeholder="Jogador"></label>
-      <div class="stack"><button class="btn main" data-a="quick">Jogar online</button><button class="btn" data-a="train">Treinar contra bots</button></div>
-      <div class="row"><button class="btn" data-a="create">Criar sala</button><div class="join"><input id="code" inputmode="numeric" maxlength="6" placeholder="Código" aria-label="Código da sala"><button class="btn" data-a="code">Entrar</button></div></div>
+      ${a.offline ? '<div class="stack"><button class="btn main" data-a="train">Treinar contra bots</button></div><p class="lead">Versão de teste, só com bots. O online funciona no jogo hospedado.</p>' : `<div class="stack"><button class="btn main" data-a="quick">Jogar online</button><button class="btn" data-a="train">Treinar contra bots</button></div>
+      <div class="row"><button class="btn" data-a="create">Criar sala</button><div class="join"><input id="code" inputmode="numeric" maxlength="6" placeholder="Código" aria-label="Código da sala"><button class="btn" data-a="code">Entrar</button></div></div>`}
       <div class="row links"><button class="link" data-a="heroes">Personagens</button><button class="link" data-a="settings">Configurações</button><button class="link" data-a="help">Como jogar</button></div>
       <p class="msg" role="status">${esc(msg)}</p></div></section>`);
-    const go = k => { const nm = $('#nm', n).value.trim(); a.settings.name = nm; a.save(); if (k === 'code' && !/^\d{6}$/.test($('#code', n).value.trim())) { $('.msg', n).textContent = 'O código tem 6 números.'; return; } a[k === 'train' ? 'train' : k === 'heroes' ? 'heroes' : k === 'settings' ? 'openSettings' : k === 'help' ? 'openHelp' : 'online'](k, $('#code', n).value.trim()); };
-    n.addEventListener('click', e => { const k = e.target.closest('[data-a]')?.dataset.a; if (k) go(k); }); $('#code', n).addEventListener('keydown', e => { if (e.key === 'Enter') go('code'); }); this.open('menu', n);
+    const go = k => { const nm = $('#nm', n).value.trim(); a.settings.name = nm; a.save(); if (k === 'code' && !/^\d{6}$/.test($('#code', n).value.trim())) { $('.msg', n).textContent = 'O código tem 6 números.'; return; } a[k === 'train' ? 'train' : k === 'heroes' ? 'heroes' : k === 'settings' ? 'openSettings' : k === 'help' ? 'openHelp' : 'online'](k, $('#code', n)?.value.trim()); };
+    n.addEventListener('click', e => { const k = e.target.closest('[data-a]')?.dataset.a; if (k) go(k); }); $('#code', n)?.addEventListener('keydown', e => { if (e.key === 'Enter') go('code'); }); this.open('menu', n);
   }
   message(t) { const m = this.cur && $('.msg', this.cur); if (m) m.textContent = t; }
   /** Escolha de personagem. mode: 'match' (na partida) ou 'gallery' (pelo menu). */

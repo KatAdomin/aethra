@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Gera dist/arena-squarecloud.zip (jogo completo) e dist/artefato/ (só treino, sem servidor).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+rm -rf dist/artefato dist/arena-squarecloud.zip; mkdir -p dist/artefato
+zip -qr dist/arena-squarecloud.zip squarecloud.app package.json package-lock.json README.md server shared client
+cp -r client shared dist/artefato/; rm dist/artefato/client/index.html
+python3 - <<'P'
+s = open('client/index.html', encoding='utf-8').read()
+def r(a, b):
+    global s
+    assert a in s, a
+    s = s.replace(a, b, 1)
+r('href="style.css"', 'href="client/style.css"'); r('src="src/main.js"', 'src="client/src/main.js"')
+r('<title>Arena</title>', '<title>Arena</title>\n<meta name="claude:search" content="Hero shooter 3D em terceira pessoa, em português, para jogar no navegador. Quatro personagens com habilidades próprias disputam um altar em partidas de 4 contra 4 com bots. Tem escolha de personagem, placar e controles de teclado, mouse e toque. Também chamado de jogo de tiro com heróis ou arena shooter.">')
+# sem servidor: esconde o online. As texturas passam por <img>, porque a página não pode ler endereços blob: com fetch.
+r('<script>', '<script>globalThis.ARENA_OFFLINE = true; globalThis.createImageBitmap = undefined;</script>\n<script>')
+open('dist/artefato/index.html', 'w', encoding='utf-8').write(s)
+P
+ls -lh dist

@@ -5,7 +5,7 @@ const load = () => { try { return { ...defaults, ...JSON.parse(localStorage.getI
 
 class App {
   constructor() {
-    this.settings = load(); this.canvas = document.getElementById('view'); this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.settings.quality > 0, powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.toneMapping = THREE.NoToneMapping;
+    this.settings = load(); this.offline = !!globalThis.ARENA_OFFLINE; this.canvas = document.getElementById('view'); this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.settings.quality > 0, powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.toneMapping = THREE.NoToneMapping;
     this.input = new Input(this.canvas, this.settings); const root = document.getElementById('ui'); this.hud = new Hud(root, this); this.screens = new Screens(root, this); this.showroom = new Showroom(this.renderer); this.game = null; this.last = 0; this.applySettings(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     for (const e of ['pointerdown', 'touchend', 'keydown']) addEventListener(e, unlockAudio, { passive: true });
     this.input.onKey = (k, d) => this.key(k, d); this.input.onLock = l => { if (!l && this.game && this.input.enabled && !this.screens.name && !this.noPause) this.pause(); this.noPause = false; }; document.addEventListener('visibilitychange', () => { if (document.hidden && this.game?.session.local && this.input.enabled) this.pause(); });
@@ -25,7 +25,7 @@ class App {
   playerName() { return this.settings.name || 'Jogador'; }
   train() { this.start(new LocalSession(this.playerName(), this.settings.hero, (Math.random() * 1e9) | 0)); }
   online(mode, code) {
-    if (location.protocol === 'file:') return this.screens.menu('Para jogar online, abra o jogo pelo endereço do servidor.'); const url = new URLSearchParams(location.search).get('server') || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    if (this.offline) return; if (location.protocol === 'file:') return this.screens.menu('Para jogar online, abra o jogo pelo endereço do servidor.'); const url = new URLSearchParams(location.search).get('server') || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
     this.screens.loading('Conectando'); this.start(new NetSession(url, { name: this.playerName(), mode, code }));
   }
   async start(session) {

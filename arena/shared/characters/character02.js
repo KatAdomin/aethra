@@ -1,6 +1,6 @@
 // Linha de frente corpo a corpo: aguenta dano e segura o objetivo.
 export default {
-  id: 'character02', displayName: null, model: 'character02', role: 'vanguard', tag: 'Linha de frente',
+  id: 'character02', model: 'character02', role: 'vanguard', tag: 'Linha de frente',
   health: 425, speed: 7.1, jump: 9.4,
   colors: { main: '#ff5a4d', alt: '#ffb24a', deep: '#4fb7ff' },
   difficulty: 1, resist: 0.15,
