@@ -68,7 +68,7 @@ Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `i
 | Combate em Equipe | 40 eliminações, ou estar na frente aos 7 minutos |
 | Treinamento | sozinho, sem fim: lições, alvos e opções na pausa |
 
-Os quatro primeiros são de 4 contra 4 e bots completam as vagas. Dá para jogá-los em partida rápida, em sala com código ou contra bots, sem servidor. "Qualquer modo" entra na sala que tiver mais gente.
+Os quatro primeiros são de 4 contra 4 e bots completam as vagas. Na partida rápida o jogo procura pessoas primeiro: passados 8 segundos sem chegar ninguém, os bots entram um a um, e quem chegar depois fica com o lugar de um deles, mesmo com a partida em andamento. Se todos confirmarem o personagem, ela começa em 3 segundos. Os tempos são `CALM`, `EACH` e `GO`, em `server/lobby.js`. Sala com código espera a contagem inteira antes de completar, ou começa na hora se quem criou estiver sozinho e confirmar. Dá para jogá-los em partida rápida, em sala com código ou contra bots, sem servidor. "Qualquer modo" entra na sala que tiver mais gente.
 
 ## Mapas
 

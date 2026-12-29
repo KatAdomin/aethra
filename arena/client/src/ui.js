@@ -1,10 +1,15 @@
 // Interface: telas (menu, escolha, pausa, placar, fim) e o painel da partida.
-import { quality } from './net/options.js'; import * as THREE from '../lib/three.module.min.js'; import { FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS, displayName } from '../../shared/characters/index.js'; import { MODES, MODE_IDS } from '../../shared/modes/index.js'; import { trainingForm } from './modes/training.js'; import { clockText } from './modes/parts.js'; import { icon } from './icons.js'; import { ui as snd } from './audio.js'; import { $, el, esc, portrait, KEYS, cards, markCard, kit, copy } from './dom.js'; import { crosshair } from './cosmetics/index.js'; import { settingsForm } from './settings-form.js'; import { toast } from './toast.js'; import { screen as artScreen, fill } from './loading.js'; import { HONOR, nextWin } from '../../shared/honor.js';
+import { quality } from './net/options.js'; import * as THREE from '../lib/three.module.min.js'; import { CONFIG, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS, displayName } from '../../shared/characters/index.js'; import { MODES, MODE_IDS } from '../../shared/modes/index.js'; import { trainingForm } from './modes/training.js'; import { clockText } from './modes/parts.js'; import { icon } from './icons.js'; import { ui as snd } from './audio.js'; import { $, el, esc, portrait, KEYS, cards, markCard, kit, copy } from './dom.js'; import { crosshair } from './cosmetics/index.js'; import { settingsForm } from './settings-form.js'; import { toast } from './toast.js'; import { screen as artScreen, fill } from './loading.js'; import { HONOR, nextWin } from '../../shared/honor.js';
 const v3 = new THREE.Vector3(), fmt = n => n >= 10 ? Math.ceil(n) : n.toFixed(1);
 /** Endereço que abre o jogo já com a sala preenchida. */
 export const inviteLink = code => { const u = new URL(location.href); u.searchParams.set('sala', code); u.hash = ''; return u.href; };
 export const copyInvite = async code => await copy(inviteLink(code)) ? toast('Convite copiado. Mande para quem vai jogar com você.', { kind: 'good' }) : toast(`Não consegui copiar. O código da sala é ${code}.`, { time: 8000 });
 
+/** Quem já está na partida rápida. q vem do servidor: [pessoas, segundos até os bots completarem]. */
+export function gathered([people, wait], roster) {
+  const bots = [...roster.values()].filter(p => p.bot).length, all = CONFIG.teamSize * 2, n = `${people} ${people === 1 ? 'jogador' : 'jogadores'}`; if (people >= all) return `${all} jogadores`;
+  return bots ? `${n} e ${bots} ${bots === 1 ? 'bot' : 'bots'}` : `${people} de ${all} jogadores, bots completam em ${wait} s`;
+}
 // -------------------------------------------------------------------- telas
 export class Screens {
   constructor(root, app) { this.root = root; this.app = app; this.cur = null; this.name = ''; }
@@ -16,7 +21,7 @@ export class Screens {
     const pick = (id, tell) => { this.sel = id; markCard(n, id); n.style.setProperty('--c', CHARACTERS[id].colors.main); $('.kit', n).innerHTML = kit(id, a.input.touch); a.showroom.show(id).catch(() => {}); if (tell) { snd('select'); info.onPick?.(id); } };
     n.addEventListener('click', e => { const h = e.target.closest('[data-h]'), d = e.target.closest('[data-d]'); if (h && !h.disabled) pick(h.dataset.h, true); if (d) a.showroom.demo(+d.dataset.d); if (e.target.closest('[data-inv]')) copyInvite(info.code); if (e.target.closest('.go')) info.onDone?.(this.sel); }); this.open('heroes', n); pick(sel, false);
   }
-  countdown(t) { const c = this.name === 'heroes' && $('.count', this.cur); if (c) c.textContent = t > 0 ? `a partida começa em ${Math.ceil(t)} s` : ''; }
+  countdown(t, who) { const c = this.name === 'heroes' && $('.count', this.cur); if (c) { const s = t > 0 ? `${who ? `${who}. A` : 'a'} partida começa em ${Math.ceil(t)} s` : ''; if (c.textContent !== s) c.textContent = s; } }
   settings(back) {
     const n = el('<section class="screen modal"><div class="box"><h2>Configurações</h2><button class="btn main">Pronto</button></div></section>'); $('h2', n).after(settingsForm(this.app, () => this.app.editControls(() => this.settings(back)))); $('.box>.btn', n).onclick = back; this.open('settings', n);
   }
@@ -52,8 +57,8 @@ export class Hud {
   show(v) { this.root.hidden = !v; this.q('#drop').hidden = true; } welcome(m) { this.code = m.code; this.gain = null; this.ranked = this.app.offline ? !!MODES[m.mode]?.online : !!m.open; this.mode = MODES[m.mode] || MODES.altar; this.root.dataset.mode = this.mode.id; for (const p of this.plates.values()) p.n.remove(); this.plates.clear(); this.q('#feed').textContent = ''; this.q('#score').hidden = true; this.hero = null; }
   setHero(id) { this.hero = id; const d = CHARACTERS[id]; this.root.style.setProperty('--c', d.colors.main); this.root.style.setProperty('--c2', d.colors.alt); this.q('#life img').src = portrait(id, this.app.closet.look(id).skin); this.q('.fire').innerHTML = icon(d.primary.icon); this.slots.forEach((s, i) => s.forEach(n => { $('.ic', n).innerHTML = icon(d.abilities[i].icon); n.title = d.abilities[i].name; })); this.q('#cross').classList.toggle('melee', d.primary.behavior === 'melee'); this.q('#cross').dataset.aim = this.app.closet.look(id).aim || ''; this.wasUlt = false; }
   snapshot(s, g) {
-    this.s = s; this.g = g; this.top(s, g);
-    if (s.ph === 'select') this.gain = null; this.app.screens.countdown(s.ph === 'select' && this.mode.online ? s.pt : 0); if (s.r && !this.q('#score').hidden) this.drawScore();
+    this.s = s; this.g = g; const who = this.who = s.q ? gathered(s.q, g.roster) : ''; this.top(s, g);
+    if (s.ph === 'select') this.gain = null; this.app.screens.countdown(s.ph === 'select' && this.mode.online ? s.pt : 0, who); if (s.r && !this.q('#score').hidden) this.drawScore();
     const hero = g.heroOf(g.id); if (hero !== this.hero && g.roster.size) this.setHero(hero); const p = s.map.get(g.id), me = s.me; if (!p || !me) return; const d = CHARACTERS[hero], hp = p[9], sh = p[10];
     this.q('#life span').textContent = hp; this.q('#life small').textContent = `/${d.health}${sh ? ` +${sh}` : ''}`; const tot = Math.max(d.health, hp + sh); this.q('.bar .h').style.transform = this.q('.bar .g').style.transform = `scaleX(${hp / tot})`; const sb = this.q('.bar .s'); sb.style.left = hp / tot * 100 + '%'; sb.style.width = sh / tot * 100 + '%'; this.q('#life').classList.toggle('low', hp < d.health * 0.3); this.q('#vig').style.opacity = p[11] & FLAG.DEAD ? 0 : Math.max(0, 1 - hp / d.health / 0.4) * 0.8;
     this.slots.forEach((n, i) => { const ab = d.abilities[i], c = ab.ultimate ? 0 : me.cd[i], full = ab.ultimate ? p[12] >= 100 : c <= 0; for (const x of n) { x.classList.toggle('ready', full); $('circle', x).style.strokeDashoffset = ab.ultimate ? 100 - p[12] : c / ab.cooldown * 100; $('b', x).textContent = ab.ultimate ? (full ? '' : p[12] + '%') : c > 0 ? fmt(c) : ''; } });
@@ -72,7 +77,7 @@ export class Hud {
     const c = V.clock?.(o), t = this.q('#mid time'); t.hidden = c === null || c === undefined; if (!t.hidden) { t.textContent = clockText(c); t.classList.toggle('hot', c < 30); }
     const P = V.pips?.(o) || [], box = this.q('.pips'); if (box.children.length !== P.length) box.innerHTML = P.map(() => '<i><span></span><em></em></i>').join(''); P.forEach((p, i) => { const n = box.children[i]; n.className = p.cls + (p.hot ? ' hot' : ''); n.style.setProperty('--k', p.k); n.style.setProperty('--kc', p.kc); $('em', n).textContent = p.t; });
     const w = V.track?.(o), W = this.q('#track'); W.hidden = !w; if (w) { W.className = w.cls; $('u', W).style.transform = `scaleX(${w.k})`; if (W.children.length !== w.stops.length + 2) W.append(...w.stops.map(k => { const n = el('<i></i>'); n.style.left = k * 100 + '%'; return n; })); W.querySelectorAll('i').forEach((n, i) => n.classList.toggle('on', w.k >= w.stops[i] - 0.002)); const m = $('s', W); m.hidden = w.mark === null; m.style.left = (w.mark || 0) * 100 + '%'; }
-    this.q('#objtxt').textContent = s.ph === 'select' ? this.mode.online ? 'Preparação' : '' : V.text(o);
+    this.q('#objtxt').textContent = s.ph === 'select' ? this.mode.online ? this.who ? / e | jogadores$/.test(this.who) && s.pt > 0 ? `${this.who}, começa em ${Math.ceil(s.pt)} s` : this.who : 'Preparação' : '' : V.text(o);
   }
   /** Marcadores dos objetivos, presos à borda quando estão fora da tela. */
   mark(g) {

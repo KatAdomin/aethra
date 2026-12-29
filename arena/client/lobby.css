@@ -83,7 +83,7 @@
 /* configurações, no lobby e na pausa */
 .form [hidden]{display:none!important}.form select{min-height:44px;font-size:18px;padding:6px 8px}.form{display:grid;gap:18px}.form fieldset{border:0;padding:0;display:grid;gap:12px;min-width:0}.form legend{font-weight:600;font-size:22px;padding:0 0 8px}.form .opt{min-height:44px}.box .form{gap:14px}.box .form fieldset{gap:6px}
 .room{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.wait{justify-items:center;text-align:center}
-.link{color:var(--mute);text-align:left;pointer-events:auto}.heroes .sub .link{color:var(--cream);margin:0 10px 0 6px}
+.link{color:var(--mute);text-align:left;pointer-events:auto}.heroes .count{display:block}.heroes .sub .link{color:var(--cream);margin:0 10px 0 6px}
 
 /* título da escolha legível sobre o céu claro */
 .heroes::before{content:"";position:absolute;inset:0 0 auto;height:34%;z-index:-1;background:linear-gradient(180deg,rgba(23,19,48,.66),transparent)}

@@ -93,7 +93,7 @@ class App {
   // ---- telas durante a partida
   setPlaying(v) { this.input.enabled = v; if (!v) { this.input.release(); if (this.input.locked) { this.noPause = true; this.input.unlock(); } } if (this.game?.session.local) this.game.session.paused = !v && this.screens.name !== 'heroes' && this.screens.name !== ''; }
   pickHero(cur, starting) {
-    const s = this.game.session, all = this.game.mode.id === 'training', choose = id => { if (this.closet.can(id)) { this.settings.hero = id; this.push(); } if (all) this.trying = this.closet.can(id) ? null : id; s.setHero(id); }; this.screens.heroes(cur, { all, code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting && (s.local || this.game.roster.size === 1)) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
+    const s = this.game.session, all = this.game.mode.id === 'training', choose = id => { if (this.closet.can(id)) { this.settings.hero = id; this.push(); } if (all) this.trying = this.closet.can(id) ? null : id; s.setHero(id); }; this.screens.heroes(cur, { all, code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
   }
   changeHero() { if (this.game) this.pickHero(this.game.me?.nh || this.game.heroOf(this.game.id), this.game.lastPhase === 'select'); }
   phase(p) { if (this.screens.name === 'loading') return; if (p === 'play' && this.screens.name === 'heroes') this.resume(); if (p === 'ended') { this.input.release(); this.log(); } if (p === 'select' && this.game?.me && this.screens.name !== 'heroes') this.changeHero(); }

@@ -13,21 +13,30 @@ await loadAll();                                                      // o servi
 const MAX_ROOMS = +process.env.MAX_ROOMS || 20, HOLD_MS = 20000, AWAY_MS = +process.env.DROP_MS || 60000;   // quanto a sala espera quem foi chamado, e quem caiu
 /** Fim de conexão sem despedida: queda de rede, celular bloqueado, página recarregada. Quem escolhe sair fecha de outro jeito. */
 const DROPPED = [1001, 1006], ELSEWHERE = 4001;
+/** Partida rápida: segundos sem chegar ninguém até os bots começarem a completar, intervalo entre um e outro, e quanto falta para começar quando todos já confirmaram. */
+const CALM = 8, EACH = 0.5, GO = 3;
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : 0;
 
 class Room {
   constructor(lobby, code, open, mode, map) {
-    this.lobby = lobby; this.code = code; this.open = open; this.match = new Match({ mode, map }); this.clients = new Map(); this.holds = new Map(); this.away = new Map(); this.empty = 0;
+    this.lobby = lobby; this.code = code; this.open = open; this.match = new Match({ mode, map }); this.clients = new Map(); this.holds = new Map(); this.away = new Map(); this.empty = 0; this.was = 'select'; this.came = this.botAt = 0;
     this.last = performance.now(); this.acc = 0;
   }
   loop() {
     const now = performance.now(); this.acc = Math.min(this.acc + (now - this.last) / 1000, 0.25); this.last = now;
-    while (this.acc >= 1 / CONFIG.tick) { this.acc -= 1 / CONFIG.tick; this.match.step(); if (this.match.phase !== this.was) { this.was = this.match.phase; if (this.was === 'ended') { for (const ws of this.clients.values()) this.log(ws.account, ws.pid); for (const [id, h] of this.away) this.log(this.lobby.accounts.get(id), h.pid); } } if (this.match.tick % CONFIG.snapshotEvery === 0) this.broadcast(); }
+    while (this.acc >= 1 / CONFIG.tick) { this.acc -= 1 / CONFIG.tick; this.match.step(); if (this.match.phase !== this.was) { this.was = this.match.phase; if (this.was === 'select') { this.came = this.match.time; for (const ws of this.clients.values()) ws.ok = false; } if (this.was === 'ended') { for (const ws of this.clients.values()) this.log(ws.account, ws.pid); for (const [id, h] of this.away) this.log(this.lobby.accounts.get(id), h.pid); } } if (this.open) this.gather(); if (this.match.tick % CONFIG.snapshotEvery === 0) this.broadcast(); }
     for (const [id, h] of this.away) if (h.until < now) this.forget(id);
     if (!this.clients.size && !this.away.size) { if (now - (this.empty ||= now) > 15000) this.lobby.closeRoom(this); } else this.empty = 0;
   }
+  /** Partida rápida juntando gente: espera por pessoas e, quando para de chegar, completa com bots. Quem chegar depois entra no lugar de um. */
+  gather() {
+    const m = this.match; if (m.phase !== 'select' || !this.clients.size) return; this.free(0); const late = m.time - this.came >= CALM, full = m.players.size >= m.cfg.teamSize * 2;
+    if (late && m.time >= this.botAt) { const kept = [0, 0]; for (const h of this.holds.values()) kept[h.team]++; if (m.addBot(kept)) this.botAt = m.time + EACH; }
+    if ((late || full) && !this.holds.size && [...this.clients.values()].every(ws => ws.ok)) m.phaseT = Math.min(m.phaseT, GO);
+  }
   broadcast() {
-    const m = this.match, ev = m.takeEvents(), msg = { ...m.sharedSnapshot(), ev }; if (m.rosterDirty) { msg.r = m.roster(); m.rosterDirty = false; }
+    const m = this.match, ev = m.takeEvents(), msg = { ...m.sharedSnapshot(), ev }; if (this.open && m.phase === 'select') msg.q = [this.expected(), Math.max(0, Math.ceil(CALM - m.time + this.came))];   // pessoas e segundos até os bots
+    if (m.rosterDirty) { msg.r = m.roster(); m.rosterDirty = false; }
     const body = packShared(msg);
     for (const [id, ws] of this.clients) {
       if (ws.readyState !== 1) continue; const P = ws.pace; if (!P.due(m.tick, ws.bufferedAmount) && !msg.r) { P.keep(ev); continue; }
@@ -41,11 +50,11 @@ class Room {
   isFull(account) { return this.free(0, account) + this.free(1, account) <= 0; }
   hold(account, team) { this.holds.set(account, { team, until: performance.now() + HOLD_MS }); }
   join(ws, name, team = null) {
-    const id = ws.account?.id, kept = this.holds.get(id)?.team; this.holds.delete(id); this.match.greet(); team ??= kept ?? null; if (team === null || this.free(team) < 1) team = this.free(0) >= this.free(1) ? 0 : 1;
+    const id = ws.account?.id, kept = this.holds.get(id)?.team; this.holds.delete(id); this.match.greet(); this.came = this.match.time; team ??= kept ?? null; if (team === null || this.free(team) < 1) team = this.free(0) >= this.free(1) ? 0 : 1;
     const a = ws.account, A = this.lobby.accounts, p = this.match.addPlayer({ name, team, hero: a?.hero, look: a && (hero => A.look(a, hero)), can: hero => A.can(a, hero) }); this.seat(ws, p);
   }
   seat(ws, p) {
-    ws.room = this; ws.pid = p.id; ws.pace = Object.assign(new Pace(), { every: ws.every === 2 ? 2 : 1 }); ws.needRoster = true; this.clients.set(p.id, ws);
+    ws.room = this; ws.pid = p.id; ws.ok = false; ws.pace = Object.assign(new Pace(), { every: ws.every === 2 ? 2 : 1 }); ws.needRoster = true; this.clients.set(p.id, ws);
     ws.send(JSON.stringify({ t: 'welcome', id: p.id, code: this.code, open: this.open, hero: p.hero, team: p.team, mode: this.match.mode.id, map: this.match.map.id }));
   }
   /** Partida terminada, ou abandonada, vai para o registro da conta. Quem joga sem conta não tem onde guardar. */
@@ -152,6 +161,7 @@ export class Lobby {
     else if (m.t === 'ping') { const p = r.match.players.get(ws.pid); if (p) p.ping = num(m.rtt, 0, 999) | 0; ws.send(JSON.stringify({ t: 'pong', ts: num(m.ts, 0, 1e15) })); }
     else if (m.t === 'net') { ws.every = ws.pace.every = m.every === 2 ? 2 : 1; }
     else if (m.t === 'gesture') r.match.gesture(ws.pid);
+    else if (m.t === 'ready' && r.open) ws.ok = r.match.phase === 'select';   // o começo é decidido em gather()
     else if (m.t === 'ready' && r.match.phase === 'select' && r.expected() === 1) r.match.phaseT = Math.min(r.match.phaseT, 1);
   }
 }

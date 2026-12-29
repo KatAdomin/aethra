@@ -66,6 +66,11 @@ export class Match {
     if (!this.cfg.fillWithBots) return;
     for (const t of [0, 1]) while (this.team(t).length < this.cfg.teamSize) this.addPlayer({ name: botName(this), bot: true, team: t });
   }
+  /** Um bot só, no lado com menos gente. kept: lugares guardados de cada lado. Devolve se havia lugar. */
+  addBot(kept = [0, 0]) {
+    if (!this.cfg.fillWithBots) return false; const n = [0, 1].map(t => this.team(t).length + kept[t]), t = n[0] <= n[1] ? 0 : 1; if (n[t] >= this.cfg.teamSize) return false;
+    this.addPlayer({ name: botName(this), bot: true, team: t }); return true;
+  }
   freeHero(team, can) {
     const all = can ? CHARACTER_IDS.filter(can) : CHARACTER_IDS, used = this.team(team).map(p => p.hero), free = all.filter(h => !used.includes(h));
     const list = free.length ? free : all; return list[Math.floor(this.rng() * list.length)];
