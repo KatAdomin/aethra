@@ -3,7 +3,7 @@ import { $, el, esc, portrait } from '../../dom.js';
 import { ui as snd } from '../../audio.js';
 import { icon } from '../../icons.js';
 import { swap } from '../people.js';
-import { ALL_FREE, HONOR, LOCKED, PRICE, ROAD, STAGES, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
+import { ALL_FREE, GEMS, HONOR, LOCKED, PRICE, ROAD, STAGES, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
 import { displayName } from '../../../../shared/characters/index.js';
 
 export const num = v => v.toLocaleString('pt-BR');
@@ -31,13 +31,13 @@ export default {
     const state = () => C.open ? app.offline ? '<p class="note">Versão de teste: a honra e as moedas vêm das partidas contra bots e ficam só neste aparelho.</p>' : '' : '<p class="note warn">Sem conexão com o servidor. As recompensas voltam junto com ela.</p>';
     const road = () => {
       const h = C.honor, end = STAGES.at(-1)?.at || 1, next = STAGES.find(s => stageState(h, s) === 'far');
-      return `<ul class="figs"><li><b>${num(h.now)}</b><span>Honra</span></li><li><b>${num(h.run)}</b><span>${h.run === 1 ? 'Vitória seguida' : 'Vitórias seguidas'}</span></li><li><b>${num(h.coins)}</b><span>Moedas</span></li></ul>
+      return `<ul class="figs"><li><b>${num(h.now)}</b><span>Honra</span></li><li><b>${num(h.run)}</b><span>${h.run === 1 ? 'Vitória seguida' : 'Vitórias seguidas'}</span></li><li><b>${num(h.coins)}</b><span>Moedas</span></li><li><b>${num(h.gems)}</b><span>${h.gems === 1 ? 'Diamante' : 'Diamantes'}</span></li></ul>
         <p class="note">A próxima vitória vale <b>+${nextWin(h)}</b>. Derrota tira ${HONOR.loss} e zera a sequência. Sua maior honra é ${num(h.top)}, e é ela que abre o caminho: o que já abriu não fecha.</p>${state()}
         <ol class="road" style="--done:${Math.min(1, h.top / end)}">${STAGES.map((s, i) => {
-          const st = stageState(h, s), hero = s.kind === 'hero', from = i ? STAGES[i - 1].at : 0, k = Math.max(0, Math.min(1, (h.top - from) / (s.at - from))), full = hero && !LOCKED.some(id => !hasHero(h, id));
-          return `<li data-st="${st}" class="${hero ? 'big' : ''} ${s === next ? 'next' : ''}" style="--k:${k}"><i></i><b>${num(s.at)}</b><span>${icon(hero ? 'heroes' : 'coin')}<em>${hero ? 'Personagem à sua escolha' : `${num(s.coins)} moedas`}</em></span>${st === 'got' ? '<small>Recebida</small>' : st === 'ready' ? full ? '<small>Guardada para o próximo personagem</small>' : `<button class="btn yes sm" data-get="${s.at}" data-f="g${s.at}" ${off(app)}>${hero ? 'Escolher' : 'Receber'}</button>` : s === next ? `<small>Faltam ${num(s.at - h.top)}</small>` : ''}</li>`;
+          const st = stageState(h, s), hero = s.kind === 'hero', gem = s.kind === 'gems', from = i ? STAGES[i - 1].at : 0, k = s.at === from ? +(h.top >= s.at) : Math.max(0, Math.min(1, (h.top - from) / (s.at - from))), full = hero && !LOCKED.some(id => !hasHero(h, id));
+          return `<li data-st="${st}" class="${hero ? 'big' : gem ? 'gem' : ''} ${s === next ? 'next' : ''}" style="--k:${k}"><i></i><b>${num(s.at)}</b><span>${icon(hero ? 'heroes' : gem ? 'gem' : 'coin')}<em>${hero ? 'Personagem à sua escolha' : gem ? `${s.gems} diamantes` : `${num(s.coins)} moedas`}</em></span>${st === 'got' ? '<small>Recebida</small>' : st === 'ready' ? full ? '<small>Guardada para o próximo personagem</small>' : `<button class="btn yes sm" data-get="${s.id}" data-f="g${s.id}" ${off(app)}>${hero ? 'Escolher' : 'Receber'}</button>` : s === next ? `<small>Faltam ${num(s.at - h.top)}</small>` : ''}</li>`;
         }).join('')}</ol>
-        <details class="how"><summary>Como funciona</summary><p>Vitória vale ${HONOR.win} de honra, mais ${HONOR.streak} por vitória seguida. Empate não muda nada. Sair antes do fim conta como derrota.</p><p>${app.offline ? 'Aqui contam as partidas contra bots.' : 'Contam as partidas online abertas, do botão Jogar. Salas com código, treino e bots neste aparelho são amistosos.'} Vale a partida em que você jogou pelo menos 30 segundos.</p><p>${ALL_FREE ? 'Nesta versão todos os personagens já estão liberados. As moedas e as recompensas ficam guardadas na sua conta.' : `As moedas vêm das partidas e do caminho, e compram personagens por ${num(PRICE)} cada.`}</p></details>`;
+        <details class="how"><summary>Como funciona</summary><p>Vitória vale ${HONOR.win} de honra, mais ${HONOR.streak} por vitória seguida. Empate não muda nada. Sair antes do fim conta como derrota.</p><p>${app.offline ? 'Aqui contam as partidas contra bots.' : 'Contam as partidas online abertas, do botão Jogar. Salas com código, treino e bots neste aparelho são amistosos.'} Vale a partida em que você jogou pelo menos 30 segundos.</p><p>${ALL_FREE ? 'Nesta versão todos os personagens já estão liberados. As moedas e as recompensas ficam guardadas na sua conta.' : `As moedas vêm das partidas e do caminho, e compram personagens por ${num(PRICE)} cada.`}</p><p>Diamantes são a moeda rara: ${GEMS.amount} a cada ${GEMS.every} de honra. Ainda não há onde gastar; eles ficam guardados na conta para o passe de batalha.</p></details>`;
     };
     const choose = () => {
       const L = LOCKED.filter(id => !C.can(id)), id = app.hero;
@@ -45,10 +45,10 @@ export default {
         <ul class="goods">${L.map(x => `<li><button data-see="${x}" data-f="s${x}" aria-pressed="${x === id}"><img src="${portrait(x)}" alt=""><b>${esc(displayName(x))}</b></button></li>`).join('')}</ul>
         <button class="btn main wide" data-take data-f="take" ${C.can(id) ? 'disabled' : off(app)}>${C.can(id) ? 'Escolha um' : `Liberar ${esc(displayName(id))}`}</button>`;
     };
-    const draw = () => { if (pick && (stageState(C.honor, { at: pick }) !== 'ready' || !LOCKED.some(id => !C.can(id)))) pick = null; swap(box, pick ? choose() : road()); };
+    const draw = () => { if (pick && (stageState(C.honor, { id: pick, at: pick }) !== 'ready' || !LOCKED.some(id => !C.can(id)))) pick = null; swap(box, pick ? choose() : road()); };
     n.addEventListener('click', e => {
       const b = e.target.closest('button'), d = b?.dataset, body = n.parentElement; if (!b) return;
-      if (d.get) { const s = STAGES.find(x => x.at === +d.get); if (s.kind === 'hero') { pick = s.at; if (C.can(app.hero)) app.setHero(LOCKED.find(id => !C.can(id))); draw(); body.scrollTop = 0; $('h3', box).focus({ preventScroll: true }); } else { snd('heal'); C.collect(s.at); } }
+      if (d.get) { const s = STAGES.find(x => String(x.id) === d.get); if (s.kind === 'hero') { pick = s.at; if (C.can(app.hero)) app.setHero(LOCKED.find(id => !C.can(id))); draw(); body.scrollTop = 0; $('h3', box).focus({ preventScroll: true }); } else { snd('heal'); C.collect(s.id); } }
       else if (d.see) app.setHero(d.see); else if ('take' in d) { snd('ult'); C.collect(pick, app.hero); } else if ('back' in d) { pick = null; app.home(); draw(); this.spot(body); }
     });
     this.spot = body => { const li = $('.road [data-st=ready]', box) || $('.road .next', box); if (li && !pick) body.scrollTop = li.offsetTop > body.clientHeight * 0.7 ? li.offsetTop - body.clientHeight * 0.4 : 0; };

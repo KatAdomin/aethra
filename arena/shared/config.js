@@ -1,6 +1,6 @@
 // Regras gerais da partida. Tudo que é ajuste de jogo fica aqui ou em shared/characters.
 /** Versão da conversa entre navegador e servidor. Suba quando uma mudança exigir recarregar a página. */
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 export const CONFIG = {
   tick: 60,               // passos de simulação por segundo
   snapshotEvery: 3,       // envia estado a cada N passos (20 por segundo)

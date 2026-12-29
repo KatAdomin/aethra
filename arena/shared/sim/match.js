@@ -7,6 +7,7 @@ import { MODES } from '../modes/index.js';
 import { stepMove, newMoveState, clampRooms, raycast, cameraRay, lineOfSight } from '../physics.js';
 import { BEHAVIORS, stepProjectiles, stepEntities, landing, release, repel, carry, wake } from './behaviors.js';
 import { BotBrain, botName } from './bots.js';
+import { Draft } from '../draft.js';
 
 const GREET = 16, GREET_MAX = 20;                                     // segundos
 /** Até quantos passos no passado um golpe pode valer (250 ms). */
@@ -23,7 +24,7 @@ export class Match {
     this.resetRound();
   }
   resetRound() {
-    this.phase = 'select'; this.phaseT = this.cfg.phase.select; this.waited = 0;
+    this.phase = 'select'; this.phaseT = this.cfg.phase.select; this.waited = 0; this.draft = null;
     this.obj = this.mode.init(this); this.winner = -1; this.clearField();
     for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; p.use = {}; this.spawn(p); }
     this.rosterDirty = true;
@@ -34,17 +35,17 @@ export class Match {
 
   // ---------------------------------------------------------------- jogadores
   /** can(personagem): o que esta pessoa pode usar. Sem ela, qualquer um. */
-  addPlayer({ name, bot = false, hero = null, team = null, look = null, can = null }) {
+  addPlayer({ name, bot = false, hero = null, team = null, look = null, can = null, rank = 0 }) {
     if (team === null) team = this.smallestTeam(bot);
     if (!bot) this.dropBotFrom(team);
     const id = this.nextId++; hero = CHARACTERS[hero] && (!can || can(hero)) ? hero : this.freeHero(team, can);
     const p = {
-      id, name, bot, team, look, can, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
+      id, name, bot, team, look, can, rank, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
       hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, cast: null, stun: 0, mute: 0, dragT: 0, empower: null, brace: null, boost: null, parry: null, charge: null, frail: null, weak: null, poison: null, shelter: null, vault: false, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
       stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, lag: 0, hist: new Float32Array((PAST + 1) * 3), mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9, use: {},
     };
     if (bot) p.brain = new BotBrain(this, p);
-    this.players.set(id, p); this.spawn(p); this.rosterDirty = true; return p;
+    this.players.set(id, p); this.spawn(p); this.rosterDirty = true; this.draft?.adopt(p); if (this.phase === 'play') this.mode.onJoin?.(this, p); return p;
   }
   /** Gesto: só animação, não muda nada na luta. Não sai durante uma habilidade, atordoado ou fora do jogo. */
   gesture(id) { const p = this.players.get(id); if (!p || this.phase === 'select' || p.dead > 0 || p.stun > 0 || p.cast || this.time - p.gestureAt < 1.5) return false; p.gestureAt = this.time; this.emit('gesture', id); return true; }
@@ -71,12 +72,14 @@ export class Match {
     if (!this.cfg.fillWithBots) return false; const n = [0, 1].map(t => this.team(t).length + kept[t]), t = n[0] <= n[1] ? 0 : 1; if (n[t] >= this.cfg.teamSize) return false;
     this.addPlayer({ name: botName(this), bot: true, team: t }); return true;
   }
+  /** Completa as equipes e começa o draft. Daí em diante ninguém troca de personagem até a partida acabar. */
+  beginDraft() { if (this.draft || this.phase !== 'select') return; this.fillBots(); this.draft = new Draft(this); }
   freeHero(team, can) {
     const all = can ? CHARACTER_IDS.filter(can) : CHARACTER_IDS, used = this.team(team).map(p => p.hero), free = all.filter(h => !used.includes(h));
     const list = free.length ? free : all; return list[Math.floor(this.rng() * list.length)];
   }
   setHero(id, hero) {
-    const p = this.players.get(id); if (!p || !CHARACTERS[hero] || p.can && !p.can(hero)) return false;
+    const p = this.players.get(id); if (!p || this.draft || !CHARACTERS[hero] || p.can && !p.can(hero)) return false;
     if (!this.cfg.allowDuplicateHeroes && this.team(p.team).some(o => o !== p && !o.bot && o.hero === hero)) return false;
     if (hero === p.hero) { p.nextHero = null; return true; }
     if (this.phase === 'select' || p.dead > 0 || this.inSpawn(p)) { this.applyHero(p, hero); if (!(p.dead > 0)) this.spawn(p); }
@@ -117,7 +120,7 @@ export class Match {
   // ---------------------------------------------------------------- passo
   step() {
     this.tick++; this.time += DT;
-    this.phaseT -= DT;
+    this.phaseT -= DT; if (this.phase === 'select') this.draft?.step(DT);
     if (this.phase === 'select' && this.phaseT <= 0) { this.phase = 'play'; this.phaseT = 0; this.fillBots(); this.mode.start?.(this); this.emit('phase', 'play'); this.rosterDirty = true; }
     if (this.phase === 'ended' && this.phaseT <= 0) { this.resetRound(); this.emit('phase', 'select'); }
     for (const p of this.players.values()) this.stepPlayer(p);
@@ -307,11 +310,11 @@ export class Match {
       | (p.brace ? FLAG.BRACE : 0) | (p.boost ? FLAG.BOOST : 0) | (p.mute > 0 ? FLAG.MUTE : 0) | (p.bot ? FLAG.BOT : 0) | (p.charge ? FLAG.CHARGED : 0)
       | (p.frail ? FLAG.FRAIL : 0) | (p.weak ? FLAG.WEAK : 0) | (p.shelter ? FLAG.SHELTER : 0) | (p.parry?.back ? FLAG.MIRROR : 0) | (s.surgeT > 0 && p.def.abilities[0].soar ? FLAG.SOAR : 0) | (p.poison ? FLAG.POISON : 0);
   }
-  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, ...(p.off ? { off: 1 } : {}), s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])), ...(p.look ? { l: p.look(p.hero) } : {}) })); }
+  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, ...(p.off ? { off: 1 } : {}), ...(p.rank ? { g: p.rank } : {}), s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])), ...(p.look ? { l: p.look(p.hero) } : {}) })); }
   /** Parte igual para todos (serializada uma vez só). */
   sharedSnapshot() {
     return {
-      k: this.tick, ph: this.phase, pt: r2(Math.max(0, this.phaseT)), w: this.winner, o: this.mode.snapshot(this),
+      k: this.tick, ph: this.phase, pt: r2(Math.max(0, this.phaseT)), w: this.winner, o: this.mode.snapshot(this), ...this.draft && this.phase === 'select' ? { d: this.draft.snapshot() } : {},
       p: [...this.players.values()].map(p => { const s = p.st; let m = 0; for (const x of p.marks.values()) m = Math.max(m, x.n); return [p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), r3(s.yaw), r3(s.pitch), Math.ceil(p.hp), Math.ceil(p.shield), this.flags(p), Math.floor(p.ult), m]; }),
       e: this.entities.map(e => [e.id, e.kind, e.owner, r2(e.x), r2(e.y), r2(e.z), r2(e.yaw || 0), r2(e.life), e.hp ? Math.ceil(e.hp) : 0, ...(e.on ? [e.on] : [])]),
       h: this.packs.map(t => t > 0 ? 0 : 1),

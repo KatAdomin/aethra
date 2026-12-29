@@ -8,14 +8,17 @@
 //   start(m)                a disputa começou
 //   step(m, dt)             um passo; chama m.finish(equipe) para encerrar (-1 = empate)
 //   onKill(m, p, by)        alguém caiu
-//   goal(m, p)              para onde um bot deve ir: { x, y, z, r }
+//   onJoin(m, p)            alguém entrou com a disputa em andamento
+//   goal(m, p)              para onde um bot deve ir: { x, y, z, r }; com rush, vai direto, sem parar para lutar
 //   snapshot(m)             o que o navegador recebe em `o`: s (pontos), g (meta), t (tempo), lk (trava) e o resto do modo
 import altar from './altar.js';
 import zones from './zones.js';
 import escort from './escort.js';
 import elimination from './elimination.js';
+import capture from './capture.js';
+import rounds from './rounds.js';
 import training from './training.js';
 
-export const MODES = { altar, zones, escort, elimination, training };
+export const MODES = { altar, zones, escort, elimination, capture, rounds, training };
 export const MODE_IDS = Object.keys(MODES).filter(id => MODES[id].online);
 export const validMode = id => typeof id === 'string' && MODE_IDS.includes(id) ? id : null;

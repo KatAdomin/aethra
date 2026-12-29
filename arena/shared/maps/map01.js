@@ -42,5 +42,7 @@ export default build({
     // caminho da equipe 0; o da equipe 1 é o mesmo, girado. stops: índices das paradas
     escort: { path: [[-22.8, 0], [-18.5, 0.6], [-17.5, 5.6], [-13, 9.5], [-5.5, 11], [0, 10.2], [0, 0], [0, -10.2], [5.5, -11], [13, -9.5], [17.5, -5.6], [18.5, -0.6], [22.8, 0]], stops: [4, 8] },
     elimination: { center: { x: 0, y: 0.7, z: 0, r: 7.5 } },
+    capture: { home: { x: -29.5, y: 0, z: 0 } },                      // estandarte da equipe 0; o outro é o mesmo, girado
+    rounds: { center: { x: 0, y: 0.7, z: 0, r: 7.5 } },
   },
 });

@@ -7,7 +7,7 @@ await loadAll();
 test('catálogo: cada item tem espaço, texto, desenho e imagem; nenhum mexe em atributos nem tem preço', () => {
   const cats = CATEGORIES.map(c => c.id); assert.equal(new Set(ITEMS.map(i => i.id)).size, ITEMS.length); for (const s of SLOT_IDS) assert.ok(cats.includes(SLOTS[s].category));
   for (const i of ITEMS) {
-    assert.equal(SLOTS[i.slot].category, i.category); assert.ok(i.name && i.desc); assert.ok(['starter', 'free', 'reward'].includes(i.by)); assert.deepEqual(Object.keys(i).filter(k => !['id', 'slot', 'category', 'name', 'desc', 'by', 'how', 'goal', 'character'].includes(k)), []);
+    assert.equal(SLOTS[i.slot].category, i.category); assert.ok(i.name && i.desc); assert.ok(['starter', 'free', 'reward', 'pass'].includes(i.by)); assert.deepEqual(Object.keys(i).filter(k => !['id', 'slot', 'category', 'name', 'desc', 'by', 'how', 'goal', 'character'].includes(k)), []);
     if (i.slot === 'skin') assert.ok(CHARACTERS[i.character]); else if (i.slot !== 'title') assert.ok(DRAWN.includes(i.id) || EXTRAS[i.id], `sem desenho: ${i.id}`);
     assert.equal(i.by === 'reward', !!(i.how && i.goal), i.id); if (i.slot !== 'skin' && !SLOTS[i.slot].shared) assert.ok(existsSync(new URL(`../client/assets/cosmetics/${i.id}.webp`, import.meta.url)), `sem imagem: ${i.id}`);
   }

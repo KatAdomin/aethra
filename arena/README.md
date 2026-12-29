@@ -69,18 +69,23 @@ Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `i
 | Dominação | somar 150 pontos com três áreas, ou estar na frente aos 7 minutos |
 | Escolta | levar o relicário mais longe que o adversário; as equipes trocam de papel na metade |
 | Combate em Equipe | 40 eliminações, ou estar na frente aos 7 minutos |
+| Captura do Estandarte | levar o estandarte inimigo até o lugar do seu 3 vezes, ou estar na frente aos 7 minutos |
+| Última Equipe | rodadas sem renascer, com uma barreira que fecha; a primeira equipe com 4 rodadas |
+| Ranqueada | um dos seis modos acima, sorteado, com banimentos, escolha em ordem e Elo |
 | Treinamento | sozinho, sem fim: lições, alvos e opções na pausa |
 
-Os quatro primeiros são de 4 contra 4 e bots completam as vagas. Na partida rápida o jogo procura pessoas primeiro: passados 8 segundos sem chegar ninguém, os bots entram um a um, e quem chegar depois fica com o lugar de um deles, mesmo com a partida em andamento. Se todos confirmarem o personagem, ela começa em 3 segundos. Os tempos são `CALM`, `EACH` e `GO`, em `server/lobby.js`. Sala com código espera a contagem inteira antes de completar, ou começa na hora se quem criou estiver sozinho e confirmar. Dá para jogá-los em partida rápida, em sala com código ou contra bots, sem servidor. "Qualquer modo" entra na sala que tiver mais gente.
+Todos, menos o Treinamento, são de 4 contra 4 e bots completam as vagas. Na partida rápida o jogo procura pessoas primeiro: passados 8 segundos sem chegar ninguém, os bots entram um a um, e quem chegar depois fica com o lugar de um deles, mesmo com a partida em andamento. Se todos confirmarem o personagem, ela começa em 3 segundos. Os tempos são `CALM`, `EACH` e `GO`, em `server/lobby.js`. Sala com código espera a contagem inteira antes de completar, ou começa na hora se quem criou estiver sozinho e confirmar. Dá para jogá-los em partida rápida, em sala com código ou contra bots, sem servidor. "Qualquer modo" entra na sala que tiver mais gente.
+
+A Ranqueada tem fila própria e não aceita quem chega depois do cara ou coroa. As regras, os graus, os diamantes e o passe de batalha (pronto, mas fechado) estão em `docs/RANQUEADA-E-PASSE.md`.
 
 ## Mapas
 
 | Mapa | Como é | Modos (em negrito, os que o recomendam) |
 |---|---|---|
-| Distrito Urbano | cidade japonesa à noite: avenida, praça, ruas laterais, becos, lojas e telhados baixos | **Dominação**, Combate em Equipe |
-| Complexo Industrial | galpão com passarelas altas, pátio de contêineres e linha de carga | **Escolta**, Combate em Equipe |
-| Centro de Treinamento | arena aberta com pódio, mezaninos, torres e blocos | **Combate em Equipe**, **Treinamento**, Conquista do Altar |
-| Santuário Suspenso | templos sobre ilhas no céu; dá para cair | **Conquista do Altar**, Dominação, Escolta, Combate em Equipe |
+| Distrito Urbano | cidade japonesa à noite: avenida, praça, ruas laterais, becos, lojas e telhados baixos | **Dominação**, **Captura do Estandarte**, Combate em Equipe, Última Equipe |
+| Complexo Industrial | galpão com passarelas altas, pátio de contêineres e linha de carga | **Escolta**, Combate em Equipe, Captura do Estandarte, Última Equipe |
+| Centro de Treinamento | arena aberta com pódio, mezaninos, torres e blocos | **Combate em Equipe**, **Treinamento**, **Última Equipe**, Conquista do Altar, Captura do Estandarte |
+| Santuário Suspenso | templos sobre ilhas no céu; dá para cair | **Conquista do Altar**, Dominação, Escolta, Combate em Equipe, Captura do Estandarte, Última Equipe |
 
 A escolha aparece em Jogar, abaixo do modo. Sem escolha, vale o recomendado. O navegador baixa só o mapa da partida.
 
@@ -123,6 +128,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 **Ajustar um modo**: os números ficam em `RULES`, no começo de cada arquivo de `shared/modes/`.
 
 **Adicionar um cosmético**: uma linha em `ITEMS`, em `shared/cosmetics.js`, e o desenho dele com o mesmo id: `client/src/cosmetics/` para pegadas, chegadas, eliminações e miras, ou `client/src/animations/extras.js` para apresentações e gestos. Os personagens não mudam. Para a imagem do catálogo, acrescente o item em `tools/capturas.mjs` e rode com o servidor ligado. `npm test` acusa o que faltar. Acessórios ainda não têm desenho.
+
+**Elo, draft e passe**: `shared/rank.js` (graus, ganhos e perdas), `shared/draft.js` (tempos, banimentos e ordem), `shared/season.js` e `shared/pass.js` (passe). Detalhes em `docs/RANQUEADA-E-PASSE.md`.
 
 **Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). Personagem novo entra bloqueado e o caminho cresce 500 sozinho.
 

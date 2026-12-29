@@ -22,7 +22,7 @@ export class Game {
   }
   /** Só aqui se sabe o modo e o mapa: baixa esse mapa e monta a cena. O que chega enquanto isso fica guardado. */
   async enter(m) {
-    this.id = m.id; this.team = m.team; this.mode = MODES[m.mode] || MODES.altar; this.step?.(0.4, m); const w = await loadWorld(m.map || 'map01'); if (this.disposed) return; this.step?.(0.75, m);
+    this.id = m.id; this.team = m.team; this.ranked = !!m.ranked; this.mode = MODES[m.mode] || MODES.altar; this.step?.(0.4, m); const w = await loadWorld(m.map || 'map01'); if (this.disposed) return; this.step?.(0.75, m);
     this.map = w.map; this.lock = new AimLock(w.map); this.world = new World(w); this.scene = this.world.scene; this.fx = new Effects(this.scene, this.camera); this.fx.find = id => this.views.get(id)?.ch; this.fx.friend = id => this.roster.get(id)?.team === this.team; this.view = new VIEWS[this.mode.id](this); this.world.setTeam(m.team); this.hud.welcome(m); this.screen.join(this); this.world.mirrors.set(this.world.level, this.renderer);
     this.renderer.compile(this.scene, this.camera); if (this.early) this.onSnap(this.early);
   }
@@ -179,10 +179,14 @@ export class Game {
     // enquanto a skin baixa, o original aparece no lugar: ninguém fica invisível
     try { if (skin && !isReady(hero, skin)) await put(); await put(skin); } catch { if (v.hero === hero && !v.ch) v.hero = null; }
   }
+  /** Aliados em pé que dá para acompanhar: só nos modos em que a pessoa não volta logo (Última Equipe). */
+  get mates() { return this.me?.dead > 60 ? [...this.views.values()].filter(v => v.id !== this.id && v.ch && v.data && this.roster.get(v.id)?.team === this.team && !(v.data[F.FL] & FLAG.DEAD)) : []; }
+  watched() { const L = this.mates; if (!L.length) return null; const v = L.find(v => v.id === this.watchId) || L[0]; this.watchId = v.id; return v; }
+  watchNext() { const L = this.mates; if (L.length) this.watchId = L[(L.findIndex(v => v.id === this.watchId) + 1) % L.length].id; }
   updateCamera(dt) {
     const v = this.views.get(this.id), c = CONFIG.camera; this.kick = lerp(this.kick, 0, 1 - Math.exp(-12 * dt)); let p = this.pos(this.acc / DT), yaw = this.input.yaw, pitch = this.input.pitch;
     if (this.lastPhase === 'ended') { const t = this.t * 0.25, { r, h } = this.map.view; this.camera.position.set(Math.cos(t) * r, h, Math.sin(t) * r); this.camera.lookAt(0, 2, 0); this.camPos.set(0, 0, 0); return; }
-    if (this.me?.dead > 0 && v?.ch) p = v.ch.root.position; const { pivot, dir } = cameraRay({ x: p.x, y: p.y, z: p.z }, yaw, pitch);
+    if (this.me?.dead > 0) { const w = this.watched(); if (w) p = w.ch.root.position; else if (v?.ch) p = v.ch.root.position; } const { pivot, dir } = cameraRay({ x: p.x, y: p.y, z: p.z }, yaw, pitch);
     // a câmera se aproxima quando há parede atrás; o ombro também não atravessa paredes
     const head = { x: p.x, y: pivot.y, z: p.z }, sx = pivot.x - p.x, sz = pivot.z - p.z, sl = Math.hypot(sx, sz), so = Math.max(0.05, Math.min(sl, raycast(this.map, head, { x: sx / sl, y: 0, z: sz / sl }, sl + 0.25) - 0.25)); const q = { x: p.x + sx / sl * so, y: pivot.y, z: p.z + sz / sl * so };
     const back = { x: -dir.x, y: -dir.y, z: -dir.z }, want = Math.max(0.35, raycast(this.map, q, back, c.dist + 0.3) - 0.3); this.camD = this.camD === undefined || want < this.camD ? want : lerp(this.camD, want, 1 - Math.exp(-7 * dt)); this.camClose = this.camD < 0.9 && !(this.me?.dead > 0);

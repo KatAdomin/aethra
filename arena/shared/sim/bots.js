@@ -45,7 +45,7 @@ export class BotBrain {
     if ((this.repath -= dt) <= 0) { this.repath = 1 + r(); this.goalJ = [(r() - 0.5) * 9, (r() - 0.5) * 9]; this.plan(seen ? t : null); }
     let wx = 0, wz = 0; const d = t ? dist2(st, t.st) : 99;
     const O = this.goal ||= m.mode.goal(m, p), wide = Math.min(1, O.r / 7.5), onPoint = dist2(st, O) < O.r * 0.87 && Math.abs(st.y - O.y) < 1.6;
-    if (seen && (range[1] < 5 ? d < 9 : onPoint || d < range[0])) {
+    if (seen && !O.rush && (range[1] < 5 ? d < 9 : onPoint || d < range[0])) {
       const dx = (t.st.x - st.x) / d, dz = (t.st.z - st.z) / d; if ((this.strafeT -= dt) <= 0) { this.strafeT = 0.5 + r(); this.strafe = r() < 0.5 ? -1 : 1; }
       const f = d > range[1] ? 1 : d < range[0] ? -0.9 : 0, s = range[1] < 5 ? 0.25 : 0.9; wx = dx * f - dz * this.strafe * s; wz = dz * f + dx * this.strafe * s;
       const ex = st.x + wx * 2.2, ez = st.z + wz * 2.2; if (!(groundAt(m.map, ex, ez, st.y + 0.6) > st.y - 6)) { this.strafe *= -1; wx = O.x - st.x; wz = O.z - st.z; }   // não recua para o vazio
@@ -93,8 +93,8 @@ export class BotBrain {
   }
   plan(t) {
     const { m, p } = this; const O = this.goal = m.mode.goal(m, p), wide = Math.min(1, O.r / 7.5); let g = { x: O.x + this.goalJ[0] * 0.5 * wide, z: O.z + this.goalJ[1] * 0.5 * wide, y: O.y };
-    if (p.hp < p.def.health * 0.4) { let bd = 22; m.map.packs.forEach((k, i) => { const d = dist2(k, p.st); if (!(m.packs[i] > 0) && d < bd) { bd = d; g = { ...k, exact: true }; } }); }
-    else if (t && p.def.ai.range[1] < 5) g = t.st;
+    if (p.hp < p.def.health * 0.4 && !O.rush) { let bd = 22; m.map.packs.forEach((k, i) => { const d = dist2(k, p.st); if (!(m.packs[i] > 0) && d < bd) { bd = d; g = { ...k, exact: true }; } }); }
+    else if (t && !O.rush && p.def.ai.range[1] < 5) g = t.st;
     if (dist2(g, p.st) < Math.min(5, O.r) && Math.abs(g.y - p.st.y) < 1.6 && !g.exact) { this.path = null; return; }
     this.path = findPath(navGraph(m.map), p.st, g); if (this.path) { if (this.path.length > 1 && dist2(p.st, this.path[1]) < dist2(this.path[0], this.path[1]) + 0.5) this.path.shift(); if (g.exact) this.path.push(g); }
   }

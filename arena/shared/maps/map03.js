@@ -40,5 +40,7 @@ export default build({
   layouts: {
     escort: { path: [[-39, 1], [-33.5, 8.4], [-22.5, 8.4], [-18.5, 3.4], [-11, 0.4], [0, 0], [11, -0.4], [18.5, -3.4], [22.5, -8.4], [33.5, -8.4], [39, -1]], stops: [3, 7] },
     elimination: { center: { x: 0, y: 0, z: 0, r: 7.5 } },
+    capture: { home: { x: -38, y: 0, z: 0 } },                      // estandarte da equipe 0; o outro é o mesmo, girado
+    rounds: { center: { x: 0, y: 0, z: 0, r: 7.5 } },
   },
 });

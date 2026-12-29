@@ -4,7 +4,7 @@ import { ui as snd } from '../../audio.js';
 import { icon } from '../../icons.js';
 import { swap } from '../people.js';
 import { picture, offlineNote, still, TOTAL } from '../goods.js';
-import { CATEGORIES, ITEMS, SLOTS, SLOT_IDS, getItem } from '../../../../shared/cosmetics.js';
+import { CATEGORIES, ITEMS, SLOTS, SLOT_IDS, getItem, listed } from '../../../../shared/cosmetics.js';
 import { displayName } from '../../../../shared/characters/index.js';
 
 let slot = null;
@@ -22,7 +22,7 @@ export default {
         <p class="note">Você tem ${C.count} de ${TOTAL} itens. Nenhum muda vida, dano nem velocidade. Ícone, moldura, cartão e título ficam no <button class="link in" data-card>Perfil</button>.</p><button class="btn wide" data-shop data-f="shop">Abrir a Loja</button>`;
     };
     const one = () => {
-      const id = app.hero, S = SLOTS[slot], cur = C.look(id)[slot] || null, fits = ITEMS.filter(i => i.slot === slot && i.by !== 'starter' && (!i.character || i.character === id)), mine = fits.filter(i => C.has(i.id)), off = !C.open || C.waiting ? 'disabled' : '', cat = CATEGORIES.find(c => c.id === S.category), more = mine.length < fits.length;
+      const id = app.hero, S = SLOTS[slot], cur = C.look(id)[slot] || null, fits = ITEMS.filter(i => i.slot === slot && listed(i, C.bag) && i.by !== 'starter' && (!i.character || i.character === id)), mine = fits.filter(i => C.has(i.id)), off = !C.open || C.waiting ? 'disabled' : '', cat = CATEGORIES.find(c => c.id === S.category), more = mine.length < fits.length;
       const back = `<button class="back" data-back data-f="back">${icon('prev')} ${esc(displayName(id))}</button><h3 tabindex="-1">${esc(S.name)}</h3>`;
       if (!REAL.includes(slot)) return `${back}<div class="empty"><b>Conteúdo futuro</b><p>${esc(cat.soon)}</p></div>`;
       const opt = (i, name, pic, desc) => `<li><button data-put="${i || ''}" data-f="p${i || ''}" aria-pressed="${i === cur}" ${off}>${pic}<span><b>${esc(name)}</b><small>${esc(desc)}</small></span><em>${i === cur ? 'Em uso' : ''}</em></button></li>`;

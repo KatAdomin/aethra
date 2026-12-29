@@ -41,5 +41,7 @@ export default build({
   layouts: {
     zones: { points: [{ x: 0, y: 0, z: -21.6, r: 4.6, name: 'A' }, { x: 0, y: 0.3, z: 0, r: 5.6, name: 'B' }, { x: 0, y: 0, z: 21.6, r: 4.6, name: 'C' }] },
     elimination: { center: { x: 0, y: 0.3, z: 0, r: 7.5 } },
+    capture: { home: { x: -36, y: 0, z: 0 } },                      // estandarte da equipe 0; o outro é o mesmo, girado
+    rounds: { center: { x: 0, y: 0.3, z: 0, r: 7.5 } },
   },
 });

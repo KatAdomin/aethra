@@ -5,6 +5,7 @@
 // Para criar um item: uma linha em ITEMS e o desenho dele em client/src/cosmetics/ (efeitos e miras), em
 // client/src/animations/extras.js (animações) ou em client/assets/skins/ (skins, geradas por tools/build_skins.py). Nada muda nos arquivos dos personagens.
 import { CHARACTERS, CHARACTER_IDS, displayName } from './characters/index.js';
+import { SEASON } from './season.js';
 
 export const CATEGORIES = [
   { id: 'skin', name: 'Skins' },
@@ -33,9 +34,11 @@ export const SLOTS = {
 export const SLOT_IDS = Object.keys(SLOTS);
 
 /** Como se consegue: `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega,
- *  quando a meta é cumprida: `how` é o texto e `goal` é [o que conta em shared/record.js, quanto]. */
+ *  quando a meta é cumprida: `how` é o texto e `goal` é [o que conta em shared/record.js, quanto].
+ *  `pass` só existe no passe de batalha (shared/pass.js) e fica escondido enquanto ele estiver fechado. */
 const item = (id, name, desc, more) => { const slot = id.split('.')[0]; return { id, slot, category: SLOTS[slot].category, name, desc, by: 'free', ...more }; };
 const prize = (id, name, desc, how, ...goal) => item(id, name, desc, { by: 'reward', how, goal });
+const season = (id, name, desc) => item(id, name, desc, { by: 'pass', how: 'Recompensa exclusiva do passe de batalha.' });
 const skin = (hero, kind, name, desc) => item(`skin.${hero}.${kind}`, name, desc, { character: hero });
 export const ITEMS = [
   skin('character01', 'casual', 'Casual', 'Blusão claro e largo, calça escura justa e tênis cinza. A venda continua no lugar.'),
@@ -101,10 +104,17 @@ export const ITEMS = [
   prize('title.guard', 'Guarda do Altar', 'Fica onde a disputa está.', 'Passe 10 minutos no objetivo.', 'obj', 600),
   prize('title.many', 'Mil Faces', 'Joga com qualquer um.', `Termine uma partida com cada um dos ${CHARACTER_IDS.length} personagens.`, 'heroes', CHARACTER_IDS.length),
   prize('title.traveler', 'Sem Fronteiras', 'Já pisou em todas as arenas.', 'Termine uma partida em cada um dos 4 mapas.', 'maps', 4),
-  prize('title.complete', 'Jogo Completo', 'Ganha do jeito que vier.', 'Vença nos 4 modos de jogo.', 'modes', 4),
+  prize('title.complete', 'Jogo Completo', 'Ganha do jeito que vier.', 'Vença nos 6 modos de jogo.', 'modes', 6),
+  season('icon.comet', 'Cometa', 'Um cometa cruzando a noite.'),
+  season('frame.comet', 'Rastro', 'Um traço de luz que dá a volta e termina em estrela.'),
+  season('card.aurora', 'Aurora', 'Faixas de luz sobre um céu escuro.'),
+  season('title.season1', 'Temporada 1', 'Esteve na primeira temporada.'),
+  season('title.season1plus', 'Primeira Hora', 'Foi até o fim da trilha extra na primeira temporada.'),
 ];
 const BY_ID = new Map(ITEMS.map(i => [i.id, i]));
 export const getItem = id => BY_ID.get(id);
+/** Aparece nas listas? Item do passe fechado só para quem já o tem. */
+export const listed = (i, bag) => i.by !== 'pass' || SEASON.open || owns(bag, i);
 /** Nome completo: as skins levam o nome do personagem junto. */
 export const titleOf = i => i.slot === 'skin' && i.by !== 'starter' ? `${displayName(i.character)} ${i.name}` : i.name;
 /** Arquivo do modelo e do retrato, dentro de client/assets e sem extensão. Skin de outro personagem ou que não existe cai no original. */

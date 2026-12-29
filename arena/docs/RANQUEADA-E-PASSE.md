@@ -1,0 +1,55 @@
+# Novos modos, Ranqueada, diamantes e passe de batalha
+
+## Modos novos
+
+- **Captura do Estandarte** (`shared/modes/capture.js`): pegue o estandarte inimigo e leve até o lugar do seu. Quem carrega anda mais devagar e aparece para todos. Caiu, larga; um aliado encosta e devolve, ou ele volta sozinho em 14 segundos. Vence quem capturar 3 vezes ou estiver na frente aos 7 minutos. No empate, a próxima captura decide.
+- **Última Equipe** (`shared/modes/rounds.js`): ninguém volta durante a rodada. Uma barreira fecha em volta do centro e fere quem fica fora, até na base. Quem caiu assiste aos aliados. Vence quem fizer 4 rodadas, em no máximo 9.
+
+## Ranqueada
+
+1. O servidor sorteia modo e mapa entre todos os que combinam, sem repetir o modo que saiu no sorteio anterior.
+2. Espera 15 segundos por mais gente. Bots completam as vagas. Ninguém entra depois do cara ou coroa.
+3. **Cara ou coroa** decide a equipe que começa.
+4. **Banimentos**: 2 por equipe, uma vez cada, 15 segundos. Dá para não banir. Sem resposta, não bane.
+5. **Escolhas em ordem**: a equipe que começou escolhe 1, a outra 2, depois 2, 2 e 1. São 22 segundos. Ninguém repete personagem, nem do outro lado. Sem resposta, vale quem a pessoa estava olhando.
+6. Cada pessoa usa os personagens que já liberou. Se todos os dela foram banidos ou escolhidos, os livres abrem para ela só nessa partida.
+7. Não dá para trocar de personagem durante a partida. No fim, todos voltam ao lobby, e a próxima tem outro sorteio.
+
+### Elo e graus
+
+| Grau | Começa em | Vitória | Derrota |
+|---|---|---|---|
+| Grau 5 (o primeiro) | 0 | +10 | −5 |
+| Grau 4 | 150 | +10 | −7 |
+| Grau 3 (o maior, por enquanto) | 300 | +10 | −8 |
+
+O Elo nunca fica abaixo de 0. Empate não muda nada. Sair depois do cara ou coroa conta como derrota; quem cai tem um minuto para voltar ao lugar. Vencer parado a partida toda não dá Elo. As partidas também contam para honra, moedas e perfil.
+
+Para mudar os números ou somar um grau, edite `RANKS` e `WIN` em `shared/rank.js`. O desenho do emblema fica em `client/src/emblem.js`. Tempos, banimentos e ordem ficam em `shared/draft.js`.
+
+**Contra bots neste aparelho**: no jogo hospedado é treino do draft e não vale Elo. Na versão de teste, sem servidor, o Elo fica salvo só no aparelho.
+
+## Diamantes
+
+A cada 150 de honra, o Caminho da honra dá 5 diamantes (`GEMS`, em `shared/honor.js`). Contas antigas podem receber os que já alcançaram. **Ainda não há onde gastar**: eles ficam guardados para o passe. Não existe venda por dinheiro.
+
+## Passe de batalha: pronto e fechado
+
+Tudo está nos arquivos, mas nada aparece para quem joga, porque `SEASON.open` está `false`.
+
+| Parte | Arquivo |
+|---|---|
+| Temporada: aberta ou não, níveis, experiência, preço | `shared/season.js` |
+| Trilhas, recompensas e regras de receber | `shared/pass.js` |
+| Itens exclusivos (`by: 'pass'`) | `season()`, em `shared/cosmetics.js`; desenhos em `client/src/cosmetics/badges.js` e `client/lobby.css` |
+| Conta e pedidos | `server/accounts.js` (`do: 'pass'` e `do: 'plus'`) |
+| Tela | `client/src/lobby/sections/pass.js` |
+
+São 30 níveis em duas trilhas: a livre, para todos, e a extra, aberta com 150 diamantes. As recompensas são moedas, diamantes e cinco itens que não existem em outro lugar.
+
+**Para abrir**: troque `open: false` por `open: true` em `shared/season.js` e reenvie o jogo. O teste "fechado" de `tests/pass.test.mjs` passa a falhar de propósito; troque nele o valor esperado. **Para uma temporada nova**: outro `id` e novas recompensas; o progresso zera, e os itens recebidos ficam na conta.
+
+## Como testar
+
+- Jogar, Ranqueada, "Praticar o draft contra bots" mostra tudo sem depender de outras pessoas.
+- `npm test` roda, entre outros, `tests/ranked.test.mjs`, `tests/pass.test.mjs` e `tests/modes.test.mjs`.

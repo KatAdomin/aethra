@@ -16,16 +16,23 @@ export const COINS = { w: 100, d: 70, l: 40, kill: 4, assist: 2, objective: 0.2,
 export const PRICE = 15000;
 /** Caminho da honra: uma recompensa a cada `small` de honra; a cada `big`, a escolha de um personagem. Cresce sozinho quando entra personagem novo. */
 export const ROAD = { small: 100, big: 500, coins: 300 };
-export const STAGES = Array.from({ length: LOCKED.length * ROAD.big / ROAD.small }, (_, i) => { const at = (i + 1) * ROAD.small; return at % ROAD.big ? { at, kind: 'coins', coins: ROAD.coins } : { at, kind: 'hero' }; });
+const END = LOCKED.length * ROAD.big;
+/** Diamantes, a moeda rara: `amount` a cada `every` de honra do Caminho. Também vêm do passe de batalha (shared/pass.js). */
+export const GEMS = { every: 150, amount: 5 };
+/** id: o que fica guardado em `got`. As de moedas e personagem usam o próprio número, como sempre foi; as de diamantes, 'g' e o número. */
+export const STAGES = [
+  ...Array.from({ length: END / ROAD.small }, (_, i) => { const at = (i + 1) * ROAD.small; return at % ROAD.big ? { id: at, at, kind: 'coins', coins: ROAD.coins } : { id: at, at, kind: 'hero' }; }),
+  ...Array.from({ length: Math.floor(END / GEMS.every) }, (_, i) => { const at = (i + 1) * GEMS.every; return { id: 'g' + at, at, kind: 'gems', gems: GEMS.amount }; }),
+].sort((a, b) => a.at - b.at);
 
 /** now honra atual; top a maior já alcançada (vale para o Caminho); run vitórias seguidas; best a maior sequência;
- *  coins moedas; got recompensas do Caminho já recebidas; heroes personagens liberados, com a data. */
-export const emptyHonor = () => ({ now: 0, top: 0, run: 0, best: 0, coins: 0, got: [], heroes: {} });
+ *  coins moedas; gems diamantes; got recompensas do Caminho já recebidas; heroes personagens liberados, com a data. */
+export const emptyHonor = () => ({ now: 0, top: 0, run: 0, best: 0, coins: 0, gems: 0, got: [], heroes: {} });
 /** Conta antiga, sem honra, ou dado com defeito: completa e limpa. */
 export function fixHonor(h) {
   const o = emptyHonor(), int = v => Number.isSafeInteger(v) && v > 0 ? v : 0; if (!h || typeof h !== 'object') return o;
-  for (const k of ['now', 'top', 'run', 'best', 'coins']) o[k] = int(h[k]); o.top = Math.max(o.top, o.now); o.best = Math.max(o.best, o.run);
-  if (Array.isArray(h.got)) o.got = STAGES.map(s => s.at).filter(at => h.got.includes(at)); for (const id of LOCKED) if (Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
+  for (const k of ['now', 'top', 'run', 'best', 'coins', 'gems']) o[k] = int(h[k]); o.top = Math.max(o.top, o.now); o.best = Math.max(o.best, o.run);
+  if (Array.isArray(h.got)) o.got = STAGES.map(s => s.id).filter(id => h.got.includes(id)); for (const id of LOCKED) if (Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
 }
 export const hasHero = (h, id) => ALL_FREE && LOCKED.includes(id) || STARTERS.includes(id) || Object.hasOwn(h?.heroes || {}, id);
 /** Quanto vale a próxima vitória. */
@@ -42,14 +49,14 @@ export function settle(h, g) {
 }
 
 /** 'got' recebida, 'ready' pronta para receber, 'far' ainda não alcançada. */
-export const stageState = (h, s) => h.got.includes(s.at) ? 'got' : h.top >= s.at ? 'ready' : 'far';
+export const stageState = (h, s) => h.got.includes(s.id) ? 'got' : h.top >= s.at ? 'ready' : 'far';
 /** Recompensas que dá para receber agora. A de personagem fica guardada se todos já estiverem liberados. */
 export const ready = h => STAGES.filter(s => stageState(h, s) === 'ready' && (s.kind !== 'hero' || LOCKED.some(id => !hasHero(h, id))));
-/** Recebe uma recompensa do Caminho. hero: o escolhido, nas de personagem. Devolve o motivo quando não dá, ou ''. */
-export function collect(h, at, hero, now = Date.now()) {
-  const s = STAGES.find(x => x.at === at); if (!s) return 'Essa recompensa não existe.'; const st = stageState(h, s); if (st === 'got') return 'Você já recebeu essa recompensa.'; if (st === 'far') return `Essa recompensa abre com ${at} de honra.`;
-  if (s.kind === 'hero') { if (!LOCKED.includes(hero)) return 'Escolha um personagem.'; if (hasHero(h, hero)) return 'Você já tem esse personagem.'; h.heroes[hero] = now; } else h.coins += s.coins;
-  h.got.push(at); return '';
+/** Recebe uma recompensa do Caminho, pelo id. hero: o escolhido, nas de personagem. Devolve o motivo quando não dá, ou ''. */
+export function collect(h, id, hero, now = Date.now()) {
+  const s = STAGES.find(x => x.id === id); if (!s) return 'Essa recompensa não existe.'; const st = stageState(h, s); if (st === 'got') return 'Você já recebeu essa recompensa.'; if (st === 'far') return `Essa recompensa abre com ${s.at} de honra.`;
+  if (s.kind === 'hero') { if (!LOCKED.includes(hero)) return 'Escolha um personagem.'; if (hasHero(h, hero)) return 'Você já tem esse personagem.'; h.heroes[hero] = now; } else if (s.kind === 'gems') h.gems += s.gems; else h.coins += s.coins;
+  h.got.push(id); return '';
 }
 /** Compra um personagem com moedas. */
 export function buy(h, hero, now = Date.now()) {

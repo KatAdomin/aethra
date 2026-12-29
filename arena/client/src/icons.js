@@ -59,7 +59,13 @@ const P = {
   zones: '<path d="M32 4 44 18 32 32 20 18zM15 30l12 14-12 14L3 44zM49 30l12 14-12 14-12-14z" fill="currentColor"/>',
   escort: '<path d="M8 22 26 6l18 16v4H8zM12 30h6v14h-6zM34 30h6v14h-6zM8 46h36v7H8z" fill="currentColor"/><path d="M48 20l14 14-14 14z" fill="currentColor"/>',
   elimination: '<path d="M8 8l40 40M56 8 16 48" stroke="currentColor" stroke-width="7"/><path d="M38 52l14-14M12 38l14 14" stroke="currentColor" stroke-width="6"/>',
+  capture: '<path d="M10 3h6v58h-6z" fill="currentColor"/><path d="M19 7h36L45 22l10 15H19z" fill="currentColor"/>',
+  rounds: '<circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="20 8"/><circle cx="32" cy="24" r="7" fill="currentColor"/><path d="M19 46q1-13 13-13t13 13z" fill="currentColor"/>',
+  ranked: '<path d="M32 3 56 13v18q0 20-24 30Q8 51 8 31V13z" fill="currentColor"/><path d="M18 26l14-10 14 10v8L32 24 18 34zM18 40l14-10 14 10v8L32 38 18 48z" fill="#171330"/>',
+  ban: '<circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="7"/><path d="M15 15l34 34" stroke="currentColor" stroke-width="7"/>',
   // honra e moedas
+  gem: '<path d="M14 8h36l12 17-30 34L2 25z" fill="currentColor"/><path d="M2 25h60M22 25l10 34 10-34-10-17z" fill="none" stroke="#171330" stroke-width="3" stroke-linejoin="round"/>',
+  pass: '<path d="M6 14h52v11a7 7 0 0 0 0 14v11H6V39a7 7 0 0 0 0-14z" fill="currentColor"/><path d="m32 20 3.600 8 8.400 1-6.300 5.500 1.900 8.500L32 38.500 24.400 43l1.900-8.500L20 29l8.400-1z" fill="#171330"/>',
   honor: '<path d="M32 3 58 13v18c0 16-11 25-26 31C17 56 6 47 6 31V13z" fill="currentColor"/><path d="M32 14l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#171330"/>',
   coin: '<circle cx="32" cy="32" r="27" fill="currentColor"/><circle cx="32" cy="32" r="20" fill="none" stroke="#171330" stroke-width="4"/><path d="M32 19 44 32 32 45 20 32z" fill="#171330"/>',
   lock: '<path d="M12 28h40v31H12z" fill="currentColor"/><path d="M20 28v-9a12 12 0 0 1 24 0v9" fill="none" stroke="currentColor" stroke-width="7"/>',

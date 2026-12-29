@@ -22,9 +22,10 @@ import { avatar } from '../cosmetics/badges.js';
 import { badgeOf } from '../../../shared/cosmetics.js';
 import settings from './sections/settings.js';
 import honor, { num } from './sections/honor.js';
-import { ROAD, STAGES, stageState } from '../../../shared/honor.js';
+import pass from './sections/pass.js';
+import { STAGES, stageState } from '../../../shared/honor.js';
 
-export const SECTIONS = [play, heroes, shop, wardrobe, friends, team, profile, player, settings, honor];
+export const SECTIONS = [play, heroes, shop, wardrobe, pass, friends, team, profile, player, settings, honor];
 /** Seções em que dá para olhar um personagem bloqueado. */
 const BROWSE = ['heroes', 'shop', 'wardrobe', 'honor'];
 const STATE = { online: 'Online', connecting: 'Conectando', down: 'Sem conexão', disabled: 'Teste local' };
@@ -66,8 +67,8 @@ export class Lobby {
   turn(d) { const a = this.app, L = this.cur && BROWSE.includes(this.cur.id) ? CHARACTER_IDS : CHARACTER_IDS.filter(h => a.closet.can(h)); a.setHero(L[(L.indexOf(a.hero) + d + L.length) % L.length]); }
   /** Honra, moedas e quanto falta para a próxima recompensa. */
   purse() {
-    const C = this.app.closet, h = C.honor, s = STAGES.find(x => stageState(h, x) === 'far'), n = C.gifts, k = s ? (h.top - (s.at - ROAD.small)) / ROAD.small : 1;
-    $('.purse', this.node).innerHTML = `<span class="h">${icon('honor')}<b>${num(h.now)}</b></span><span class="c">${icon('coin')}<b>${num(h.coins)}</b></span><u style="--k:${k}"></u><small>${n ? n === 1 ? 'Recompensa pronta' : `${n} recompensas prontas` : s ? `Próxima recompensa: ${num(s.at)}` : 'Caminho completo'}</small>${h.run > 1 ? `<em>${h.run} vitórias seguidas</em>` : ''}`; $('.purse', this.node).classList.toggle('hot', n > 0); $('.purse', this.node).setAttribute('aria-label', `Caminho da honra. ${h.now} de honra, ${h.coins} moedas${n ? `, ${n} para receber` : ''}`);
+    const C = this.app.closet, h = C.honor, s = STAGES.find(x => stageState(h, x) === 'far'), n = C.gifts, from = STAGES[STAGES.indexOf(s) - 1]?.at || 0, k = s ? (h.top - from) / (s.at - from) : 1;
+    $('.purse', this.node).innerHTML = `<span class="h">${icon('honor')}<b>${num(h.now)}</b></span><span class="c">${icon('coin')}<b>${num(h.coins)}</b></span><span class="g">${icon('gem')}<b>${num(h.gems)}</b></span><u style="--k:${k}"></u><small>${n ? n === 1 ? 'Recompensa pronta' : `${n} recompensas prontas` : s ? `Próxima recompensa: ${num(s.at)}` : 'Caminho completo'}</small>${h.run > 1 ? `<em>${h.run} vitórias seguidas</em>` : ''}`; $('.purse', this.node).classList.toggle('hot', n > 0); $('.purse', this.node).setAttribute('aria-label', `Caminho da honra. ${h.now} de honra, ${h.coins} moedas, ${h.gems} diamantes${n ? `, ${n} para receber` : ''}`);
   }
   changed(what) {
     const a = this.app, id = a.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip .face', n).innerHTML = avatar({ hero: a.settings.hero, l: a.closet.look(a.settings.hero), b: badgeOf(a.closet.bag) }, 'Perfil'); a.showroom.dress(); $('.chip .nm', n).textContent = a.playerName();

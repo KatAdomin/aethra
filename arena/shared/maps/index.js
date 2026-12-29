@@ -9,7 +9,8 @@ export const CATALOG = {
 export const MAP_IDS = Object.keys(CATALOG);
 /** Mapas de cada modo. O primeiro é o recomendado. */
 export const FOR = {
-  altar: ['map01', 'map04'], zones: ['map02', 'map01'], escort: ['map03', 'map01'], elimination: ['map04', 'map02', 'map03', 'map01'], training: ['map04'],
+  altar: ['map01', 'map04'], zones: ['map02', 'map01'], escort: ['map03', 'map01'], elimination: ['map04', 'map02', 'map03', 'map01'],
+  capture: ['map02', 'map04', 'map03', 'map01'], rounds: ['map04', 'map01', 'map02', 'map03'], training: ['map04'],
 };
 export const mapName = id => CATALOG[id].name;
 /** O id, se esse mapa serve para o modo; senão null. */
