@@ -3,7 +3,7 @@
 import { SEASON } from './season.js';
 import { MIN_TIME } from './record.js';
 import { getItem, grant, owns } from './cosmetics.js';
-import { hasHero } from './honor.js';
+import { ALL_FREE, hasHero } from './honor.js';
 
 /** Recompensas exclusivas de cada temporada, por nível: um item de shared/cosmetics.js ou o personagem do tema. O último nível da trilha livre é o grande prêmio. */
 export const PRIZES = {
@@ -13,16 +13,18 @@ export const PRIZES = {
     plus: { 1: 'card.parade', 6: 'icon.spiral', 12: 'arrival.shadow', 18: 'frame.beads', 24: 'finish.devour', 28: 'gesture.swallow', 30: 'title.master' },
   },
 };
-const coins = n => ({ kind: 'coins', n }), gems = n => ({ kind: 'gems', n }), prize = id => id.includes('.') ? { kind: 'item', id } : { kind: 'hero', id }, P = PRIZES[SEASON.id];
+/** Com todos os personagens liberados, o do tema já é de todos: no lugar dele o nível dá diamantes. */
+const INSTEAD = 25;
+const coins = n => ({ kind: 'coins', n }), gems = n => ({ kind: 'gems', n }), prize = id => id.includes('.') ? { kind: 'item', id } : ALL_FREE ? gems(INSTEAD) : { kind: 'hero', id }, P = PRIZES[SEASON.id];
 /** Trilha livre: moedas, diamantes a cada 5 níveis. Trilha extra: mais moedas, mais diamantes e os itens dela. */
 const free = n => P.free[n] ? prize(P.free[n]) : n % 5 === 0 ? gems(5) : n % 2 ? coins(200) : null;
 const plus = n => P.plus[n] ? prize(P.plus[n]) : n % 5 === 0 ? gems(15) : coins(300);
 export const LEVELS = Array.from({ length: SEASON.levels }, (_, i) => ({ n: i + 1, free: free(i + 1), plus: plus(i + 1) }));
 export const TRACKS = ['free', 'plus'];
 
-/** id temporada; xp soma da temporada; plus tem a trilha extra; got recebidas, como 'free3' ou 'plus10'. */
-/** Nível em que o personagem do tema sai na trilha livre. */
+/** Nível em que o personagem do tema sai na trilha livre; 0 quando ele já está liberado. */
 export const heroLevel = LEVELS.find(l => l.free?.kind === 'hero')?.n || 0;
+/** id temporada; xp soma da temporada; plus tem a trilha extra; got recebidas, como 'free3' ou 'plus10'. */
 export const emptyPass = (S = SEASON) => ({ id: S.id, xp: 0, plus: false, got: [] });
 export function fixPass(p, S = SEASON) {
   const o = emptyPass(S); if (!p || typeof p !== 'object' || p.id !== S.id) return o; if (Number.isSafeInteger(p.xp) && p.xp > 0) o.xp = p.xp; o.plus = p.plus === true;

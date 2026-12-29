@@ -1,10 +1,12 @@
 # Personagem 40 e o passe "Mestre das Maldições"
 
-O passe inteiro é dele. O personagem sai no nível 1 e a roupa de monge no nível 30, o último, os dois na trilha livre: ninguém precisa abrir a trilha extra para ter os dois.
+O passe inteiro é dele. A roupa de monge sai no nível 30, o último, na trilha livre: ninguém precisa abrir a trilha extra para ter.
+
+**Hoje todos os personagens estão liberados**, então o Geto já é de todo mundo e o nível 1 dá 25 diamantes. O texto abaixo sobre ele sair no nível 1 vale com `const FREE = false`, em `shared/honor.js`.
 
 ## O personagem
 
-Duelista, vida 625, velocidade 6,6.
+Duelista, vida 625 na ficha (1005 na partida, depois do ritmo de `pace.js`), velocidade 6,6.
 
 - **Enxame de Maldições** (ataque): Maldições pequenas que perseguem de leve. A quinta é maior: fere mais e estoura.
 - **Arraia Voadora** (12 s): Monta na arraia e voa por alguns segundos.
@@ -14,13 +16,13 @@ Duelista, vida 625, velocidade 6,6.
 
 Medido com 70 partidas só de bots, sempre com ele em campo: venceu 53%.
 
-Enquanto o passe estiver aberto, ele não está à venda e não sai no Caminho da honra, nem na versão com todos os personagens liberados (`PASS_HERO`, em `shared/honor.js`). Quem ainda não o tem pode testá-lo no treino. Os bots usam ele normalmente.
+Enquanto o passe estiver aberto, ele não está à venda e não sai no Caminho da honra (`PASS_HERO`, em `shared/honor.js`). Quem ainda não o tem pode testá-lo no treino. Os bots usam ele normalmente.
 
 ## Recompensas
 
 | Nível | Livre | Extra |
 |---|---|---|
-| 1 | O personagem | Cartão Desfile |
+| 1 | O personagem (25 diamantes com todos liberados) | Cartão Desfile |
 | 6 | | Ícone Uzumaki |
 | 8 | Ícone Maldição Engolida | |
 | 12 | | Chegada Saída da Sombra |

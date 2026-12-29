@@ -1,15 +1,16 @@
 // Peças compartilhadas pelos efeitos: cores, materiais e formas.
 import * as THREE from '../../lib/three.module.min.js';
 import { mergeGeometries } from '../../lib/BufferGeometryUtils.js';
+import { paint } from './ink.js';
 
 export const rand = (a = 1, b) => b === undefined ? (Math.random() - 0.5) * 2 * a : a + Math.random() * (b - a);
 export const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), FRONT = V(0, 0, 1);
 const COL = new Map();
-export const col = h => { if (!COL.has(h)) COL.set(h, new THREE.Color(h)); return COL.get(h); };
+export const col = h => { h = paint(h); if (!COL.has(h)) COL.set(h, new THREE.Color(h)); return COL.get(h); };
 export const SPH = new THREE.IcosahedronGeometry(1, 4);
 /** Esfera de energia. core = 1: corpo cheio e brilhante; core = 0: só uma casca leve (ondas grandes). */
 export function energy(c1, c2, k = 1, core = 1) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { a: { value: new THREE.Color(c1) }, b: { value: new THREE.Color(c2) }, t: { value: Math.random() * 9 }, k: { value: k }, core: { value: core } },
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { a: { value: new THREE.Color(paint(c1)) }, b: { value: new THREE.Color(paint(c2)) }, t: { value: Math.random() * 9 }, k: { value: k }, core: { value: core } },
     vertexShader: 'varying vec3 n,v,p;varying float z;void main(){p=position;n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);v=normalize(-q.xyz);z=-q.z;gl_Position=projectionMatrix*q;}',
     fragmentShader: `varying vec3 n,v,p;varying float z;uniform vec3 a,b;uniform float t,k,core;void main(){float d=abs(dot(normalize(n),normalize(v))),f=1.-d;
       float w=sin(p.y*7.+t*7.+sin(p.x*6.-t*5.)*1.7+p.z*5.)*.5+.5,s=smoothstep(.45,.95,w);
@@ -19,7 +20,7 @@ export function energy(c1, c2, k = 1, core = 1) {
       #include <colorspace_fragment>
       gl_FragColor=vec4(gl_FragColor.rgb*al,al*mix(.8,.86,core));}` });
 }
-export const basic = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending });
+export const basic = (c, o = 1) => new THREE.MeshBasicMaterial({ color: paint(c), transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending });
 
 /** Direção para onde o personagem olha, a partir do giro e da inclinação. */
 export const heading = (yaw, pitch = 0) => V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -28,7 +29,7 @@ export const heading = (yaw, pitch = 0) => V(Math.sin(yaw) * Math.cos(pitch), Ma
 const ARC = new THREE.RingGeometry(0.3, 1, 72, 1).rotateX(-Math.PI / 2);
 function arcMaterial(c1, c2) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { a: { value: new THREE.Color(c1) }, b: { value: new THREE.Color(c2) }, k: { value: 0 }, h: { value: 1 }, s: { value: 1 }, w: { value: 0.3 } },
+    uniforms: { a: { value: new THREE.Color(paint(c1)) }, b: { value: new THREE.Color(paint(c2)) }, k: { value: 0 }, h: { value: 1 }, s: { value: 1 }, w: { value: 0.3 } },
     vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec2 p;uniform vec3 a,b;uniform float k,h,s,w;void main(){float r=length(p),g=atan(p.x,p.y)*s,e=mix(-h,h,min(1.,k*2.6)),d=e-g;
       float v=w*sqrt(max(0.,1.-g*g/(h*h)))+.001,t=smoothstep(0.,.12,d)*(1.-smoothstep(h*.7,h*2.,d)),q=smoothstep(1.-v,1.-v*.35,r)*(1.-smoothstep(.97,1.,r));
@@ -54,7 +55,7 @@ export function wave(fx, p, dir, color, r0, r1, life, { o = 0.95, big = false, m
 
 /** Tecido fantasma: cheio em cima, some embaixo. */
 export function ghost(c1, c2, { fade = [0, 1], k = 1 } = {}) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms: { a: { value: new THREE.Color(c1) }, b: { value: new THREE.Color(c2) }, k: { value: k }, f: { value: new THREE.Vector2(...fade) } },
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms: { a: { value: new THREE.Color(paint(c1)) }, b: { value: new THREE.Color(paint(c2)) }, k: { value: k }, f: { value: new THREE.Vector2(...fade) } },
     vertexShader: 'varying vec3 v;varying float y;void main(){y=position.y;vec4 q=modelViewMatrix*vec4(position,1.);v=-q.xyz;gl_Position=projectionMatrix*q;}',
     fragmentShader: `varying vec3 v;varying float y;uniform vec3 a,b;uniform float k;uniform vec2 f;void main(){vec3 n=normalize(cross(dFdx(v),dFdy(v)));float d=abs(dot(n,normalize(v)));
       float l=.55+.45*max(0.,n.y*.6+n.z*.5+.2);float m=smoothstep(f.x,f.y,y)*k;if(m<.02)discard;gl_FragColor=vec4(mix(b,a,pow(1.-d,1.6)*.9)*l+a*pow(1.-d,3.)*.35,m);

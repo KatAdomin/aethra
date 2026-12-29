@@ -1,11 +1,11 @@
 // Escolhe o alvo, põe um preço nele e cobra com o machado.
 export default {
   id: 'character19', model: 'character19', role: 'duelist', tag: 'Machado e corvos',
-  health: 740, speed: 6.9, jump: 9,
+  health: 830, speed: 6.9, jump: 9,
   colors: { main: '#8fb8ff', alt: '#e6e9ff', deep: '#3c2a66' },
   difficulty: 2,
   ai: { range: [0, 3.6] },
-  primary: { id: 'c19_primary', name: 'Machado Longo', desc: 'Golpes abertos e pesados.', icon: 'axe', behavior: 'melee', interval: 0.52, combo: [58, 58, 88], range: 4.4, angle: 58, hitDelay: 0.16, lunge: 3, knock: 6, fx: 'axe' },
+  primary: { id: 'c19_primary', name: 'Machado Longo', desc: 'Golpes abertos e pesados.', icon: 'axe', behavior: 'melee', interval: 0.52, combo: [62, 62, 94], range: 4.4, angle: 58, hitDelay: 0.16, lunge: 3, knock: 6, fx: 'axe' },
   abilities: [
     { id: 'c19_flight', name: 'Voo Emprestado', desc: 'Os corvos carregam você em um salto longo e baixo.', icon: 'flight', behavior: 'vault', cooldown: 8, distance: 11.5, duration: 0.5, lift: 6, ai: 'mobility' },
     { id: 'c19_crow', name: 'Corvo Rasante', desc: 'Um corvo mergulha atrás do inimigo na mira e estoura no impacto.', icon: 'crow', behavior: 'projectile', cooldown: 8, cast: 0.24, damage: 66, speed: 30, radius: 0.4, life: 1.4, hand: 1, homing: 4.5, splash: { radius: 2.6, damage: 30 }, ai: { range: [3, 22] } },

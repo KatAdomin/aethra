@@ -47,7 +47,7 @@ export class BotBrain {
     const O = this.goal ||= m.mode.goal(m, p), wide = Math.min(1, O.r / 7.5), onPoint = dist2(st, O) < O.r * 0.87 && Math.abs(st.y - O.y) < 1.6;
     if (seen && !O.rush && (range[1] < 5 ? d < 9 : onPoint || d < range[0])) {
       const dx = (t.st.x - st.x) / d, dz = (t.st.z - st.z) / d; if ((this.strafeT -= dt) <= 0) { this.strafeT = 0.5 + r(); this.strafe = r() < 0.5 ? -1 : 1; }
-      const f = d > range[1] ? 1 : d < range[0] ? -0.9 : 0, s = range[1] < 5 ? 0.25 : 0.9; wx = dx * f - dz * this.strafe * s; wz = dz * f + dx * this.strafe * s;
+      const f = d > range[1] ? 1 : d < range[0] || p.reload > 0 && d < range[1] ? -0.9 : 0, s = range[1] < 5 ? 0.25 : 0.9; wx = dx * f - dz * this.strafe * s; wz = dz * f + dx * this.strafe * s;
       const ex = st.x + wx * 2.2, ez = st.z + wz * 2.2; if (!(groundAt(m.map, ex, ez, st.y + 0.6) > st.y - 6)) { this.strafe *= -1; wx = O.x - st.x; wz = O.z - st.z; }   // não recua para o vazio
       if (r() < 0.006) c.b |= BTN.JUMP;
     } else if (this.path?.length) {

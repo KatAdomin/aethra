@@ -1,11 +1,11 @@
 // Corpo de madeira e metal: segura a frente com lâmina e canhões e, no fim, vira uma armadura inteira.
 export default {
   id: 'character30', model: 'character30', role: 'vanguard', tag: 'Marionete e canhões',
-  health: 960, speed: 6.4, jump: 8.6,
+  health: 900, speed: 6.4, jump: 8.6,
   colors: { main: '#ffb35c', alt: '#7fe3ff', deep: '#4a3626' },
   difficulty: 2, resist: 0.08,
   ai: { range: [4, 13] },
-  primary: { id: 'c30_primary', name: 'Rajada do Pulso', desc: 'Três tiros seguidos do canhão que fica na palma da mão.', icon: 'palmgun', behavior: 'projectile', interval: 0.66, damage: 14, speed: 62, radius: 0.26, life: 0.55, hand: 1, burst: { count: 3, every: 0.07 }, fx: 'palmgun' },
+  primary: { id: 'c30_primary', name: 'Rajada do Pulso', desc: 'Três tiros seguidos do canhão que fica na palma da mão.', icon: 'palmgun', behavior: 'projectile', interval: 0.66, damage: 13.5, speed: 62, radius: 0.26, life: 0.55, hand: 1, burst: { count: 3, every: 0.07 }, fx: 'palmgun' },
   abilities: [
     { id: 'c30_boosters', name: 'Propulsores', desc: 'Decola para onde estiver andando e cai com força.', icon: 'boosters', behavior: 'vault', cooldown: 9, distance: 9, duration: 0.42, lift: 8.5, land: { damage: 46, radius: 3.6, knock: 6, lift: 4 }, ai: 'mobility' },
     { id: 'c30_armblade', name: 'Braço Lâmina', desc: 'A lâmina do braço gira em volta: fere, atrasa quem ataca de longe e rebate projéteis.', icon: 'armblade', behavior: 'whirl', cooldown: 9, cast: 0.15, radius: 3.8, ticks: 5, every: 0.16, damage: 24, knock: 7, lift: 3, ai: { range: [0, 4] } },

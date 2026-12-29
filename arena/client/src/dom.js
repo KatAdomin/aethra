@@ -16,9 +16,10 @@ export const markCard = (node, id) => node.querySelectorAll('.card').forEach(c =
 /** Ficha do personagem: atributos, ataque e habilidades. */
 export function kit(id, touch) {
   const d = CHARACTERS[id], how = (b, i) => i ? touch ? (b.ultimate ? 'Suprema' : 'Habilidade') : KEYS[i - 1] + (b.ultimate ? ' · Suprema' : '') : touch ? 'Ataque' : 'Clique';
+  const pr = d.primary, pace = pr.clip ? ` · ${pr.clip} tiros · recarga ${comma(pr.reload)} s` : ` · golpe a cada ${comma(pr.interval.toFixed(1))} s`;
   return `<h3>${esc(displayName(id))}</h3><p class="role">${ROLES[d.role]} · ${esc(d.tag)}</p>
     <dl><div><dt>Vida</dt><dd>${d.health}</dd></div><div><dt>Velocidade</dt><dd>${comma(d.speed.toFixed(1))}</dd></div><div><dt>Dificuldade</dt><dd>${'●'.repeat(d.difficulty)}${'○'.repeat(3 - d.difficulty)}</dd></div></dl>
-    <ul>${[d.primary, ...d.abilities].map((b, i) => `<li><button data-d="${i}">${icon(b.icon)}<span><b>${esc(b.name)}</b><em>${how(b, i)}${i && !b.ultimate ? ` · ${comma(b.cooldown)} s` : ''}</em><i>${esc(b.desc)}</i></span></button></li>`).join('')}</ul>`;
+    <ul>${[d.primary, ...d.abilities].map((b, i) => `<li><button data-d="${i}">${icon(b.icon)}<span><b>${esc(b.name)}</b><em>${how(b, i)}${i && !b.ultimate ? ` · ${comma(b.cooldown)} s` : ''}${i ? '' : pace}</em><i>${esc(b.desc)}</i></span></button></li>`).join('')}</ul>`;
 }
 
 export async function copy(text) {

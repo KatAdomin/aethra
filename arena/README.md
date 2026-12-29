@@ -20,6 +20,7 @@ A porta muda com `PORT=8090 npm start`. O mesmo processo serve o jogo e as parti
 | Andar | WASD | arrastar no lado esquerdo |
 | Mirar | mouse | arrastar no lado direito |
 | Ataque básico | clique | botão vermelho (arraste para mirar) |
+| Recarregar | R (ou sozinho, quando o pente acaba) | botão ao lado do ataque, com os tiros que restam |
 | Pular | Espaço | botão de seta |
 | Habilidades 1, 2 e 3 | Shift, E, F (ou botão direito) | botões em arco |
 | Suprema | Q | botão maior do arco |
@@ -131,7 +132,9 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Elo, draft e passe**: `shared/rank.js` (graus, ganhos e perdas), `shared/draft.js` (tempos, banimentos e ordem), `shared/season.js` e `shared/pass.js` (passe). Detalhes em `docs/RANQUEADA-E-PASSE.md`.
 
-**Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). Personagem novo entra bloqueado e o caminho cresce 500 sozinho.
+**Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). **Hoje todos os personagens saem liberados**: é a linha `const FREE = true`. Com `false`, voltam o bloqueio, os preços e o personagem no nível 1 do passe; personagem novo entra bloqueado e o caminho cresce 500 sozinho.
+
+**Ritmo da luta**: vida, dano, curas, golpes de perto, pentes e recargas saem de `shared/characters/pace.js`, que multiplica as fichas de todos de uma vez. Explicação em `docs/RITMO-E-EFEITOS-DE-SKIN.md`.
 
 **Somar uma tela de carregamento**: `client/assets/loading/screen04.webp`, `ARTS` em `client/src/loading.js`, o número no sorteio de `client/index.html` e uma linha `.a4{object-position:...}` em `client/style.css`.
 
@@ -141,7 +144,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Adicionar uma recompensa**: um item com `prize(...)` em `ITEMS`, com o texto da meta e o que ela conta (`n` partidas, `w` vitórias, `k` eliminações, `a` assistências, `heal`, `obj` em segundos, ou uma das contas em `METERS`, em `shared/record.js`). Ícones, molduras e cartões se desenham em `client/src/cosmetics/badges.js`; título é só texto.
 
-**Adicionar uma skin**: ponha a folha com as quatro vistas em `tools/reference/skins/characterNN.tipo.png`, escreva a construção dela em `tools/outfits/characterNN_tipo.py` (as peças prontas estão em `common.py`) e rode `python3 tools/build_skins.py characterNN.tipo`. Saem o modelo e o retrato em `client/assets/skins/`. Depois, uma linha `skin(...)` com a raridade em `ITEMS`, em `shared/cosmetics.js`; tipo novo pede também uma linha em `KINDS`, com o nome e o conjunto. Raridades, preços em diamantes e conjuntos estão em `docs/SKINS-RARIDADES-E-CONJUNTOS.md`. Também serve um `.glb` próprio com os 17 ossos descritos acima. A loja, a personalização, o lobby e as partidas pegam a skin nova sozinhos.
+**Adicionar uma skin**: ponha a folha com as quatro vistas em `tools/reference/skins/characterNN.tipo.png`, escreva a construção dela em `tools/outfits/characterNN_tipo.py` (as peças prontas estão em `common.py`) e rode `python3 tools/build_skins.py characterNN.tipo`. Saem o modelo e o retrato em `client/assets/skins/`. Depois, uma linha `skin(...)` com a raridade em `ITEMS`, em `shared/cosmetics.js`; tipo novo pede também uma linha em `KINDS`, com o nome e o conjunto. Raridades, preços em diamantes e conjuntos estão em `docs/SKINS-RARIDADES-E-CONJUNTOS.md`. Também serve um `.glb` próprio com os 17 ossos descritos acima. A loja, a personalização, o lobby e as partidas pegam a skin nova sozinhos. Skin Rara, Épica ou Lendária precisa também de um tema em `client/src/effects/skins.js`; `npm test` avisa se faltar.
 
 **Adicionar um modo**: crie o arquivo em `shared/modes/` (o contrato está no topo de `index.js`), registre em `MODES`, ponha os dados dele em `layouts` de cada mapa e os mapas em `FOR`, em `shared/maps/index.js`, crie a vista em `client/src/modes/` e um ícone com o mesmo nome em `icons.js`. `npm test` acusa o que faltar.
 
@@ -151,7 +154,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 ## Hospedar na Square Cloud
 
-`bash tools/pacote.sh` cria `dist/arena-squarecloud.zip` e `dist/artefato/` (sem servidor, para a página de teste). Cria também `dist/arena-squarecloud-liberado.zip`, igual ao primeiro mas com todos os personagens liberados (`ALL_FREE`, em `shared/honor.js`); as contas não mudam, então dá para trocar de um para o outro. Para internet fraca há o `dist/arena-squarecloud-leve.zip`, de cerca de 1 MB, também com tudo liberado: `server/start.js` baixa do GitHub os arquivos grandes na primeira vez que liga, confere cada um e guarda. Ele depende de o repositório continuar público e só é criado com `client/assets` já enviado. No painel, crie uma aplicação nova e envie o zip. A porta vem da plataforma e as dependências são instaladas lá. O servidor dá endereço próprio a cada versão do código (`/v-…`) e a cada modelo ou imagem (`/a-…`, ver `server/page.js`), então o cache da hospedagem e o do navegador nunca misturam versões; quem está com a página aberta vê o aviso "Saiu uma versão nova" e só precisa recarregar. O endereço sai de `SUBDOMAIN` em `squarecloud.app`; se já estiver em uso, troque e gere o zip de novo.
+`bash tools/pacote.sh` cria `dist/arena-squarecloud.zip` e `dist/artefato/` (sem servidor, para a página de teste). Para internet fraca há o `dist/arena-squarecloud-leve.zip`, de cerca de 1 MB: `server/start.js` baixa do GitHub os arquivos grandes na primeira vez que liga, confere cada um e guarda. Ele depende de o repositório continuar público e só é criado com `client/assets` já enviado. No painel, crie uma aplicação nova e envie o zip. A porta vem da plataforma e as dependências são instaladas lá. O servidor dá endereço próprio a cada versão do código (`/v-…`) e a cada modelo ou imagem (`/a-…`, ver `server/page.js`), então o cache da hospedagem e o do navegador nunca misturam versões; quem está com a página aberta vê o aviso "Saiu uma versão nova" e só precisa recarregar. O endereço sai de `SUBDOMAIN` em `squarecloud.app`; se já estiver em uso, troque e gere o zip de novo.
 
 **Contas dos jogadores**: ficam em `data/accounts.json`, dentro da aplicação (`DATA_DIR` muda a pasta). Antes de enviar uma versão nova, baixe essa pasta pelo gerenciador de arquivos do painel e confira depois se ela continua lá. Apagar a aplicação apaga as contas.
 

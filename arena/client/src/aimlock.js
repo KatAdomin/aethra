@@ -51,10 +51,10 @@ export class AimLock {
     }
     if (best) { this.id = best.p.id; this.foe = best.p; this.at = best.a; this.off = low; this.unseen = 0; input.grip = TUNE.drag / force; }
   }
-  /** Ângulos do golpe comum: mira onde o alvo vai estar quando ele chegar, sem mexer na câmera. late: atraso da imagem e da rede (s). */
+  /** Ângulos do golpe comum: o tiro mira onde o alvo vai estar quando ele chegar; o corpo a corpo segue girando até o golpe sair. Não mexe na câmera. late: atraso da imagem e da rede (s). */
   shot(me, input, pr, late) {
     const p = this.foe; if (!p) return null; const oy = wrapAngle(input.yaw - this.at.yaw), op = input.pitch - this.at.pitch, d = Math.hypot(p.x - me.x, p.z - me.z);
-    if (pr.behavior === 'melee') { const T = late + pr.hitDelay; return { yaw: wrapAngle(Math.atan2(p.x + p.vx * T - me.x, p.z + p.vz * T - me.z) + oy), pitch: input.pitch }; }
+    if (pr.behavior === 'melee') { const T = late; return { yaw: wrapAngle(Math.atan2(p.x + p.vx * T - me.x, p.z + p.vz * T - me.z) + oy), pitch: input.pitch }; }
     let T = late, x = p.x, z = p.z; for (let i = 0; i < 2; i++) { x = p.x + p.vx * T; z = p.z + p.vz * T; T = late + Math.hypot(x - me.x, z - me.z) / pr.speed; }
     // o disparo sai da mão e vai até onde a câmera aponta: procura o ponto atrás do alvo que faz as duas linhas se cruzarem nele
     const y = p.y + CHEST, side = pr.hand ? 0.38 : 0, w = input.yaw, m = { x: me.x - Math.cos(w) * side + Math.sin(w) * 0.45, y: me.y + 1.35, z: me.z + Math.sin(w) * side + Math.cos(w) * 0.45 }, ux = x - m.x, uy = y - m.y, uz = z - m.z, L = Math.hypot(ux, uy, uz) || 1;

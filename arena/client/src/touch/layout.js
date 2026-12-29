@@ -3,15 +3,15 @@
 const at = (h, x, v, y) => ({ h, x, v, y, s: 1, o: 1 });
 export const CONTROLS = {
   stick: { label: 'Direcional', sel: '#stick', size: 116 }, fire: { label: 'Ataque básico', sel: '.fire', size: 88 }, jump: { label: 'Pular', sel: '.jump', size: 58 },
-  a1: { label: 'Habilidade 1', sel: '.t0', size: 58 }, a2: { label: 'Habilidade 2', sel: '.t1', size: 58 }, a3: { label: 'Habilidade 3', sel: '.t2', size: 58 }, a4: { label: 'Suprema', sel: '.t3', size: 68 },
+  a1: { label: 'Habilidade 1', sel: '.t0', size: 58 }, a2: { label: 'Habilidade 2', sel: '.t1', size: 58 }, a3: { label: 'Habilidade 3', sel: '.t2', size: 58 }, a4: { label: 'Suprema', sel: '.t3', size: 68 }, reload: { label: 'Recarregar', sel: '.rel', size: 48 },
   menu: { label: 'Pausa', sel: '#tmenu', size: 46 }, score: { label: 'Placar', sel: '#ttab', size: 46 }, gesture: { label: 'Gesto', sel: '#tgest', size: 46 },
 };
 export const CONTROL_IDS = Object.keys(CONTROLS), SETS = 3, SIZE = [0.6, 1.8], FADE = [0.15, 1];
 const TOP = { menu: at('l', 35, 't', 33), score: at('l', 87, 't', 33), gesture: at('l', 139, 't', 33) };
 /** Padrão com a tela deitada e em pé. */
 export const DEFAULTS = {
-  land: { stick: at('l', 110, 'b', 110), fire: at('r', 136, 'b', 110), jump: at('r', 47, 'b', 65), a1: at('r', 47, 'b', 137), a2: at('r', 75, 'b', 205), a3: at('r', 147, 'b', 205), a4: at('r', 224, 'b', 174), ...TOP },
-  port: { stick: at('l', 84, 'b', 150), fire: at('r', 118, 'b', 128), jump: at('r', 40, 'b', 84), a1: at('r', 40, 'b', 152), a2: at('r', 46, 'b', 220), a3: at('r', 114, 'b', 214), a4: at('r', 182, 'b', 236), ...TOP },
+  land: { stick: at('l', 110, 'b', 110), fire: at('r', 136, 'b', 110), jump: at('r', 47, 'b', 65), a1: at('r', 47, 'b', 137), a2: at('r', 75, 'b', 205), a3: at('r', 147, 'b', 205), a4: at('r', 224, 'b', 174), reload: at('r', 222, 'b', 94), ...TOP },
+  port: { stick: at('l', 84, 'b', 150), fire: at('r', 118, 'b', 128), jump: at('r', 40, 'b', 84), a1: at('r', 40, 'b', 152), a2: at('r', 46, 'b', 220), a3: at('r', 114, 'b', 214), a4: at('r', 182, 'b', 236), reload: at('r', 40, 'b', 284), ...TOP },
 };
 export const orient = (w, h) => h > w ? 'port' : 'land';
 const num = (v, lo, hi, d) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;

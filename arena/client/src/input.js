@@ -1,7 +1,7 @@
 // Teclado + mouse e toque. O resto do jogo só lê: botões, eixo de movimento e ângulos da mira.
 import { BTN } from '../../shared/config.js'; import { clamp } from '../../shared/math.js';
 const KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
-const BTNS = { Space: BTN.JUMP, ShiftLeft: BTN.A1, ShiftRight: BTN.A1, KeyE: BTN.A2, KeyF: BTN.A3, KeyQ: BTN.A4 };
+const BTNS = { Space: BTN.JUMP, ShiftLeft: BTN.A1, ShiftRight: BTN.A1, KeyE: BTN.A2, KeyF: BTN.A3, KeyQ: BTN.A4, KeyR: BTN.RELOAD };
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches;
 export class Input {
   constructor(canvas, settings) {

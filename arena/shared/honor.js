@@ -4,12 +4,13 @@ import { CHARACTER_IDS } from './characters/index.js';
 import { MIN_TIME } from './record.js';
 import { SEASON } from './season.js';
 
-/** true: todos os personagens liberados para todo mundo. Não mexe nas contas: voltando para false, cada uma fica com os que liberou de verdade. */
-export const ALL_FREE = false;
+/** true: todos os personagens liberados para todo mundo, inclusive o do passe. Não mexe nas contas: voltando para false, cada uma fica com os que liberou de verdade. */
+const FREE = true;
+export const ALL_FREE = FREE && !globalThis.ARENA_LOCKED;            // os testes ligam ARENA_LOCKED para conferir também o jogo com bloqueio (tests/locked.mjs)
 /** Personagens que toda conta já tem. São quatro, um por lugar da equipe: assim sempre sobra um livre para quem está começando. */
 export const STARTERS = ['character01', 'character02', 'character03', 'character04'];
-/** Personagem do passe aberto: só sai de lá, mesmo com ALL_FREE. Quando a temporada fecha, ele entra na Loja e no Caminho, e quem já recebeu continua com ele. */
-export const PASS_HERO = SEASON.open ? SEASON.hero : null;
+/** Personagem do passe aberto: só sai de lá, a não ser com ALL_FREE. Quando a temporada fecha, ele entra na Loja e no Caminho, e quem já recebeu continua com ele. */
+export const PASS_HERO = SEASON.open && !ALL_FREE ? SEASON.hero : null;
 export const LOCKED = CHARACTER_IDS.filter(id => !STARTERS.includes(id) && id !== PASS_HERO);
 /** win: vitória. streak: a mais por vitória seguida depois da primeira. loss: quanto desce em uma derrota ou ao sair antes do fim. */
 export const HONOR = { win: 20, streak: 2, loss: 10 };

@@ -52,8 +52,8 @@ function outlineMaterial(color, width) {
   return m;
 }
 export class Character {
-  constructor(id, gltf, { outline = null, width = 0.011 } = {}) {
-    this.id = id; this.def = CHARACTERS[id]; this.entry = gltf.entry; if (this.entry) { this.entry.used++; this.entry.last = ++turn; } this.root = new THREE.Group(); this.model = clone(gltf.scene); this.root.add(this.model); this.bones = {};
+  constructor(id, gltf, { outline = null, width = 0.011, skin = null } = {}) {
+    this.id = id; this.skin = skin; this.def = CHARACTERS[id]; this.entry = gltf.entry; if (this.entry) { this.entry.used++; this.entry.last = ++turn; } this.root = new THREE.Group(); this.model = clone(gltf.scene); this.root.add(this.model); this.bones = {};
     let body = null; this.model.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) body = o; });
     this.material = bodyMaterial(body.material.map); body.material = this.material; body.castShadow = true; body.frustumCulled = false; this.body = body;
     if (outline !== null) {

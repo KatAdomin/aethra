@@ -3,6 +3,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { makeCharacter } from './character.js';
 import { Effects } from './fx.js';
+import { themeOf, extra } from './effects/skins.js';
 import { holdProp } from './props.js';
 import { CHARACTERS } from '../../shared/characters/index.js';
 import { modelOf } from '../../shared/cosmetics.js';
@@ -80,7 +81,7 @@ export class Showroom {
   // ---- demonstração de um cosmético, usado ou não. Sem item, mostra o padrão do espaço.
   preview(slot, item = null) {
     this.endTrial(); if (!this.ch) return; const T = this.trial = { slot, item, t: 0, hero: this.id }; this.dress(); this.poseT = 12; this.turn = 0; this.spin = 0;
-    if (slot === 'intro' || slot === 'gesture') { this.present(this.ch, item, this.prop); gesture(this.fx, item, this.ch); } else if (slot === 'skin') this.pose(); else if (slot === 'trail') { T.life = 6.4; T.trail = makeTrail(this.fx, item, this.id); if (!T.trail) this.trial = null; } else if (slot === 'arrival') T.life = 2.4;
+    if (slot === 'intro' || slot === 'gesture') { this.present(this.ch, item, this.prop); gesture(this.fx, item, this.ch); } else if (slot === 'skin') { this.pose(); if (themeOf(item)) T.life = 4.6; } else if (slot === 'trail') { T.life = 6.4; T.trail = makeTrail(this.fx, item, this.id); if (!T.trail) this.trial = null; } else if (slot === 'arrival') T.life = 2.4;
     else if (slot === 'finish') { T.life = 2.8; makeCharacter(this.id, { skin: this.skin }).then(c => { if (this.trial !== T) return c.dispose(); T.foe = c; c.u.fadeColor.value.set('#3a3358'); c.u.fade.value = 0.86; c.root.position.set(...FOE); c.root.rotation.y = AIM + Math.PI; this.scene.add(c.root); }, () => {}); }
   }
   /** Interrompe a demonstração e devolve o personagem ao lugar, com a roupa escolhida. */
@@ -93,12 +94,13 @@ export class Showroom {
       // corre em círculo dentro do anel do chão, com as mesmas pegadas da partida
       const R = 1, ease = q => q * q * (3 - 2 * q), k = ease(Math.min(1, T.t / 0.6, (T.life - T.t) / 0.7)), v = 5.2 * Math.min(1, k * 1.5); T.a = (T.a ?? 0) + v / R * dt; const x = Math.sin(T.a) * R * k, z = Math.cos(T.a) * R * k; r.position.set(x, 0, z); r.rotation.y = T.a + Math.PI / 2; T.trail.update(dt, { ch: this.ch, p: r.position, on: k > 0.55, ground: true }); return { ground: true, vz: v };
     }
+    if (T.slot === 'skin') { if (at(0.7)) this.demo(0); if (at(1.3)) this.demo(2); if (at(2.3)) this.demo(4); }   // skin com efeito próprio: ataque, habilidade e suprema
     if (T.slot === 'arrival') { r.visible = T.t > 0.45; if (at(0.35)) arrive(this.fx, T.item, { x: 0, y: 0, z: 0 }, this.id); if (at(0.45)) this.enter = 0; }
     if (T.slot === 'finish') { if (at(0.7)) { this.ch.anim.play('primary0'); this.prop?.use('primary0'); this.fx.cast(this.id, 0, this.ch, [0, 0, 0], 0); sfx(this.id, 0); } if (at(0.95)) { finish(this.fx, T.item, new THREE.Vector3(...FOE), this.id, this.id, AIM); if (T.foe) T.foe.root.visible = false; } const k = Math.min(1, T.t * 5, (T.life - T.t) * 3); r.rotation.y = AIM * k; r.position.x = SIDE * k; T.foe?.update(dt, still); }
     return still;
   }
   /** Demonstra a animação e o preparo de uma habilidade (0 = ataque básico). */
-  demo(slot) { if (!this.ch) return; const a = this.ch.anim, combo = slot ? 0 : this.combo = ((this.combo ?? -1) + 1) % 3, clip = slot ? `a${slot}` : a.set.clips[`primary${combo}`] ? `primary${combo}` : 'primary0'; a.play(clip); this.prop?.use(clip); this.poseT = 12; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0], combo); }
+  demo(slot) { if (!this.ch) return; const a = this.ch.anim, combo = slot ? 0 : this.combo = ((this.combo ?? -1) + 1) % 3, clip = slot ? `a${slot}` : a.set.clips[`primary${combo}`] ? `primary${combo}` : 'primary0'; a.play(clip); this.prop?.use(clip); this.poseT = 12; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0], combo); const t = !slot && themeOf(this.skin); if (t) this.fx.later(0.22, () => { const a = this.ch.root.rotation.y; extra.hit(this.fx, t, new THREE.Vector3(Math.sin(a) * 0.9, 1.15, Math.cos(a) * 0.9), combo === 2); }); }
   update(dt, w, h) {
     this.t += dt; const quiet = calm(), k = this.cam ? 1 - Math.exp(-(quiet ? 60 : 5.5) * dt) : 1, P = this.company && this.mates.length ? { ...this.pad, t: this.pad.t + (this.mates.length > 2 ? 44 : 22) } : this.pad, fw = Math.max(120, w - P.l - P.r), fh = Math.max(120, h - P.t - P.b), R = this.rig, group = this.company ? this.mates.length : 0;
     // distância em que 1,95 m de personagem ocupa a fração pedida da área livre, sem cortar na largura

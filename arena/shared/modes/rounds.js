@@ -15,7 +15,7 @@ export default {
   step(m, dt) {
     const o = m.obj; if (o.pause > 0) { if ((o.pause -= dt) <= 0) this.next(m); return; } if (o.lock > 0) { if ((o.lock -= dt) <= 0) m.emit('unlock'); return; }
     o.u += dt; const R = barrier(o.u), c = m.layout.center, k = RULES.hurt + RULES.more * Math.max(0, o.u - RULES.close) / (RULES.time - RULES.close);
-    for (const p of m.players.values()) if (!(p.dead > 0) && dist2(p.st, c) > R) { p.hp -= p.def.health * k * dt; p.lastHurt = m.time; if (p.hp <= 0) m.kill(p, m.lastAttacker(p), 'zone'); }
+    for (const p of m.players.values()) if (!(p.dead > 0) && dist2(p.st, c) > R) { p.hp -= p.def.health * k * dt; p.lastHurt = m.time; if (p.hp < 0.01) m.kill(p, m.lastAttacker(p), 'zone'); }   // 0.01: resto de conta não decide rodada
     const n = [alive(m, 0), alive(m, 1)]; if (n[0] && n[1]) return;
     const w = n[0] ? 0 : n[1] ? 1 : -1, s = o.score; o.last = w; if (w >= 0) s[w]++; m.emit('round', w, o.round); if (w >= 0 && s[w] >= RULES.target) return m.finish(w);
     if (o.round >= RULES.max) return m.finish(s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1); o.pause = RULES.pause;

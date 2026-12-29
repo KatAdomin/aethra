@@ -66,7 +66,7 @@ test('character09: segunda investida vai mais longe, fere em dobro e só então 
 });
 test('character09: a porta barra projéteis inimigos, deixa passar os da equipe e quebra', () => {
   const k = duel('character09', 'character01', 8); k.run(0.1, BTN.A2); k.run(0.3); const door = k.m.entities.find(e => e.kind === 'shutter'), h = k.p.hp, e = k.q.hp; assert.ok(door); Object.assign(k.q.st, { x: 6, z: 0, yaw: -Math.PI / 2 });
-  for (let i = 0; i < 4; i++) { BEHAVIORS.projectile.fire(k.m, k.q, CHARACTERS.character01.primary, 0); k.run(0.3); } assert.equal(k.p.hp, h, 'protegido'); assert.ok(door.hp < 380);
+  for (let i = 0; i < 4; i++) { BEHAVIORS.projectile.fire(k.m, k.q, CHARACTERS.character01.primary, 0); k.run(0.3); } assert.equal(k.p.hp, h, 'protegido'); assert.ok(door.hp < CHARACTERS.character09.abilities[1].health);
   k.run(0.1, BTN.A3); k.run(0.8); assert.ok(k.q.hp < e, 'as esferas passam pela própria porta'); door.hp = 1; BEHAVIORS.projectile.fire(k.m, k.q, CHARACTERS.character01.primary, 0); k.run(0.4); assert.ok(!k.m.entities.includes(door), 'quebrou');
 });
 test('character09: esferas quicam e ficam mais fortes; golpe de sorte vem uma hora', () => {

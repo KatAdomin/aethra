@@ -64,7 +64,7 @@ test('38: a encomenda cai; a fonte cura; a liquidação termina com a casa', () 
   k = duel('character38', 'character02', 14); k.p.ult = 100; k.run(0.1, BTN.A4); k.run(2.9); const h = k.q.hp; assert.ok(h < H2 - 80, 'chuva ' + h); k.run(1.6); assert.ok(h - k.q.hp > 90 && k.events.some(e => e[0] === 'fx' && e[1] === 4 && e[6] === 15), 'casa ' + (h - k.q.hp));
 });
 test('39: a bomba custa vida; crescer de novo cura e limpa; o corpo inteiro explode duas vezes', () => {
-  let k = duel('character39', 'character02', 10); const h = k.p.hp; k.run(0.1, BTN.A2); k.run(0.3); assert.equal(h - k.p.hp, 40); k.run(1.6); assert.ok(k.q.hp < H2 - 60);
+  let k = duel('character39', 'character02', 10); const h = k.p.hp; k.run(0.1, BTN.A2); k.run(0.3); assert.equal(h - k.p.hp, CHARACTERS.character39.abilities[1].cost); k.run(1.6); assert.ok(k.q.hp < H2 - 60);
   k = duel('character39', 'character02', 20); k.p.hp = 300; k.p.weak = { t: 5, mult: 0.5 }; k.p.poison = { t: 5, every: 1, damage: 5, next: 1, by: k.q.id }; k.run(0.1, BTN.A3); k.run(3.4); assert.ok(k.p.hp > 480 && !k.p.weak && !k.p.poison);
   k = duel('character39', 'character02', 5); k.p.hp = 300; k.p.ult = 100; k.run(0.1, BTN.A4); k.run(0.75); assert.ok(k.p.hp > 600 && k.q.hp < H2 - 100); k.run(1); assert.equal(k.events.filter(e => e[0] === 'fx' && e[1] === 4 && e[6] === 1).length, 6);
 });

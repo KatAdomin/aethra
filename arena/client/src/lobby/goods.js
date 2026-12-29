@@ -4,6 +4,7 @@ import { crosshair } from '../cosmetics/index.js';
 import { avatar, cardArt } from '../cosmetics/badges.js';
 import { progress } from '../../../shared/record.js';
 import { icon } from '../icons.js';
+import { themeOf } from '../effects/skins.js';
 import { ITEMS, RARITIES, SETS, SLOTS, inSet, priceOf } from '../../../shared/cosmetics.js';
 
 /** Itens de perfil e a mira não têm demonstração no personagem. */
@@ -11,6 +12,8 @@ export const still = slot => !!SLOTS[slot].shared;
 /** Imagem do item: retrato, a própria peça, ou uma captura do efeito dentro do jogo (tools/capturas.mjs). me: { hero, l }, para as peças que dependem do personagem. */
 export const picture = (i, me = { hero: 'character01' }) => i.slot === 'icon' || i.slot === 'frame' ? `<span class="sample">${avatar({ ...me, b: { [i.slot]: i.id } }, '')}</span>` : i.slot === 'card' ? `<span class="sample">${cardArt(i.id, me.hero)}</span>` : i.slot === 'title' ? `<span class="sample word"><b>${esc(i.id ? i.name : '…')}</b></span>`
   : i.slot === 'skin' ? `<img src="${portrait(i.character, i.id)}" alt="">` : i.slot === 'aim' ? `<span class="sample">${crosshair(i.id)}</span>` : `<img src="${new URL(`../../assets/cosmetics/${i.id}.webp`, import.meta.url).href}" alt="" loading="lazy">`;
+/** Aviso de que a skin troca os efeitos dos golpes. */
+export const powers = i => { const t = themeOf(i.id); return t ? `<p class="powers" style="--a:${t.main};--b:${t.alt}"><b>Efeitos próprios: ${esc(t.name)}</b>${esc(t.note)}</p>` : ''; };
 /** Selo da raridade: sempre com o nome, para não depender só da cor. */
 export const rarity = i => i.rarity ? `<span class="rare" data-r="${i.rarity}">${RARITIES[i.rarity].name}</span>` : '';
 /** Preço em diamantes. */

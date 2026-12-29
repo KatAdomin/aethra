@@ -4,7 +4,7 @@ import { ui as snd } from '../../audio.js';
 import { icon } from '../../icons.js';
 import { swap } from '../people.js';
 import { sure } from './honor.js';
-import { picture, offlineNote, wearer, still, goalBar, rarity, cost, setOf, TOTAL } from '../goods.js';
+import { picture, offlineNote, wearer, still, goalBar, rarity, powers, cost, setOf, TOTAL } from '../goods.js';
 import { badgeOf, CATEGORIES, ITEMS, RARITIES, RARITY_IDS, SETS, SLOTS, getItem, listed, priceOf, titleOf } from '../../../../shared/cosmetics.js';
 import { SEASON } from '../../../../shared/season.js';
 import { displayName } from '../../../../shared/characters/index.js';
@@ -38,7 +38,7 @@ export default {
       const act = !has ? i.by === 'gems' ? pay() : i.by === 'free' ? `<button class="btn main" data-take data-f="main" ${off}>Pegar grátis</button>` : goalBar(i, C.record) || `<p class="note">${esc(i.how || 'Este item é uma recompensa.')}</p>${i.by === 'pass' && SEASON.open ? `<button class="btn main" data-pass data-f="main">${icon('pass')} Ver o passe</button>` : ''}`
         : use ? base(i) ? '' : `<button class="btn" data-use="" data-f="main" ${off}>Tirar</button>` : `<button class="btn main" data-use="${base(i) ? '' : i.id}" data-f="main" ${off}>${wearer(i, who)}</button>`;
       return `<button class="back" data-back data-f="back">${icon('prev')} ${esc(CATEGORIES.find(c => c.id === i.category).name)}</button>
-        <div class="good"><div class="shot">${picture(i, me())}</div><div><h3 tabindex="-1">${esc(titleOf(i))}</h3>${rarity(i)}<p>${esc(i.desc)}</p></div></div>
+        <div class="good"><div class="shot">${picture(i, me())}</div><div><h3 tabindex="-1">${esc(titleOf(i))}</h3>${rarity(i)}<p>${esc(i.desc)}</p></div></div>${powers(i)}
         <div class="stack">${act}${still(i.slot) ? '' : `<button class="btn" data-again data-f="again">${icon('play')} Ver de novo</button>`}</div>${i.by === 'gems' && !C.can(i.character) ? `<p class="note warn">Você ainda não tem ${esc(displayName(i.character))}. A skin fica guardada até você liberar.</p>` : ''}${offlineNote(app)}
         ${S2 ? `<section class="set"><h4>Conjunto ${esc(S2.set.name)}<small>${S2.mine === S2.all.length ? 'Completo' : `${S2.mine} de ${S2.all.length}`}</small></h4><ul class="kin">${S2.all.map(x => `<li><button data-i="${x.id}" data-f="k${x.id}" class="${C.has(x.id) ? 'has' : ''}" data-r="${x.rarity}" ${x === i ? 'aria-current="true"' : ''} aria-label="${esc(titleOf(x))}, ${RARITIES[x.rarity].name}${C.has(x.id) ? ', no inventário' : ''}">${picture(x)}</button></li>`).join('')}</ul></section>` : ''}
         <dl class="facts"><div><dt>Tipo</dt><dd>${esc(S.name)}</dd></div><div><dt>Serve em</dt><dd>${S.profile ? 'Seu perfil' : i.character ? esc(displayName(i.character)) : 'Todos os personagens'}</dd></div><div><dt>Situação</dt><dd>${!has ? i.by === 'gems' ? gems(price) : i.by !== 'free' ? 'Recompensa' : 'Grátis, fora do inventário' : use ? S.shared || i.slot === 'skin' ? 'Em uso' : `Em uso: ${esc(who)}` : 'No inventário'}</dd></div></dl>

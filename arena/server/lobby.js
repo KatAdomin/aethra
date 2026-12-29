@@ -165,7 +165,7 @@ export class Lobby {
     if (m.t === 'ping' && !r) return ws.send(JSON.stringify({ t: 'pong', ts: num(m.ts, 0, 1e15) }));
     if (!r) return;
     if (m.t === 'c' && Array.isArray(m.c)) {
-      const list = []; for (const c of m.c.slice(-12)) if (Array.isArray(c) && Number.isSafeInteger(c[0]) && c[0] > 0) list.push([c[0], num(c[1], 0, 63) | 0, num(c[2], -1, 1), num(c[3], -1, 1), num(c[4], -10, 10), num(c[5], -1.4, 1.4)]);
+      const list = []; for (const c of m.c.slice(-12)) if (Array.isArray(c) && Number.isSafeInteger(c[0]) && c[0] > 0) list.push([c[0], num(c[1], 0, 127) | 0, num(c[2], -1, 1), num(c[3], -1, 1), num(c[4], -10, 10), num(c[5], -1.4, 1.4)]);
       if (Number.isSafeInteger(m.k) && m.k > 0 && m.k <= r.match.tick) ws.pace.seen(m.k, r.match.tick); r.match.queue(ws.pid, list, Number.isSafeInteger(m.v) && m.v > 0 ? m.v : 0);
     } else if (m.t === 'hero' && validHero(m.id)) r.match.setHero(ws.pid, m.id);
     else if (m.t === 'draft' && (m.id === null || validHero(m.id))) r.match.draft?.act(ws.pid, m.id, m.ok === true);

@@ -1,11 +1,11 @@
 // Sem truques: chega sem ser visto, tira a proteção e termina.
 export default {
   id: 'character28', model: 'character28', role: 'duelist', tag: 'Emboscada e arsenal',
-  health: 820, speed: 7.2, jump: 9.4,
+  health: 880, speed: 7.2, jump: 9.4,
   colors: { main: '#a98be0', alt: '#eaf2ea', deep: '#2a2436' },
   difficulty: 3,
   ai: { range: [0, 3.4] },
-  primary: { id: 'c28_primary', name: 'Lâmina Curta', desc: 'Cortes rápidos. Pelas costas, ferem bem mais.', icon: 'shortblade', behavior: 'melee', interval: 0.38, combo: [42, 42, 58], range: 3.7, angle: 54, hitDelay: 0.1, lunge: 3, knock: 3, fx: 'shortblade', back: 1.4 },
+  primary: { id: 'c28_primary', name: 'Lâmina Curta', desc: 'Cortes rápidos. Pelas costas, ferem bem mais.', icon: 'shortblade', behavior: 'melee', interval: 0.38, combo: [43, 43, 60], range: 3.7, angle: 54, hitDelay: 0.1, lunge: 3, knock: 3, fx: 'shortblade', back: 1.4 },
   abilities: [
     { id: 'c28_vanish', name: 'Presença Zero', desc: 'Some da vista e corre mais. Atacar revela. Derrubar alguém recarrega na hora.', icon: 'vanish', behavior: 'surge', cooldown: 13, duration: 2.8, speed: 1.35, cloak: true, reset: true, ai: 'escape' },
     { id: 'c28_chain', name: 'Corrente Sem Fim', desc: 'Arremessa a corrente; se pegar em alguém, você é puxado até lá.', icon: 'chain', behavior: 'hook', cooldown: 9, cast: 0.18, range: 20, speed: 48, radius: 0.5, damage: 44, zip: 32, ai: { range: [4, 18] } },

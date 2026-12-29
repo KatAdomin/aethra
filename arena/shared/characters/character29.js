@@ -1,11 +1,11 @@
 // Apoio de campo: as criaturas do mar fazem o trabalho, e quem fica perto delas sai curado ou envenenado.
 export default {
   id: 'character29', model: 'character29', role: 'strategist', tag: 'Medusas e veneno',
-  health: 580, speed: 6.3, jump: 8.8,
+  health: 540, speed: 6.3, jump: 8.8,
   colors: { main: '#8fb8ff', alt: '#ffb3e6', deep: '#2c3a7a' },
   difficulty: 2,
   ai: { range: [8, 17] },
-  primary: { id: 'c29_primary', name: 'Ferrão', desc: 'Um ferrão de luz que faz curva atrás do alvo e deixa um pouco de veneno.', icon: 'sting', behavior: 'projectile', interval: 0.46, damage: 26, speed: 34, radius: 0.32, life: 0.95, hand: 1, homing: 4, poison: { t: 2, every: 0.5, damage: 4 }, fx: 'sting' },
+  primary: { id: 'c29_primary', name: 'Ferrão', desc: 'Um ferrão de luz que faz curva atrás do alvo e deixa um pouco de veneno.', icon: 'sting', behavior: 'projectile', interval: 0.46, damage: 24.5, speed: 34, radius: 0.32, life: 0.95, hand: 1, homing: 4, poison: { t: 2, every: 0.5, damage: 4 }, fx: 'sting' },
   abilities: [
     { id: 'c29_cocoon', name: 'Abraço da Água-Viva', desc: 'Uma medusa envolve você: flutua, leva bem menos dano e se cura um pouco. Pular sobe mais.', icon: 'cocoon', behavior: 'surge', cooldown: 12, duration: 2, speed: 1.2, soar: true, lift: 5, climb: 3.6, guard: 0.55, mend: 55, ai: 'escape' },
     { id: 'c29_jelly', name: 'Medusa de Vigia', desc: 'Deixa uma medusa flutuando no ponto mirado. Ela envenena e atrasa inimigos e cura aliados. Pode ser destruída.', icon: 'jelly', behavior: 'totem', cooldown: 12, cast: 0.25, range: 16, radius: 6, duration: 8, health: 190, every: 0.7, damage: 8, heal: 24, slow: 0.2, poison: { t: 2.5, every: 0.5, damage: 6 }, ai: { range: [0, 15] } },

@@ -1,4 +1,4 @@
-import { NAMES } from './names.js'; import c1 from './character01.js'; import c2 from './character02.js'; import c3 from './character03.js'; import c4 from './character04.js';
+import { NAMES } from './names.js'; import { tune } from './pace.js'; import c1 from './character01.js'; import c2 from './character02.js'; import c3 from './character03.js'; import c4 from './character04.js';
 import c5 from './character05.js'; import c6 from './character06.js'; import c7 from './character07.js'; import c8 from './character08.js';
 import c9 from './character09.js'; import c10 from './character10.js'; import c11 from './character11.js'; import c12 from './character12.js';
 import c13 from './character13.js'; import c14 from './character14.js'; import c15 from './character15.js'; import c16 from './character16.js';
@@ -11,7 +11,7 @@ import c37 from './character37.js'; import c38 from './character38.js'; import c
 /** Para incluir outro personagem: crie o arquivo de definição e acrescente aqui. */
 export const CHARACTERS = Object.fromEntries([c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12,
   c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28,
-  c29, c30, c31, c32, c33, c34, c35, c36, c37, c38, c39, c40].map(c => [c.id, c]));
+  c29, c30, c31, c32, c33, c34, c35, c36, c37, c38, c39, c40].map(c => [c.id, tune(c)]));
 export const CHARACTER_IDS = Object.keys(CHARACTERS);
 export const ROLES = { vanguard: 'Vanguarda', duelist: 'Duelista', strategist: 'Estrategista' };
 /** Nome mostrado no jogo (editar em names.js). */

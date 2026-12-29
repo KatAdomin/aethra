@@ -1,0 +1,49 @@
+# Ritmo da luta e efeitos das skins
+
+## Ritmo
+
+Tudo sai de `shared/characters/pace.js`. A ficha de cada personagem continua com os números dela, e o arquivo multiplica todas juntas quando o jogo carrega. A tela, a simulação e os bots já leem o resultado. As fichas em `docs/PERSONAGENS-*.md` mostram a vida de antes; a que vale aparece no jogo, em Personagens.
+
+| O quê | Mudança |
+|---|---|
+| Vida | × 1,3, mais 110 (vanguarda), 190 (duelista) ou 150 (estrategista). A média foi de 709 para 1081 |
+| Dano de tudo | × 1,12 |
+| Curas e escudos | × 1,35 |
+| Vida de invocações e barreiras | × 1,5 |
+| Golpe básico de perto | intervalo × 1,65, com mais peso por golpe (× 1,3 a 1,5, conforme a função) |
+| Básico de média e longa distância | pente de 6 a 14 tiros e recarga de 1,25 a 1,8 s |
+
+**Recarga.** Começa sozinha quando o pente acaba, com R ou com o botão ao lado do ataque. Durante ela não dá para atirar, mas as habilidades saem normalmente. Parado por 2,5 s, o pente se completa. A suprema também o enche. Os bots recuam enquanto recarregam.
+
+**Personagem novo que atira** precisa de uma linha em `MAGS`: `[tiros, segundos]`. `npm test` avisa se faltar.
+
+## Efeitos das skins
+
+Toda skin Rara, Épica ou Lendária tem um tema em `client/src/effects/skins.js`. Ele troca as cores de todos os golpes e acrescenta peças só dele. É só visual.
+
+- **Rara**: cores novas, partículas no acerto e nas habilidades, e um desenho no chão na suprema.
+- **Épica**: o mesmo, e o rastro dos tiros também muda.
+- **Lendária**: uma cena maior na suprema e um rastro discreto ao correr.
+
+| Skin | Raridade | Tema | O que aparece |
+|---|---|---|---|
+| Casual (`character09`) | Rara | Noite de aposta | Golpes em neon azul e rosa, com fichas que saltam a cada acerto. |
+| Combatente (`character01`) | Rara | Mangas arregaçadas | O azul vira ouro branco, com estilhaços de luz em cada golpe. |
+| Combatente (`character09`) | Rara | Sangue quente | Brasa e fagulhas de forja no lugar da energia rosa. |
+| Combatente (`character21`) | Rara | Vento do bambuzal | Rajadas verdes e folhas de bambu que acompanham a velocidade. |
+| Inverno (`character34`) | Rara | Primeira neve | Cortes cor de vinho que deixam flocos no ar. |
+| Inverno (`character04`) | Épica | Tarde de tricô | Pregos de açúcar: tudo em rosa e creme, com corações e pompons. |
+| Inverno (`character19`) | Épica | Outono nas montanhas | O machado levanta folhas secas em vinho e cobre. |
+| Inverno (`character27`) | Épica | Música nos fones | O céu quebra em verde-água, com notas que saem de cada acerto. |
+| Gala (`character33`) | Épica | Espuma do mar | Tiros de coral e água, com bolhas e flores na esteira. |
+| Quimono (`character28`) | Épica | Dobradura | Lâminas de papel branco e tinta azul. Tsurus voam a cada golpe forte. |
+| Punk (`character10`) | Épica | Volume no máximo | Rosa-choque e amarelo, com raios de guitarra e manchas de onça. |
+| Gala (`character13`) | Lendária | Baile das estrelas | O canto vira noite: pérolas, constelações e um céu aberto no chão durante a suprema. |
+| Gala (`character26`) | Lendária | Rosa escarlate | Cada soco solta pétalas vermelhas. Na suprema, uma rosa gigante se abre aos pés dela. |
+| Quimono (`character20`) | Lendária | Lua sobre as cerejeiras | Cortes de luar e flores de cerejeira. A suprema acontece debaixo de uma lua cheia. |
+| Estrela Virtual (`character10`) | Lendária | Turnê final | Luz de palco, estrelas e corações. Na suprema, os holofotes acendem e chove confete. |
+| Monge (`character40`) | Lendária | Caminho do monge | As maldições saem em ouro e jade. Contas giram em volta dele e um lótus se abre na suprema. |
+
+Na Loja, abrir a skin já mostra ataque, habilidade e suprema com o efeito dela.
+
+A troca de cor fica em `client/src/effects/ink.js`: enquanto um golpe é desenhado, cada cor pedida vira a que faz o mesmo papel no tema. Criaturas e objetos, como as maldições do Geto, ficam com as cores naturais.

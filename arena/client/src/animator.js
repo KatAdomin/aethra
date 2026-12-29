@@ -27,7 +27,7 @@ function sample(c, t, out) {
 export class Animator {
   constructor(ch) {
     this.set = ANIMATIONS[ch.id]; this.b = K.map(k => ch.bones[BONES[k]]); this.hips = ch.bones.hips; this.hipY = this.hips.position.clone(); this.cur = new Float32Array(N); this.tmp = new Float32Array(N); this.out = new Float32Array(N);
-    this.phase = Math.random() * 6; this.t = Math.random() * 10; this.act = null; this.move = 0; this.air = 0; this.dir = 0; this.lean = [0, 0]; this.jolt = 0; this.dead = 0; this.land = 0; this.wasGround = true; this.idle = compile(this.set.idle); this.airPose = compile(this.set.air); this.deadPose = compile(this.set.dead); this.first = true;
+    this.phase = Math.random() * 6; this.t = Math.random() * 10; this.act = null; this.move = 0; this.air = 0; this.dir = 0; this.lean = [0, 0]; this.jolt = 0; this.dead = 0; this.load = 0; this.land = 0; this.wasGround = true; this.idle = compile(this.set.idle); this.airPose = compile(this.set.air); this.deadPose = compile(this.set.dead); this.first = true;
   }
   /** Toca um golpe. speed estica/encolhe; hold mantém o último quadro. */
   play(name, { speed = 1, hold = false } = {}) { const c = this.set.clips[name] || EXTRAS[name]; if (!c) return; compileClip(c); this.act = { c, t: 0, speed, hold, w: 0, out: 0 }; }
@@ -55,6 +55,8 @@ export class Animator {
     g('hp', 1, this.dir + sn * 0.12 * m); g('sp', 1, -this.dir * 0.5 - sn * 0.1 * m); g('ch', 1, -this.dir * 0.5 - sn * 0.12 * m); g('hp', 2, cs * 0.04 * m); g('hp', 0, S.lean * m * back); g('hd', 0, -S.lean * m * 0.6 * back); o[POS + 1] += (Math.abs(cs) * 0.07 - 0.05) * m * S.bounce;
     if (this.air > 0.01) for (let i = 0; i < N; i++) o[i] += (this.airPose[i] - o[i]) * this.air; g('uL', 2, this.air * Math.max(0, -(s.vy || 0)) * 0.04); g('uR', 2, -this.air * Math.max(0, -(s.vy || 0)) * 0.04);
     if (this.land > 0.02) { const k = this.land; o[POS + 1] -= k * 0.12; g('tL', 0, -k * 0.5); g('tR', 0, -k * 0.5); g('kL', 0, k * 0.9); g('kR', 0, k * 0.9); g('sp', 0, k * 0.2); }
+    // recarga: as mãos se juntam na frente do peito; um golpe por cima desfaz
+    this.load = damp(this.load, s.reload && !this.act ? 1 : 0, 11); if (this.load > 0.01) { const k = this.load, w = Math.sin(T * 13) * 0.12; for (const [q, sd] of [['L', -1], ['R', 1]]) { g('u' + q, 0, -0.62 * k); g('u' + q, 2, sd * -0.16 * k); g('l' + q, 0, (-1.15 + w * sd) * k); } g('hd', 0, 0.2 * k); g('ch', 0, 0.08 * k); }
     // golpe por cima: parado usa o corpo todo; andando, só da cintura para cima
     const a = this.act; if (a) {
       a.t += dt * a.speed; const end = a.t >= a.c.len && !a.hold; a.w = end ? Math.max(0, a.w - dt / 0.16) : Math.min(1, a.w + dt / (a.c.fade ?? 0.06)); sample(a.c, Math.min(a.t, a.c.len), this.tmp);

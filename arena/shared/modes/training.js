@@ -30,7 +30,7 @@ export default {
   spawnAt(m, p) { if (m.phase !== 'play') return null; return p.brain?.home ? { ...p.brain.home, yaw: -Math.PI / 2 } : m.layout.spawn; },
   step(m, dt) {
     const o = m.obj, p = m.student(), L = LESSONS[o.lesson]; if (!p) return;
-    if (!o.opt.cooldowns) { p.cds.fill(0); p.st.mobCd = 0; } if (o.opt.ultimate || L?.id === 'a4') p.ult = 100;
+    if (!o.opt.cooldowns) { p.cds.fill(0); p.st.mobCd = 0; m.fill(p); } if (o.opt.ultimate || L?.id === 'a4') p.ult = 100;
     o.hits = o.hits.filter(h => m.time - h[0] < 3); if (!L || p.dead > 0) { o.air = !p.st.ground; return; }
     if (L.id === 'move') o.k += Math.hypot(p.st.vx, p.st.vz) * dt; if (L.id === 'jump') { if (!p.st.ground && !o.air && p.st.vy > 4) o.k++; } o.air = !p.st.ground; this.check(m);
   },

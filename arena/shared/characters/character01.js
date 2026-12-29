@@ -1,11 +1,11 @@
 // Controle à distância: atrai, repele e atravessa a linha inimiga.
 export default {
   id: 'character01', model: 'character01', role: 'duelist', tag: 'Controle de espaço',
-  health: 450, speed: 6.4, jump: 8.6, fall: 0.75,
+  health: 530, speed: 6.4, jump: 8.6, fall: 0.75,
   colors: { main: '#6fd3ff', alt: '#ff4d5e', deep: '#8a5bff' },
   difficulty: 3,
   ai: { range: [9, 20] },
-  primary: { id: 'c1_primary', name: 'Pulso Concentrado', desc: 'Dispara um pulso azul de energia.', icon: 'orb', behavior: 'projectile', interval: 0.42, damage: 28, speed: 50, radius: 0.28, life: 1.2, hand: 1, fx: 'orb' },
+  primary: { id: 'c1_primary', name: 'Pulso Concentrado', desc: 'Dispara um pulso azul de energia.', icon: 'orb', behavior: 'projectile', interval: 0.42, damage: 32, speed: 50, radius: 0.28, life: 1.2, hand: 1, fx: 'orb' },
   abilities: [
     { id: 'c1_blink', name: 'Salto Espacial', desc: 'Teleporta na direção do movimento.', icon: 'blink', behavior: 'blink', cooldown: 7, distance: 11, ai: 'mobility' },
     { id: 'c1_pull', name: 'Esfera de Atração', desc: 'Lança uma esfera que puxa os inimigos próximos para o centro.', icon: 'pull', behavior: 'pullField', cooldown: 11, cast: 0.22, speed: 26, range: 20, radius: 6.5, duration: 1.4, force: 26, damage: 11, every: 0.2, ai: { range: [5, 20] } },
