@@ -20,7 +20,7 @@ test('30: três tiros por ataque; o punho vai e volta; a armadura atira sozinha'
 });
 test('31: golpes carregam; o raio cobra as cargas e salta para o lado; a transformação consome vida', () => {
   let k = duel('character31', 'character02', 2.6); k.p.st.x = -1.3; k.run(0.1, BTN.A2); assert.ok(!k.p.cast && k.p.cds[1] === 0, 'sem carga, não gasta'); k.run(1.7, BTN.PRIMARY); const n = k.q.marks.get(k.p.id).n; assert.ok(n >= 3);
-  const r = k.m.addPlayer({ name: 'D', hero: 'character01', team: 1 }); Object.assign(r.st, { x: k.q.st.x + 2, y: 0.7, z: 3 }); const d = loss(k, () => { k.run(0.1, BTN.A2); k.run(0.3); }); assert.ok(d >= 90, 'raio ' + d); assert.ok(!k.q.marks.size && r.hp < full('character01'));
+  const r = k.m.addPlayer({ name: 'D', hero: 'character01', team: 1 }); Object.assign(r.st, { x: k.q.st.x + 2, y: 0.7, z: 3 }); const d = loss(k, () => { k.run(0.1, BTN.A2); k.run(0.3); }); const B = CHARACTERS.character31.abilities[1]; assert.ok(Math.abs(d - (B.base + B.perMark * n) * (1 - CHARACTERS.character02.resist)) <= 1, `raio ${d} com ${n} cargas`); assert.ok(!k.q.marks.size && r.hp < full('character01'));
   k = duel('character31', 'character02', 6); k.run(0.05, BTN.A1); k.run(0.3); assert.equal(k.q.marks.get(k.p.id)?.n, 2);
   k = duel('character31', 'character02', 6); k.run(0.1, BTN.A3); k.run(2.4); assert.ok(k.q.marks.get(k.p.id)?.n >= 2);
   k = duel('character31', 'character02', 30); k.p.ult = 100; k.run(0.1, BTN.A4); k.run(0.7); const h = k.p.hp; k.run(4); assert.ok(h - k.p.hp > 40 && k.p.hp > 0); k.p.hp = 5; k.p.empower.t = 3; k.run(2); assert.ok(k.p.hp >= 1 && !(k.p.dead > 0));

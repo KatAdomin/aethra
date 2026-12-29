@@ -9,7 +9,7 @@ Estrategista. **Só sai na Ranqueada, ao chegar ao Grau 3** (300 de Elo). Todos 
 - Não se compra e não sai no Caminho da honra. Bloqueada, ela aparece com cadeado, o quanto falta de Elo e o botão "Testar no treino". No draft, só quem tem pode escolher. Bots usam.
 - Na versão de teste, sem servidor, vale o Elo guardado no aparelho.
 
-Vida 765, velocidade 6,6.
+Vida 820, velocidade 6,6.
 
 | Golpe | O que faz |
 |---|---|

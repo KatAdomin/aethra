@@ -83,3 +83,11 @@ A passiva aparece no topo da ficha do personagem. Na partida, o ícone ao lado d
 | Regras das passivas | `shared/sim/passives.js` |
 | Ícones das passivas | `client/src/perk-glyphs.js` |
 | Testes | `tests/flight.test.mjs` e `tests/passives.test.mjs` |
+
+## Equilíbrio
+
+Medido de novo em 1.137 partidas de 4 contra 4 só de bots, nos seis modos e quatro mapas, já com os números finais.
+
+- **Vitórias por personagem: de 42% a 57%.** Antes desta mudança iam de 42% a 59%. Cada um jogou cerca de 220 partidas, então uns 4 pontos são sorte.
+- Logo que o voo ficou frágil, quem voa caiu para 31% a 37%. Os bots pairavam em cima do objetivo, onde não contam para ele. Agora voam para encurtar caminho e descem para lutar pelo ponto. O resto veio de poucos % de vida e dano, em `TRIM`, de `shared/characters/pace.js`.
+- Bots não ficam parados, então quase não usam a Fotossíntese do Hanami. Nas mãos de gente ele tende a render um pouco mais.
