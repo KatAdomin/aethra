@@ -5,7 +5,7 @@ import { emptyRecord, record, reap } from '../../shared/record.js';
 import { buy, collect, fixHonor, hasHero, ready, settle } from '../../shared/honor.js';
 import { fixElo, settleElo } from '../../shared/rank.js';
 import { SEASON } from '../../shared/season.js';
-import { collectPass, earnXp, fixPass, openPlus } from '../../shared/pass.js';
+import { LEVELS, collectPass, earnXp, fixPass, openPlus, waiting } from '../../shared/pass.js';
 import { displayName } from '../../shared/characters/index.js';
 import { toast } from './toast.js';
 
@@ -19,6 +19,8 @@ export class Closet {
   can(hero) { return hasHero(this.honor, hero); }
   /** Quantas recompensas do Caminho da honra esperam. */
   get gifts() { return ready(this.honor).length; }
+  /** O mesmo, no passe. */
+  get passGifts() { return waiting(this.pass); }
   get bag() { return this.app.settings.bag; }
   /** Dá para mudar alguma coisa agora? */
   get open() { return this.app.offline || this.app.link.up; }
@@ -45,7 +47,7 @@ export class Closet {
   collect(at, hero) { if (hero) return this.unlock({ do: 'collect', at, hero }, () => collect(this.honor, at, hero)); this.ask({ do: 'collect', at }, () => collect(this.honor, at), String(at).startsWith('g') ? 'Diamantes recebidos.' : 'Moedas recebidas.', () => this.honor.got.includes(at)); }
   /** A conta deste aparelho, na forma que as regras do passe esperam. */
   get local() { return { honor: this.honor, pass: this.pass, items: this.bag.items }; }
-  passTake(n, track) { this.ask({ do: 'pass', n, track }, () => collectPass(this.local, n, track), 'Recompensa recebida.', () => this.pass.got.includes(track + n)); }
+  passTake(n, track) { const r = LEVELS[n - 1]?.[track], done = r?.kind === 'hero' ? `${displayName(r.id)} agora é seu.` : r?.kind === 'item' ? `${titleOf(getItem(r.id))} está no seu inventário.` : 'Recompensa recebida.'; this.ask({ do: 'pass', n, track }, () => collectPass(this.local, n, track), done, () => this.pass.got.includes(track + n)); }
   passPlus() { this.ask({ do: 'plus' }, () => openPlus(this.local), 'A trilha extra é sua.', () => this.pass.plus); }
   /** Personagem novo: já entra em uso. */
   unlock(m, local) { this.ask(m, local, `${displayName(m.hero)} agora é seu.`, () => this.can(m.hero), () => { if (this.app.hero === m.hero) this.app.setHero(m.hero, true); }); }

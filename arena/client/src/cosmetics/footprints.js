@@ -14,6 +14,9 @@ const SOLE = flat(oval(-0.004, 0.115, 0.056, 0.098, -0.1), oval(0, -0.07, 0.042,
 const PAW = flat(oval(0, 0, 0.066, 0.054), ...[[-0.078, 0.066, 0.4], [-0.029, 0.106, 0.12], [0.029, 0.106, -0.12], [0.078, 0.066, -0.4]].map(([x, y, a]) => oval(x, y, 0.021, 0.031, a)));
 const FLOWER = flat(...Array.from({ length: 5 }, (_, i) => { const a = i / 5 * Math.PI * 2; return oval(-Math.sin(a) * 0.066, Math.cos(a) * 0.066, 0.031, 0.045, a); }));
 
+// um olho aberto: contorno de amêndoa, pupila em fenda e três cílios
+const EYE = (() => { const lid = (w, h) => { const s = new THREE.Shape(); s.moveTo(0, -w); s.quadraticCurveTo(h * 2, 0, 0, w); s.quadraticCurveTo(-h * 2, 0, 0, -w); return s; }, rim = lid(0.15, 0.088); rim.holes.push(lid(0.118, 0.062)); const lash = [-0.07, 0, 0.07].map(y => { const s = new THREE.Shape(); s.moveTo(0.075, y - 0.014); s.lineTo(0.125, y * 1.35); s.lineTo(0.075, y + 0.014); return s; }); return flat(rim, oval(0, 0, 0.03, 0.05), ...lash); })();
+
 const DARK = new THREE.Color('#1a1530'), PALE = new THREE.Color('#fff6e6');
 /** o: opacidade no começo, já baixa de propósito. */
 const print = (fx, geo, color, { o = 0.3, life = 2 } = {}) => {
@@ -27,5 +30,6 @@ export const TRAILS = {
   'trail.sole': fx => print(fx, SOLE, DARK, { o: 0.34, life: 2.2 }),
   'trail.light': (fx, C) => print(fx, SOLE, col(C.main).clone().lerp(PALE, 0.12), { o: 0.5, life: 1.8 }),
   'trail.paw': (fx, C) => print(fx, PAW, col(C.main).clone().lerp(DARK, 0.5), { o: 0.42 }),
+  'trail.eye': (fx, C) => print(fx, EYE, col(C.main).clone().lerp(DARK, 0.3), { o: 0.62, life: 2.1 }),
   'trail.flower': (fx, C) => print(fx, FLOWER, col(C.main).clone().lerp(DARK, 0.12), { o: 0.5 }),
 };

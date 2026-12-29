@@ -7,7 +7,7 @@ await loadAll();
 test('catálogo: cada item tem espaço, texto, desenho e imagem; nenhum mexe em atributos', () => {
   const cats = CATEGORIES.map(c => c.id); assert.equal(new Set(ITEMS.map(i => i.id)).size, ITEMS.length); for (const s of SLOT_IDS) assert.ok(cats.includes(SLOTS[s].category));
   for (const i of ITEMS) {
-    assert.equal(SLOTS[i.slot].category, i.category); assert.ok(i.name && i.desc); assert.ok(['starter', 'free', 'gems', 'reward', 'pass'].includes(i.by)); assert.deepEqual(Object.keys(i).filter(k => !['id', 'slot', 'category', 'name', 'desc', 'by', 'how', 'goal', 'character', 'rarity', 'set'].includes(k)), []);
+    assert.equal(SLOTS[i.slot].category, i.category); assert.ok(i.name && i.desc); assert.ok(['starter', 'free', 'gems', 'reward', 'pass'].includes(i.by)); assert.deepEqual(Object.keys(i).filter(k => !['id', 'slot', 'category', 'name', 'desc', 'by', 'how', 'goal', 'character', 'rarity', 'set', 'season'].includes(k)), []);
     if (i.slot === 'skin') assert.ok(CHARACTERS[i.character]); else if (i.slot !== 'title') assert.ok(DRAWN.includes(i.id) || EXTRAS[i.id], `sem desenho: ${i.id}`);
     assert.equal(i.by === 'reward', !!(i.how && i.goal), i.id); if (i.slot !== 'skin' && !SLOTS[i.slot].shared) assert.ok(existsSync(new URL(`../client/assets/cosmetics/${i.id}.webp`, import.meta.url)), `sem imagem: ${i.id}`);
   }
@@ -16,15 +16,15 @@ test('catálogo: cada item tem espaço, texto, desenho e imagem; nenhum mexe em 
 });
 test('skins: cada uma tem modelo e retrato, com os mesmos ossos do original, e só serve no próprio personagem', () => {
   const file = (at, ext) => new URL(`../client/assets/${at}.${ext}`, import.meta.url), bones = at => { const b = readFileSync(file(at, 'glb')); assert.equal(b.toString('latin1', 0, 4), 'glTF'); const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); return j.skins[0].joints.map(n => j.nodes[n].name); };
-  const L = ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter'); assert.equal(L.length, 23);
+  const L = ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter'); assert.equal(L.length, 24);
   for (const i of L) {
     const at = modelOf(i.character, i.id), other = CHARACTER_IDS.find(c => c !== i.character); assert.equal(at, `skins/${i.id.slice(5)}`); assert.ok(existsSync(file(at, 'webp')), `sem retrato: ${i.id}`); assert.deepEqual(bones(at), bones(modelOf(i.character)));
-    assert.equal(titleOf(i), `${displayName(i.character)} ${i.name}`); assert.equal(modelOf(other, i.id), modelOf(other)); const b = emptyBag(); assert.match(wear(b, i.character, 'skin', i.id), /inventário/); assert.match(claim(b, i.id), /diamantes/); assert.ok(grant(b, i.id)); assert.equal(typeof wear(b, other, 'skin', i.id), 'string'); assert.equal(wear(b, i.character, 'skin', i.id), null); assert.deepEqual(publicLook(b, i.character), { skin: i.id }); assert.deepEqual(publicLook(b, other), {});
+    assert.equal(titleOf(i), `${displayName(i.character)} ${i.name}`); assert.equal(modelOf(other, i.id), modelOf(other)); const b = emptyBag(); assert.match(wear(b, i.character, 'skin', i.id), /inventário/); assert.match(claim(b, i.id), i.by === 'pass' ? /recompensa/ : /diamantes/); assert.ok(grant(b, i.id)); assert.equal(typeof wear(b, other, 'skin', i.id), 'string'); assert.equal(wear(b, i.character, 'skin', i.id), null); assert.deepEqual(publicLook(b, i.character), { skin: i.id }); assert.deepEqual(publicLook(b, other), {});
   }
   for (const id of CHARACTER_IDS) for (const x of [undefined, null, `skin.${id}`, 'skin.que.saiu', '__proto__']) assert.equal(modelOf(id, x), `characters/${CHARACTERS[id].model}`);
 });
-test('raridades e conjuntos: toda skin tem os dois, e só elas custam diamantes', () => {
-  const L = ITEMS.filter(i => i.by === 'gems'); assert.deepEqual(L.map(i => i.id), ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter').map(i => i.id)); assert.ok(ITEMS.every(i => i.by === 'gems' ? RARITIES[i.rarity] && SETS.some(s => s.id === i.set) : !i.rarity && !i.set && priceOf(i) === 0));
+test('raridades e conjuntos: toda skin da Loja tem os dois, e só elas custam diamantes', () => {
+  const L = ITEMS.filter(i => i.by === 'gems'); assert.deepEqual(L.map(i => i.id), ITEMS.filter(i => i.slot === 'skin' && !['starter', 'pass'].includes(i.by)).map(i => i.id)); assert.ok(ITEMS.every(i => i.by === 'gems' ? RARITIES[i.rarity] && SETS.some(s => s.id === i.set) : !i.set && priceOf(i) === 0 && !!i.rarity === (i.by === 'pass' && i.slot === 'skin')));
   assert.deepEqual(RARITY_IDS.map(r => RARITIES[r].price).sort((a, b) => a - b), RARITY_IDS.map(r => RARITIES[r].price), 'quanto mais rara, mais cara'); for (const r of RARITY_IDS) assert.ok(L.some(i => i.rarity === r)); for (const s of SETS) assert.ok(inSet(s.id).length > 1, s.id); assert.equal(SETS.flatMap(s => inSet(s.id)).length, L.length);
   const road = STAGES.reduce((n, s) => n + (s.gems || 0), 0), all = L.reduce((n, i) => n + priceOf(i), 0); assert.ok(all <= road, `as skins custam ${all} e o Caminho da honra inteiro dá ${road}`);
 });

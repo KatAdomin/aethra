@@ -7,7 +7,7 @@ import { holdProp } from './props.js';
 import { CHARACTERS } from '../../shared/characters/index.js';
 import { modelOf } from '../../shared/cosmetics.js';
 import { sfx } from './audio.js';
-import { makeTrail, arrive, finish } from './cosmetics/index.js';
+import { makeTrail, arrive, finish, gesture } from './cosmetics/index.js';
 import { LobbyEnvironment } from './lobby/environment.js';
 import { SHADOWS } from './graphics/levels.js';
 
@@ -80,7 +80,7 @@ export class Showroom {
   // ---- demonstração de um cosmético, usado ou não. Sem item, mostra o padrão do espaço.
   preview(slot, item = null) {
     this.endTrial(); if (!this.ch) return; const T = this.trial = { slot, item, t: 0, hero: this.id }; this.dress(); this.poseT = 12; this.turn = 0; this.spin = 0;
-    if (slot === 'intro' || slot === 'gesture') this.present(this.ch, item, this.prop); else if (slot === 'skin') this.pose(); else if (slot === 'trail') { T.life = 6.4; T.trail = makeTrail(this.fx, item, this.id); if (!T.trail) this.trial = null; } else if (slot === 'arrival') T.life = 2.4;
+    if (slot === 'intro' || slot === 'gesture') { this.present(this.ch, item, this.prop); gesture(this.fx, item, this.ch); } else if (slot === 'skin') this.pose(); else if (slot === 'trail') { T.life = 6.4; T.trail = makeTrail(this.fx, item, this.id); if (!T.trail) this.trial = null; } else if (slot === 'arrival') T.life = 2.4;
     else if (slot === 'finish') { T.life = 2.8; makeCharacter(this.id, { skin: this.skin }).then(c => { if (this.trial !== T) return c.dispose(); T.foe = c; c.u.fadeColor.value.set('#3a3358'); c.u.fade.value = 0.86; c.root.position.set(...FOE); c.root.rotation.y = AIM + Math.PI; this.scene.add(c.root); }, () => {}); }
   }
   /** Interrompe a demonstração e devolve o personagem ao lugar, com a roupa escolhida. */

@@ -1,7 +1,7 @@
 // Lobby: barra de navegação, tela inicial e o painel de cada seção, sobre a cena 3D da vitrine.
 // Para criar uma seção: um arquivo em sections/ com { id, label, icon, title, rig, render(app, lobby) } e uma linha em SECTIONS.
 // Uma seção pode definir `refresh(motivo)`, chamado quando muda 'hero', 'name', 'mode', 'bag', 'link', 'social' ou 'profile' (com a resposta), `leave(app)`, chamado
-// quando ela sai da tela, e `badge(social)`, o número que aparece no botão dela.
+// quando ela sai da tela, e o número que aparece no botão dela: `badge(social)`, de pessoas, ou `gifts(app)`, de recompensas.
 import { $, el, esc, portrait, measure } from '../dom.js';
 import { icon } from '../icons.js';
 import { fullButton, syncFull } from '../fullscreen.js';
@@ -34,7 +34,7 @@ export class Lobby {
   constructor(root, app) {
     this.app = app; this.cur = null; this.code = ''; this.shown = false;
     const n = this.node = el(`<div id="lobby" hidden><header class="topbar" data-pad="t"><button class="brand" data-go="" aria-label="Início">Arena</button>
-      <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
+      <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge || s.gifts ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
       <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button>${fullButton()}<button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
       <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
@@ -72,7 +72,7 @@ export class Lobby {
   }
   changed(what) {
     const a = this.app, id = a.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip .face', n).innerHTML = avatar({ hero: a.settings.hero, l: a.closet.look(a.settings.hero), b: badgeOf(a.closet.bag) }, 'Perfil'); a.showroom.dress(); $('.chip .nm', n).textContent = a.playerName();
-    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; { const L = CHARACTER_IDS.filter(h => a.closet.can(h)); $('.switch i', n).textContent = `${L.indexOf(id) + 1} de ${L.length}`; } this.purse(); if (this.shown) this.cur?.refresh?.(what);
+    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; { const L = CHARACTER_IDS.filter(h => a.closet.can(h)); $('.switch i', n).textContent = `${L.indexOf(id) + 1} de ${L.length}`; } this.purse(); for (const x of SECTIONS) if (x.gifts && !x.hidden) { const b = $(`nav [data-go=${x.id}]`, n), c = x.gifts(a), i = $('.badge', b); i.hidden = !c; i.textContent = c; b.setAttribute('aria-label', c ? `${x.label}, ${c === 1 ? 'uma recompensa pronta' : `${c} recompensas prontas`}` : x.label); } if (this.shown) this.cur?.refresh?.(what);
   }
   /** Equipe na tela inicial, contadores da barra e texto do botão Jogar. */
   people(what) {

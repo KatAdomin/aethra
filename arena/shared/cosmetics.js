@@ -53,14 +53,14 @@ export const SETS = [
   { id: 'casual', name: 'Dia de Folga', desc: 'O que cada um veste longe da arena.' },
 ];
 /** Tipo da skin (o fim do id): o nome dela e o conjunto. */
-const KINDS = { casual: ['Casual', 'casual'], fighter: ['Combatente', 'fighter'], winter: ['Inverno', 'winter'], gala: ['Gala', 'gala'], kimono: ['Quimono', 'tradition'], punk: ['Punk', 'stage'], stage: ['Estrela Virtual', 'stage'] };
+const KINDS = { casual: ['Casual', 'casual'], fighter: ['Combatente', 'fighter'], winter: ['Inverno', 'winter'], gala: ['Gala', 'gala'], kimono: ['Quimono', 'tradition'], punk: ['Punk', 'stage'], stage: ['Estrela Virtual', 'stage'], monk: ['Monge'] };
 
 /** Como se consegue: `gems` custa diamantes na Loja (skins, pelo preço da raridade); `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega,
  *  quando a meta é cumprida: `how` é o texto e `goal` é [o que conta em shared/record.js, quanto].
- *  `pass` só existe no passe de batalha (shared/pass.js) e fica escondido enquanto ele estiver fechado. */
+ *  `pass` só existe no passe de batalha (shared/pass.js): aparece na temporada dele (`season`) enquanto ela estiver aberta e, depois, só para quem o tem. */
 const item = (id, name, desc, more) => { const slot = id.split('.')[0]; return { id, slot, category: SLOTS[slot].category, name, desc, by: 'free', ...more }; };
 const prize = (id, name, desc, how, ...goal) => item(id, name, desc, { by: 'reward', how, goal });
-const season = (id, name, desc) => item(id, name, desc, { by: 'pass', how: 'Recompensa exclusiva do passe de batalha.' });
+const season = (at, id, name, desc, more) => item(id, name, desc, { by: 'pass', season: at, how: 'Recompensa exclusiva do passe de batalha.', ...more });
 const skin = (hero, kind, rarity, desc) => item(`skin.${hero}.${kind}`, KINDS[kind][0], desc, { character: hero, by: 'gems', rarity, set: KINDS[kind][1] });
 export const ITEMS = [
   skin('character01', 'casual', 'common', 'Blusão claro e largo, calça escura justa e tênis cinza. A venda continua no lugar.'),
@@ -142,11 +142,22 @@ export const ITEMS = [
   prize('title.many', 'Mil Faces', 'Joga com qualquer um.', `Termine uma partida com cada um dos ${CHARACTER_IDS.length} personagens.`, 'heroes', CHARACTER_IDS.length),
   prize('title.traveler', 'Sem Fronteiras', 'Já pisou em todas as arenas.', 'Termine uma partida em cada um dos 4 mapas.', 'maps', 4),
   prize('title.complete', 'Jogo Completo', 'Ganha do jeito que vier.', 'Vença nos 6 modos de jogo.', 'modes', 6),
-  season('icon.comet', 'Cometa', 'Um cometa cruzando a noite.'),
-  season('frame.comet', 'Rastro', 'Um traço de luz que dá a volta e termina em estrela.'),
-  season('card.aurora', 'Aurora', 'Faixas de luz sobre um céu escuro.'),
-  season('title.season1', 'Temporada 1', 'Esteve na primeira temporada.'),
-  season('title.season1plus', 'Primeira Hora', 'Foi até o fim da trilha extra na primeira temporada.'),
+  season('curses', 'skin.character40.monk', KINDS.monk[0], 'Manto escuro de manga enorme, kesa verde com bordado dourado, corda no braço e sandálias de palha. A última recompensa do passe.', { character: 'character40', rarity: 'legendary' }),
+  season('curses', 'icon.orb', 'Maldição Engolida', 'Uma maldição apertada até virar bola.'),
+  season('curses', 'icon.spiral', 'Uzumaki', 'A espiral que junta todas elas.'),
+  season('curses', 'frame.beads', 'Rosário', 'Contas de madeira em volta e uma dourada em cada canto.'),
+  season('curses', 'card.parade', 'Desfile', 'Olhos abertos no escuro, um atrás do outro.'),
+  season('curses', 'trail.eye', 'Olho no Chão', 'Um olho se abre onde você pisa.'),
+  season('curses', 'arrival.shadow', 'Saída da Sombra', 'O chão escurece e maldições sobem em volta de você.'),
+  season('curses', 'finish.devour', 'Engolido', 'Uma boca enorme sai do chão e fecha em cima do oponente.'),
+  season('curses', 'gesture.swallow', 'Engolir', 'Aperta a maldição na mão, olha para ela e engole.'),
+  season('curses', 'title.eater', 'Engolidor de Maldições', 'O gosto é horrível.'),
+  season('curses', 'title.master', 'Mestre das Maldições', 'Foi até o fim da trilha extra.'),
+  season('t1', 'icon.comet', 'Cometa', 'Um cometa cruzando a noite.'),
+  season('t1', 'frame.comet', 'Rastro', 'Um traço de luz que dá a volta e termina em estrela.'),
+  season('t1', 'card.aurora', 'Aurora', 'Faixas de luz sobre um céu escuro.'),
+  season('t1', 'title.season1', 'Temporada 1', 'Esteve na primeira temporada.'),
+  season('t1', 'title.season1plus', 'Primeira Hora', 'Foi até o fim da trilha extra na primeira temporada.'),
 ];
 const BY_ID = new Map(ITEMS.map(i => [i.id, i]));
 export const getItem = id => BY_ID.get(id);
@@ -155,7 +166,7 @@ export const priceOf = i => i?.by === 'gems' ? RARITIES[i.rarity].price : 0;
 /** As skins de um conjunto. */
 export const inSet = id => ITEMS.filter(i => i.set === id);
 /** Aparece nas listas? Item do passe fechado só para quem já o tem. */
-export const listed = (i, bag) => i.by !== 'pass' || SEASON.open || owns(bag, i);
+export const listed = (i, bag) => i.by !== 'pass' || SEASON.open && i.season === SEASON.id || owns(bag, i);
 /** Nome completo: as skins levam o nome do personagem junto. */
 export const titleOf = i => i.slot === 'skin' && i.by !== 'starter' ? `${displayName(i.character)} ${i.name}` : i.name;
 /** Arquivo do modelo e do retrato, dentro de client/assets e sem extensão. Skin de outro personagem ou que não existe cai no original. */

@@ -3,14 +3,18 @@ import { $, el, esc, portrait } from '../../dom.js';
 import { ui as snd } from '../../audio.js';
 import { icon } from '../../icons.js';
 import { swap } from '../people.js';
-import { ALL_FREE, GEMS, HONOR, LOCKED, PRICE, ROAD, STAGES, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
+import { ALL_FREE, GEMS, HONOR, LOCKED, PASS_HERO, PRICE, ROAD, STAGES, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
+import { SEASON } from '../../../../shared/season.js';
+import { heroLevel, levelOf } from '../../../../shared/pass.js';
 import { displayName } from '../../../../shared/characters/index.js';
 
 export const num = v => v.toLocaleString('pt-BR');
 const off = app => !app.closet.open || app.closet.waiting ? 'disabled' : '';
 /** Situação de um personagem que ainda não é da conta: preço, quanto falta e o que dá para fazer. */
 export function lockBox(app) {
-  const id = app.hero, C = app.closet, h = C.honor; if (C.can(id)) return ''; const can = h.coins >= PRICE, pick = ready(h).find(s => s.kind === 'hero');
+  const id = app.hero, C = app.closet, h = C.honor; if (C.can(id)) return '';
+  if (id === PASS_HERO) { const L = levelOf(C.pass) >= heroLevel; return `<div class="lockbox"><p class="lockline">${icon('lock')}<b>Exclusivo do passe ${esc(SEASON.name)}</b></p><button class="btn main wide" data-pass data-f="pass">${icon('pass')} ${L ? 'Receber no passe' : 'Ver o passe'}</button><small>${L ? 'Ele já está esperando por você.' : `Ele chega no nível ${heroLevel}, na trilha livre.`}</small><button class="btn wide" data-try data-f="try">Testar no treino</button></div>`; }
+  const can = h.coins >= PRICE, pick = ready(h).find(s => s.kind === 'hero');
   return `<div class="lockbox"><p class="lockline">${icon('lock')}<b>Bloqueado</b></p>
     ${pick ? `<button class="btn main wide" data-gift="${pick.at}" data-f="gift" ${off(app)}>Liberar com a recompensa da honra</button>` : ''}
     <button class="btn wide ${can && !pick ? 'main' : ''}" data-buy data-f="buy" data-sure="Confirmar a compra" ${can ? off(app) : 'disabled'}>${icon('coin')} Comprar por ${num(PRICE)}</button>
@@ -25,7 +29,7 @@ export function sure(b) {
 /** Botões do lockBox. Devolve se o clique era de um deles. */
 export function lockClick(app, lobby, b) {
   const d = b.dataset; if ('buy' in d) { if (sure(b)) app.closet.buy(app.hero); }
-  else if ('gift' in d) app.closet.collect(+d.gift, app.hero); else if ('try' in d) app.train(); else if ('road' in d) lobby.go('honor'); else return false; return true;
+  else if ('gift' in d) app.closet.collect(+d.gift, app.hero); else if ('try' in d) app.train(); else if ('road' in d) lobby.go('honor'); else if ('pass' in d) lobby.go('pass'); else return false; return true;
 }
 
 let pick = null;                                                        // recompensa de personagem sendo escolhida
@@ -42,7 +46,7 @@ export default {
           const st = stageState(h, s), hero = s.kind === 'hero', gem = s.kind === 'gems', from = i ? STAGES[i - 1].at : 0, k = s.at === from ? +(h.top >= s.at) : Math.max(0, Math.min(1, (h.top - from) / (s.at - from))), full = hero && !LOCKED.some(id => !hasHero(h, id));
           return `<li data-st="${st}" class="${hero ? 'big' : gem ? 'gem' : ''} ${s === next ? 'next' : ''}" style="--k:${k}"><i></i><b>${num(s.at)}</b><span>${icon(hero ? 'heroes' : gem ? 'gem' : 'coin')}<em>${hero ? 'Personagem à sua escolha' : gem ? `${s.gems} diamantes` : `${num(s.coins)} moedas`}</em></span>${st === 'got' ? '<small>Recebida</small>' : st === 'ready' ? full ? '<small>Guardada para o próximo personagem</small>' : `<button class="btn yes sm" data-get="${s.id}" data-f="g${s.id}" ${off(app)}>${hero ? 'Escolher' : 'Receber'}</button>` : s === next ? `<small>Faltam ${num(s.at - h.top)}</small>` : ''}</li>`;
         }).join('')}</ol>
-        <details class="how"><summary>Como funciona</summary><p>Vitória vale ${HONOR.win} de honra, mais ${HONOR.streak} por vitória seguida. Empate não muda nada. Sair antes do fim conta como derrota.</p><p>${app.offline ? 'Aqui contam as partidas contra bots.' : 'Contam as partidas online abertas, do botão Jogar. Salas com código, treino e bots neste aparelho são amistosos.'} Vale a partida em que você jogou pelo menos 30 segundos.</p><p>${ALL_FREE ? 'Nesta versão todos os personagens já estão liberados. As moedas e as recompensas ficam guardadas na sua conta.' : `As moedas vêm das partidas e do caminho, e compram personagens por ${num(PRICE)} cada.`}</p><p>Diamantes são a moeda rara: ${GEMS.amount} a cada ${GEMS.every} de honra. Eles compram skins na Loja e nunca são vendidos.</p></details>`;
+        <details class="how"><summary>Como funciona</summary><p>Vitória vale ${HONOR.win} de honra, mais ${HONOR.streak} por vitória seguida. Empate não muda nada. Sair antes do fim conta como derrota.</p><p>${app.offline ? 'Aqui contam as partidas contra bots.' : 'Contam as partidas online abertas, do botão Jogar. Salas com código, treino e bots neste aparelho são amistosos.'} Vale a partida em que você jogou pelo menos 30 segundos.</p><p>${ALL_FREE ? `Nesta versão todos os personagens já estão liberados${PASS_HERO ? `, menos ${esc(displayName(PASS_HERO))}, que vem do passe` : ''}. As moedas e as recompensas ficam guardadas na sua conta.` : `As moedas vêm das partidas e do caminho, e compram personagens por ${num(PRICE)} cada.`}</p><p>Diamantes são a moeda rara: ${GEMS.amount} a cada ${GEMS.every} de honra. Eles compram skins na Loja e nunca são vendidos.</p></details>`;
     };
     const choose = () => {
       const L = LOCKED.filter(id => !C.can(id)), id = app.hero;

@@ -156,6 +156,12 @@ export default (T, Z) => {
       0: o => { air(o, 500, 2000, 0.12, 0.26); T(o, { f: 300, to: 190, d: 0.07, v: 0.18, type: 'square' }); }, 1: o => { boom(o, 0.8, 0.4, 0, 140); air(o, 400, 2200, 0.4, 0.28); }, 2: o => { T(o, { f: 260, to: 90, d: 0.14, v: 0.26, fm: 80, fr: 30 }); air(o, 400, 1800, 0.3, 0.26, 0.2); }, 3: o => { T(o, { f: 110, to: 330, d: 0.9, v: 0.26, a: 0.2, fm: 40, fr: 14 }); many(7, 0.12, t => Z(o, { f: 500, to: 1300, d: 0.1, v: 0.22, at: t, q: 2 })); [392, 494, 587].forEach((f, i) => T(o, { f, d: 0.6, v: 0.07, at: 0.4 + i * 0.12 })); },
       4: o => { T(o, { f: 60, to: 240, d: 0.68, v: 0.4, a: 0.5, type: 'sawtooth', fm: 16, fr: 19 }); boom(o, 1, 1.1, 0.7, 120); Z(o, { f: 7000, to: 180, d: 0.9, v: 0.6, at: 0.7, q: 0.4 }); }, hit: o => { Z(o, { f: 1600, to: 260, d: 0.13, v: 0.46, type: 'lowpass' }); T(o, { f: 150, to: 45, d: 0.12, v: 0.5 }); }, land: o => boom(o, 1, 0.6, 0, 130), boom: o => { boom(o, 0.9, 0.6, 0, 140); Z(o, { f: 4200, to: 300, d: 0.3, v: 0.4 }); },
     },
+    // 40: gemido de maldição, asas grandes e o ronco da espiral
+    character40: {
+      0: o => { moan(o, 260, 0.13, 0.16); air(o, 700, 2600, 0.14, 0.22); }, 1: o => { air(o, 240, 1500, 0.8, 0.42, 0, 0.8); many(3, 0.22, (t, i) => air(o, 900, 300, 0.2, 0.2, 0.1 + t)); moan(o, 140, 0.5, 0.16); }, 2: o => { T(o, { f: 70, to: 210, d: 0.4, v: 0.42, a: 0.12, type: 'sawtooth', fm: 26, fr: 21 }); T(o, { f: 180, to: 95, d: 0.9, v: 0.3, at: 0.3, type: 'sawtooth', fm: 40, fr: 17 }); air(o, 300, 2400, 0.9, 0.42, 0.25, 0.7); },
+      3: o => { boom(o, 0.4, 0.4, 0.2, 80); many(3, 0.12, (t, i) => moan(o, [190, 250, 150][i], 0.4, 0.15, 0.18 + t)); }, 4: o => { many(9, 0.1, (t, i) => moan(o, 130 + (i * 70) % 230, 0.3, 0.07 + i * 0.008, t)); T(o, { f: 45, to: 190, d: 1, v: 0.42, a: 0.8, type: 'sawtooth', fm: 18, fr: 23 }); boom(o, 1, 0.9, 1, 110); T(o, { f: 74, to: 60, d: 1.9, v: 0.5, at: 1, type: 'sawtooth', fm: 30, fr: 15 }); air(o, 500, 2600, 1.8, 0.42, 1, 0.6); },
+      hit: o => { Z(o, { f: 1300, to: 320, d: 0.1, v: 0.38, type: 'lowpass' }); moan(o, 320, 0.09, 0.2); }, bite: o => { crack(o, 0.2); Z(o, { f: 800, to: 240, d: 0.1, v: 0.34, type: 'lowpass' }); moan(o, 210, 0.12, 0.14); },
+    },
   };
   function bubbles(o, v, at = 0, n = 6) { many(n, 0.055, (t, i) => T(o, { f: 380 + (i * 170) % 420, to: 900 + (i * 230) % 600, d: 0.055, v, at: at + t })); }
   function servo(o, f, to, d, v, at = 0) { T(o, { f, to, d, v, at, type: 'sawtooth', fm: 14, fr: 48 }); Z(o, { f: f * 9, to: to * 9, d, v: v * 0.5, at, q: 4 }); }
@@ -165,6 +171,7 @@ export default (T, Z) => {
   function drum(o, v, at = 0, k = 1) { T(o, { f: 165 * k, to: 98 * k, d: 0.13, v, at }); Z(o, { f: 900 * k, to: 400 * k, d: 0.03, v: v * 0.6, at, a: 0.001 }); }
   function register(o, v, at = 0) { click(o, v * 1.4, at); bell(o, 1976, v * 0.7, 0.45, at + 0.05); bell(o, 2637, v * 0.4, 0.4, at + 0.08); }
   function caw(o, v, at = 0, k = 1) { T(o, { f: 820 * k, to: 540 * k, d: 0.16, v, at, type: 'sawtooth', fm: 160, fr: 62 }); Z(o, { f: 1700 * k, to: 1100 * k, d: 0.15, v: v * 0.8, at, q: 2.5 }); }
+  function moan(o, f, d, v, at = 0) { T(o, { f, to: f * 0.62, d, v, at, a: 0.02, type: 'sawtooth', fm: f * 0.16, fr: 27 }); T(o, { f: f * 1.51, to: f * 0.9, d: d * 0.8, v: v * 0.4, at, type: 'triangle', fm: f * 0.2, fr: 9 }); }
   function click(o, v, at = 0) { Z(o, { f: 3400, to: 2600, d: 0.014, v, at, q: 1, a: 0.001 }); T(o, { f: 1100, to: 700, d: 0.012, v: v * 0.6, at, type: 'square' }); }
   function brass(o, fs, v, d, at = 0) { for (const f of fs) { T(o, { f, d, v, at, a: 0.02, type: 'sawtooth', fm: 3, fr: 6 }); T(o, { f: f / 2, d, v: v * 0.4, at, type: 'square' }); } }
   function knock(o, v, at = 0) { T(o, { f: 230, to: 150, d: 0.09, v, at, type: 'triangle' }); T(o, { f: 620, to: 420, d: 0.04, v: v * 0.5, at, type: 'square' }); Z(o, { f: 1500, to: 700, d: 0.05, v: v * 0.7, at, a: 0.001 }); }

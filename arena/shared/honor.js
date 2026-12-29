@@ -2,12 +2,15 @@
 // Igual no servidor e no navegador. No jogo hospedado só o servidor muda estes números; o navegador pede e mostra.
 import { CHARACTER_IDS } from './characters/index.js';
 import { MIN_TIME } from './record.js';
+import { SEASON } from './season.js';
 
 /** true: todos os personagens liberados para todo mundo. Não mexe nas contas: voltando para false, cada uma fica com os que liberou de verdade. */
 export const ALL_FREE = false;
 /** Personagens que toda conta já tem. São quatro, um por lugar da equipe: assim sempre sobra um livre para quem está começando. */
 export const STARTERS = ['character01', 'character02', 'character03', 'character04'];
-export const LOCKED = CHARACTER_IDS.filter(id => !STARTERS.includes(id));
+/** Personagem do passe aberto: só sai de lá, mesmo com ALL_FREE. Quando a temporada fecha, ele entra na Loja e no Caminho, e quem já recebeu continua com ele. */
+export const PASS_HERO = SEASON.open ? SEASON.hero : null;
+export const LOCKED = CHARACTER_IDS.filter(id => !STARTERS.includes(id) && id !== PASS_HERO);
 /** win: vitória. streak: a mais por vitória seguida depois da primeira. loss: quanto desce em uma derrota ou ao sair antes do fim. */
 export const HONOR = { win: 20, streak: 2, loss: 10 };
 /** Moedas por partida. bonus é o máximo que eliminações, assistências e tempo no objetivo somam. */
@@ -32,7 +35,7 @@ export const emptyHonor = () => ({ now: 0, top: 0, run: 0, best: 0, coins: 0, ge
 export function fixHonor(h) {
   const o = emptyHonor(), int = v => Number.isSafeInteger(v) && v > 0 ? v : 0; if (!h || typeof h !== 'object') return o;
   for (const k of ['now', 'top', 'run', 'best', 'coins', 'gems']) o[k] = int(h[k]); o.top = Math.max(o.top, o.now); o.best = Math.max(o.best, o.run);
-  if (Array.isArray(h.got)) o.got = STAGES.map(s => s.id).filter(id => h.got.includes(id)); for (const id of LOCKED) if (Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
+  if (Array.isArray(h.got)) o.got = STAGES.map(s => s.id).filter(id => h.got.includes(id)); for (const id of CHARACTER_IDS) if (!STARTERS.includes(id) && Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
 }
 export const hasHero = (h, id) => ALL_FREE && LOCKED.includes(id) || STARTERS.includes(id) || Object.hasOwn(h?.heroes || {}, id);
 /** Quanto vale a próxima vitória. */
@@ -60,6 +63,6 @@ export function collect(h, id, hero, now = Date.now()) {
 }
 /** Compra um personagem com moedas. */
 export function buy(h, hero, now = Date.now()) {
-  if (!LOCKED.includes(hero)) return 'Esse personagem não está à venda.'; if (hasHero(h, hero)) return 'Você já tem esse personagem.';
+  if (hero && hero === PASS_HERO) return 'Esse personagem é do passe de batalha.'; if (!LOCKED.includes(hero)) return 'Esse personagem não está à venda.'; if (hasHero(h, hero)) return 'Você já tem esse personagem.';
   if (h.coins < PRICE) return `Faltam ${(PRICE - h.coins).toLocaleString('pt-BR')} moedas.`; h.coins -= PRICE; h.heroes[hero] = now; return '';
 }

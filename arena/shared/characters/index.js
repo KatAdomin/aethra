@@ -7,11 +7,11 @@ import c21 from './character21.js'; import c22 from './character22.js'; import c
 import c25 from './character25.js'; import c26 from './character26.js'; import c27 from './character27.js'; import c28 from './character28.js';
 import c29 from './character29.js'; import c30 from './character30.js'; import c31 from './character31.js'; import c32 from './character32.js';
 import c33 from './character33.js'; import c34 from './character34.js'; import c35 from './character35.js'; import c36 from './character36.js';
-import c37 from './character37.js'; import c38 from './character38.js'; import c39 from './character39.js';
+import c37 from './character37.js'; import c38 from './character38.js'; import c39 from './character39.js'; import c40 from './character40.js';
 /** Para incluir outro personagem: crie o arquivo de definição e acrescente aqui. */
 export const CHARACTERS = Object.fromEntries([c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12,
   c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28,
-  c29, c30, c31, c32, c33, c34, c35, c36, c37, c38, c39].map(c => [c.id, c]));
+  c29, c30, c31, c32, c33, c34, c35, c36, c37, c38, c39, c40].map(c => [c.id, c]));
 export const CHARACTER_IDS = Object.keys(CHARACTERS);
 export const ROLES = { vanguard: 'Vanguarda', duelist: 'Duelista', strategist: 'Estrategista' };
 /** Nome mostrado no jogo (editar em names.js). */

@@ -1,6 +1,6 @@
 # Skins: raridades, conjuntos e diamantes
 
-São 23 skins. As 15 novas foram modeladas a partir das folhas de quatro vistas enviadas; as 8 antigas ganharam raridade, conjunto e preço também. Quem já tinha uma skin antiga continua com ela e não paga nada.
+São 23 skins na Loja, mais uma que só sai do passe de batalha (`docs/PERSONAGEM-40-E-PASSE.md`). As 15 novas foram modeladas a partir das folhas de quatro vistas enviadas; as 8 antigas ganharam raridade, conjunto e preço também. Quem já tinha uma skin antiga continua com ela e não paga nada.
 
 ## Raridades
 

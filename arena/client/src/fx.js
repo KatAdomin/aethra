@@ -48,7 +48,7 @@ export class Effects {
   // ---- projéteis (o servidor avisa nascimento e fim; o caminho é reto)
   shoot(id, hero, slot, p, v, own, ch) {
     const old = this.shots.get(id); if (old) { this.scene.remove(old.o); this.free(old.o); }        // quicou: segue do novo ponto
-    const def = CHARACTERS[hero], act = slot ? def.abilities[slot - 1] : def.primary, ab = act.wave || act, own3d = SIGNATURES[hero]?.shot, C = def.colors, s = { bounced: !!old, hero, slot, ab, p: V(...p), v: V(...v), t: 0, life: (ab.life || (ab.range || 20) / ab.speed) + 0.25, own, ch }; let o;
+    const def = CHARACTERS[hero], act = slot ? def.abilities[slot - 1] : def.primary, ab = act.wave || act, own3d = SIGNATURES[hero]?.shot, C = def.colors, s = { bounced: !!old, big: old?.big, hero, slot, ab, p: V(...p), v: V(...v), t: 0, life: (ab.life || (ab.range || 20) / ab.speed) + 0.25, own, ch }; let o;
     if (own3d) o = own3d(this, s);
     else if (ab.behavior === 'piercingSphere') { o = new THREE.Group(); const a = new THREE.Mesh(SPH, energy('#c48bff', '#5a1fff', 1)), b = new THREE.Mesh(SPH, energy('#ffffff', '#a06bff', 1)), c = new THREE.Mesh(SPH, basic(0x7a3bff, 0.16)); a.scale.setScalar(ab.radius * 0.85); b.scale.setScalar(ab.radius * 0.45); c.scale.setScalar(ab.radius * 1.25); o.add(a, b, c); s.e = [a, b]; }
     else if (ab.behavior === 'pullField') { o = new THREE.Mesh(SPH, energy('#bfeaff', '#1667ff', 1.3)); o.scale.setScalar(0.32); s.e = [o]; }
@@ -123,7 +123,7 @@ export class Effects {
   heal(p) { for (let i = 0; i < 10; i++) this.glow.add(p.x + rand(0.4), p.y + rand(0.2, 1.4), p.z + rand(0.4), 0, rand(0.8, 1.8), 0, col('#7dffb0'), 0.16, 0.7, 0, 0.5); }
   gather(p, life, colors, r = 2.6) { let n = 0; const c = V(p.x, p.y + 1.2, p.z); this.list.push({ o: null, t: 0, life, fn: (k, o, dt) => { for (n += dt * 70; n > 1; n--) { const a = rand(0, 6.28), y = rand(-0.9, 1.6), q = V(c.x + Math.cos(a) * r, c.y + y, c.z + Math.sin(a) * r), d = c.clone().sub(q).multiplyScalar(2.6); this.glow.add(q.x, q.y, q.z, d.x, d.y, d.z, col(colors[Math.random() * colors.length | 0]), 0.15, 0.36, 0, 0); } } }); }
   /** Esfera presa a um osso durante a preparação. */
-  follow(ch, bone, life, c1, c2, r0, r1) { const m = energy(c1, c2, 1.2); this.put(SPH, m, ch.boneWorld(bone), life, (k, o, dt) => { ch.boneWorld(bone, o.position); o.position.y -= 0.08; o.scale.setScalar((r0 + (r1 - r0) * k) * (k > 0.9 ? (1 - k) * 10 : 1)); m.uniforms.t.value += dt * 2; }); }
+  follow(ch, bone, life, c1, c2, r0, r1, dy = -0.08) { const m = energy(c1, c2, 1.2); this.put(SPH, m, ch.boneWorld(bone), life, (k, o, dt) => { ch.boneWorld(bone, o.position); o.position.y += dy; o.scale.setScalar((r0 + (r1 - r0) * k) * (k > 0.9 ? (1 - k) * 10 : 1)); m.uniforms.t.value += dt * 2; }); }
   aura(ch, life, color) { this.list.push({ o: null, t: 0, life, fn: () => this.trail(ch, color, 2) }); }
 
   update(dt, h) {

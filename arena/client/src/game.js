@@ -1,7 +1,7 @@
 // Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
 import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js';
 import { stepMove, newMoveState, cameraRay, raycast, clampRooms, lineOfSight } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3, aimDir } from '../../shared/math.js'; import { rayPlayer } from '../../shared/sim/match.js';
-import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { AimLock } from './aimlock.js'; import { sfx, ui as snd, setListener } from './audio.js'; import { SnapClock } from './net/clock.js'; import { DATA } from './net/options.js'; import { warmUp, warmHero } from './warm.js';
+import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish, gesture } from './cosmetics/index.js'; import { AimLock } from './aimlock.js'; import { sfx, ui as snd, setListener } from './audio.js'; import { SnapClock } from './net/clock.js'; import { DATA } from './net/options.js'; import { warmUp, warmHero } from './warm.js';
 
 const AHEAD = 0.1;                                                    // foto atrasada: por quanto tempo os outros seguem no mesmo passo (s)
 const REWIND = 0.25;                                                  // até onde o servidor volta no tempo para conferir um golpe (s)
@@ -10,7 +10,7 @@ const EXTRA = { character03: { 2: () => 'bite' }, character05: { 4: a => a && 's
   character13: { 3: a => a && 'toll' }, character14: { 2: a => a && 'pulse' }, character15: { 2: a => a && 'pop', 3: a => a && 'touch' }, character16: { 1: () => 'land', 4: a => a && 'impact' }, character17: { 2: a => a && 'sprout' }, character19: { 3: a => a && 'mark' }, character20: { 4: a => a === 2 && 'sever' },
   character21: { 4: a => a && (a > 1 ? 'last' : 'strike') }, character22: { 2: a => a && 'bloom', 4: a => a && 'shatter' }, character23: { 2: a => a && 'charm', 3: a => a && 'gift', 4: a => a && 'gift' }, character24: { 1: () => 'blast' }, character25: { 1: () => 'land', 3: a => a && 'verdict', 4: a => a && 'verdict' }, character26: { 4: a => a && 'nova' }, character27: { 3: a => a && 'slam' },
   character29: { 2: a => a && 'pulse' }, character30: { 1: () => 'land' }, character31: { 2: a => a && 'strike', 3: a => a && 'pulse' }, character32: { 2: a => a && 'punch', 3: a => a && 'pulse', 4: a => a && 'punch' }, character33: { 4: a => a === 9 ? 'last' : 'shot' }, character34: { 2: a => a && 'cut', 4: a => a === 9 && 'final' }, character35: { 2: a => a && 'rise', 3: a => a && 'mark' },
-  character37: { 3: a => a && 'mark' }, character38: { 2: a => a > 9 && 'crash', 4: a => a > 9 && (a === 15 ? 'house' : 'crash') }, character39: { 1: () => 'land', 2: a => a && 'boom', 4: a => a && 'boom' } };
+  character37: { 3: a => a && 'mark' }, character38: { 2: a => a > 9 && 'crash', 4: a => a > 9 && (a === 15 ? 'house' : 'crash') }, character39: { 1: () => 'land', 2: a => a && 'boom', 4: a => a && 'boom' }, character40: { 3: a => a && 'bite' } };
 const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 9, SH: 10, FL: 11, ULT: 12, MK: 13 };
 
 export class Game {
@@ -74,7 +74,7 @@ export class Game {
       case 'heal': { const v = this.views.get(a); if (v?.ch) this.fx.heal(v.ch.root.position); if (a === me) snd('heal', 0.7); break; }
       case 'kill': { const v = this.views.get(b), t = this.roster.get(b), s = this.roster.get(a); if (v?.ch) { const o = this.views.get(a)?.pos(), q = v.ch.root.position; finish(this.fx, a !== b && this.look(a).finish, q.clone(), this.heroOf(a), v.hero, o ? Math.atan2(q.x - o.x, q.z - o.z) : 0); } this.hud.kill(s, t, this.team, me, c); if (a === me) snd('kill'); if (b === me) snd('death', 0.7); break; }
       case 'spawn': { const v = this.views.get(a); if (v) { v.snap = true; if (v.ch && this.lastPhase !== 'select') arrive(this.fx, this.look(a).arrival, { x: b, y: c, z: d }, this.heroOf(a)); } break; }
-      case 'gesture': if (view?.ch) view.ch.anim.play(this.look(a).gesture || 'show'); if (view?.prop && !this.look(a).gesture) view.prop.use('show'); break;
+      case 'gesture': if (view?.ch) { view.ch.anim.play(this.look(a).gesture || 'show'); gesture(this.fx, this.look(a).gesture, view.ch); } if (view?.prop && !this.look(a).gesture) view.prop.use('show'); break;
       case 'pack': snd('heal', 0.8, this.map.packs[a]); break;
       case 'overtime': this.hud.banner('Prorrogação', 'neutral'); snd('ult'); break;
     }

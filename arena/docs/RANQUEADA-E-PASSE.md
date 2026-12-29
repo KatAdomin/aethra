@@ -31,23 +31,24 @@ Para mudar os números ou somar um grau, edite `RANKS` e `WIN` em `shared/rank.j
 
 ## Diamantes
 
-A cada 150 de honra, o Caminho da honra dá 5 diamantes (`GEMS`, em `shared/honor.js`). Contas antigas podem receber os que já alcançaram. Eles compram skins na Loja (`docs/SKINS-RARIDADES-E-CONJUNTOS.md`) e servirão para a trilha extra do passe. Não existe venda por dinheiro.
+A cada 150 de honra, o Caminho da honra dá 5 diamantes (`GEMS`, em `shared/honor.js`). Contas antigas podem receber os que já alcançaram. Eles compram skins na Loja (`docs/SKINS-RARIDADES-E-CONJUNTOS.md`) e a trilha extra do passe. Não existe venda por dinheiro.
 
-## Passe de batalha: pronto e fechado
+## Passe de batalha
 
-Tudo está nos arquivos, mas nada aparece para quem joga, porque `SEASON.open` está `false`.
+Está aberto, com a temporada "Mestre das Maldições", inteira do personagem 40. O que ela dá está em `docs/PERSONAGEM-40-E-PASSE.md`.
 
 | Parte | Arquivo |
 |---|---|
-| Temporada: aberta ou não, níveis, experiência, preço | `shared/season.js` |
-| Trilhas, recompensas e regras de receber | `shared/pass.js` |
-| Itens exclusivos (`by: 'pass'`) | `season()`, em `shared/cosmetics.js`; desenhos em `client/src/cosmetics/badges.js` e `client/lobby.css` |
+| Temporada: aberta ou não, tema, níveis, experiência, preço | `shared/season.js` |
+| Recompensas de cada temporada (`PRIZES`) e regras de receber | `shared/pass.js` |
+| Itens exclusivos (`by: 'pass'`) | `season()`, em `shared/cosmetics.js` |
+| Desenhos | `client/src/cosmetics/`, `client/lobby.css` e `client/src/animations/extras.js` |
 | Conta e pedidos | `server/accounts.js` (`do: 'pass'` e `do: 'plus'`) |
 | Tela | `client/src/lobby/sections/pass.js` |
 
-São 30 níveis em duas trilhas: a livre, para todos, e a extra, aberta com 150 diamantes. As recompensas são moedas, diamantes e cinco itens que não existem em outro lugar.
+São 30 níveis em duas trilhas: a livre, para todos, e a extra, aberta com 150 diamantes. Contam as partidas online abertas, as mesmas que valem honra.
 
-**Para abrir**: troque `open: false` por `open: true` em `shared/season.js` e reenvie o jogo. O teste "fechado" de `tests/pass.test.mjs` passa a falhar de propósito; troque nele o valor esperado. **Para uma temporada nova**: outro `id` e novas recompensas; o progresso zera, e os itens recebidos ficam na conta.
+**Para fechar**: troque `open: true` por `open: false` em `shared/season.js`. O passe some, quem recebeu alguma coisa continua com ela, e o personagem do tema passa a ser vendido por moedas e a sair no Caminho da honra. **Para uma temporada nova**: outro `id` em `shared/season.js`, as recompensas dela em `PRIZES` e os itens com `season('id', …)`. O progresso zera, e os itens recebidos ficam na conta.
 
 ## Como testar
 

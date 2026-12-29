@@ -4,10 +4,10 @@ import fs from 'node:fs'; import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'), [url = 'http://localhost:8090/client/', only = ''] = process.argv.slice(2), SIZE = 224, OUT = new URL('../client/assets/cosmetics/', import.meta.url);
 /** item: [personagem, segundo da demonstração, aproximação, altura do centro] */
 const SHOTS = {
-  'trail.sole': ['character04', 0.1, 1.15], 'trail.light': ['character01', 0.1, 1.15], 'trail.paw': ['character03', 0.1, 1.15], 'trail.flower': ['character10', 0.1, 1.15],
-  'arrival.pillar': ['character02', 0.62], 'arrival.seal': ['character03', 1.05, 1.25, 0.68], 'arrival.whirl': ['character07', 1.0],
-  'finish.shards': ['character06', 1.07, 1.3], 'finish.cross': ['character05', 1.16, 1.3], 'finish.implode': ['character01', 1.4, 1.2],
-  'intro.stretch': ['character04', 1.0, 1.25, 0.5], 'intro.combo': ['character02', 1.02, 1.25, 0.5], 'intro.leap': ['character07', 0.56, 1.1, 0.45], 'gesture.wave': ['character10', 0.74, 1.3, 0.52], 'gesture.bow': ['character05', 1.0, 1.3, 0.56], 'gesture.dance': ['character08', 0.72, 1.2, 0.52], 'gesture.call': ['character06', 0.62, 1.3, 0.54],
+  'trail.sole': ['character04', 0.1, 1.15], 'trail.light': ['character01', 0.1, 1.15], 'trail.paw': ['character03', 0.1, 1.15], 'trail.flower': ['character10', 0.1, 1.15], 'trail.eye': ['character40', 0.1, 1.15],
+  'arrival.pillar': ['character02', 0.62], 'arrival.seal': ['character03', 1.05, 1.25, 0.68], 'arrival.whirl': ['character07', 1.0], 'arrival.shadow': ['character40', 0.95, 1.05, 0.52],
+  'finish.shards': ['character06', 1.07, 1.3], 'finish.cross': ['character05', 1.16, 1.3], 'finish.implode': ['character01', 1.4, 1.2], 'finish.devour': ['character40', 1.22, 1.15],
+  'intro.stretch': ['character04', 1.0, 1.25, 0.5], 'intro.combo': ['character02', 1.02, 1.25, 0.5], 'intro.leap': ['character07', 0.56, 1.1, 0.45], 'gesture.wave': ['character10', 0.74, 1.3, 0.52], 'gesture.bow': ['character05', 1.0, 1.3, 0.56], 'gesture.dance': ['character08', 0.72, 1.2, 0.52], 'gesture.call': ['character06', 0.62, 1.3, 0.54], 'gesture.swallow': ['character40', 0.95, 1.45, 0.42],
 };
 const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), p = await (await b.newContext({ viewport: { width: 640, height: 640 } })).newPage();
 p.on('pageerror', e => { console.error(e.message); process.exitCode = 1; }); await p.goto(url); await p.waitForFunction(() => window.arena?.lobby.shown, null, { timeout: 60000 });

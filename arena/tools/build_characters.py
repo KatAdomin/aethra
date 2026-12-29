@@ -102,10 +102,10 @@ class Sheet:
         m = ndimage.binary_erosion(ndimage.binary_fill_holes(self.a.max(2) > 13), iterations=2)
         idx = ndimage.distance_transform_edt(~m, return_distances=False, return_indices=True)
         a = self.a[idx[0], idx[1]]
-        if erase:                                            # peças que viraram volume (óculos): apaga a pintura com a pele em volta
-            box, lines, w = erase; im = Image.new('L', self.img.size); d = ImageDraw.Draw(im)
+        if erase:                                            # peças que viraram volume (óculos): apaga a pintura com a pele em volta. O 4º valor é o vermelho mínimo da pele que serve
+            box, lines, w, *lo = erase; im = Image.new('L', self.img.size); d = ImageDraw.Draw(im)
             for q in lines: d.line(q, fill=255, width=w)
-            hole = np.asarray(im) > 0; c = a.astype(int); skin = (c[..., 0] > 120) & (c[..., 0] > c[..., 2] + 14) & ~hole; keep = np.zeros_like(skin); keep[box[1]:box[3], box[0]:box[2]] = 1
+            hole = np.asarray(im) > 0; c = a.astype(int); skin = (c[..., 0] > (lo[0] if lo else 120)) & (c[..., 0] > c[..., 2] + 14) & ~hole; keep = np.zeros_like(skin); keep[box[1]:box[3], box[0]:box[2]] = 1
             idx = ndimage.distance_transform_edt(~(skin & keep), return_distances=False, return_indices=True); a = np.where(hole[..., None], a[idx[0], idx[1]], a)
         if wipe:                                             # idem para manchas escuras dentro de caixas (orelhas, focinho visto de lado)
             hole = np.zeros(a.shape[:2], bool)

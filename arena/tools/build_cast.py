@@ -6,7 +6,7 @@ com as peças de build_skins.py.
 
 Do 13 em diante cada personagem tem o próprio arquivo em tools/cast/, com as peças comuns em tools/cast/parts.py.
 
-Uso:  python3 tools/build_cast.py [11 12 … 39]
+Uso:  python3 tools/build_cast.py [11 12 … 40]
 """
 import importlib, math, sys
 import numpy as np
@@ -157,7 +157,7 @@ def ribbon(m, path, wd, th, paint, c0):
         c = (np.mean(r0, 0) + np.mean(r1, 0)) / 2
         for i in range(4): j = (i + 1) % 4; m.quad(r0[i], r0[j], r1[j], r1[i], rigid('head'), paint, (r0[i] + r0[j] + r1[i] + r1[j]) / 4 - c)
 
-CAST = range(13, 40)
+CAST = range(13, 41)
 def build(i):
     if i in AXES: ax, fn = AXES[i], globals()[f'character{i}']
     else: q = importlib.import_module(f'cast.character{i}'); ax, fn = q.AXES, q.build
