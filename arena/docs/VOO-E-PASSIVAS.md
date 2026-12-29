@@ -8,18 +8,19 @@ Quem voa: Mei Mei, Uro, Junpei, Momo, Geto, Hana.
 - **Usar a habilidade de novo cancela o voo** (Shift, ou o botão no toque). O primeiro terço de segundo não conta, para um toque duplo não derrubar ninguém.
 - **Frágil no ar**: 1,5 vez o dano, de qualquer origem. Acaba junto com o voo.
 - **Todas as habilidades saem voando**, inclusive a suprema. O voo não para.
-- A recarga só começa quando o voo termina. Sem isso, daria para voar quase sem parar.
+- A recarga começa quando o voo termina: 3 s, e 8 s para a Mei Mei.
+- **Espera escondida.** Decolar e cancelar em seguida não rende cura nem escudo toda hora: a cura do Junpei (18 s) e a da Hana (20 s), e o escudo do Uro (20 s), têm uma espera própria. Ela não aparece no jogo.
 - Pular sobe, até 11 m acima do que estiver embaixo.
 - O Junpei tinha 55% de proteção dentro da medusa. Ela saiu, porque brigava com a fragilidade, e a cura da entrada aumentou.
 
 | Personagem | Habilidade | Antes | Agora | Recarga |
 |---|---|---|---|---|
 | Mei Mei | Voo Emprestado | salto de 0,5 s | 3 s | 8 s |
-| Uro | Andar no Céu | 3,2 s | 9,6 s | 11 s |
-| Junpei | Abraço da Água-Viva | 2 s | 6 s | 12 s |
-| Momo | Voo de Vassoura | 3 s | 9 s | 13 s |
-| Geto | Arraia Voadora | 2,8 s | 8,4 s | 12 s |
-| Hana | Asas Abertas | 2,8 s | 8,4 s | 12 s |
+| Uro | Andar no Céu | 3,2 s | 9,6 s | 3 s |
+| Junpei | Abraço da Água-Viva | 2 s | 6 s | 3 s |
+| Momo | Voo de Vassoura | 3 s | 9 s | 3 s |
+| Geto | Arraia Voadora | 2,8 s | 8,4 s | 3 s |
+| Hana | Asas Abertas | 2,8 s | 8,4 s | 3 s |
 
 Na tela, o botão do voo fica aceso com o tempo que falta, e o aviso lembra do dano. Os bots voam com vida alta e descem quando apertam.
 
@@ -78,7 +79,7 @@ A passiva aparece no topo da ficha do personagem. Na partida, o ícone ao lado d
 | O quê | Arquivo |
 |---|---|
 | Dano no ar, altura máxima | `flight`, em `shared/config.js` |
-| Tempo, velocidade e subida de cada voo | primeira habilidade, em `shared/characters/characterNN.js` |
+| Tempo, velocidade, subida e recarga de cada voo, e a espera escondida da cura (`mendEvery`) | primeira habilidade, em `shared/characters/characterNN.js` |
 | Números e textos das passivas | `shared/characters/passives.js` |
 | Regras das passivas | `shared/sim/passives.js` |
 | Ícones das passivas | `client/src/perk-glyphs.js` |

@@ -4,7 +4,7 @@
 import { r2 } from '../math.js'; import { flying } from '../physics.js';
 import { near, inSphere, away, chest } from './common.js';
 
-export const fresh = () => ({ cd: 0, n: 0, k: 0, on: false, t: 0, rush: null, aura: null, haste: 1, speed: 1, power: 1, foe: 0, top: 0 });
+export const fresh = () => ({ cd: 0, n: 0, k: 0, on: false, t: 0, rush: null, aura: null, haste: 1, speed: 1, power: 1, foe: 0, top: 0, mendAt: 0 });
 const show = (m, p) => m.emit('perk', p.id);
 /** Entrega o que a passiva dá (ver gives no arquivo dos números). */
 function give(m, p, g) {
@@ -21,7 +21,7 @@ export const PASSIVE_KINDS = {
   /** Um gatilho solto: on diz qual. O resto é o que ele dá. */
   spark: {
     fires(m, p, P, S, what) { if (!P.on.includes(what) || S.cd > 0) return; if (P.every) S.cd = P.every; give(m, p, P.gives); },
-    step(m, p, P, S) { if (P.on.includes('low') && p.hp < p.def.health * P.below) this.fires(m, p, P, S, 'low'); S.k = S.rush ? S.rush.t / P.gives.t : P.every ? 1 - S.cd / P.every : 0; S.on = !!S.rush || !!P.every && S.cd <= 0; },
+    step(m, p, P, S) { if (P.on.includes('low') && p.hp < p.def.health * P.below) this.fires(m, p, P, S, 'low'); S.k = S.rush ? S.rush.t / P.gives.t : P.every && !P.secret ? 1 - S.cd / P.every : 0; S.on = !!S.rush || !!P.every && !P.secret && S.cd <= 0; },
   },
   barrier: {
     take(m, p, foe, P, S, x) { if (S.cd > 0 || x.amount < 12) return 1; S.cd = P.every; show(m, p); return 1 - P.cut; },

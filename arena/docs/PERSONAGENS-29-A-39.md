@@ -7,7 +7,7 @@ Onze personagens feitos a partir das fichas enviadas. Cada um tem modelo, retrat
 Vida 580, velocidade 6,3.
 
 - **Ferrão** (ataque): Um ferrão de luz que faz curva atrás do alvo e deixa um pouco de veneno.
-- **Abraço da Água-Viva** (12 s): Uma medusa envolve você: cura na hora e sai voando com você dentro. Pular sobe mais. Voando você leva 1,5× de dano; use de novo para descer.
+- **Abraço da Água-Viva** (3 s): Uma medusa envolve você: cura na hora e sai voando com você dentro. Pular sobe mais. Voando você leva 1,5× de dano; use de novo para descer.
 - **Medusa de Vigia** (12 s): Deixa uma medusa flutuando no ponto mirado. Ela envenena e atrasa inimigos e cura aliados. Pode ser destruída.
 - **Rede de Tentáculos** (11 s): Tentáculos saem à frente, prendem no lugar e envenenam.
 - **Medusa Gigante** (suprema): Uma medusa enorme cobre a área: os inimigos embaixo dela flutuam sem apoio e se envenenam; os aliados se curam.
@@ -87,7 +87,7 @@ Vida 950, velocidade 6,9.
 Vida 540, velocidade 6,5.
 
 - **Lâmina de Vento** (ataque): Um corte de vento que atravessa inimigos e cura os aliados por onde passa.
-- **Voo de Vassoura** (13 s): Sobe na vassoura e voa rápido, atacando do alto. Pular sobe mais. Voando você leva 1,5× de dano; use de novo para descer.
+- **Voo de Vassoura** (3 s): Sobe na vassoura e voa rápido, atacando do alto. Pular sobe mais. Voando você leva 1,5× de dano; use de novo para descer.
 - **Rajada** (10 s): Um sopro forte: joga os inimigos longe, derruba projéteis, cura um pouco e apressa os aliados à frente.
 - **Vista do Alto** (14 s): Mostra os inimigos em volta, mesmo atrás das paredes, e os deixa frágeis por alguns segundos.
 - **Foice do Vendaval** (suprema): Cinco foices de vento enormes, que atravessam até paredes.

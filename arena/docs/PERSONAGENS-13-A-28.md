@@ -147,7 +147,7 @@ Vida 930, velocidade 7.
 Vida 540, velocidade 6,7.
 
 - **Lasca do Céu** (ataque): Lascas de ar que atravessam os inimigos.
-- **Andar no Céu** (11 s): Pisa no céu e anda por ele, atacando lá de cima. Segure pular para subir. Voando você leva 1,5× de dano; use de novo para descer.
+- **Andar no Céu** (3 s): Pisa no céu e anda por ele, atacando lá de cima. Segure pular para subir. Voando você leva 1,5× de dano; use de novo para descer.
 - **Dobrar o Ar** (12 s): O ar em volta vira espelho: os projéteis que chegarem voltam mais fortes para quem atirou.
 - **Céu Virado** (10 s): Vira o espaço à frente: os inimigos sobem e, logo depois, caem com tudo.
 - **Quebrar o Horizonte** (suprema): Um soco no próprio céu: o ar racha à frente como vidro, fere muito e atordoa.

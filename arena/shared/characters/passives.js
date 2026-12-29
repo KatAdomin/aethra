@@ -1,6 +1,7 @@
 // Passiva de cada personagem: um detalhe que está sempre valendo e combina com quem ele é. São pequenas de propósito: mudam o jeito
 // de jogar, mas nenhuma atordoa, prende ou decide a luta sozinha. `kind` diz a regra (shared/sim/passives.js); o resto são os números dela.
 //   gives: { speed, haste, power, t } reforço por t segundos · { heal, shield } na hora · { refund } segundos a menos nas recargas · { ult } % de suprema · { fill } pente cheio
+//   every: espera entre um uso e outro · secret: essa espera não aparece na tela nem no texto (a do voo está em mendEvery, na ficha)
 export const PASSIVES = {
   character01: { name: 'Infinito', icon: 'p_infinity', kind: 'barrier', every: 9, cut: 0.5, desc: 'A cada 9 s, o próximo golpe que chegar em você perde metade da força.' },
   character02: { name: 'Punho Divergente', icon: 'p_twofist', kind: 'encore', n: 4, echo: 24, delay: 0.22, desc: 'O quarto soco que acerta bate de novo sozinho, um instante depois.' },
@@ -28,7 +29,7 @@ export const PASSIVES = {
   character24: { name: 'De Barriga Cheia', icon: 'p_dessert', kind: 'steady', when: 'healthy', at: 0.7, gives: { power: 1.1 }, desc: 'Com mais de 70% da vida, você causa 10% mais dano.' },
   character25: { name: 'Reincidente', icon: 'p_gavel', kind: 'repeat', n: 4, mult: 1.5, desc: 'A quarta martelada seguida no mesmo inimigo fere 50% mais.' },
   character26: { name: 'Peso da Queda', icon: 'p_meteorfall', kind: 'drop', from: 2.4, damage: 60, radius: 4, every: 4, desc: 'Cair do alto faz o chão tremer e fere quem estiver em volta.' },
-  character27: { name: 'Pouso Macio', icon: 'p_softland', kind: 'spark', on: ['land'], gives: { shield: 90, refund: 1 }, desc: 'Ao sair do voo, o ar segura você: ganha escudo e adianta as recargas em 1 s.' },
+  character27: { name: 'Pouso Macio', icon: 'p_softland', kind: 'spark', on: ['land'], every: 20, secret: true, gives: { shield: 90, refund: 1 }, desc: 'Ao sair do voo, o ar segura você: ganha escudo e adianta as recargas em 1 s.' },
   character28: { name: 'Presa Sozinha', icon: 'p_lonetarget', kind: 'lone', reach: 10, mult: 1.12, desc: 'Você causa 12% mais dano em quem está longe dos próprios aliados.' },
   character29: { name: 'Pele Urticante', icon: 'p_sting', kind: 'sting', reach: 6, every: 2.5, poison: { t: 2, every: 0.5, damage: 9 }, desc: 'Quem acerta você de perto sai envenenado.' },
   character30: { name: 'Bateria Reserva', icon: 'p_battery', kind: 'battery', wait: 4, rate: 45, max: 130, desc: 'Sem apanhar por 4 s, seus painéis carregam um escudo.' },

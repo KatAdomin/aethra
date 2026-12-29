@@ -14,7 +14,7 @@ Vida 820, velocidade 6,6.
 | Golpe | O que faz |
 |---|---|
 | Penas de Luz | Penas que buscam o inimigo de leve e curam os aliados por onde passam. A quarta é maior: fere mais e atravessa. 12 tiros, recarga de 1,4 s. |
-| Asas Abertas (12 s) | Abre as asas e voa, recuperando um pouco de vida. Dá para atacar e curar lá de cima; pular sobe mais. Voando você leva 1,5× de dano; use de novo para descer. |
+| Asas Abertas (3 s) | Abre as asas e voa, recuperando um pouco de vida. Dá para atacar e curar lá de cima; pular sobe mais. Voando você leva 1,5× de dano; use de novo para descer. |
 | Luz que Extingue (11 s) | Um feixe cai no ponto mirado: arranca escudos e reforços, atrasa as habilidades e desfaz invocações do inimigo. Aliados ali se curam. |
 | Abraço de Asas (9 s) | Asas de luz envolvem o aliado na mira: cura, escudo, velocidade e fim dos efeitos ruins. Sem ninguém na mira, vale para você. |
 | Escada de Jacó (suprema) | Um pilar de luz desce do céu. Dentro dele nenhuma técnica inimiga funciona: sem escudos, sem reforços e sem habilidades. A equipe se cura, e o pilar estoura no fim. |

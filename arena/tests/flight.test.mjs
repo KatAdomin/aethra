@@ -17,3 +17,8 @@ test('o navegador prevê o voo e a descida iguais ao servidor', () => {
   for (let i = 0; i < 240; i++) { const c = { seq: ++s, b: i < 3 || i > 150 && i < 154 ? BTN.A1 : i < 90 ? BTN.JUMP : 0, mx: 0.2, mz: 1, yaw: 1, pitch: 0 }; k.m.queue(k.p.id, [[c.seq, c.b, c.mx, c.mz, c.yaw, c.pitch]]); k.m.step(); me.spd = k.p.st.spd; stepMove(me, c, def, k.m.map, DT); }
   for (const a of ['x', 'y', 'z', 'surgeT', 'mobCd']) assert.ok(Math.abs(me[a] - k.p.st[a]) < 1e-6, `${a}: ${me[a]} e ${k.p.st[a]}`);
 });
+/** Decola, cancela e espera a recarga, várias vezes seguidas; devolve quantas vezes veio a cura ou o escudo. */
+const spam = (id, times, got) => { const k = duel(id, 'character02', 20); k.m.cfg = { ...k.m.cfg, regenRate: 0 }; let n = 0; for (let i = 0; i < times; i++) { k.p.hp = 300; k.p.shield = 0; k.run(0.05, BTN.A1); k.run(0.5); assert.ok(up(k), 'o voo já voltou'); k.run(0.05, BTN.A1); if (got(k)) n++; k.run(CHARACTERS[id].abilities[0].cooldown + 0.05); } return n; };
+test('voo volta em 3 s, menos o da Mei Mei', () => { for (const id of Object.keys(FLYERS)) assert.equal(CHARACTERS[id].abilities[0].cooldown, id === 'character19' ? 8 : 3); });
+for (const [id, got] of Object.entries({ character29: k => k.p.hp > 340, character41: k => k.p.hp > 330, character27: k => k.p.shield > 60 })) test(`${id}: decolar e cancelar não rende cura ou escudo toda hora`, () => { assert.equal(spam(id, 5, got), 1); assert.equal(spam(id, 7, got), 2, 'mas volta depois da espera'); });
+test('a espera escondida não aparece na tela', () => { const k = duel('character27', 'character02', 20); k.run(0.1); assert.deepEqual(k.m.privateSnapshot(k.p.id).pk, [0, 0, 0]); k.run(0.05, BTN.A1); k.run(0.5); k.run(0.1, BTN.A1); assert.deepEqual(k.m.privateSnapshot(k.p.id).pk, [0, 0, 0]); });
