@@ -40,7 +40,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const lobby = new Lobby(); lobby.build = build();
+const lobby = new Lobby(); Object.defineProperty(lobby, 'build', { get: build }); // sempre a mesma assinatura que a página recebe
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096, perMessageDeflate: false });
 wss.on('connection', ws => lobby.connect(ws)); wss.on('error', () => {});   // erros da porta são tratados em server.on('error')
 const beat = setInterval(() => { for (const ws of wss.clients) { if (ws.dead) { ws.terminate(); continue; } ws.dead = true; ws.ping(); } }, 15000);

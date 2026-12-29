@@ -126,12 +126,12 @@
 .how summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:18px}.how p{color:var(--mute);font-size:17px;margin-bottom:8px}.goods [aria-pressed=true]{border-color:var(--c);background:#322858}
 @media (max-height:520px){.home .purse{left:calc(22px + var(--sl));top:12px;padding:6px 12px 7px;min-width:176px}.purse b{font-size:23px}.purse svg{width:20px;height:20px}.purse small,.purse em{font-size:15px}}
 @media (max-aspect-ratio:1/1){.home .purse{left:0;right:0;top:0;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:5px 18px;padding:9px calc(18px + var(--sr)) 11px calc(18px + var(--sl))}.purse b{font-size:26px}.purse small{grid-column:3;grid-row:1;text-align:right}.purse u{grid-column:1/4}.purse em{display:none}}
-/* 28 personagens: 7 por fileira (4 fileiras) ou 14 (2 fileiras). Se ainda assim não couber, a grade rola por dentro. */
-.foot .cards{--cols:7}.heroes .cards{--cols:14}.foot .cards,.heroes .cards{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;align-content:start}.foot .cards::-webkit-scrollbar,.heroes .cards::-webkit-scrollbar{display:none}
+/* 39 personagens: 8 por fileira (5 fileiras) ou 13 (3 fileiras). Se ainda assim não couber, a grade rola por dentro. */
+.foot .cards{--cols:8}.heroes .cards{--cols:13}.foot .cards,.heroes .cards{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;align-content:start}.foot .cards::-webkit-scrollbar,.heroes .cards::-webkit-scrollbar{display:none}
 .foot .cards{max-height:calc(100vh - var(--bar) - 40px - var(--sb))}.heroes footer{min-height:0}.heroes .cards{max-height:50vh}
-@media (min-width:1700px) and (min-height:521px){.foot .cards{--cols:7}}
+@media (min-width:1700px) and (min-height:521px){.foot .cards{--cols:8}}
 @media (min-aspect-ratio:1/1) and (max-height:900px) and (min-height:521px){.foot .card img{height:66px;object-position:50% 42%}.foot .card small{display:none}}
-@media (min-aspect-ratio:1/1) and (max-width:1200px){.heroes .card{padding:0}.heroes .card span{display:none}}
+@media (min-aspect-ratio:1/1) and (max-width:1200px),(min-aspect-ratio:1/1) and (max-height:900px){.heroes .card{padding:0}.heroes .card span{display:none}}
 @media (min-aspect-ratio:1/1) and (max-width:700px){.heroes .cards{--cols:10}}
 @media (min-aspect-ratio:1/1) and (max-height:520px){.foot .card img{height:clamp(44px,15.5vh,60px);object-position:50% 34%}}
-@media (max-aspect-ratio:1/1){.heroes .cards{--cols:7;max-height:none}.foot .cards{max-height:none}.foot .card img{height:clamp(34px,min(11.5vw,6.2vh),84px);object-position:50% 34%}}
+@media (max-aspect-ratio:1/1){.heroes .cards{--cols:8;max-height:none}.foot .cards{max-height:none}.foot .card img{height:clamp(34px,min(11.5vw,6.2vh),84px);object-position:50% 34%}}

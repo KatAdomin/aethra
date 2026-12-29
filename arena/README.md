@@ -53,7 +53,7 @@ As telas de carregamento duram 3 segundos além do necessário, de propósito (`
 
 ## Lobby
 
-O jogo abre no lobby, com as seções Jogar, Personagens, Loja, Personalização, Amigos, Equipe, Perfil e Configurações. O que cada uma já faz está em `docs/ATUALIZACAO-02.md`. Os personagens 13 a 28 estão em `docs/PERSONAGENS-13-A-28.md`.
+O jogo abre no lobby, com as seções Jogar, Personagens, Loja, Personalização, Amigos, Equipe, Perfil e Configurações. O que cada uma já faz está em `docs/ATUALIZACAO-02.md`. Os personagens 13 a 28 estão em `docs/PERSONAGENS-13-A-28.md`, e os 29 a 39 em `docs/PERSONAGENS-29-A-39.md`.
 
 Na primeira visita o servidor cria uma conta com identificador único, sem senha. Ela fica ligada ao navegador: limpar os dados do site ou trocar de aparelho cria outra.
 
@@ -151,7 +151,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 ## Limites conhecidos
 
 - As passarelas do Complexo Industrial não têm parapeito, de propósito: dá para saltar delas. Telhados altos e o lado de fora das arenas são fechados por barreiras invisíveis.
-- Os 28 modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
+- Os 39 modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
 - O corpo a corpo, a Lança Perfurante e a Palma Trocada valem contra o que está na tela, até 250 ms no passado. Os projéteis não: com ping alto é preciso mirar à frente do alvo.
 - As salas ficam na memória do servidor; reiniciar encerra as partidas e desfaz as equipes. As amizades ficam.
 - Os bots eliminam menos com os personagens 05, 06 e 07 do que com os outros.

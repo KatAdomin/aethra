@@ -6,7 +6,7 @@ com as peças de build_skins.py.
 
 Do 13 em diante cada personagem tem o próprio arquivo em tools/cast/, com as peças comuns em tools/cast/parts.py.
 
-Uso:  python3 tools/build_cast.py [11 12 … 28]
+Uso:  python3 tools/build_cast.py [11 12 … 39]
 """
 import importlib, math, sys
 import numpy as np

@@ -34,7 +34,7 @@ test('33: o sexto tiro dobra; a fuga deixa ele pronto; o tiro no pé prende; a s
   let k = duel('character33', 'character02', 14); k.run(3, BTN.PRIMARY); k.run(0.4); const D = k.events.filter(e => e[0] === 'dmg').map(e => e[3]); assert.ok(D.length >= 6); assert.ok(D[5] > D[0] * 1.8 && D[4] === D[0], D.join());
   k = duel('character33', 'character02', 12); k.run(0.05, BTN.A1); k.run(0.6); k.run(0.05, BTN.PRIMARY); k.run(0.4); assert.ok(k.events.find(e => e[0] === 'dmg')[3] > D[0] * 1.8);
   k = duel('character33', 'character02', 14); k.run(0.1, BTN.A3); k.run(0.5); assert.ok(k.q.st.root > 0.6);
-  k = duel('character33', 'character02', 16); k.p.ult = 100; k.run(0.1, BTN.A4); k.run(2.4); assert.ok(H2 - k.q.hp > 300, 'dano ' + (H2 - k.q.hp)); assert.equal(k.events.filter(e => e[0] === 'fx' && e[1] === 4).length, 6);
+  k = duel('character33', 'character02', 16); k.p.ult = 100; k.run(0.1, BTN.A4); k.run(2.4); const U = CHARACTERS.character33.abilities[3], six = (U.count - 1) * U.damage + U.last; assert.ok(H2 - k.q.hp > six * 0.8, 'dano ' + (H2 - k.q.hp)); assert.equal(k.events.filter(e => e[0] === 'dmg').length, U.count, 'todos acertam'); assert.equal(k.events.filter(e => e[0] === 'fx' && e[1] === 4).length, 6);
 });
 test('34: a postura corta quem entra e desvia tiros; o saque atravessa', () => {
   let k = duel('character34', 'character02', 3); k.run(0.1, BTN.A2); k.run(0.3); assert.ok(k.q.hp < H2 - 40 && k.p.parry);
