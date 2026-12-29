@@ -7,11 +7,11 @@ Hero shooter 3D multiplayer, 4 contra 4, no navegador. Projeto de fã independen
 ```bash
 cd arena
 npm install
-npm start          # http://localhost:8090
+npm start          # o endereço aparece no terminal (porta 80, ou 8090 se ela não puder ser usada)
 npm test
 ```
 
-A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partidas (WebSocket em `/ws`). O treinamento e as partidas contra bots rodam inteiros no navegador, mas os arquivos precisam vir de um servidor: abrir o `index.html` direto do disco não funciona.
+A porta muda com `PORT=8090 npm start`. O mesmo processo serve o jogo e as partidas (WebSocket em `/ws`). O treinamento e as partidas contra bots rodam inteiros no navegador, mas os arquivos precisam vir de um servidor: abrir o `index.html` direto do disco não funciona.
 
 ## Controles
 

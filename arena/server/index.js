@@ -1,10 +1,11 @@
 // Servidor da arena: entrega o jogo (HTTP) e roda as partidas (WebSocket) no mesmo endereço.
-//   npm start            -> http://localhost:8090      (PORT=xxxx para mudar)
+//   npm start            -> porta da variável PORT; sem ela, 80, ou 8090 se a 80 não puder ser usada
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws';
 import { Lobby } from './lobby.js'; import { modules, withPreloads } from './page.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = +process.env.PORT || 8090;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = process.env.PORT || 80, HOST = '0.0.0.0';                 // a hospedagem define PORT e só alcança 0.0.0.0
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const PUBLIC = ['client', 'shared'];                                  // só estas pastas saem pela rede
 const packed = new Map(), HOME = path.join(ROOT, 'client', 'index.html'), PRELOAD = modules(ROOT, 'client/src/main.js');
@@ -36,8 +37,10 @@ const server = http.createServer((req, res) => {
 
 const lobby = new Lobby();
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096, perMessageDeflate: false });
-wss.on('connection', ws => lobby.connect(ws));
+wss.on('connection', ws => lobby.connect(ws)); wss.on('error', () => {});   // erros da porta são tratados em server.on('error')
 const beat = setInterval(() => { for (const ws of wss.clients) { if (ws.dead) { ws.terminate(); continue; } ws.dead = true; ws.ping(); } }, 15000);
-server.listen(PORT, '0.0.0.0', () => console.log(`Arena no ar: http://localhost:${server.address().port}`));
+server.on('error', e => { if (!process.env.PORT && server.listening === false && ['EACCES', 'EADDRINUSE'].includes(e.code) && !server.retried) { server.retried = true; return server.listen(8090, HOST); } console.error(`Não consegui abrir a porta: ${e.message}`); process.exit(1); });
+server.listen(PORT, HOST);
+server.on('listening', () => console.log(`Arena no ar: http://localhost:${server.address().port}`));
 const stop = () => { clearInterval(beat); lobby.close(); for (const ws of wss.clients) ws.close(1001, 'reinício'); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
