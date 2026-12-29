@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Gera dist/arena-squarecloud.zip (jogo completo) e dist/artefato/ (sem servidor).
+# Gera dist/arena-squarecloud.zip (jogo completo), dist/arena-squarecloud-liberado.zip (o mesmo, com todos os personagens liberados) e dist/artefato/ (sem servidor).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-rm -rf dist/artefato dist/arena-squarecloud.zip; mkdir -p dist/artefato
+rm -rf dist/artefato dist/liberado dist/arena-squarecloud*.zip; mkdir -p dist/artefato
 zip -qr dist/arena-squarecloud.zip squarecloud.app package.json package-lock.json README.md server shared client
+mkdir dist/liberado; cp -r squarecloud.app package.json package-lock.json README.md server shared client dist/liberado/
+sed -i 's/^export const ALL_FREE = false;/export const ALL_FREE = true;/' dist/liberado/shared/honor.js; grep -q '^export const ALL_FREE = true;' dist/liberado/shared/honor.js
+(cd dist/liberado && zip -qr ../arena-squarecloud-liberado.zip .); rm -rf dist/liberado
 cp -r client shared dist/artefato/; rm dist/artefato/client/index.html dist/artefato/client/app.webmanifest
 python3 - <<'P'
 s = open('client/index.html', encoding='utf-8').read()

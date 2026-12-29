@@ -3,6 +3,8 @@
 import { CHARACTER_IDS } from './characters/index.js';
 import { MIN_TIME } from './record.js';
 
+/** true: todos os personagens liberados para todo mundo. Não mexe nas contas: voltando para false, cada uma fica com os que liberou de verdade. */
+export const ALL_FREE = false;
 /** Personagens que toda conta já tem. São quatro, um por lugar da equipe: assim sempre sobra um livre para quem está começando. */
 export const STARTERS = ['character01', 'character02', 'character03', 'character04'];
 export const LOCKED = CHARACTER_IDS.filter(id => !STARTERS.includes(id));
@@ -25,7 +27,7 @@ export function fixHonor(h) {
   for (const k of ['now', 'top', 'run', 'best', 'coins']) o[k] = int(h[k]); o.top = Math.max(o.top, o.now); o.best = Math.max(o.best, o.run);
   if (Array.isArray(h.got)) o.got = STAGES.map(s => s.at).filter(at => h.got.includes(at)); for (const id of LOCKED) if (Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
 }
-export const hasHero = (h, id) => STARTERS.includes(id) || Object.hasOwn(h?.heroes || {}, id);
+export const hasHero = (h, id) => ALL_FREE && LOCKED.includes(id) || STARTERS.includes(id) || Object.hasOwn(h?.heroes || {}, id);
 /** Quanto vale a próxima vitória. */
 export const nextWin = h => HONOR.win + HONOR.streak * h.run;
 

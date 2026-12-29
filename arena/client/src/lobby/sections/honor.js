@@ -3,7 +3,7 @@ import { $, el, esc, portrait } from '../../dom.js';
 import { ui as snd } from '../../audio.js';
 import { icon } from '../../icons.js';
 import { swap } from '../people.js';
-import { HONOR, LOCKED, PRICE, ROAD, STAGES, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
+import { ALL_FREE, HONOR, LOCKED, PRICE, ROAD, STAGES, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
 import { displayName } from '../../../../shared/characters/index.js';
 
 export const num = v => v.toLocaleString('pt-BR');
@@ -37,7 +37,7 @@ export default {
           const st = stageState(h, s), hero = s.kind === 'hero', from = i ? STAGES[i - 1].at : 0, k = Math.max(0, Math.min(1, (h.top - from) / (s.at - from))), full = hero && !LOCKED.some(id => !hasHero(h, id));
           return `<li data-st="${st}" class="${hero ? 'big' : ''} ${s === next ? 'next' : ''}" style="--k:${k}"><i></i><b>${num(s.at)}</b><span>${icon(hero ? 'heroes' : 'coin')}<em>${hero ? 'Personagem à sua escolha' : `${num(s.coins)} moedas`}</em></span>${st === 'got' ? '<small>Recebida</small>' : st === 'ready' ? full ? '<small>Guardada para o próximo personagem</small>' : `<button class="btn yes sm" data-get="${s.at}" data-f="g${s.at}" ${off(app)}>${hero ? 'Escolher' : 'Receber'}</button>` : s === next ? `<small>Faltam ${num(s.at - h.top)}</small>` : ''}</li>`;
         }).join('')}</ol>
-        <details class="how"><summary>Como funciona</summary><p>Vitória vale ${HONOR.win} de honra, mais ${HONOR.streak} por vitória seguida. Empate não muda nada. Sair antes do fim conta como derrota.</p><p>${app.offline ? 'Aqui contam as partidas contra bots.' : 'Contam as partidas online abertas, do botão Jogar. Salas com código, treino e bots neste aparelho são amistosos.'} Vale a partida em que você jogou pelo menos 30 segundos.</p><p>As moedas vêm das partidas e do caminho, e compram personagens por ${num(PRICE)} cada.</p></details>`;
+        <details class="how"><summary>Como funciona</summary><p>Vitória vale ${HONOR.win} de honra, mais ${HONOR.streak} por vitória seguida. Empate não muda nada. Sair antes do fim conta como derrota.</p><p>${app.offline ? 'Aqui contam as partidas contra bots.' : 'Contam as partidas online abertas, do botão Jogar. Salas com código, treino e bots neste aparelho são amistosos.'} Vale a partida em que você jogou pelo menos 30 segundos.</p><p>${ALL_FREE ? 'Nesta versão todos os personagens já estão liberados. As moedas e as recompensas ficam guardadas na sua conta.' : `As moedas vêm das partidas e do caminho, e compram personagens por ${num(PRICE)} cada.`}</p></details>`;
     };
     const choose = () => {
       const L = LOCKED.filter(id => !C.can(id)), id = app.hero;

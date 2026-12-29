@@ -144,7 +144,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 ## Hospedar na Square Cloud
 
-`bash tools/pacote.sh` cria `dist/arena-squarecloud.zip` e `dist/artefato/` (sem servidor, para a página de teste). No painel, crie uma aplicação nova e envie o zip. A porta vem da plataforma e as dependências são instaladas lá. O endereço sai de `SUBDOMAIN` em `squarecloud.app`; se já estiver em uso, troque e gere o zip de novo.
+`bash tools/pacote.sh` cria `dist/arena-squarecloud.zip` e `dist/artefato/` (sem servidor, para a página de teste). Cria também `dist/arena-squarecloud-liberado.zip`, igual ao primeiro mas com todos os personagens liberados (`ALL_FREE`, em `shared/honor.js`); as contas não mudam, então dá para trocar de um para o outro. No painel, crie uma aplicação nova e envie o zip. A porta vem da plataforma e as dependências são instaladas lá. O endereço sai de `SUBDOMAIN` em `squarecloud.app`; se já estiver em uso, troque e gere o zip de novo.
 
 **Contas dos jogadores**: ficam em `data/accounts.json`, dentro da aplicação (`DATA_DIR` muda a pasta). Antes de enviar uma versão nova, baixe essa pasta pelo gerenciador de arquivos do painel e confira depois se ela continua lá. Apagar a aplicação apaga as contas.
 
