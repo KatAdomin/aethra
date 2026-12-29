@@ -28,6 +28,7 @@ AXES = {5: dict(CX=226.5, CB=975.0, ZL=621.0, ZR=1370.0, ZRH=1360.0), 6: dict(CX
         7: dict(CX=224.5, CB=982.0, ZL=622.0, ZR=1365.0, ZRH=1362.0), 8: dict(CX=234.0, CB=1007.0, ZL=628.0, ZR=1378.0, SIDE1=1, GROUND=976, SCALE=.00200),
         9: dict(CX=234.0, CB=987.0, ZL=622.0, ZR=1358.0, ZRH=1357.0, GROUND=1000), 10: dict(CX=236.0, CB=980.5, ZL=620.0, ZR=1357.0, GROUND=1008)}
 HEAD_AT = None           # centro da cabeça em cada vista e linha do topo do recorte, quando a folha foge do padrão
+HEAD_C = None            # idem, valendo também para a projeção: cabeças fora do eixo do corpo
 ATLAS, ATLAS_H = 2048, 2560
 SHEET_K = 4 / 3
 HEAD_Y0, HEAD_TOP, HEAD_PX, HEAD_CELL = 1368, 15, 200, 512
@@ -165,7 +166,7 @@ class Mesh:
 
 # ---- pintura: projeção das vistas da folha ou cor lisa
 def head_uv(view, px, py, hair=False):
-    cx = [CX - 2.5, ZL, CB - 1, ZR][view]
+    cx = (HEAD_C or [CX - 2.5, ZL, CB - 1, ZR])[view]
     k = HEAD_CELL / HEAD_PX
     return ((view * HEAD_CELL + np.clip((px - cx + 100) * k, 2, 510)) / ATLAS,
             ((HAIR_Y0 if hair else HEAD_Y0) + np.clip((py - HEAD_TOP) * k, 2, 510)) / ATLAS_H)
@@ -313,18 +314,18 @@ def collar(m, rings, paint, inner_col, rim, depth=22, thick=.88, n=14):
     low = inn + np.array([0, depth, 0]); low = c + (low - c) * np.array([.92, 1, .92]); low[:, 1] = inn[:, 1] + depth
     m.loft([inn, low], w, solid(inner_col), cap0=False, cap1=False, inward=True)
 
-def head(m, H, skin, skin_d, ymax=None, bias=2.4, neck=((25, -30, 22), (27, -30, 22)), **kw):
+def head(m, H, skin, skin_d, ymax=None, bias=2.4, neck=((25, -30, 22), (27, -30, 22)), wrap=None, **kw):
     """H: linhas (y, meia largura, z da frente, z de trás, saliência do centro)."""
     rings = []
     for y, w, zf, zb, nose in H:
-        half = [(9, zf - nose), (w * .62, zf - 9 - w * .06), (w * .93, zf - 27), (w, (zf + zb) / 2 - 4), (w * .8, zb + 13), (w * .36, zb + 1)]
+        q = min(27, (zf - zb) * .34); half = [(9, zf - nose), (w * .62, zf - 9 - w * .06), (w * .93, zf - q), (w, min((zf + zb) / 2 - 4, zf - q - 14)), (w * .8, zb + 13), (w * .36, zb + 1)]
         r = [(0, y, zf)] + [(x, y, z) for x, z in half] + [(0, y, zb)] + [(-x, y, z) for x, z in reversed(half)]
         rings.append(r)
     # rosto com normais arredondadas: a luz não quebra em facetas sobre os olhos e a boca
     def face_n(v):
         q = np.array([v[0] / 52, (118 - v[1]) / 95, (v[2] + 14) / 50]); return q / np.linalg.norm(q)
     m.normal_fn = face_n
-    m.loft(rings, rigid('head'), project(head=True, front_bias=bias, ymax=ymax, **kw), cap0=True, cap1=True)
+    p = project(head=True, front_bias=bias, ymax=ymax, **kw); m.loft(rings, rigid('head'), wrap(p) if wrap else p, cap0=True, cap1=True)
     m.normal_fn = None
     if not neck: return
     y = H[-1][0]
@@ -1005,7 +1006,7 @@ def head10(m, **kw):
 def atlas(sh, mesh):
     A = Image.new('RGB', (ATLAS, ATLAS_H), (20, 16, 24)); f = sh.filled(mesh.erase, mesh.wipe); fh = sh.hair_filled(mesh.hair_layer) if mesh.hair_layer else None
     A.paste(f.resize((2048, 1365), Image.LANCZOS), (0, 0))
-    at, top = HEAD_AT or ([CX - 2.5, ZL, CB - 1, ZRH or ZR], HEAD_TOP)
+    at, top = HEAD_AT or (HEAD_C, HEAD_TOP) if HEAD_C else HEAD_AT or ([CX - 2.5, ZL, CB - 1, ZRH or ZR], HEAD_TOP)
     for v, cx in enumerate(at):
         c = f.crop((int(cx - 100), top, int(cx - 100) + HEAD_PX, top + HEAD_PX)).resize((HEAD_CELL,) * 2, Image.LANCZOS)
         A.paste(c.filter(ImageFilter.UnsharpMask(2.2, 110, 2)), (v * HEAD_CELL, HEAD_Y0))
@@ -1015,7 +1016,8 @@ def atlas(sh, mesh):
     for i, rgb in enumerate(mesh.swatches): A.paste(rgb, (i % n * SW, SW_Y + i // n * SW, (i % n + 1) * SW, SW_Y + (i // n + 1) * SW))
     b = io.BytesIO(); A.save(b, 'JPEG', quality=88, optimize=True); return b.getvalue()
 
-def write_glb(path, name, mesh, tex):
+def write_glb(path, name, mesh, tex, compact=False):
+    """compact: normais, pintura e pesos em inteiros pequenos (metade do tamanho, mesma aparência)."""
     at = lambda n, p: mesh.joints.get(n) or (mesh.joints[n[:-1]] if n[:-1] in mesh.joints and n[-1] == 'L' else tuple(np.multiply(mesh.joints[n[:-1]], (-1, 1, 1))) if n[:-1] in mesh.joints else p)
     pos = {n: np.array([q[0] * SCALE, (GROUND - q[1]) * SCALE, q[2] * SCALE]) for n, q in ((n, at(n, p)) for n, _, p in JOINTS)}
     P, N, UV = (np.asarray(x, np.float32) for x in (mesh.P, mesh.N, mesh.UV)); J = np.asarray(mesh.J, np.uint8); W = np.asarray(mesh.W, np.float32)
@@ -1030,8 +1032,15 @@ def write_glb(path, name, mesh, tex):
         a = {'bufferView': len(views) - 1, 'componentType': ct, 'count': len(data), 'type': ty}
         if mm: a['min'] = data.min(0).tolist(); a['max'] = data.max(0).tolist()
         acc.append(a); return len(acc) - 1
-    at = {'POSITION': add(P, 5126, 'VEC3', 34962, True), 'NORMAL': add(N, 5126, 'VEC3', 34962), 'TEXCOORD_0': add(UV, 5126, 'VEC2', 34962),
-          'JOINTS_0': add(J, 5121, 'VEC4', 34962), 'WEIGHTS_0': add(W, 5126, 'VEC4', 34962)}
+    if compact:
+        q = np.round(W * 255).astype(int); q[np.arange(len(q)), W.argmax(1)] += 255 - q.sum(1)
+        at = {'POSITION': add(P, 5126, 'VEC3', 34962, True), 'NORMAL': add(np.c_[np.round(N * 127), np.zeros(len(N))].astype(np.int8), 5120, 'VEC3', 34962), 'TEXCOORD_0': add(np.round(np.clip(UV, 0, 1) * 65535).astype(np.uint16), 5123, 'VEC2', 34962),
+              'JOINTS_0': add(J, 5121, 'VEC4', 34962), 'WEIGHTS_0': add(q.astype(np.uint8), 5121, 'VEC4', 34962)}
+        views[1]['byteStride'] = 4
+        for k in ('NORMAL', 'TEXCOORD_0', 'WEIGHTS_0'): acc[at[k]]['normalized'] = True
+    else:
+        at = {'POSITION': add(P, 5126, 'VEC3', 34962, True), 'NORMAL': add(N, 5126, 'VEC3', 34962), 'TEXCOORD_0': add(UV, 5126, 'VEC2', 34962),
+              'JOINTS_0': add(J, 5121, 'VEC4', 34962), 'WEIGHTS_0': add(W, 5126, 'VEC4', 34962)}
     ib = add(ibm, 5126, 'MAT4')
     blob += b'\0' * (-len(blob) % 4); views.append({'buffer': 0, 'byteOffset': len(blob), 'byteLength': len(tex)}); blob += tex
     nodes = []
@@ -1048,18 +1057,19 @@ def write_glb(path, name, mesh, tex):
          'textures': [{'source': 0, 'sampler': 0}], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}],
          'images': [{'mimeType': 'image/jpeg', 'bufferView': len(views) - 1}],
          'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}
+    if compact: g['extensionsUsed'] = g['extensionsRequired'] = ['KHR_mesh_quantization']
     j = json.dumps(g, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     path.write_bytes(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(blob)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(blob), 0x004E4942) + blob)
     print(f'{path.name}: {len(P) // 3} triângulos, {path.stat().st_size // 1024} KB')
 
-def portrait(sh, idx):
+def portrait(sh, idx, at=None):
     """Retrato da interface: recorte da vista de frente com fundo transparente."""
-    x = 125 if idx < 9 else int(CX) - 100; box = (x, 8, x + 200, 208); a = np.asarray(sh.img.crop(box)).astype(float)
+    x, y, w = at or (125 if idx < 9 else int(CX) - 100, 8, 200); box = (x, y, x + w, y + w); a = np.asarray(sh.img.crop(box)).astype(float)
     m = np.asarray(Image.fromarray(((np.asarray(sh.img.crop(box)).max(2) > 13) * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.8)))
     lift = 255 * (a / 255) ** .82
     Image.fromarray(np.dstack([lift, m]).astype('uint8'), 'RGBA').resize((320, 320), Image.LANCZOS).save(OUT / f'character{idx:02d}.webp', quality=90)
 
-DEFAULT_AXES = {k: globals()[k] for k in ('CX', 'CB', 'ZL', 'ZR', 'ZRH', 'SIDE1', 'GROUND', 'SCALE', 'HEAD_AT')}
+DEFAULT_AXES = {k: globals()[k] for k in ('CX', 'CB', 'ZL', 'ZR', 'ZRH', 'SIDE1', 'GROUND', 'SCALE', 'HEAD_AT', 'HEAD_C', 'HEAD_TOP')}
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for i in [int(a) for a in sys.argv[1:]] or range(1, 11):

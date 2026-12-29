@@ -4,9 +4,11 @@
 Mesmo processo de build_characters.py (medidas em pixels da folha, pintura projetada das quatro vistas),
 com as peças de build_skins.py.
 
-Uso:  python3 tools/build_cast.py [11 12]
+Do 13 em diante cada personagem tem o próprio arquivo em tools/cast/, com as peças comuns em tools/cast/parts.py.
+
+Uso:  python3 tools/build_cast.py [11 12 … 28]
 """
-import math, sys
+import importlib, math, sys
 import numpy as np
 import build_characters as B
 from build_characters import (Mesh, Sheet, both, cap, collar, ears, golden, hand, head, oval, project as P, shell, smooth, solid, spike, strand, torus,
@@ -155,7 +157,12 @@ def ribbon(m, path, wd, th, paint, c0):
         c = (np.mean(r0, 0) + np.mean(r1, 0)) / 2
         for i in range(4): j = (i + 1) % 4; m.quad(r0[i], r0[j], r1[j], r1[i], rigid('head'), paint, (r0[i] + r0[j] + r1[i] + r1[j]) / 4 - c)
 
+CAST = range(13, 29)
+def build(i):
+    if i in AXES: ax, fn = AXES[i], globals()[f'character{i}']
+    else: q = importlib.import_module(f'cast.character{i}'); ax, fn = q.AXES, q.build
+    B.__dict__.update(B.DEFAULT_AXES | {k: v for k, v in ax.items() if k != 'FACE'}); sh = Sheet(i); m = Mesh(); fn(m, sh)
+    B.write_glb(B.OUT / f'character{i}.glb', f'Character{i}', m, B.atlas(sh, m), compact=i in CAST); B.portrait(sh, i, ax.get('FACE'))
+
 if __name__ == '__main__':
-    for i in [int(a) for a in sys.argv[1:]] or AXES:
-        B.__dict__.update(B.DEFAULT_AXES | AXES[i]); sh = Sheet(i); m = Mesh(); globals()[f'character{i}'](m, sh)
-        B.write_glb(B.OUT / f'character{i}.glb', f'Character{i}', m, B.atlas(sh, m)); B.portrait(sh, i)
+    for i in [int(a) for a in sys.argv[1:]] or [*AXES, *CAST]: build(i)
