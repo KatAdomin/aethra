@@ -46,6 +46,13 @@ export function sprout(fx, p, geo, mat, life, { s = 1, delay = 0, tilt = 0, yaw 
 export function coil(fx, ch, life, { r0 = 0.5, r1 = 1, y = 1, c = '#ffffff', spin = 9, geo = COIL, o = 0.95, h = 1 } = {}) { const m = basic(c, o); return fx.put(geo, m, ch.root.position.clone(), life, (k, q, dt) => { const p = ch.root.position, s = r0 + (r1 - r0) * k; q.position.set(p.x, p.y + y, p.z); q.rotation.y += spin * dt; q.scale.set(s, s * h, s); m.opacity = o * Math.min(1, k * 6, (1 - k) * 3); }); }
 /** Repete enquanto a pessoa existir em cena. */
 export const during = (fx, ch, time, every, fn) => { if (ch) for (let t = 0, i = 0; t < time; t += every, i++) { const n = i; fx.later(t, () => { if (ch.root.parent && ch.root.visible) fn(ch.root.position, n); }); } };
+/** Fora da partida (vitrine) não há voo: o efeito aparece por este tempo. */
+const SHOW = 2.2;
+/** Como during e put, mas enquanto dura o voo: quem desce antes da hora leva o efeito junto (ch.aloft vem do estado, ver game.js). */
+export function soaring(fx, ch, time, every, fn) { let was = false; for (let t = 0, i = 0; t < time; t += every, i++) { const n = i; fx.later(t, () => { const up = ch.aloft ?? n * every < SHOW; was ||= up; if ((up || !was && n * every < 0.6) && ch.root.parent && ch.root.visible) fn(ch.root.position, n); }); } }
+export function landing(fx, ch, e, tail = 0.4) { let was = false; const fn = e.fn; e.fn = (k, o, dt) => { const up = ch.aloft ?? e.t < SHOW; was ||= up; if (!up && (was || e.t > 0.6) && e.t < e.life - tail) e.t = e.life - tail; fn(Math.min(1, e.t / e.life), o, dt); }; return e; }
+/** Abre em a segundos e fecha nos últimos b. */
+export const span = (k, T, a = 0.35, b = 0.4) => Math.max(0.001, Math.min(1, k * T / a) * Math.min(1, (1 - k) * T / b));
 /** Figura plana virada para a câmera, que sobe e some (símbolos). */
 export function sign(fx, geo, color, p, life, { s = 0.4, up = 1, grow = 6, o = 1, spin = 0 } = {}) { const m = basic(color, o); m.depthTest = true; return fx.put(geo, m, p.clone(), life, (k, q) => { q.position.set(p.x, p.y + up * k, p.z); if (fx.camera) q.quaternion.copy(fx.camera.quaternion); if (spin) q.rotateZ(spin * k); q.scale.setScalar(s * Math.min(1, k * grow)); m.opacity = o * Math.min(1, (1 - k) * 3); }); }
 

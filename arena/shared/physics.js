@@ -119,6 +119,9 @@ export function cameraRay(p, yaw = p.yaw, pitch = p.pitch) {
 /** Estado de movimento que o servidor envia e o cliente prevê. */
 export const newMoveState = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: 0, dashT: 0, dvx: 0, dvy: 0, dvz: 0, mobCd: 0, root: 0, slow: 0, spd: 1, jumpHeld: 0, mobSeq: 0, surgeT: 0, busy: 0, a1Held: 0, rT: 0, rx: 0, ry: 0, rz: 0 });
 
+/** Está voando por conta da própria habilidade? */
+export const flying = (st, def) => st.surgeT > 0 && !!def.abilities[0].soar;
+
 /** Habilidades de movimento: rodam dentro do passo para que o cliente possa prevê-las. */
 export const MOBILITY = {
   blink(st, ab, cmd, map) {
@@ -141,6 +144,7 @@ export const MOBILITY = {
     const d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) }, v = ab.distance / ab.duration;
     st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = 1;
   },
+  /** soar: voo de verdade. A recarga só começa no fim (ver stepMove), e usar de novo desce na hora. */
   surge(st, ab) { st.dashT = 0; st.surgeT = ab.duration; if (ab.soar) { st.vy = ab.lift; st.ground = 0; st.y += 0.05; } },
   /** Várias investidas curtas seguidas, dentro da janela; a recarga começa na última. rx conta quantas faltam. */
   chain(st, ab, cmd) {
@@ -179,17 +183,18 @@ function moveDir(cmd) {
 /** Um passo de movimento. Não depende de nada além de (estado, comando, definição, mapa). */
 export function stepMove(st, cmd, def, map, dt) {
   st.yaw = cmd.yaw; st.pitch = clamp(cmd.pitch, -1.35, 1.35);
-  st.mobCd = Math.max(0, st.mobCd - dt); st.surgeT = Math.max(0, (st.surgeT || 0) - dt);
-  const mob = def.abilities[0];
+  const mob = def.abilities[0], up = flying(st, def);
+  st.mobCd = up ? mob.cooldown : Math.max(0, st.mobCd - dt); st.surgeT = Math.max(0, (st.surgeT || 0) - dt);
   if (st.rT > 0 && (st.rT = Math.max(0, st.rT - dt)) === 0) st.mobCd = mob.cooldown;            // a janela de retorno acabou
   const held = st.a1Held; st.a1Held = cmd.b & BTN.A1 ? 1 : 0;
-  if (cmd.b & BTN.A1 && st.mobCd <= 0 && !(st.root > 0) && !st.busy && !(held && mob.window)) {
+  if (up) { if (st.a1Held && !held && st.surgeT < mob.duration - CONFIG.flight.grace) st.surgeT = 0; }   // de novo: desce
+  else if (cmd.b & BTN.A1 && st.mobCd <= 0 && !(st.root > 0) && !st.busy && !(held && mob.window)) {
     st.mobCd = mob.cooldown; st.mobSeq = (st.mobSeq + 1) & 255; MOBILITY[mob.behavior](st, mob, cmd, map);
   }
   if (st.surgeT > 0 && mob.roll && !moveDir(cmd)) cmd = { ...cmd, mx: 0, mz: 1 };                // parado, rola para a frente
   const rooted = st.root > 0, d = rooted ? null : moveDir(cmd);
   const amt = d ? Math.min(1, Math.hypot(cmd.mx, cmd.mz)) : 0;
-  let sp = def.speed * st.spd * (1 - st.slow) * (cmd.mz < -0.3 ? 0.88 : 1);
+  let sp = def.speed * st.spd * (1 - st.slow * (def.passive?.grit ?? 1)) * (cmd.mz < -0.3 ? 0.88 : 1);
   if (st.surgeT > 0) sp *= mob.speed;
   const tx = d ? d.x * sp * amt : 0, tz = d ? d.z * sp * amt : 0;
   const over = Math.hypot(st.vx, st.vz) > sp * 1.3;                 // empurrões perdem força devagar
@@ -199,7 +204,7 @@ export function stepMove(st, cmd, def, map, dt) {
   let vx = st.vx, vz = st.vz;
   if (st.dashT > 0) {
     st.dashT -= dt; vx = st.dvx; vz = st.dvz; st.vy = st.dvy; st.dvy -= CONFIG.gravity * dt * 0.5; st.vx = vx * 0.45; st.vz = vz * 0.45; st.ground = 0;
-  } else if (st.surgeT > 0 && mob.soar) st.vy += ((cmd.b & BTN.JUMP ? mob.climb : -0.4) - st.vy) * (1 - Math.exp(-3.2 * dt));   // paira; pular sobe
+  } else if (st.surgeT > 0 && mob.soar) st.vy += ((cmd.b & BTN.JUMP && st.y < groundAt(map, st.x, st.z, st.y) + CONFIG.flight.ceiling ? mob.climb : -0.4) - st.vy) * (1 - Math.exp(-3.2 * dt));   // paira; pular sobe
   else st.vy -= CONFIG.gravity * dt * (st.vy < 0 && def.fall ? def.fall : 1);
   if (st.vy < -28) st.vy = -28;
   const n = Math.max(1, Math.ceil(Math.hypot(vx, vz) * dt / 0.25));

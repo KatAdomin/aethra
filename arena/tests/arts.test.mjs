@@ -70,7 +70,7 @@ test('26: a massa dobra o próximo golpe; o colapso puxa e estoura', () => {
   const k = duel('character26', 'character02', 11); k.p.ult = 100; k.run(0.1, BTN.A4); k.run(2.1); assert.ok(k.q.st.x - k.p.st.x < 7, 'a ' + (k.q.st.x - k.p.st.x)); k.run(0.5); assert.ok(k.q.hp < full('character02') - 90);
 });
 test('27: flutua e ataca do alto; o espelho devolve; o céu virado sobe e derruba', () => {
-  let k = duel('character27', 'character02', 10); k.run(0.05, BTN.A1); k.run(1, BTN.JUMP); assert.ok(k.p.st.y > 4); const h = k.q.hp; k.run(0.8, BTN.PRIMARY); assert.ok(k.q.hp < h); assert.ok(k.p.st.y > 3); k.run(3.5); assert.ok(k.p.st.y < 1.2);
+  let k = duel('character27', 'character02', 10); k.run(0.05, BTN.A1); k.run(1, BTN.JUMP); assert.ok(k.p.st.y > 4); const h = k.q.hp; k.run(0.8, BTN.PRIMARY); assert.ok(k.q.hp < h); assert.ok(k.p.st.y > 3); k.run(0.05, BTN.A1); k.run(1.6); assert.ok(k.p.st.y < 1.2, 'usar de novo desce');
   k = duel('character27', 'character01', 8); k.run(0.12, BTN.A2); assert.ok(k.p.parry?.back); const a = k.p.hp, b = k.q.hp; k.q.st.yaw = -Math.PI / 2; BEHAVIORS.projectile.fire(k.m, k.q, CHARACTERS.character01.primary, 0); k.run(0.8); assert.equal(k.p.hp, a); assert.ok(k.q.hp < b);
   k = duel('character27', 'character02', 5); k.run(0.1, BTN.A3); let top = 0; for (let i = 0; i < 60; i++) { k.run(1 / 60); top = Math.max(top, k.q.st.y); } assert.ok(top > 2.5 && k.q.hp < full('character02') - 60);
 });

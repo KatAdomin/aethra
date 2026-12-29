@@ -1,5 +1,6 @@
 // Comportamentos das habilidades. Cada um recebe só parâmetros vindos da definição do personagem,
 // então qualquer personagem pode usar qualquer comportamento em qualquer espaço.
+import { perk } from './passives.js';
 import { PLAYER } from '../config.js';
 import { r2, clamp, aimDir } from '../math.js';
 import { raycast, groundAt, lineOfSight, pushOut, cameraRay } from '../physics.js';
@@ -28,7 +29,7 @@ export const BEHAVIORS = {
 
   melee: {
     fire(m, p, ab, slot) {
-      const n = p.combo, dmg = ab.combo[n % ab.combo.length], last = n % ab.combo.length === ab.combo.length - 1, haste = p.empower?.haste || 1;
+      const n = p.combo, dmg = ab.combo[n % ab.combo.length], last = n % ab.combo.length === ab.combo.length - 1, haste = (p.empower?.haste || 1) * perk.haste(p);
       if (p.st.ground && p.cmd.mz >= 0) { p.st.vx += Math.sin(p.st.yaw) * ab.lunge; p.st.vz += Math.cos(p.st.yaw) * ab.lunge; }
       m.after(ab.hitDelay / haste, () => {
         if (!m.alive(p)) return; const c = chest(p);
@@ -40,7 +41,7 @@ export const BEHAVIORS = {
         }
         for (const e of hits) {
           const L = Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) / ab.range, spot = ab.ratio && (p.empower?.ratio || L > ab.ratio.from && L < ab.ratio.to), far = ab.tip && Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) > ab.tip.from, luck = ab.luck && m.lucky(p, ab.luck), back = ab.back && Math.sin(e.st.yaw) * (e.st.x - p.st.x) + Math.cos(e.st.yaw) * (e.st.z - p.st.z) > 0.5 * Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z), mult = spot ? ab.ratio.mult : far ? ab.tip.mult : luck ? ab.luck.mult : loaded ? loaded.mult : back ? ab.back : 1;
-          m.damage(p, e, dmg * mult, { crit: spot || luck || loaded || back || far && !last ? 1 : 0, mark: ab.mark, knock: last || loaded ? away(c, e, ab.knock, 2.5) : null }); m.emit('hit', p.id, spot || luck || loaded ? 5 : slot, ...at(chest(e)));   // 5: golpe de sorte ou dobrado
+          m.damage(p, e, dmg * mult, { crit: spot || luck || loaded || back || far && !last ? 1 : 0, basic: true, mark: ab.mark, knock: last || loaded ? away(c, e, ab.knock, 2.5) : null }); m.emit('hit', p.id, spot || luck || loaded ? 5 : slot, ...at(chest(e)));   // 5: golpe de sorte ou dobrado
         }
         hitSummons(m, p, { x: c.x + Math.sin(p.st.yaw) * 1.6, y: c.y, z: c.z + Math.cos(p.st.yaw) * 1.6 }, 1.8, dmg);
       });
@@ -389,7 +390,7 @@ export function stepProjectiles(m, dt) {
       let best = Math.min(L, wall) + 0.02;
       for (const e of m.enemiesOf(q.owner)) {
         if (q.hit?.has(e.id) || m.invulnerable(e)) continue;
-        if (ab.pierce) { const mx = q.x + d.x * L / 2, my = q.y + d.y * L / 2, mz = q.z + d.z * L / 2; if (Math.hypot(e.st.x - mx, e.st.y + 0.9 - my, e.st.z - mz) < Math.max(ab.radius, radius) + 0.8) { q.hit.add(e.id); m.damage(q.owner, e, ab.damage, ab.ghost ? { knock: [d.x, d.z, 6, 4], crit: 1 } : effects(ab, { knock: [d.x, d.z, ab.knock || 0, ab.lift || 0] })); m.emit('hit', q.owner.id, q.slot, ...at(chest(e))); } continue; }
+        if (ab.pierce) { const mx = q.x + d.x * L / 2, my = q.y + d.y * L / 2, mz = q.z + d.z * L / 2; if (Math.hypot(e.st.x - mx, e.st.y + 0.9 - my, e.st.z - mz) < Math.max(ab.radius, radius) + 0.8) { q.hit.add(e.id); m.damage(q.owner, e, ab.damage, ab.ghost ? { knock: [d.x, d.z, 6, 4], crit: 1 } : effects(ab, { basic: q.slot === 0, knock: [d.x, d.z, ab.knock || 0, ab.lift || 0] })); m.emit('hit', q.owner.id, q.slot, ...at(chest(e))); } continue; }
         const t = rayPlayer(o, d, e, radius); if (t !== null && t <= best) { best = t; target = e; }
       }
       for (const e of m.entities) if (e.hp > 0 && e.team !== q.team && e.kind !== 'shutter') {
@@ -399,7 +400,7 @@ export function stepProjectiles(m, dt) {
       if (target) {
         end = { x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best };
         if (target.kind) hurtSummon(m, q.owner, target, ab.damage);
-        else { m.damage(q.owner, target, ab.damage * (q.power || 1), effects(ab, { knock: ab.knock ? [d.x, d.z, ab.knock] : null })); if (ab.hook) drag(m, q.owner, target, ab); if (ab.zip) { dragTo(m, q.owner, target.st, ab.zip, 1.6); q.owner.dragT = 0; q.owner.dashHits = new Set(m.enemiesOf(q.owner).map(e => e.id)); } if (ab.share) share(m, q.owner, ab.damage * ab.share); }
+        else { m.damage(q.owner, target, ab.damage * (q.power || 1), effects(ab, { basic: q.slot === 0, knock: ab.knock ? [d.x, d.z, ab.knock] : null })); if (ab.hook) drag(m, q.owner, target, ab); if (ab.zip) { dragTo(m, q.owner, target.st, ab.zip, 1.6); q.owner.dragT = 0; q.owner.dashHits = new Set(m.enemiesOf(q.owner).map(e => e.id)); } if (ab.share) share(m, q.owner, ab.damage * ab.share); }
       }
     }
     if (!end && gate) { end = { x: o.x + d.x * wall, y: o.y + d.y * wall, z: o.z + d.z * wall }; if (ab.damage) hurtSummon(m, q.owner, gate.door, ab.damage * (q.power || 1)); }

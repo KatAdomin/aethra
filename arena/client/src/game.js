@@ -77,6 +77,7 @@ export class Game {
       case 'kill': { const v = this.views.get(b), t = this.roster.get(b), s = this.roster.get(a); if (v?.ch) { const o = this.views.get(a)?.pos(), q = v.ch.root.position; finish(this.fx, a !== b && this.look(a).finish, q.clone(), this.heroOf(a), v.hero, o ? Math.atan2(q.x - o.x, q.z - o.z) : 0); } this.hud.kill(s, t, this.team, me, c); if (a === me) snd('kill'); if (b === me) snd('death', 0.7); break; }
       case 'spawn': { const v = this.views.get(a); if (v) { v.snap = true; if (v.ch && this.lastPhase !== 'select') arrive(this.fx, this.look(a).arrival, { x: b, y: c, z: d }, this.heroOf(a)); } break; }
       case 'gesture': if (view?.ch) { view.ch.anim.play(this.look(a).gesture || 'show'); gesture(this.fx, this.look(a).gesture, view.ch); } if (view?.prop && !this.look(a).gesture) view.prop.use('show'); break;
+      case 'perk': if (view?.ch && !(view.data?.[F.FL] & FLAG.CLOAK)) this.fx.perk(view.ch, CHARACTERS[view.hero].colors, b); if (a === me) this.hud.perk(); break;
       case 'pack': snd('heal', 0.8, this.map.packs[a]); break;
       case 'overtime': this.hud.banner('Prorrogação', 'neutral'); snd('ult'); break;
     }
@@ -157,6 +158,7 @@ export class Game {
     v.alpha = lerp(v.alpha ?? 1, fl & FLAG.CLOAK && !dead ? ally ? 0.42 : 0.07 : 1, near(12)); ch.setAlpha(v.alpha > 0.985 ? 1 : v.alpha);
     const brace = !!(fl & FLAG.BRACE), want = !dead && ch.root.visible && !(fl & (FLAG.HIDDEN | FLAG.CLOAK)) ? brace ? 1 : p[F.SH] > 0 ? 0.5 : 0 : 0;
     if (want && !v.shell) { v.shell = new THREE.Mesh(SPH, energy('#ffffff', '#ffffff', 0, 0)); v.shell.position.y = 0.98; v.shell.renderOrder = 4; ch.root.add(v.shell); }
+    ch.aloft = !dead && !!(fl & FLAG.SOAR);
     if (v.shell) { const u = v.shell.material.uniforms, c = brace ? C : { alt: '#ffffff', main: ally ? '#7cc4ff' : '#ff8d96' }; u.a.value.set(c.alt); u.b.value.set(c.main); u.t.value += dt * (brace ? 1.6 : 0.6); u.k.value = lerp(u.k.value, want, near(10)); v.shell.visible = u.k.value > 0.02; const s = 1 + Math.sin(this.t * 6) * (brace ? 0.03 : 0); v.shell.scale.set(0.88 * s, 1.18 * s, 0.88 * s); }
     if (dead) return; if (fl & FLAG.CHARGED && Math.random() < dt * 40) { const h = ch.boneWorld(Math.random() < 0.5 ? 'handL' : 'handR'); this.fx.glow.add(h.x, h.y, h.z, (Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2, new THREE.Color(Math.random() < 0.5 ? C.main : C.alt), 0.16, 0.3); }
     if (fl & FLAG.BOOST && Math.random() < dt * 26) this.fx.trail(ch, Math.random() < 0.5 ? '#ffd34a' : '#ff8ad0', 1);

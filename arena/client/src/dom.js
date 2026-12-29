@@ -19,7 +19,7 @@ export function kit(id, touch) {
   const pr = d.primary, pace = pr.clip ? ` · ${pr.clip} tiros · recarga ${comma(pr.reload)} s` : ` · golpe a cada ${comma(pr.interval.toFixed(1))} s`;
   return `<h3>${esc(displayName(id))}</h3><p class="role">${ROLES[d.role]} · ${esc(d.tag)}</p>
     <dl><div><dt>Vida</dt><dd>${d.health}</dd></div><div><dt>Velocidade</dt><dd>${comma(d.speed.toFixed(1))}</dd></div><div><dt>Dificuldade</dt><dd>${'●'.repeat(d.difficulty)}${'○'.repeat(3 - d.difficulty)}</dd></div></dl>
-    <ul>${[d.primary, ...d.abilities].map((b, i) => `<li><button data-d="${i}">${icon(b.icon)}<span><b>${esc(b.name)}</b><em>${how(b, i)}${i && !b.ultimate ? ` · ${comma(b.cooldown)} s` : ''}${i ? '' : pace}</em><i>${esc(b.desc)}</i></span></button></li>`).join('')}</ul>`;
+    <ul><li class="perk">${icon(d.passive.icon)}<span><b>${esc(d.passive.name)}</b><em>Passiva</em><i>${esc(d.passive.desc)}</i></span></li>${[d.primary, ...d.abilities].map((b, i) => `<li><button data-d="${i}">${icon(b.icon)}<span><b>${esc(b.name)}</b><em>${how(b, i)}${i && !b.ultimate ? ` · ${comma(b.cooldown)} s` : ''}${i ? '' : pace}</em><i>${esc(b.desc)}</i></span></button></li>`).join('')}</ul>`;
 }
 
 export async function copy(text) {

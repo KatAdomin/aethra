@@ -94,7 +94,7 @@ Cada mapa mede cerca de 236 x 124 m e **serve para os seis modos**; a Ranqueada 
 
 ```
 shared/     regras do jogo, iguais no servidor e no navegador
-  characters/   um arquivo por personagem: atributos, ataque e 4 habilidades
+  characters/   um arquivo por personagem: atributos, ataque e 4 habilidades; as passivas ficam em passives.js
   sim/          partida, comportamentos das habilidades, bots
   modes/        um arquivo por modo: regras, tempos, pontuação e metas dos bots
   maps/         um arquivo por mapa (metade descrita, metade espelhada) e o catálogo em index.js
@@ -133,6 +133,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 **Elo, draft e passe**: `shared/rank.js` (graus, ganhos e perdas), `shared/draft.js` (tempos, banimentos e ordem), `shared/season.js` e `shared/pass.js` (passe). Detalhes em `docs/RANQUEADA-E-PASSE.md`.
 
 **Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). **Hoje todos os personagens saem liberados, menos os que são prêmio da Ranqueada** (`hero`, em `RANKS`, de `shared/rank.js`; hoje, a Hana no Grau 3): é a linha `const FREE = true`. Com `false`, voltam o bloqueio, os preços e o personagem no nível 1 do passe; personagem novo entra bloqueado e o caminho cresce 500 sozinho.
+
+**Voo e passivas**: o dano extra no ar e a altura máxima ficam em `flight`, em `shared/config.js`; os números e textos das passivas, em `shared/characters/passives.js`, e as regras, em `shared/sim/passives.js`. Tabela completa em `docs/VOO-E-PASSIVAS.md`.
 
 **Ritmo da luta**: vida, dano, curas, golpes de perto, pentes e recargas saem de `shared/characters/pace.js`, que multiplica as fichas de todos de uma vez. Explicação em `docs/RITMO-E-EFEITOS-DE-SKIN.md`.
 

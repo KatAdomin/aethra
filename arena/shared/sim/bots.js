@@ -1,7 +1,7 @@
 // Adversários e aliados controlados pelo computador: usam os mesmos comandos de um jogador.
 import { BTN, ABILITY_BTN, DT, PLAYER } from '../config.js';
 import { wrapAngle, clamp, dist2 } from '../math.js';
-import { lineOfSight, cameraRay, groundAt } from '../physics.js'; import { navOf, smooth } from './nav.js';
+import { lineOfSight, cameraRay, groundAt, flying } from '../physics.js'; import { navOf, smooth } from './nav.js';
 
 const NAMES = ['Aurora', 'Brisa', 'Cobalto', 'Delta', 'Eco', 'Faísca', 'Granito', 'Horizonte', 'Íris', 'Jade', 'Lince', 'Maré', 'Nimbo', 'Orla', 'Prisma', 'Rubi'];
 export const botName = m => { const used = new Set([...m.players.values()].map(p => p.name)), f = NAMES.filter(n => !used.has(n + ' (bot)')); return f[Math.floor(m.rng() * f.length)] + ' (bot)'; };
@@ -44,8 +44,16 @@ export class BotBrain {
       if (d < (p.def.primary.range || p.def.primary.speed * p.def.primary.life * 0.8)) c.b |= BTN.PRIMARY;
       this.useSkills(c, t, d);
     }
-    if (p.hp < p.def.health * 0.35 && p.def.abilities[0].ai === 'escape' && this.m.time - p.lastHurt < 0.6) { c.b |= BTN.A1; c.mz = -1; c.mx = 0; }
+    if (p.def.abilities[0].ai === 'fly') this.fly(c, seen, d);
+    else if (p.hp < p.def.health * 0.35 && p.def.abilities[0].ai === 'escape' && this.m.time - p.lastHurt < 0.6) { c.b |= BTN.A1; c.mz = -1; c.mx = 0; }
     else if (p.def.abilities[0].ai === 'mobility' && (seen && d > 5 && d < 15 && range[1] < 5 || p.def.role === 'duelist' && m.time - p.lastHurt < 0.3 && p.hp < p.def.health * 0.5) && r() < 0.05) c.b |= BTN.A1;
+  }
+  /** Voa para brigar de cima ou encurtar o caminho, com vida de sobra; apertado, desce, porque no ar todo golpe pesa mais. */
+  fly(c, seen, d) {
+    const { m, p } = this, k = p.hp / p.def.health, hurt = m.time - p.lastHurt < 0.6, close = p.def.ai.range[1] < 5, r = m.rng;
+    if (!flying(p.st, p.def)) { if (p.st.mobCd <= 0 && k > 0.55 && (seen ? close ? d > 6 && d < 20 : d > 6 : this.path?.length > 12) && r() < 0.03) c.b |= BTN.A1; return; }
+    if (hurt && k < 0.45 || close && seen && d < 5) { if (!p.st.a1Held) c.b |= BTN.A1; }
+    else if (!close && p.st.y < groundAt(m.map, p.st.x, p.st.z, p.st.y) + 2 + this.skill * 4) c.b |= BTN.JUMP;
   }
   useSkills(c, t, d) {
     const { p, m } = this; if (m.rng() > 0.05 + this.skill * 0.05) return;

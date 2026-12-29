@@ -1,5 +1,5 @@
 // Luz que vem de cima: penas douradas, pilares claros e degraus de luz. Nada explode: tudo desce, abre e apaga.
-import { THREE, rand, V, UP, col, SPH, energy, basic, heading, wave, part, flat, floor, wall, glowUp, coil, during, within, chest, area, ride, rays, LOOP, HOOP, TUBE } from './kit.js';
+import { THREE, rand, V, UP, col, SPH, energy, basic, heading, wave, part, flat, floor, wall, glowUp, coil, during, soaring, within, chest, area, ride, rays, LOOP, HOOP, TUBE } from './kit.js';
 const GOLD = '#ffd76a', WARM = '#fff3cf', WHITE = '#ffffff', PALE = '#d9dcf5', DEEP = '#8a6a2a';
 const FEATHER = flat([[0, -0.6], [0.13, -0.3], [0.17, 0.05], [0.12, 0.38], [0, 0.62], [-0.12, 0.38], [-0.17, 0.05], [-0.13, -0.3]]).rotateX(Math.PI / 2);
 const QUILL = flat([[-0.015, -0.72], [0.015, -0.72], [0.006, 0.6], [-0.006, 0.6]]).rotateX(Math.PI / 2);
@@ -18,7 +18,7 @@ const cradle = (fx, ch, life, s = 1.5) => { for (const k of [1, -1]) { const m =
 export default {
   cast: {
     0(fx, ch, { combo }) { ch.fourth = combo === 3; const h = ch.boneWorld(combo % 2 ? 'handL' : 'handR'); fx.ball(h, WHITE, GOLD, 0.06, combo === 3 ? 0.5 : 0.26, 0.16); },
-    1(fx, ch, { p }) { fx.ring(p, GOLD, 0.4, 2.8, 0.45); fx.ring(p, WHITE, 0.2, 1.7, 0.35); drift(fx, p, 18, 0.9, 2.4); wave(fx, V(p.x, p.y + 0.2, p.z), UP, WARM, 0.3, 2.2, 0.4); during(fx, ch, 2.6, 0.16, w => { drift(fx, w, 1, 0.8, 0.4); }); },
+    1(fx, ch, { p, def }) { fx.ring(p, GOLD, 0.4, 2.8, 0.45); fx.ring(p, WHITE, 0.2, 1.7, 0.35); drift(fx, p, 18, 0.9, 2.4); wave(fx, V(p.x, p.y + 0.2, p.z), UP, WARM, 0.3, 2.2, 0.4); soaring(fx, ch, def.abilities[0].duration, 0.16, w => { drift(fx, w, 1, 0.8, 0.4); }); },
     2(fx, ch) { fx.follow(ch, 'handR', 0.28, WHITE, GOLD, 0.08, 0.34); }, 3(fx, ch, { p }) { fx.gather(p, 0.2, [GOLD, WHITE], 1.8); },
     4(fx, ch, { p }) { fx.gather(p, 0.75, [GOLD, WHITE, WARM], 5); for (let i = 0; i < 3; i++) coil(fx, ch, 0.9, { r0: 2.2 - i * 0.5, r1: 0.6, y: 0.5 + i * 0.7, c: [GOLD, WHITE, WARM][i], spin: i % 2 ? -7 : 7, geo: LOOP }); drift(fx, p, 22, 2, 3); pillar(fx, p, 0.8, 9, 0.9, { k: 0.6, from: 0.5 }); },
   },

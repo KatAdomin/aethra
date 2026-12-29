@@ -9,7 +9,7 @@ O passe inteiro é dele. A roupa de monge sai no nível 30, o último, na trilha
 Duelista, vida 625 na ficha (1005 na partida, depois do ritmo de `pace.js`), velocidade 6,6.
 
 - **Enxame de Maldições** (ataque): Maldições pequenas que perseguem de leve. A quinta é maior: fere mais e estoura.
-- **Arraia Voadora** (12 s): Monta na arraia e voa por alguns segundos.
+- **Arraia Voadora** (12 s): Sobe em uma arraia e voa, atacando lá de cima. Pular sobe mais. Voando você leva 1,5× de dano; use de novo para descer.
 - **Dragão Arco-Íris** (13 s): O dragão avança em linha reta e carrega os inimigos junto. Aliados no caminho ficam mais rápidos.
 - **Desfile de Maldições** (16 s): Três maldições saem da sombra e caçam quem estiver por perto.
 - **Uzumaki** (suprema): Funde todas as maldições em uma espiral e dispara um raio largo, que segue a mira e empurra.

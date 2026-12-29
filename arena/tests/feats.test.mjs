@@ -10,7 +10,7 @@ test('29: o ferrão envenena; a medusa cura uns e envenena outros; a rede prende
   k = duel('character29', 'character02', 6, 'character01'); k.f.hp = 150; k.run(0.1, BTN.A2); k.run(2.6); assert.ok(k.f.hp > 200 && k.q.poison && k.q.st.slow > 0.1);
   k = duel('character29', 'character02', 6); k.run(0.1, BTN.A3); k.run(0.3); assert.ok(k.q.st.root > 0.5 && k.q.poison); k.m.cleanse(k.q); assert.ok(!k.q.poison);
   k = duel('character29', 'character02', 10, 'character01'); Object.assign(k.f.st, { x: 3, z: 2 }); k.f.hp = 100; k.p.ult = 100; k.run(0.1, BTN.A4); k.run(2.8); assert.ok(k.q.st.y > 1.2 && k.q.st.y < 4, 'y ' + k.q.st.y); assert.ok(k.f.hp > 200 && k.q.hp < H2 - 60); k.run(4.5); assert.ok(k.q.st.y < 1);
-  k = duel('character29', 'character02', 4); k.run(0.05, BTN.A1); k.run(0.6); const a = k.p.hp; k.m.damage(k.q, k.p, 100); assert.ok(a - k.p.hp < 50);
+  k = duel('character29', 'character02', 4); k.run(0.05, BTN.A1); k.run(0.6); const a = k.p.hp; k.m.damage(k.q, k.p, 100); assert.equal(a - k.p.hp, 150, 'voando, leva 1,5 vez o dano');
 });
 test('30: três tiros por ataque; o punho vai e volta; a armadura atira sozinha', () => {
   let k = duel('character30', 'character02', 8); k.run(0.02, BTN.PRIMARY); k.run(0.5); assert.equal(k.events.filter(e => e[0] === 'ps').length, 3); assert.ok(k.q.hp < H2 - 34);

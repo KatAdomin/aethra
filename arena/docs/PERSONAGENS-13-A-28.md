@@ -67,7 +67,7 @@ Vida 980, velocidade 6,4.
 Vida 740, velocidade 6,9.
 
 - **Machado Longo** (ataque): Golpes abertos e pesados.
-- **Voo Emprestado** (8 s): Os corvos carregam você em um salto longo e baixo.
+- **Voo Emprestado** (8 s): Os corvos erguem você pelos ombros e levam embora, voando baixo e rápido. Pular sobe mais. Voando você leva 1,5× de dano; use de novo para descer.
 - **Corvo Rasante** (8 s): Um corvo mergulha atrás do inimigo na mira e estoura no impacto.
 - **Cabeça a Prêmio** (12 s): Marca um inimigo de longe: ele leva mais dano de todo mundo. Se cair marcado, você ganha carga de suprema.
 - **Nuvem de Corvos** (suprema): Um bando inteiro mergulha, um atrás do outro, nos inimigos à vista.
@@ -147,7 +147,7 @@ Vida 930, velocidade 7.
 Vida 540, velocidade 6,7.
 
 - **Lasca do Céu** (ataque): Lascas de ar que atravessam os inimigos.
-- **Andar no Céu** (11 s): Flutua por alguns segundos e pode atacar lá de cima. Segure pular para subir.
+- **Andar no Céu** (11 s): Pisa no céu e anda por ele, atacando lá de cima. Segure pular para subir. Voando você leva 1,5× de dano; use de novo para descer.
 - **Dobrar o Ar** (12 s): O ar em volta vira espelho: os projéteis que chegarem voltam mais fortes para quem atirou.
 - **Céu Virado** (10 s): Vira o espaço à frente: os inimigos sobem e, logo depois, caem com tudo.
 - **Quebrar o Horizonte** (suprema): Um soco no próprio céu: o ar racha à frente como vidro, fere muito e atordoa.

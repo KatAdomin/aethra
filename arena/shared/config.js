@@ -1,6 +1,6 @@
 // Regras gerais da partida. Tudo que é ajuste de jogo fica aqui ou em shared/characters.
 /** Versão da conversa entre navegador e servidor. Suba quando uma mudança exigir recarregar a página. */
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 export const CONFIG = {
   tick: 60,               // passos de simulação por segundo
   snapshotEvery: 3,       // envia estado a cada N passos (20 por segundo)
@@ -15,6 +15,8 @@ export const CONFIG = {
   regenRate: 54,          // vida por segundo
   pack: { small: 310, big: 680 },                                  // cruzes de cura do mapa
   phase: { select: 20, ended: 12 },
+  // voo: quem está no ar leva mais dano. O teto conta a partir do chão que está embaixo; soltar cedo demais não vale (um toque duplo sem querer)
+  flight: { frail: 1.5, ceiling: 11, grace: 0.35 },
   daze: { rest: 3, mult: 0.45 },                                   // quem acabou de ser atordoado resiste ao próximo atordoamento por um tempo
   ultimate: { passive: 0.6, perDamage: 0.045, perHeal: 0.06 },   // % por segundo e por ponto de dano/cura
   camera: { dist: 4.3, side: 0.85, height: 1.72 },

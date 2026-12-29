@@ -1,5 +1,5 @@
 // Fundo do mar: medusas translúcidas que pulsam, tentáculos com luz por dentro e bolhas subindo devagar.
-import { THREE, rand, V, UP, FRONT, col, SPH, energy, basic, heading, part, curve, floor, glowUp, within, chest, area, ride, rays, mergeGeometries } from './kit.js';
+import { THREE, rand, V, UP, FRONT, col, SPH, energy, basic, heading, part, curve, floor, glowUp, within, chest, area, ride, rays, soaring, landing, span, mergeGeometries } from './kit.js';
 const BLUE = '#8fb8ff', PINK = '#ffb3e6', DEEP = '#2c3a7a', PALE = '#eaf2ff', TOXIC = '#b98cff';
 const BELL = new THREE.LatheGeometry(Array.from({ length: 15 }, (_, i) => { const a = i / 14 * 1.95; return new THREE.Vector2(Math.max(0.001, Math.sin(a)), Math.cos(a) * 0.86); }), 26);
 const STRANDS = mergeGeometries([...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283, r = 0.82; return curve(t => [Math.cos(a) * r * (1 - t * 0.25), -0.2 - t * 2.1, Math.sin(a) * r * (1 - t * 0.25)])(22, 0.022, 4); }), ...Array.from({ length: 4 }, (_, i) => { const a = i / 4 * 6.283 + 0.4, r = 0.28; return curve(t => { const w = Math.sin(t * 26) * 0.09 * (1 - t); return [Math.cos(a) * (r + w), -0.05 - t * 1.6, Math.sin(a) * (r + w)]; })(44, 0.06, 5); })]);
@@ -17,7 +17,7 @@ const lash = (fx, p, d, L, w, c, life, roll = rand(3)) => { const m = basic(c, 0
 export default {
   cast: {
     0(fx, ch) { fx.ball(ch.boneWorld('handR'), PALE, PINK, 0.05, 0.26, 0.16); bubbles(fx, ch.boneWorld('handR'), 2, 0.15, 0.7); },
-    1(fx, ch, { p }) { bubbles(fx, p, 14, 0.9); fx.ring(p, BLUE, 0.4, 2.4, 0.4); for (const [geo, s] of [[BELL, 1], [STRANDS, 0.72]]) { const m = jelly(PINK, BLUE, 0); ride(fx, ch, geo, m, 2, (k, o, dt) => { const f = Math.min(1, k * 9) * Math.min(1, (1 - k) * 7); o.position.y += 1.15; o.scale.set(1.25 * f, 1.3 * f * s, 1.25 * f); m.uniforms.t.value += dt * 1.6; m.uniforms.k.value = f * 0.9; }).o.renderOrder = 4; } },
+    1(fx, ch, { p, def }) { const T = def.abilities[0].duration; bubbles(fx, p, 14, 0.9); fx.ring(p, BLUE, 0.4, 2.4, 0.4); for (const [geo, s] of [[BELL, 1], [STRANDS, 0.72]]) { const m = jelly(PINK, BLUE, 0); landing(fx, ch, ride(fx, ch, geo, m, T, (k, o, dt) => { const f = span(k, T); o.position.y += 1.15; o.scale.set(1.25 * f, 1.3 * f * s, 1.25 * f); m.uniforms.t.value += dt * 1.6; m.uniforms.k.value = f * 0.9; })).o.renderOrder = 4; } soaring(fx, ch, T, 0.4, q => bubbles(fx, q, 2, 0.8)); },
     2(fx, ch) { fx.follow(ch, 'handR', 0.26, PALE, PINK, 0.08, 0.3); }, 3(fx, ch, { p }) { fx.gather(p, 0.26, [BLUE, PINK], 2.4); },
     4(fx, ch, { p }) { fx.gather(p, 0.7, [BLUE, PINK, TOXIC], 4.5); for (let i = 0; i < 4; i++) fx.later(i * 0.15, () => { fx.ring(p, i % 2 ? PINK : BLUE, 3.4, 0.6, 0.6); bubbles(fx, p, 5, 1.6, 3); }); },
   },

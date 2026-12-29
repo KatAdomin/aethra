@@ -1,5 +1,5 @@
 // Desfile de maldições: bichos de carne roxa com olhos e dentes demais, um dragão pálido e a espiral que engole todos.
-import { THREE, rand, V, UP, col, SPH, energy, basic, heading, part, flat, curve, bits, rays, beam, chest, during, aimed, coil, follow, within, sculpt, clay, BALL, CONE, BOX, DROP, LOOP } from './kit.js';
+import { THREE, rand, V, UP, col, SPH, energy, basic, heading, part, flat, curve, bits, rays, beam, chest, during, soaring, landing, span, aimed, coil, follow, within, sculpt, clay, BALL, CONE, BOX, DROP, LOOP } from './kit.js';
 import { FLESH, DARK, PALE, TOOTH, KIND, eye, teeth, solid, actor, fly, flutter } from './curses.js';
 const VIOLET = '#b58cff', DEEP = '#4a2b8c', NIGHT = '#170d28', BONE = '#fbf1da', GOLD = '#f1d795';
 // a arraia: corpo e duas asas que batem
@@ -21,8 +21,8 @@ export default {
     0(fx, ch, { combo }) { ch.fifth = combo === 4; const h = ch.boneWorld(combo % 2 ? 'handL' : 'handR'), d = heading(ch.root.rotation.y); smoke(fx, h, combo === 4 ? 8 : 3, 0.08, 0.26, 1); fx.ring(h, VIOLET, 0.08, combo === 4 ? 0.9 : 0.5, 0.18, { y: 0, normal: d }); },
     1(fx, ch, { p, def }) {
       const T = def.abilities[0].duration + 0.15, g = new THREE.Group(); solid(g, MANTA); const w = [-1, 1].map(s => { const m = solid(g, MWING, 0.3 * s, 0, 0.05); m.scale.x = s; m.material.side = THREE.DoubleSide; return m; }); shade(fx, p, 1.6, 0.7); smoke(fx, chest(p, 0.2), 18, 0.7, 0.6);
-      actor(fx, g, T, (k, o, dt) => { const q = ch.root.position, y = ch.root.rotation.y, t = k * T, a = Math.sin(t * 7) * 0.42; o.visible = ch.root.visible && !!ch.root.parent; o.position.set(q.x, q.y - 0.12 - (1 - Math.min(1, k * 14)) * 1.2, q.z); o.rotation.set(-0.06 + Math.sin(t * 7 + 1) * 0.05, y, Math.sin(t * 2.3) * 0.07, 'YXZ'); w[0].rotation.z = -a; w[1].rotation.z = a; o.scale.setScalar(1.15 * Math.max(0.01, Math.min(1, k * 14) * Math.min(1, (1 - k) * 12))); });
-      during(fx, ch, T - 0.1, 0.05, (q, i) => { const d = heading(ch.root.rotation.y), s = i % 2 ? 1.7 : -1.7; smoke(fx, V(q.x - d.x * 0.9, q.y - 0.15, q.z - d.z * 0.9), 1, 0.4, 0.4, 0.6); fx.glow.add(q.x + d.z * s, q.y, q.z - d.x * s, -d.x * 2, 0, -d.z * 2, col(i % 4 ? VIOLET : GOLD), 0.16, 0.45); });
+      actor(fx, g, T, (k, o, dt) => { const q = ch.root.position, y = ch.root.rotation.y, t = k * T, a = Math.sin(t * 7) * 0.42; o.visible = ch.root.visible && !!ch.root.parent; o.position.set(q.x, q.y - 0.12 - (1 - Math.min(1, t / 0.2)) * 1.2, q.z); o.rotation.set(-0.06 + Math.sin(t * 7 + 1) * 0.05, y, Math.sin(t * 2.3) * 0.07, 'YXZ'); w[0].rotation.z = -a; w[1].rotation.z = a; o.scale.setScalar(1.15 * span(k, T, 0.2)); });
+      landing(fx, ch, fx.list[fx.list.length - 1]); soaring(fx, ch, T - 0.1, 0.07, (q, i) => { const d = heading(ch.root.rotation.y), s = i % 2 ? 1.7 : -1.7; smoke(fx, V(q.x - d.x * 0.9, q.y - 0.15, q.z - d.z * 0.9), 1, 0.4, 0.4, 0.6); fx.glow.add(q.x + d.z * s, q.y, q.z - d.x * s, -d.x * 2, 0, -d.z * 2, col(i % 4 ? VIOLET : GOLD), 0.16, 0.45); });
     },
     2(fx, ch, { p }) { const d = heading(ch.root.rotation.y); shade(fx, V(p.x - d.x, p.y, p.z - d.z), 2, 0.8); fx.gather(p, 0.28, [VIOLET, BONE, GOLD], 2.6); fx.follow(ch, 'handR', 0.28, BONE, VIOLET, 0.06, 0.24); },
     3(fx, ch, { p }) { shade(fx, p, 3, 1); during(fx, ch, 0.3, 0.05, q => smoke(fx, within(q, 2.2, 0.1), 3, 0.2, 0.5)); },

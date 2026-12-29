@@ -15,8 +15,8 @@ export function packShared({ t, k, p, ...rest }) {
 /** Parte de uma pessoa só: Match.privateSnapshot(id). Quase tudo no estado do movimento é zero, então só vai o que não é. */
 export function packMe(me) {
   if (!me) return new Uint8Array(0); const prize = me.prize ? text.encode(me.prize) : [], some = ST.filter(k => +me.st[k]); let mask = 0, o = 8; ST.forEach((k, i) => { if (+me.st[k]) mask |= 1 << i; });
-  const out = new Uint8Array(27 + some.length * 4 + prize.length), d = new DataView(out.buffer); d.setUint32(0, me.q); d.setUint32(4, mask >>> 0); for (const k of some) { d.setFloat32(o, me.st[k]); o += 4; } for (const c of me.cd) { d.setUint16(o, u16(c * 100)); o += 2; } for (const v of [me.dead, me.stun, me.emp, me.rl]) { d.setUint16(o, u16(v * 100)); o += 2; }
-  d.setUint8(o, CHARACTER_IDS.indexOf(me.nh) + 1); d.setUint8(o + 1, me.am); d.setUint8(o + 2, prize.length); out.set(prize, o + 3); return out;
+  const out = new Uint8Array(30 + some.length * 4 + prize.length), d = new DataView(out.buffer); d.setUint32(0, me.q); d.setUint32(4, mask >>> 0); for (const k of some) { d.setFloat32(o, me.st[k]); o += 4; } for (const c of me.cd) { d.setUint16(o, u16(c * 100)); o += 2; } for (const v of [me.dead, me.stun, me.emp, me.rl]) { d.setUint16(o, u16(v * 100)); o += 2; }
+  d.setUint8(o, CHARACTER_IDS.indexOf(me.nh) + 1); d.setUint8(o + 1, me.am); me.pk.forEach((v, i) => d.setUint8(o + 2 + i, v)); d.setUint8(o + 5, prize.length); out.set(prize, o + 6); return out;
 }
 /** Junta as partes em uma mensagem. extra: { ev, r } só desta pessoa. */
 export function pack(shared, me, extra) {
@@ -29,6 +29,6 @@ export function unpack(buffer) {
   for (let i = 0; i < n; i++, o += P) { const q = [d.getUint32(o)]; for (let j = 1; j < 7; j++) q.push(d.getInt16(o + 2 + j * 2) / 100); q.push(d.getInt16(o + 16) / 1000, d.getInt16(o + 18) / 1000, d.getUint16(o + 20), d.getUint16(o + 22), d.getUint32(o + 24), d.getUint8(o + 28), d.getUint8(o + 29)); p.push(q); }
   const s = { t: 's', k: d.getUint32(at), p, e: [], ev: [], ...JSON.parse(read.decode(all.subarray(o, at + N))) }, end = at + N;
   if (end < all.length) { const x = JSON.parse(read.decode(all.subarray(end))); if (x.r) s.r = x.r; if (x.ev) s.ev = x.ev.concat(s.ev); }
-  if (L) { o = 2; const me = s.me = { q: d.getUint32(o), st: {}, cd: [] }, mask = d.getUint32(o + 4); o += 8; ST.forEach((k, i) => { if (mask >>> i & 1) { me.st[k] = d.getFloat32(o); o += 4; } else me.st[k] = 0; }); for (let i = 0; i < 4; i++, o += 2) me.cd.push(d.getUint16(o) / 100); for (const k of ['dead', 'stun', 'emp', 'rl']) { me[k] = d.getUint16(o) / 100; o += 2; } me.nh = CHARACTER_IDS[d.getUint8(o) - 1] || null; me.am = d.getUint8(o + 1); const w = d.getUint8(o + 2); if (w) me.prize = read.decode(all.subarray(o + 3, o + 3 + w)); }
+  if (L) { o = 2; const me = s.me = { q: d.getUint32(o), st: {}, cd: [] }, mask = d.getUint32(o + 4); o += 8; ST.forEach((k, i) => { if (mask >>> i & 1) { me.st[k] = d.getFloat32(o); o += 4; } else me.st[k] = 0; }); for (let i = 0; i < 4; i++, o += 2) me.cd.push(d.getUint16(o) / 100); for (const k of ['dead', 'stun', 'emp', 'rl']) { me[k] = d.getUint16(o) / 100; o += 2; } me.nh = CHARACTER_IDS[d.getUint8(o) - 1] || null; me.am = d.getUint8(o + 1); me.pk = [2, 3, 4].map(i => d.getUint8(o + i)); const w = d.getUint8(o + 5); if (w) me.prize = read.decode(all.subarray(o + 6, o + 6 + w)); }
   return s;
 }

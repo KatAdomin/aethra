@@ -1,5 +1,5 @@
 // Céu de vidro: a paisagem vira placa, dobra e se parte em triângulos lilases com reflexo de nuvem.
-import { THREE, rand, V, UP, FRONT, col, SPH, energy, basic, heading, slash, part, flat, coil, during, sign, chest, bits, rays, rubble, LOOP, aimed, within } from './kit.js';
+import { THREE, rand, V, UP, FRONT, col, SPH, energy, basic, heading, slash, part, flat, coil, during, soaring, sign, chest, bits, rays, rubble, LOOP, aimed, within } from './kit.js';
 const LIL = '#c9a0ff', SKY = '#a8e8ff', DEEP = '#5a3a7a', PINK = '#ffd0f4';
 const TRI = flat([[-0.5, -0.34], [0.5, -0.2], [0.06, 0.52]]), CLOUD = (() => { const s = new THREE.Shape(); s.moveTo(-0.9, -0.2); s.bezierCurveTo(-1.2, -0.2, -1.15, 0.2, -0.8, 0.16); s.bezierCurveTo(-0.7, 0.55, -0.15, 0.6, 0, 0.32); s.bezierCurveTo(0.2, 0.55, 0.75, 0.45, 0.72, 0.12); s.bezierCurveTo(1.15, 0.15, 1.1, -0.2, 0.85, -0.2); s.lineTo(-0.9, -0.2); return new THREE.ShapeGeometry(s, 8); })();
 /** Vidro com céu dentro: degradê que muda com o ângulo e nuvens passando. */
@@ -12,7 +12,7 @@ const crack = (fx, p, d, n, r, life = 0.45) => { const u = Math.abs(d.y) > 0.9 ?
 export default {
   cast: {
     0(fx, ch, { combo }) { const h = ch.boneWorld(combo % 2 ? 'handL' : 'handR'), d = heading(ch.root.rotation.y); crack(fx, h, d, 4, 0.5, 0.18); shards(fx, h, d, 3, 5, 0.14); },
-    1(fx, ch, { p }) { fx.ring(p, SKY, 0.4, 2.6, 0.4); for (let i = 0; i < 4; i++) sign(fx, CLOUD, i % 2 ? '#ffffff' : PINK, V(p.x + rand(0.9), p.y + rand(0.1, 0.5), p.z + rand(0.9)), 0.8, { s: 0.7, up: -0.2, o: 0.75 }); shards(fx, chest(p, 0.3), UP, 8, 5, 0.2); during(fx, ch, 3.2, 0.12, (q, i) => { sign(fx, CLOUD, i % 2 ? '#ffffff' : SKY, V(q.x + rand(0.35), q.y - 0.1, q.z + rand(0.35)), 0.6, { s: 0.42, up: -0.35, o: 0.6 }); if (i % 3 === 0) fx.ring(q, LIL, 0.7, 0.3, 0.3, { y: -0.08, o: 0.7 }); }); },
+    1(fx, ch, { p, def }) { fx.ring(p, SKY, 0.4, 2.6, 0.4); for (let i = 0; i < 4; i++) sign(fx, CLOUD, i % 2 ? '#ffffff' : PINK, V(p.x + rand(0.9), p.y + rand(0.1, 0.5), p.z + rand(0.9)), 0.8, { s: 0.7, up: -0.2, o: 0.75 }); shards(fx, chest(p, 0.3), UP, 8, 5, 0.2); soaring(fx, ch, def.abilities[0].duration, 0.14, (q, i) => { sign(fx, CLOUD, i % 2 ? '#ffffff' : SKY, V(q.x + rand(0.35), q.y - 0.1, q.z + rand(0.35)), 0.6, { s: 0.42, up: -0.35, o: 0.6 }); if (i % 3 === 0) fx.ring(q, LIL, 0.7, 0.3, 0.3, { y: -0.08, o: 0.7 }); }); },
     2(fx, ch) { fx.follow(ch, 'handR', 0.1, '#ffffff', LIL, 0.05, 0.25); }, 3(fx, ch, { p }) { fx.gather(p, 0.2, [LIL, SKY], 3); },
     4(fx, ch, { p }) { fx.gather(p, 0.75, [LIL, SKY, PINK], 5); const m = glass(0), e = fx.put(SHEET, m, p, 0.8, (k, o, dt) => { const q = ch.root.position, d = heading(ch.root.rotation.y); o.position.set(q.x + d.x * 1.5, q.y + 1.5, q.z + d.z * 1.5); o.rotation.y = ch.root.rotation.y; o.scale.set(0.5 + k * 5, 0.4 + k * 2.6, 1); m.uniforms.k.value = Math.min(1, k * 3) * 0.9; m.uniforms.t.value += dt * 2; }); e.o.renderOrder = 5; during(fx, ch, 0.75, 0.15, (q, i) => { const d = heading(ch.root.rotation.y); crack(fx, V(q.x + d.x * 1.45, q.y + 1.5, q.z + d.z * 1.45), d, 3 + i, 0.6 + i * 0.4, 0.3); }); },
   },

@@ -135,6 +135,8 @@ export class Effects {
   refill(ch, def) { const t = def.primary.reload; this.follow(ch, 'handR', t * 0.9, def.colors.alt, def.colors.main, 0.03, 0.13); let n = 0; this.list.push({ o: null, t: 0, life: t * 0.85, fn: (k, o, dt) => { for (n += dt * 26; n > 1; n--) { const c = ch.boneWorld('handR'), d = V(rand(), rand(), rand()).normalize(); this.glow.add(c.x + d.x * 0.6, c.y + d.y * 0.6, c.z + d.z * 0.6, -d.x * 1.8, -d.y * 1.8, -d.z * 1.8, col(def.colors.main), 0.09, 0.32, 0, 0); } } }); }
   /** Esfera presa a um osso durante a preparação. */
   follow(ch, bone, life, c1, c2, r0, r1, dy = -0.08) { const m = energy(c1, c2, 1.2); this.put(SPH, m, ch.boneWorld(bone), life, (k, o, dt) => { ch.boneWorld(bone, o.position); o.position.y += dy; o.scale.setScalar((r0 + (r1 - r0) * k) * (k > 0.9 ? (1 - k) * 10 : 1)); m.uniforms.t.value += dt * 2; }); }
+  /** A passiva agiu: um aro discreto na altura do peito. R: também um tremor no chão, desse tamanho. */
+  perk(ch, C, R) { const p = ch.root.position; this.ring({ x: p.x, y: p.y + 1.15, z: p.z }, C.main, 0.85, 0.3, 0.34, { y: 0, o: 0.75 }); this.burst({ x: p.x, y: p.y + 1.2, z: p.z }, C.alt, 6, 2.2, 0.12, 0.45, { up: 1.2, spread: 0.3 }); if (R) { this.ring(p, C.main, 0.4, R, 0.5); this.burst(p, '#b8b0c8', 14, 5, 0.4, 0.5, { dark: true, alpha: 0.5, up: 1 }); } }
   aura(ch, life, color) { this.list.push({ o: null, t: 0, life, fn: () => this.trail(ch, color, 2) }); }
 
   update(dt, h) {
