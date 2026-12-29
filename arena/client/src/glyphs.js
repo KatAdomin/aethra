@@ -35,7 +35,7 @@ export default {
   rooted: f('M30 6h12v26l16 20-16-8 2 14-10-12-10 12 1-15-19 9 24-21z') + s('M4 12h16M4 24h12', 4),
   roots: s('M12 58V34q0-10 8-16M30 58V26q0-12 8-20M50 58V40q0-8 6-14', 7) + s('M4 58h56', 5),
   bloomfield: turn(6, f('M32 5q10 12 0 24Q22 17 32 5z')) + co(32, 32, 6) + o(32, 32, 3),
-  roselight: turn(5, f('M20 12q9 5 6 16-11-2-6-16z').replace(/<path/, '<path transform="translate(8 6)"')) + f('M34 26h28v12H34z') + co(32, 32, 4),
+  roselight: f('M24 22h38v20H24z') + `<g transform="translate(-14 0)">${turn(6, f('M32 10q9 10 0 20-9-10 0-20z'))}</g>` + co(18, 32, 5) + cs('M34 32h22', 4),
   // 18
   jet: f('M4 26q26-10 40-8L38 8l22 24-22 24 6-10Q30 48 4 38l14-6z'),
   current: s('M4 22q10-12 20 0t20 0 16-2M4 44q10-12 20 0t20 0 16-2', 6) + f('M30 26h18l-6-6 18 13-18 13 6-6H30z'),
@@ -52,7 +52,7 @@ export default {
   slashes: s('M8 40 34 6M18 54 50 12M34 60 58 28', 7),
   kingstep: f('M10 20 20 28 32 8l12 20 10-8-4 24H14z') + s('M8 54h22M38 54h18', 6),
   cleave: f('M37 2 34 62h-4L27 2z') + f('M4 14l18 6v24L4 50zM60 14l-18 6v24l18 6z'),
-  firearrow: f('M2 36h34v-8l24 0-10 4 0 4 10 4H36v-4z') + f('M34 30Q42 12 62 18 54 24 60 32q-6 8 2 14-20 6-28-10z') + s('M6 24l8 8-8 8', 5),
+  firearrow: f('M2 28h26v8H2z') + f('M26 14 62 32 26 50q8-18 0-36z') + s('M8 20l6 12-6 12M34 12q8-8 18-6-6 6-2 12M34 52q8 8 18 6-6-6-2-12', 5),
   shrine: f('M2 18Q32 4 62 18l-4 8H6z') + f('M12 30h40v6H12zM14 38h8v20h-8zM42 38h8v20h-8z') + f('M26 42q6-6 12 0v16H26z') + c('M28 46h2v6h-2zM34 46h2v6h-2z'),
   // 21
   taps: s('M20 32a10 10 0 1 0 .1 0M46 20a8 8 0 1 0 .1 0M44 46a6 6 0 1 0 .1 0', 5) + o(20, 42, 4) + o(46, 28, 3),
@@ -101,5 +101,5 @@ export default {
   vanish: f('M32 6q18 0 18 20v32l-9-7-9 7-9-7-9 7V26Q14 6 32 6z') + cs('M18 58 48 10', 6) + s('M54 14l6-4M56 28h6', 4),
   chain: `<g fill="none" stroke="currentColor" stroke-width="6"><rect x="4" y="38" width="22" height="14" rx="7" transform="rotate(-45 15 45)"/><rect x="19" y="24" width="22" height="14" rx="7" transform="rotate(-45 30 31)"/></g>` + f('M38 8q20-6 22 14l-8-6-6 12-8-8z'),
   nullblade: f('M52 4 60 12 30 42l-8-8z') + s('M16 32l16 16M22 42 8 56', 6) + r(44, 46, 11, 5) + s('M36 54l16-16', 5),
-  unbound: s('M6 14l12 6 2 12 12 4 12-4 2-12 12-6M10 56l12-10M54 56 42 46', 6) + f(BOLT.replace('M38 4 16 36h13l-5 24 24-33H34z', 'M37 8 24 34h7l-3 24 14-28h-8z')),
+  unbound: s('M4 32h10a7 7 0 0 0 0-14H8M60 32H50a7 7 0 0 1 0-14h6', 6) + f('M37 4 22 34h9l-5 26 18-34h-9z') + s('M12 56l10-10M52 56 42 46', 5),
 };

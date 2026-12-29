@@ -86,7 +86,7 @@ export class Effects {
     return e;
   }
   endEntity(e) {
-    const p = e.o.position.clone(); e.X?.end?.(this, e, p); if (e.kind === 'pull') { this.ball(p, '#c8f0ff', '#1a5bff', 0.9, 2.4, 0.3); this.burst(p, '#8fd8ff', 26, 9, 0.2, 0.45); } if (e.kind === 'hound') this.burst(p.setY(p.y + 0.6), '#17142f', 34, 4, 0.5, 0.7, { dark: true, up: 1.5, alpha: 0.85 }); if (e.kind === 'zone') this.ring(p, e.def.colors.main, e.r, e.r * 0.2, 0.5, { y: 0.2 });
+    const p = e.o.position.clone(); e.X?.end?.(this, e, p); if (e.kind === 'pull' && !e.X) { this.ball(p, '#c8f0ff', '#1a5bff', 0.9, 2.4, 0.3); this.burst(p, '#8fd8ff', 26, 9, 0.2, 0.45); } if (e.kind === 'hound') this.burst(p.setY(p.y + 0.6), '#17142f', 34, 4, 0.5, 0.7, { dark: true, up: 1.5, alpha: 0.85 }); if (e.kind === 'zone') this.ring(p, e.def.colors.main, e.r, e.r * 0.2, 0.5, { y: 0.2 });
     this.scene.remove(e.o); this.free(e.o); if (e.w) e.w.geometry.dispose();
   }
 

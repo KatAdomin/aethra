@@ -6,7 +6,9 @@ import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './mo
 const AHEAD = 0.1;                                                    // foto atrasada: por quanto tempo os outros seguem no mesmo passo (s)
 const REWIND = 0.25;                                                  // até onde o servidor volta no tempo para conferir um golpe (s)
 /** Sons extras de um efeito já em andamento: [personagem][habilidade](valor do evento). */
-const EXTRA = { character03: { 2: () => 'bite' }, character05: { 4: a => a && 'strike' }, character06: { 1: () => 'land' }, character08: { 2: a => a && 'release', 4: a => a && 'quake' }, character09: { 4: () => 'prize' }, character10: { 3: a => a && 'pull' }, character11: { 3: a => a && (a > 1 ? 'nova' : 'burst') }, character12: { 1: () => 'wall', 2: a => a && 'swap', 3: a => a && 'crack' } };
+const EXTRA = { character03: { 2: () => 'bite' }, character05: { 4: a => a && 'strike' }, character06: { 1: () => 'land' }, character08: { 2: a => a && 'release', 4: a => a && 'quake' }, character09: { 4: () => 'prize' }, character10: { 3: a => a && 'pull' }, character11: { 3: a => a && (a > 1 ? 'nova' : 'burst') }, character12: { 1: () => 'wall', 2: a => a && 'swap', 3: a => a && 'crack' },
+  character13: { 3: a => a && 'toll' }, character14: { 2: a => a && 'pulse' }, character15: { 2: a => a && 'pop', 3: a => a && 'touch' }, character16: { 1: () => 'land', 4: a => a && 'impact' }, character17: { 2: a => a && 'sprout' }, character19: { 3: a => a && 'mark' }, character20: { 4: a => a === 2 && 'sever' },
+  character21: { 4: a => a && (a > 1 ? 'last' : 'strike') }, character22: { 2: a => a && 'bloom', 4: a => a && 'shatter' }, character23: { 2: a => a && 'charm', 3: a => a && 'gift', 4: a => a && 'gift' }, character24: { 1: () => 'blast' }, character25: { 1: () => 'land', 3: a => a && 'verdict', 4: a => a && 'verdict' }, character26: { 4: a => a && 'nova' }, character27: { 3: a => a && 'slam' } };
 const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 9, SH: 10, FL: 11, ULT: 12, MK: 13 };
 
 export class Game {
@@ -154,8 +156,13 @@ export class Game {
     if (dead) return; if (fl & FLAG.CHARGED && Math.random() < dt * 40) { const h = ch.boneWorld(Math.random() < 0.5 ? 'handL' : 'handR'); this.fx.glow.add(h.x, h.y, h.z, (Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2, new THREE.Color(Math.random() < 0.5 ? C.main : C.alt), 0.16, 0.3); }
     if (fl & FLAG.BOOST && Math.random() < dt * 26) this.fx.trail(ch, Math.random() < 0.5 ? '#ffd34a' : '#ff8ad0', 1);
     if (fl & FLAG.MUTE && (v.muteT = (v.muteT || 0) - dt) <= 0) { v.muteT = 0.3; this.fx.ring({ x: q.x, y: q.y + 2.05, z: q.z }, '#ffd34a', 0.38, 0.2, 0.34, { y: 0 }); }
+    const often = (k, every) => (v[k] = (v[k] || 0) - dt) <= 0 && (v[k] = every);
+    if (fl & FLAG.FRAIL && often('frailT', 0.45)) { this.fx.ring({ x: q.x, y: q.y + 1.1, z: q.z }, '#ff4a5c', 0.95, 0.5, 0.42, { y: 0, o: 0.8 }); this.fx.burst({ x: q.x, y: q.y + 1.1, z: q.z }, '#ff4a5c', 3, 1.5, 0.12, 0.4, { spread: 0.4 }); }
+    if (fl & FLAG.WEAK && Math.random() < dt * 14) this.fx.dark.add(q.x + (Math.random() - 0.5) * 0.7, q.y + 1.9, q.z + (Math.random() - 0.5) * 0.7, 0, -1.3, 0, new THREE.Color('#4a4f7a'), 0.3, 0.8, 0, 0.6, 0.7);
+    if (fl & FLAG.SHELTER && often('shelterT', 0.5)) { this.fx.ring(q, '#fff0a8', 0.5, 1.1, 0.5, { o: 0.8 }); this.fx.ring({ x: q.x, y: q.y + 2.2, z: q.z }, '#fff0a8', 0.3, 0.42, 0.52, { y: 0, o: 0.95 }); }
+    if (fl & FLAG.SOAR && Math.random() < dt * 40) this.fx.glow.add(q.x + (Math.random() - 0.5) * 0.5, q.y + 0.1, q.z + (Math.random() - 0.5) * 0.5, 0, -2.4, 0, new THREE.Color(Math.random() < 0.5 ? C.main : C.alt), 0.2, 0.5, 0, 1);
     // só quem usou vê o ponto para onde pode voltar
-    if (mine && this.st.rT > 0 && def.abilities[0].behavior === 'double') { if (Math.random() < dt * 40) this.fx.trail(ch, C.alt, 1); }
+    if (mine && this.st.rT > 0 && /^(double|chain)$/.test(def.abilities[0].behavior)) { if (Math.random() < dt * 40) this.fx.trail(ch, C.alt, 1); }
     else if (mine && this.st.rT > 0 && (this.echoT = (this.echoT || 0) - dt) <= 0) { this.echoT = 0.16; const o = { x: this.st.rx, y: this.st.ry, z: this.st.rz }; this.fx.ring(o, C.main, 0.9, 0.5, 0.4); for (let i = 0; i < 3; i++) this.fx.glow.add(o.x + (Math.random() - 0.5) * 0.7, o.y + Math.random() * 1.6, o.z + (Math.random() - 0.5) * 0.7, 0, 0.9, 0, new THREE.Color(C.main), 0.2, 0.55, 0, 0.5); }
   }
   newView(id) { const v = { id, hero: null, ch: null, data: null, pos: () => v.ch ? v.ch.root.position : v.data ? { x: v.data[1], y: v.data[2], z: v.data[3] } : { x: 0, y: 0, z: 0 } }; return v; }

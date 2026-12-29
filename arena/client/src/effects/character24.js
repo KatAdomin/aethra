@@ -1,0 +1,25 @@
+// Pura potência: feixes largos azul-claros, anéis de choque e faíscas gordas. Pouca forma, muito volume.
+import { THREE, rand, V, UP, col, SPH, energy, basic, heading, part, coil, during, chest, bits, rays, beam, jet, rubble, HOOP, LOOP, DROP, aimed } from './kit.js';
+const BLUE = '#66b8ff', WARM = '#fff6c9', DEEP = '#1c3a7a', ELEC = '#2f7dff';
+const RAMP = new THREE.ConeGeometry(1, 1, 18, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
+const shock = (fx, p, d, r0, r1, life, c = BLUE) => { const m = basic(c, 0.95); aimed(fx, HOOP, m, p, d, life, (k, o) => { const s = r0 + (r1 - r0) * (1 - (1 - k) ** 3); o.scale.set(s, s, s * (1 + (1 - k) * 3)); m.opacity = 0.95 * (1 - k); }); };
+const sparks = (fx, p, d, n, v, s = 0.09) => bits(fx, p, d, n, v, { geo: DROP, colors: [BLUE, WARM, '#ffffff', ELEC], size: s, life: 0.45, fall: 6, spread: 0.7, long: 2 });
+
+export default {
+  cast: {
+    0(fx, ch) { const h = ch.boneWorld('handR'), d = heading(ch.root.rotation.y); fx.ball(h, WARM, BLUE, 0.1, 0.62, 0.16, 1.2); shock(fx, h.clone().addScaledVector(d, 0.3), d, 0.1, 0.75, 0.2); sparks(fx, h, d, 5, 9); },
+    1(fx, ch, { p }) { const d = heading(ch.root.rotation.y); jet(fx, chest(p, 0.9), d.clone().negate(), 6, 26, [BLUE, WARM, ELEC], 34, { size: 0.5, life: 0.4 }); during(fx, ch, 0.3, 0.035, q => { fx.ball(chest(q, 0.9), WARM, ELEC, 0.45, 0.1, 0.22, 1); fx.trail(ch, BLUE, 3); }); },
+    2(fx, ch) { fx.follow(ch, 'handL', 0.2, WARM, BLUE, 0.08, 0.3); fx.follow(ch, 'handR', 0.2, WARM, BLUE, 0.08, 0.3); },
+    3(fx, ch, { p }) { fx.gather(p, 0.55, [BLUE, WARM, ELEC], 3.6); const m = energy(WARM, ELEC, 1.3), a = V(0, 0, 0), b = V(0, 0, 0); fx.put(SPH, m, p, 0.6, (k, o, dt) => { ch.boneWorld('handR', a); ch.boneWorld('handL', b); o.position.lerpVectors(a, b, 0.5).addScaledVector(heading(ch.root.rotation.y), 0.25); o.scale.setScalar(0.08 + k * 0.42 + Math.sin(k * 60) * 0.03); m.uniforms.t.value += dt * 5; }); },
+    4(fx, ch, { p }) { fx.gather(p, 0.95, [BLUE, WARM, ELEC], 6); const m = energy(WARM, ELEC, 1.4), a = V(0, 0, 0), b = V(0, 0, 0); fx.put(SPH, m, p, 1, (k, o, dt) => { ch.boneWorld('handR', a); ch.boneWorld('handL', b); o.position.lerpVectors(a, b, 0.5).addScaledVector(heading(ch.root.rotation.y), 0.4); o.scale.setScalar(0.1 + k * 0.95 + Math.sin(k * 80) * 0.04); m.uniforms.t.value += dt * 6; }); during(fx, ch, 1, 0.14, (q, i) => { fx.ring(q, i % 2 ? WARM : BLUE, 5 - i * 0.3, 0.8, 0.35); rubble(fx, q, 1.8, 3, 0.5 + i * 0.12); }); },
+  },
+  ability: {
+    1(fx, p, { ab, cam }) { const R = ab.burst.radius; fx.ball(chest(p, 0.8), WARM, ELEC, 0.4, R * 0.8, 0.35, 1.2); fx.ring(p, BLUE, 0.4, R, 0.35); fx.ring(p, WARM, 0.3, R * 0.6, 0.25); sparks(fx, chest(p, 0.6), UP, 18, 11, 0.12); fx.burst(p, '#c9cfdc', 16, 6, 0.5, 0.6, { dark: true, alpha: 0.5, up: 1 }); fx.jolt(0.45, p, cam); },
+    3(fx, p, { ch, cam }) { const o = ch ? ch.boneWorld('handR').lerp(ch.boneWorld('handL'), 0.5) : p.clone(), d = p.clone().sub(o).normalize(); beam(fx, o, p, { c1: '#ffffff', c2: BLUE, c3: ELEC, w: 0.95, life: 0.55, rings: 0, sparks: 44 }); for (let i = 0; i < 6; i++) shock(fx, o.clone().addScaledVector(d, 0.6 + i * 2.2), d, 0.4, 2.1 - i * 0.2, 0.4 + i * 0.04, i % 2 ? WARM : BLUE); fx.ball(o, '#ffffff', BLUE, 0.5, 2.1, 0.32, 1.3); fx.ball(p, WARM, ELEC, 0.4, 2.8, 0.42, 1.3); rays(fx, p, 20, 2.8, 0.35, { c: BLUE, c2: WARM, w: 1.6 }); sparks(fx, p, d.clone().negate(), 22, 13, 0.13); fx.jolt(0.8, o, cam); },
+    4(fx, p, { a, ch, cam }) { const o = ch ? ch.boneWorld('handR').lerp(ch.boneWorld('handL'), 0.5) : p.clone(), d = p.clone().sub(o).normalize(), w = 1.15 + Math.sin(a * 1.9) * 0.15; beam(fx, o, p, { c1: '#ffffff', c2: BLUE, c3: ELEC, w, life: 0.28, rings: 0, sparks: 20 }); for (let i = 0; i < 3; i++) shock(fx, o.clone().addScaledVector(d, 1 + ((a * 1.7 + i * 4.3) % 13)), d, w * 0.9, w * 2.5, 0.3, i % 2 ? WARM : BLUE); fx.ball(o, '#ffffff', ELEC, 0.8, 1.6, 0.2, 1.3); fx.ball(p, WARM, BLUE, 0.6, 2.9, 0.3, 1.2); sparks(fx, p, d.clone().negate(), 8, 12, 0.13); if (ch && a % 3 === 0) { const q = ch.root.position; rubble(fx, q, 1.6, 3, 0.5); fx.ring(q, BLUE, 0.6, 3.2, 0.3); } fx.jolt(0.26, o, cam); },
+  },
+  shot(fx, s) { const o = new THREE.Group(), k = s.slot ? 0.8 : 1.25; s.e = [part(o, SPH, energy(WARM, BLUE, 1.2), 0, 0, 0, [0.3 * k, 0.3 * k, 0.42 * k]), part(o, SPH, energy(BLUE, ELEC, 0.7, 0), 0, 0, -0.15, [0.46 * k, 0.46 * k, 0.75 * k])]; part(o, RAMP, basic(ELEC, 0.5), 0, 0, -1.5 * k, [0.26 * k, 0.26 * k, -1.5 * k]); s.k0 = k; return o; },
+  shotStep(fx, s) { fx.glow.add(s.p.x + rand(0.1), s.p.y + rand(0.1), s.p.z + rand(0.1), 0, 0, 0, col(Math.random() < 0.4 ? WARM : BLUE), 0.42 * s.k0, 0.24); if (!s.slot && Math.random() < 0.25) shock(fx, s.p, s.v, 0.15, 0.6, 0.22, BLUE); },
+  shotEnd(fx, s, q, hit) { const R = s.ab.splash?.radius || 1.1; fx.ball(q, WARM, ELEC, 0.2, R * 0.75, 0.28, 1.2); shock(fx, q, s.v, 0.2, R * 0.9, 0.28); sparks(fx, q, s.v.clone().normalize().negate(), hit ? 10 : 6, 8); },
+  hit(fx, p, slot) { fx.ball(p, WARM, BLUE, 0.1, slot ? 0.9 : 0.6, 0.18, 1.1); sparks(fx, p, UP, slot ? 7 : 5, 7); shock(fx, p, V(rand(), 0.3, rand()), 0.1, 1, 0.22, WARM); },
+};
