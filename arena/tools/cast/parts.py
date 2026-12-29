@@ -191,3 +191,7 @@ def cloth(m, grid, weight, paint, inner, out, thick=3):
     E = [(G[i][k], G[i + 1][k], I[i + 1][k], I[i][k]) for k in (0, -1) for i in range(a - 1)] + [(G[k][j], G[k][j + 1], I[k][j + 1], I[k][j]) for k in (0, -1) for j in range(b - 1)]
     c = G.reshape(-1, 3).mean(0)
     for q in E: m.quad(*q, weight, inner, np.mean(q, 0) - c)
+def loop(m, c, r, tube, weight, paint, normal=(0, 0, 1), n=14, k=5, sy=1.0):
+    """Aro em qualquer plano (óculos, brincos, elásticos de cabelo). normal: para onde o aro olha; sy: achatamento vertical."""
+    o = np.array(normal, float); o /= np.linalg.norm(o); u = np.cross((0, 1, 0) if abs(o[1]) < .9 else (0, 0, 1), o); u /= np.linalg.norm(u); v = np.cross(o, u); c = np.array(c, float)
+    rope(m, [c + u * r * math.cos(t) + v * r * sy * math.sin(t) for t in np.linspace(0, 2 * math.pi, n + 1)], tube, paint, weight, n=k, caps=False)
