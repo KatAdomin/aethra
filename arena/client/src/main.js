@@ -1,7 +1,7 @@
 // Fluxo do aplicativo: carregar, menu, escolha de personagem, partida.
-import { Input, isTouch } from './input.js'; import { Screens, Hud, copyInvite } from './ui.js'; import { Game } from './game.js'; import { Showroom, RIGS } from './showroom.js'; import { Lobby } from './lobby/lobby.js'; import { Link, serverUrl } from './net/link.js'; import { toast } from './toast.js'; import { measure } from './dom.js'; import { Closet } from './closet.js'; import { MODE_IDS, validMode } from '../../shared/modes/index.js'; import { FOR, mapName, validMap } from '../../shared/maps/index.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume, ui as playUi } from './audio.js'; import { raycast } from '../../shared/physics.js'; import { publicLook } from '../../shared/cosmetics.js'; import { Screen } from './graphics/screen.js'; import { fixGraphics } from './graphics/levels.js'; import { fixTouch, place } from './touch/layout.js'; import { openEditor } from './touch/editor.js'; import { fill, warm } from './loading.js'; import { HONOR, STARTERS } from '../../shared/honor.js';
+import { Input, isTouch } from './input.js'; import { Screens, Hud, copyInvite } from './ui.js'; import { Game } from './game.js'; import { Showroom, RIGS } from './showroom.js'; import { Lobby } from './lobby/lobby.js'; import { Link, serverUrl } from './net/link.js'; import { toast } from './toast.js'; import { measure } from './dom.js'; import { Closet } from './closet.js'; import { MODE_IDS, validMode } from '../../shared/modes/index.js'; import { FOR, mapName, validMap } from '../../shared/maps/index.js'; import { LocalSession, NetSession } from './session.js'; import { loadCharacter } from './character.js'; import { CHARACTER_IDS } from '../../shared/characters/index.js'; import { unlockAudio, setVolume, ui as playUi } from './audio.js'; import { raycast } from '../../shared/physics.js'; import { publicLook } from '../../shared/cosmetics.js'; import { Screen } from './graphics/screen.js'; import { fixGraphics, fromPreset } from './graphics/levels.js'; import { fixTouch, place } from './touch/layout.js'; import { openEditor } from './touch/editor.js'; import { fill, hold, warm, HOLD } from './loading.js'; import { fixNet } from './net/options.js'; import { HONOR, STARTERS } from '../../shared/honor.js';
 const KEY = 'arena.settings', defaults = { name: '', sens: 1, volume: 0.7, fov: 70, invert: false, shake: true, autofire: true, aimlock: true, grip: 1, numbers: true, hero: 'character01', mode: 'any', map: 'auto' };
-const load = () => { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* guardado com defeito: começa do padrão */ } const { quality, ...rest } = s; return { ...defaults, ...rest, gfx: fixGraphics(s.gfx, { dpr: devicePixelRatio, touch: isTouch(), quality }), touch: fixTouch(s.touch) }; };
+const load = () => { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* guardado com defeito: começa do padrão */ } const { quality, ...rest } = s; return { ...defaults, ...rest, gfx: fixGraphics(s.gfx, { dpr: devicePixelRatio, touch: isTouch(), quality }), net: fixNet(s.net), touch: fixTouch(s.touch) }; };
 
 class App {
   constructor() {
@@ -13,7 +13,9 @@ class App {
   async boot() {
     const boot = document.getElementById('boot'); if (!this.closet.can(this.settings.hero)) this.settings.hero = STARTERS[0]; fill(boot, 0.15);
     // só o personagem escolhido segura a abertura; os outros chegam em seguida, dois por vez
-    await loadCharacter(this.settings.hero, this.closet.look(this.settings.hero).skin, k => fill(boot, 0.15 + k * 0.75)); await this.showroom.show(this.settings.hero); fill(boot, 1); const rest = [...CHARACTER_IDS], next = async () => { while (rest.length) await loadCharacter(rest.shift()).catch(() => {}); }; next(); next().then(warm); boot.classList.add('bye'); setTimeout(() => boot.remove(), 420); this.link.start(); this.invited(); this.toLobby(); requestAnimationFrame(t => { this.last = t; this.loop(t); });
+    await loadCharacter(this.settings.hero, this.closet.look(this.settings.hero).skin, k => fill(boot, 0.15 + k * 0.45)); await this.showroom.show(this.settings.hero); fill(boot, 0.62); const rest = [...CHARACTER_IDS], next = async () => { while (rest.length) await loadCharacter(rest.shift()).catch(() => {}); }; const all = Promise.all([next(), next()]); all.then(warm); this.link.start(); this.toLobby(); requestAnimationFrame(t => { this.last = this.due = t; this.loop(t); });
+    // o lobby já roda por trás: quando a tela sai, os outros personagens e a conexão estão prontos
+    await hold(boot, say => { say('Trazendo os outros personagens'); return Promise.race([all.then(() => say('Preparando o lobby')), new Promise(r => setTimeout(r, HOLD))]); }); boot.classList.add('bye'); setTimeout(() => boot.remove(), 420); this.invited();
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.settings)); } catch { /* navegação privada */ } }
   applySettings() { setVolume(this.settings.volume); this.resize(); }
@@ -23,10 +25,18 @@ class App {
   editControls(back) { const inside = !!this.game; if (!inside) this.lobby.exit(); openEditor(this, () => { this.screens.close(); if (!inside) this.toLobby(); back?.(); }); }
   resize() { const w = innerWidth, h = innerHeight; this.screen.resize(w, h); this.game?.resize(w, h); this.placeTouch(); }
   loop(t) {
-    requestAnimationFrame(q => this.loop(q)); const real = Math.max(0, (t - this.last) / 1000), dt = Math.min(0.1, real); this.last = t; if (this.screens.name === 'loading') return void this.game?.update(dt); this.screen.tick(real); const show = !this.game || this.screens.name === 'heroes';
+    requestAnimationFrame(q => this.loop(q)); const cap = this.settings.gfx.cap; if (cap) { if (t < this.due - 2) return; this.due = Math.max(this.due + 1000 / cap, t); } const real = Math.max(0, (t - this.last) / 1000), dt = Math.min(0.1, real); this.last = t; if (this.screens.name === 'loading') return void this.game?.update(dt); this.screen.tick(real); this.weak(real); const show = !this.game || this.screens.name === 'heroes';
     if (this.game) this.game.update(dt);
     if (show) { const w = innerWidth, h = innerHeight; if ((this.framed = (this.framed || 0) - dt) <= 0) { this.framed = 0.12; if (this.game) { this.showroom.rig = RIGS.heroes; this.showroom.company = false; this.showroom.pad = measure(this.screens.cur, w, h); } else this.lobby.frame(this.showroom, w, h); } this.showroom.update(dt, w, h); this.showroom.render(); } else this.game.render();
   }
+
+  /** Aparelho sofrendo mesmo com a resolução no mínimo: avisa uma vez, com a saída. */
+  weak(dt) {
+    const g = this.settings.gfx, s = this.screen; if (!this.game || this.warned || document.hidden || dt > 1) return; const slow = s.fps < 26 && g.cap !== 30 && g.preset !== 'verylow' && (!g.auto || s.auto.k <= 0.5); this.weakT = slow ? (this.weakT || 0) + dt : 0;
+    if (this.weakT > 8) { this.warned = true; toast(this.input.touch ? 'O jogo está lento neste aparelho.' : 'O jogo está lento neste aparelho. Em Configurações, Conexão, ligue o modo leve.', { time: 12000, action: this.input.touch ? { label: 'Usar modo leve', run: () => this.light() } : null }); }
+  }
+  /** Tudo no mínimo: gráficos, dados e movimento mais estável. */
+  light() { const s = this.settings; Object.assign(s.gfx, fromPreset('verylow', devicePixelRatio), { auto: true }); Object.assign(s.net, { data: 0, smooth: 2 }); this.game?.tune(s.net); this.screen.apply(); this.applySettings(); this.save(); toast('Modo leve ligado.', { kind: 'good' }); }
 
   // ---- identidade: o servidor guarda nome e personagem; sem ele, valem os deste aparelho
   account() {
@@ -65,13 +75,15 @@ class App {
   local(mode) { if (!this.game) this.start(new LocalSession(this.playerName(), mode === 'training' ? this.hero : this.settings.hero, mode, this.mapFor(mode) || FOR[mode][0], hero => publicLook(this.closet.bag, hero), mode === 'training' ? null : hero => this.closet.can(hero))); }
   online(mode, code) {
     if (this.offline || this.game) return; if (location.protocol === 'file:') return toast('Para jogar online, abra o jogo pelo endereço do servidor.', { kind: 'bad' });
-    this.start(new NetSession(serverUrl(), { name: this.playerName(), token: this.link.token || undefined, mode, code, game: this.settings.mode, map: this.mapFor(this.settings.mode) }), mode);
+    this.start(new NetSession(serverUrl(), { name: this.playerName(), token: this.link.token || undefined, mode, code, game: this.settings.mode, map: this.mapFor(this.settings.mode) }, this.settings.net), mode);
   }
   async start(session, mode) {
     if (this.game) return; const g = new Game(this.screen, session, this.input, this.hud, this.settings); let gone = false; this.lobby.exit(); this.screens.loading(session.local ? mapName(session.map) : 'Conectando', () => { gone = true; session.close(); g.dispose(); this.game = null; this.toLobby(); });
     g.canSee = p => { const c = g.camera.position, dx = p.x - c.x, dy = p.y + 1.4 - c.y, dz = p.z - c.z, L = Math.hypot(dx, dy, dz); return raycast(g.map, c, { x: dx / L, y: dy / L, z: dz / L }, L) >= L - 0.3; };
     session.on.lost = msg => this.leave(msg || 'A conexão com o servidor caiu.'); session.on.link = up => { this.hud.q('#drop').hidden = up; if (up) toast('De volta à partida.', { kind: 'good' }); }; g.step = (k, m) => this.screens.step(k, mapName(m.map || 'map01')); this.game = g; this.resize(); if (session.local) this.link.send({ t: 'at', v: 'train' });
-    try { await session.open(); } catch (e) { if (gone) return; g.dispose(); this.game = null; return this.toLobby(e.message); } if (gone) return; this.lobby.code = '';
+    try { await session.open(); } catch (e) { if (gone) return; g.dispose(); this.game = null; return this.toLobby(e.message); } if (gone) return;
+    // quem volta para uma partida em andamento espera menos
+    await hold(this.screens.cur, async say => { await g.warm(say); say(session.local ? 'Tudo pronto' : 'Acertando a conexão'); }, { ms: mode === 'back' ? 1200 : HOLD, gone: () => gone || this.game !== g }); if (gone || this.game !== g) return; this.lobby.code = '';
     this.hud.show(true); if (g.lastPhase !== 'select' && mode === 'back') { this.resume(); return toast('De volta à partida.', { kind: 'good' }); } if (!session.local) session.setHero(this.settings.hero); this.pickHero(session.local ? session.hero : this.settings.hero, true);
   }
   /** Versão sem servidor: guarda o resultado aqui mesmo. No jogo hospedado quem registra é o servidor, e só as partidas online. */
@@ -84,7 +96,7 @@ class App {
     const s = this.game.session, all = this.game.mode.id === 'training', choose = id => { if (this.closet.can(id)) { this.settings.hero = id; this.push(); } if (all) this.trying = this.closet.can(id) ? null : id; s.setHero(id); }; this.screens.heroes(cur, { all, code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting && (s.local || this.game.roster.size === 1)) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
   }
   changeHero() { if (this.game) this.pickHero(this.game.me?.nh || this.game.heroOf(this.game.id), this.game.lastPhase === 'select'); }
-  phase(p) { if (p === 'play' && this.screens.name === 'heroes') this.resume(); if (p === 'ended') { this.input.release(); this.log(); } if (p === 'select' && this.game?.me && this.screens.name !== 'heroes') this.changeHero(); }
+  phase(p) { if (this.screens.name === 'loading') return; if (p === 'play' && this.screens.name === 'heroes') this.resume(); if (p === 'ended') { this.input.release(); this.log(); } if (p === 'select' && this.game?.me && this.screens.name !== 'heroes') this.changeHero(); }
   resume() { this.screens.close(); this.setPlaying(true); this.input.lock(); }
   pause() { if (!this.game) return; const back = () => this.pause(); this.screens.pause({ code: this.hud.code, train: this.game.mode.id === 'training' && this.game.session, cost: this.hud.ranked && this.game.lastPhase === 'play' && this.closet.honor.now ? `Sair e perder ${Math.min(HONOR.loss, this.closet.honor.now)} de honra` : '', resume: () => this.resume(), hero: () => this.changeHero(), settings: () => this.screens.settings(back), help: () => this.screens.help(back, this.game.mode), invite: () => copyInvite(this.hud.code), leave: () => this.leave() }); this.setPlaying(false); }
   key(k, down) {

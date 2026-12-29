@@ -1,5 +1,5 @@
 // Honra, moedas e personagens liberados: as contas, o que o servidor aceita e a volta de quem caiu.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import WebSocket from 'ws';
+import { read, write } from './wire.mjs'; import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import WebSocket from 'ws';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { createHash } from 'node:crypto';
 import { HONOR, COINS, LOCKED, PRICE, ROAD, STAGES, STARTERS, buy, collect, emptyHonor, fixHonor, hasHero, ready, settle, stageState } from '../shared/honor.js';
 import { displayName } from '../shared/characters/index.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { PROTOCOL } from '../shared/config.js';
@@ -30,7 +30,7 @@ test('na partida só entra quem está liberado, e quatro contas novas nunca repe
 // ---- servidor de verdade
 const PORT = 23000 + Math.floor(Math.random() * 2000), DIR = mkdtempSync(path.join(tmpdir(), 'arena-honra-')), FILE = path.join(DIR, 'accounts.json'), wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 5000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('esperou demais: ' + f); await wait(15); } };
-async function open(first) { const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, got: {}, all: [], send: m => ws.send(JSON.stringify(m)) }; ws.on('message', d => { const m = JSON.parse(d); c.got[m.t] = m; if (m.r) c.r = m.r; if (m.t !== 's') c.all.push(m); }); ws.on('close', k => { c.closed = k; }); await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); if (first) c.send(first); return c; }
+async function open(first) { const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, got: {}, all: [], send: m => ws.send(write(m)) }; ws.on('message', d => { const m = read(d); c.got[m.t] = m; if (m.r) c.r = m.r; if (m.t !== 's') c.all.push(m); }); ws.on('close', k => { c.closed = k; }); await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); if (first) c.send(first); return c; }
 const token = 'segredo-de-teste-'.padEnd(32, 'x'), rich = 'outra-conta-de-teste-'.padEnd(32, 'y'), key = t => createHash('sha256').update(t).digest('hex');
 test('servidor: compra, caminho, honra e volta de quem caiu', async t => {
   // conta de antes da honra, com um personagem que agora é bloqueado, e outra com moedas
@@ -58,7 +58,7 @@ test('servidor: compra, caminho, honra e volta de quem caiu', async t => {
 // ---- sala dentro do próprio teste, com o tempo acelerado
 test('sala: aberta vale honra, com código não; quem cai no fim recebe e quem sai perde', async t => {
   process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), 'arena-sala-')); const { Lobby } = await import('../server/lobby.js'), L = new Lobby(); t.after(() => L.close());
-  const sock = () => ({ readyState: 1, bufferedAmount: 0, got: [], send(s) { this.got.push(JSON.parse(s)); }, close(k) { this.shut = k; } }), person = name => { const { account, token } = L.accounts.create({ name }), link = sock(); L.bind(link, account); L.links.add(link); return { account, token, link, gain: () => link.got.filter(m => m.t === 'gain').at(-1) }; };
+  const sock = () => ({ readyState: 1, bufferedAmount: 0, got: [], send(s) { this.got.push(read(s)); }, close(k) { this.shut = k; } }), person = name => { const { account, token } = L.accounts.create({ name }), link = sock(); L.bind(link, account); L.links.add(link); return { account, token, link, gain: () => link.got.filter(m => m.t === 'gain').at(-1) }; };
   const enter = (p, open, code) => { const r = code ? L.rooms.get(code) : L.newRoom(open, 'altar'), ws = sock(); clearInterval(L.clock); L.bind(ws, p.account); r.join(ws, p.account.name, 0); return { r, ws, me: r.match.players.get(ws.pid) }; };
   const play = (r, s) => { r.match.phaseT = Math.min(r.match.phaseT, 0.01); for (let i = 0; i < s * 60; i++) r.match.step(); }, end = (r, team) => { r.match.finish(team); r.last = performance.now(); r.acc = 1.5 / 60; r.loop(); };
   const a = person('Ana'), b = person('Bia'), x = enter(a, true), y = enter(b, true, x.r.code); play(x.r, 35); x.me.stats.damage = y.me.stats.damage = 100;
@@ -68,7 +68,7 @@ test('sala: aberta vale honra, com código não; quem cai no fim recebe e quem s
   const n = a.link.got.filter(m => m.t === 'gain').length, e = enter(b, false), was = b.account.honor.now, games = b.account.rec.n; play(e.r, 35); e.me.stats.damage = 100; end(e.r, 0); assert.equal(b.account.honor.now, was); assert.equal(b.account.rec.n, games + 1, 'mas entra nas estatísticas'); assert.equal(a.link.got.filter(m => m.t === 'gain').length, n);
   x.r.forget(b.account.id); e.r.leave(e.ws, 1005);
   // mesma conta em duas conexões: a nova assume, sem contar duas vezes
-  const f = enter(b, true), w = sock(); play(f.r, 1); L.handle(w, { t: 'join', mode: 'quick', token: b.token, map: 'any' }); assert.equal(f.ws.shut, 4001); assert.equal(w.pid, f.ws.pid); assert.equal(f.r.clients.size, 1); assert.equal(f.r.match.humans(), 1);
+  const f = enter(b, true), w = sock(); play(f.r, 1); L.handle(w, { t: 'join', v: PROTOCOL, mode: 'quick', token: b.token, map: 'any' }); assert.equal(f.ws.shut, 4001); assert.equal(w.pid, f.ws.pid); assert.equal(f.r.clients.size, 1); assert.equal(f.r.match.humans(), 1);
   // erro em uma sala fecha só ela
   const bad = enter(a, true), err = console.error; console.error = () => {}; bad.r.match.step = () => { throw new Error('de propósito'); }; bad.r.last = 0; L.tick(); console.error = err; assert.equal(bad.ws.shut, 1011); assert.ok(!L.rooms.has(bad.r.code)); assert.ok(L.rooms.has(f.r.code)); assert.equal(a.account.honor.now, 0);
 });

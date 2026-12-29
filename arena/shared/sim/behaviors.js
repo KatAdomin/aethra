@@ -11,8 +11,8 @@ const at = p => [r2(p.x), r2(p.y), r2(p.z)];
 /** Inimigos num cone à frente do jogador, sem parede no meio. */
 function inCone(m, p, range, angle) {
   const d = aimDir(p.st.yaw, clamp(p.st.pitch, -0.7, 0.7)), c = Math.cos(angle * Math.PI / 180);
-  return m.enemiesOf(p).filter(e => {
-    const x = e.st.x - p.st.x, y = e.st.y - p.st.y, z = e.st.z - p.st.z, L = Math.hypot(x, y, z);
+  return m.enemiesOf(p).filter(q => {
+    const e = m.seen(p, q), x = e.st.x - p.st.x, y = e.st.y - p.st.y, z = e.st.z - p.st.z, L = Math.hypot(x, y, z);
     return L < range + PLAYER.radius && (L < 1.1 || (x * d.x + y * d.y + z * d.z) / L > c) && m.sees(p, e);
   });
 }
@@ -267,7 +267,7 @@ export const BEHAVIORS = {
     fire(m, p, ab, slot) {
       const o = m.muzzle(p, 0), d = m.aimFrom(p, o), gate = doorAhead(m, p, o, d, ab.range), L = Math.min(gate ? gate.t : ab.range, raycast(m.map, o, d, ab.range));
       m.emit('fx', slot, p.id, r2(o.x + d.x * L), r2(o.y + d.y * L), r2(o.z + d.z * L), 0, 0); if (gate && gate.t <= L) hurtSummon(m, p, gate.door, ab.damage);
-      for (const e of m.enemiesOf(p)) { const t = rayPlayer(o, d, e, ab.radius); if (t === null || t > L + 0.1) continue; const n = e.marks.get(p.id)?.n || 0; m.damage(p, e, ab.damage + ab.perMark * n, { knock: [d.x, d.z, ab.knock], crit: n >= 3 }); m.emit('hit', p.id, slot, r2(o.x + d.x * t), r2(o.y + d.y * t), r2(o.z + d.z * t)); }
+      for (const e of m.enemiesOf(p)) { const t = rayPlayer(o, d, m.seen(p, e), ab.radius); if (t === null || t > L + 0.1) continue; const n = e.marks.get(p.id)?.n || 0; m.damage(p, e, ab.damage + ab.perMark * n, { knock: [d.x, d.z, ab.knock], crit: n >= 3 }); m.emit('hit', p.id, slot, r2(o.x + d.x * t), r2(o.y + d.y * t), r2(o.z + d.z * t)); }
       const near = (e, r) => { const x = e.x - o.x, y = e.y - o.y, z = e.z - o.z, t = clamp(x * d.x + y * d.y + z * d.z, 0, L); return Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < r; };
       for (const e of m.entities) if (e.kind === 'orb' && e.owner === p.id && near(e, 0.9)) { e.big = true; e.t = 0; } else if (e.hp > 0 && e.team !== p.team && e.kind !== 'shutter' && near({ ...e, y: e.y + 0.5 }, 0.6 + ab.radius)) hurtSummon(m, p, e, ab.damage);
     },
@@ -289,7 +289,7 @@ export const BEHAVIORS = {
       if (m.inSpawn(p)) return null; const d = aimDir(p.st.yaw, p.st.pitch); let best = null, bk = Math.cos(ab.angle * Math.PI / 180);
       for (const e of m.players.values()) {
         if (e === p || e.dead > 0 || m.inSpawn(e) || m.invulnerable(e) || e.team !== p.team && m.cloaked(e)) continue;
-        const o = cameraRay(p.st).pivot, x = e.st.x - o.x, y = e.st.y + 1 - o.y, z = e.st.z - o.z, L = Math.hypot(x, y, z), k = (x * d.x + y * d.y + z * d.z) / (L || 1); if (L < ab.range && k > bk && m.sees(p, e)) { bk = k; best = e; }
+        const o = cameraRay(p.st).pivot, { st } = m.seen(p, e), x = st.x - o.x, y = st.y + 1 - o.y, z = st.z - o.z, L = Math.hypot(x, y, z), k = (x * d.x + y * d.y + z * d.z) / (L || 1); if (L < ab.range && k > bk && m.sees(p, e)) { bk = k; best = e; }
       }
       return best;
     },

@@ -60,6 +60,6 @@ export class Screen {
   /** Chamado a cada quadro com o tempo real: conta os FPS e ajusta a resolução automática. */
   tick(dt) {
     const s = this.shown; s.t += dt; s.n++; if (s.t >= 0.5) { this.fps = s.n / s.t; s.t = s.n = 0; if (this.g.fps) { const c = this.r.domElement; this.meter.textContent = `${Math.round(this.fps)} FPS`; this.meter.title = `${c.width} × ${c.height}`; } }
-    if (this.g.auto && !document.hidden && this.auto.tick(dt)) this.size();
+    if (this.g.auto && !document.hidden && this.auto.tick(dt, this.g.cap)) this.size();
   }
 }

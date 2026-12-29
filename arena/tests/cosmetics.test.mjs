@@ -1,5 +1,5 @@
 // Cosméticos: catálogo com desenho de verdade, regras do inventário, gravação na conta e o que os outros jogadores recebem.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import { mkdtempSync, existsSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import WebSocket from 'ws';
+import { read, write } from './wire.mjs'; import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import { mkdtempSync, existsSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import WebSocket from 'ws';
 import { CATEGORIES, ITEMS, SLOTS, SLOT_IDS, claim, wear, grant, owns, getItem, lookOf, publicLook, emptyBag, modelOf, titleOf } from '../shared/cosmetics.js'; import { CHARACTERS, CHARACTER_IDS, displayName } from '../shared/characters/index.js';
 import { PROTOCOL } from '../shared/config.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { DRAWN } from '../client/src/cosmetics/index.js'; import { EXTRAS } from '../client/src/animations/extras.js'; import { BONES } from '../client/src/animator.js';
 await loadAll();
@@ -47,7 +47,7 @@ test('gesto: tem intervalo e não sai morto, atordoado nem no meio de uma habili
 
 const PORT = 25000 + Math.floor(Math.random() * 2000), DIR = mkdtempSync(path.join(tmpdir(), 'arena-')), until = async (f, ms = 5000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('esperou demais: ' + f); await new Promise(r => setTimeout(r, 15)); } };
 async function server() { const p = spawn(process.execPath, [path.join(import.meta.dirname, '../server/index.js')], { env: { ...process.env, PORT, DATA_DIR: DIR }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => p.stdout.once('data', r)); return { p, stop: () => new Promise(r => { p.once('exit', r); p.kill('SIGTERM'); }) }; }
-async function open(first) { const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, got: {}, ev: [], send: m => ws.send(JSON.stringify(m)) }; ws.on('message', d => { const m = JSON.parse(d); c.got[m.t] = m; if (m.r) c.r = m.r; if (m.ev) c.ev.push(...m.ev); }); await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); c.send(first); return c; }
+async function open(first) { const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, got: {}, ev: [], send: m => ws.send(write(m)) }; ws.on('message', d => { const m = read(d); c.got[m.t] = m; if (m.r) c.r = m.r; if (m.ev) c.ev.push(...m.ev); }); await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); c.send(first); return c; }
 const hello = async m => { const c = await open({ t: 'hello', v: PROTOCOL, ...m }); await until(() => c.got.hello); return c; }, ask = async (c, m) => { c.got.me = c.got.error = null; c.send({ t: 'bag', ...m }); await until(() => c.got.me || c.got.error); return c.got.me?.me || c.got.error.msg; };
 
 test('servidor: confere, grava, mostra para os outros e sobrevive ao reinício', async t => {

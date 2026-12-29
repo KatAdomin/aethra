@@ -264,7 +264,7 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 - Arquivos em `client/assets/loading/`, código em `client/src/loading.js`; a primeira sai de `client/index.html`.
 
 ## Honra, moedas e personagens
-- Começam liberados: personagens 01 a 04. Os outros seis se compram ou se escolhem no Caminho da honra. No treino dá para testar todos.
+- Começam liberados: personagens 01 a 04. Os outros se compram ou se escolhem no Caminho da honra. No treino dá para testar todos.
 - **Honra**: vitória +20, e mais 2 a cada vitória seguida (20, 22, 24...). Derrota -10 e zera a sequência. Nunca fica abaixo de zero.
 - **Caminho da honra**: a cada 500, um personagem à escolha; a cada 100 no meio do caminho, 300 moedas. Vale a maior honra já alcançada, então perder não fecha o que abriu.
 - **Moedas**: 100 por vitória, 70 por empate, 40 por derrota, mais até 60 pelo desempenho. Personagem custa 15.000.

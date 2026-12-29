@@ -29,7 +29,24 @@ A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partida
 
 No toque, a mira trava no inimigo visível que passar perto dela, a câmera o acompanha e o ataque básico dispara sozinho quando ele está ao alcance. Arrastar o dedo solta a trava, com um pouco de resistência. A trava, a força dela e o disparo mudam nas configurações. Os ajustes finos ficam em `TUNE`, em `client/src/aimlock.js`. Teclado e mouse não têm trava.
 
-Os botões de toque mudam de lugar, tamanho e opacidade em Configurações, na aba Controles. A qualidade da imagem fica na aba Gráficos, com cinco predefinições e cada opção em separado.
+Os botões de toque mudam de lugar, tamanho e opacidade em Configurações, na aba Controles. A qualidade da imagem fica na aba Gráficos, com cinco predefinições, limite de quadros e cada opção em separado.
+
+## Internet e desempenho
+
+Em Configurações, aba Conexão:
+
+| Opção | O que muda |
+|---|---|
+| Envio de dados: Economia | 10 atualizações por segundo em vez de 20, comandos em grupos de 4 |
+| Envio de dados: Normal | 20 por segundo, comandos em pares |
+| Envio de dados: Resposta mais rápida | cada comando sai na hora |
+| Movimento dos outros | quanto a imagem dos outros espera: automática, menor atraso ou mais estável |
+| Mostrar dados da conexão | resposta, oscilação, atraso da imagem e KB por segundo |
+| Usar modo leve | gráficos no mínimo, economia de dados e movimento mais estável, com um toque |
+
+Sem mexer em nada, o jogo já mede a conexão e ajusta o atraso da imagem, e o servidor manda menos atualizações para quem não está dando conta de recebê-las. Os números ficam em `client/src/net/clock.js`, `client/src/net/options.js` e `server/pace.js`. O formato das fotos do mundo está em `shared/codec.js`: mudar a ordem dos campos pede subir `PROTOCOL`.
+
+As telas de carregamento duram 3 segundos além do necessário, de propósito (`HOLD` em `client/src/loading.js`). Nesse tempo os modelos chegam, os efeitos são desenhados uma vez por trás (`client/src/warm.js`) e a conexão é medida.
 
 ## Lobby
 
@@ -120,7 +137,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Adicionar um mapa**: descreva a metade da equipe 0 em `shared/maps/map0X.js` com as peças de `kit.js`, registre em `CATALOG` e `FOR`, desenhe em `client/src/maps/map0X.js`, registre em `LOOKS`, em `client/src/world.js`, e ponha uma imagem de 288 x 186 em `client/assets/maps/`. `npm test` confere simetria, chão, paredes, caminhos e arquivos.
 
-**Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`; as skins, com `python3 tools/build_skins.py`. As imagens estão em `tools/reference/`. Para comparar com a folha: `node tools/compare.mjs pasta character01.casual flat`.
+**Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`; os personagens 11 e 12, com `python3 tools/build_cast.py`; as skins, com `python3 tools/build_skins.py`. As imagens estão em `tools/reference/`. Para comparar com a folha: `node tools/compare.mjs pasta character01.casual flat`.
 
 ## Hospedar na Square Cloud
 
@@ -131,8 +148,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 ## Limites conhecidos
 
 - As passarelas do Complexo Industrial não têm parapeito, de propósito: dá para saltar delas. Telhados altos e o lado de fora das arenas são fechados por barreiras invisíveis.
-- Os dez modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
-- Os tiros não compensam o atraso da rede: com ping alto é preciso mirar à frente do alvo.
+- Os doze modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
+- O corpo a corpo, a Lança Perfurante e a Palma Trocada valem contra o que está na tela, até 250 ms no passado. Os projéteis não: com ping alto é preciso mirar à frente do alvo.
 - As salas ficam na memória do servidor; reiniciar encerra as partidas e desfaz as equipes. As amizades ficam.
 - Os bots eliminam menos com os personagens 05, 06 e 07 do que com os outros.
 - A camuflagem do personagem 07 é feita na tela: o servidor continua enviando a posição dele a todos.

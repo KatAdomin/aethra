@@ -1,9 +1,10 @@
 // Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
 import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js';
 import { stepMove, newMoveState, cameraRay, raycast, clampRooms, lineOfSight } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3, aimDir } from '../../shared/math.js'; import { rayPlayer } from '../../shared/sim/match.js';
-import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { AimLock } from './aimlock.js'; import { sfx, ui as snd, setListener } from './audio.js';
+import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { AimLock } from './aimlock.js'; import { sfx, ui as snd, setListener } from './audio.js'; import { SnapClock } from './net/clock.js'; import { DATA } from './net/options.js'; import { warmUp } from './warm.js';
 
-const DELAY = 0.1;                                                    // atraso de interpolação dos outros jogadores (s)
+const AHEAD = 0.1;                                                    // foto atrasada: por quanto tempo os outros seguem no mesmo passo (s)
+const REWIND = 0.25;                                                  // até onde o servidor volta no tempo para conferir um golpe (s)
 /** Sons extras de um efeito já em andamento: [personagem][habilidade](valor do evento). */
 const EXTRA = { character03: { 2: () => 'bite' }, character05: { 4: a => a && 'strike' }, character06: { 1: () => 'land' }, character08: { 2: a => a && 'release', 4: a => a && 'quake' }, character09: { 4: () => 'prize' }, character10: { 3: a => a && 'pull' }, character11: { 3: a => a && (a > 1 ? 'nova' : 'burst') }, character12: { 1: () => 'wall', 2: a => a && 'swap', 3: a => a && 'crack' } };
 const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 9, SH: 10, FL: 11, ULT: 12, MK: 13 };
@@ -11,7 +12,7 @@ const F = { ID: 0, X: 1, Y: 2, Z: 3, VX: 4, VY: 5, VZ: 6, YAW: 7, PITCH: 8, HP: 
 export class Game {
   constructor(screen, session, input, hud, settings) {
     const renderer = screen.r; Object.assign(this, { screen, renderer, session, input, hud, settings });
-    this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 500); this.views = new Map(); this.roster = new Map(); this.snaps = []; this.clock = null; this.seq = 0; this.pending = []; this.out = []; this.acc = 0; this.t = 0;
+    this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 500); this.views = new Map(); this.roster = new Map(); this.snaps = []; this.clock = new SnapClock(settings.net.smooth, session.local); this.seenAt = 0; this.heard = 0; this.sent = 0; this.seq = 0; this.pending = []; this.out = []; this.acc = 0; this.t = 0;
     this.st = newMoveState(); this.prev = { x: 0, y: 0, z: 0 }; this.err = new THREE.Vector3(); this.me = null; this.team = 0; this.lastPhase = null; this.camPos = new THREE.Vector3(); this.kick = 0; this.steps = 0; this.dmgDir = []; this.cam = null; this.disposed = false;
     session.on.welcome = m => this.enter(m); session.on.snap = s => this.onSnap(s);
   }
@@ -31,8 +32,7 @@ export class Game {
   onSnap(s) {
     if (this.disposed) return; if (!this.world) { this.early = { ...s, r: s.r || this.early?.r, ev: [] }; return; } const now = performance.now() / 1000, st = s.k * DT;
     if (s.r) { this.roster = new Map(s.r.map(r => [r.id, r])); this.team = this.roster.get(this.id)?.team ?? this.team; this.world.setTeam(this.team); }
-    if (this.clock === null || Math.abs(now - st - this.clock) > 0.5) this.clock = now - st; else this.clock += (now - st - this.clock) * (now - st < this.clock ? 0.2 : 0.02);
-    s.time = st; s.map = new Map(s.p.map(p => [p[0], p])); this.snaps.push(s); if (this.snaps.length > 40) this.snaps.shift(); this.cur = s;
+    this.clock.push(now, st); this.heard = now; s.time = st; s.map = new Map(s.p.map(p => [p[0], p])); this.snaps.push(s); if (this.snaps.length > 40) this.snaps.shift(); this.cur = s;
     if (s.me) this.reconcile(s.me);
     if (s.ph !== this.lastPhase) { const first = this.lastPhase === null; this.lastPhase = s.ph; if (s.ph === 'select') { this.fx.clear(); this.face(); } if (s.ph === 'play' && !first) for (const v of this.views.values()) if (v.ch && this.look(v.id).arrival) arrive(this.fx, this.look(v.id).arrival, v.ch.root.position.clone(), v.hero); this.hud.phase(s.ph, s.w, this.team, first); if (s.ph === 'ended') this.podium(s.w); }
     for (const e of s.ev) this.event(e); this.hud.snapshot(s, this);
@@ -80,7 +80,7 @@ export class Game {
   update(dt) {
     if (!this.world) return; this.t += dt; this.session.update(dt); this.sample(dt); const s = this.cur; if (!s) return; this.sync(dt, s); this.aim(dt);
     this.fx.syncEntities(s.e, id => this.heroOf(id), dt); this.fx.update(dt, innerHeight * this.renderer.getPixelRatio() * 0.72); this.updateCamera(dt);
-    this.world.update(this.t, dt, this.camPos, s.h); this.view.update(this.t, dt, s.o, this.camPos); this.hud.frame(this, dt);
+    this.world.update(this.t, dt, this.camPos, s.h); this.view.update(this.t, dt, s.o, this.camPos); this.hud.frame(this, dt); this.hud.link(this, dt);
   }
   /** Oponentes que a mira pode seguir: em pé, à vista e fora da base. */
   foes() { const out = []; for (const [id, v] of this.views) if (v.data && this.roster.get(id)?.team === 1 - this.team && !(v.data[F.FL] & (FLAG.DEAD | FLAG.HIDDEN | FLAG.INVULN | FLAG.CLOAK))) { const p = v.pos(); out.push({ id, x: p.x, y: p.y, z: p.z, vx: v.data[F.VX], vz: v.data[F.VZ] }); } return out; }
@@ -109,26 +109,29 @@ export class Game {
   }
   sample(dt) {
     const hot = this.input.touch && this.settings.autofire && (this.lockHit() || this.onTarget()); this.autoT = hot ? 0.1 : Math.max(0, (this.autoT || 0) - dt); const auto = this.autoT > 0 && this.input.enabled; if (auto !== this.auto) { this.auto = auto; this.hud.target(auto); }
-    if (!this.me || this.session.down) return; this.acc = Math.min(0.2, this.acc + dt); const def = CHARACTERS[this.heroOf(this.id)], shot = this.lock.foe && this.able ? this.lock.shot(this.st, this.input, def.primary, DELAY + (this.session.local ? 0 : this.session.rtt / 1000)) : null;
+    if (!this.me || this.session.down) return; this.acc = Math.min(0.2, this.acc + dt); const def = CHARACTERS[this.heroOf(this.id)], shot = this.lock.foe && this.able ? this.lock.shot(this.st, this.input, def.primary, Math.max(0, this.clock.delay + (this.session.local ? 0 : this.session.rtt / 1000) - (def.primary.behavior === 'melee' ? REWIND : 0))) : null;   // o corpo a corpo já vale contra o que se vê na tela
     while (this.acc >= DT) {
       this.acc -= DT; if (this.me.dead > 0) continue; const i = this.input.read(), c = { seq: ++this.seq, b: i.b | (auto ? BTN.PRIMARY : 0), mx: r3(i.mx), mz: r3(i.mz), yaw: r3(i.yaw), pitch: r3(i.pitch) };
       // com a mira travada, o golpe comum sai para onde o alvo vai estar; a câmera e a direção do passo não mudam
       if (shot && c.b & BTN.PRIMARY && !(c.b & (BTN.A1 | BTN.A2 | BTN.A3 | BTN.A4))) { const q = wrapAngle(shot.yaw - i.yaw), sn = Math.sin(q), cs = Math.cos(q); c.yaw = r3(shot.yaw); c.pitch = r3(shot.pitch); c.mx = r3(i.mz * sn + i.mx * cs); c.mz = r3(i.mz * cs - i.mx * sn); }
       Object.assign(this.prev, { x: this.st.x, y: this.st.y, z: this.st.z }); const g = this.st.ground, vy = this.st.vy; this.predict(c, def); this.pending.push(c); if (this.pending.length > 120) this.pending.shift();
-      if (g && !this.st.ground && this.st.vy > 5) snd(this.st.vy > 12 ? 'pad' : 'jump'); if (!g && this.st.ground && vy < -6) snd('land'); this.err.multiplyScalar(Math.exp(-14 * DT)); this.out.push([c.seq, c.b, c.mx, c.mz, c.yaw, c.pitch]); if (this.out.length >= 2) { this.session.sendCmds(this.out); this.out = []; }
+      if (g && !this.st.ground && this.st.vy > 5) snd(this.st.vy > 12 ? 'pad' : 'jump'); if (!g && this.st.ground && vy < -6) snd('land'); this.err.multiplyScalar(Math.exp(-14 * DT)); this.out.push([c.seq, c.b, c.mx, c.mz, c.yaw, c.pitch]); if (this.out.length >= DATA[this.settings.net.data].batch) this.flush();
     }
   }
+  flush() { this.session.sendCmds(this.out, this.seenAt, this.cur.k); this.out = []; this.sent = this.t; }
+  /** Opções de conexão mudadas no meio da partida. */
+  tune(net) { this.clock.mode = net.smooth; this.session.tune(net); }
   sync(dt, s) {
-    const rt = performance.now() / 1000 - this.clock - DELAY; let i = this.snaps.length - 1; while (i > 0 && this.snaps[i].time > rt) i--; const A = this.snaps[i], B = this.snaps[Math.min(i + 1, this.snaps.length - 1)], k = B === A ? 0 : clamp((rt - A.time) / (B.time - A.time), 0, 1);
+    const rt = this.clock.at(performance.now() / 1000, dt); if (this.t - this.sent > 0.25) { this.sent = this.t; this.session.ack(s.k); } this.seenAt = Math.max(1, Math.round(Math.min(rt, s.time) / DT)); const over = clamp(rt - s.time, 0, AHEAD); let i = this.snaps.length - 1; while (i > 0 && this.snaps[i].time > rt) i--; const A = this.snaps[i], B = this.snaps[Math.min(i + 1, this.snaps.length - 1)], k = B === A ? 0 : clamp((rt - A.time) / (B.time - A.time), 0, 1);
     for (const p of s.p) if (!this.views.has(p[0])) this.views.set(p[0], this.newView(p[0]));
     for (const [id, v] of this.views) {
       const p = s.map.get(id); if (!p) { v.trail?.end?.(); v.ch?.dispose(); this.views.delete(id); continue; } const hero = this.heroOf(id); const skin = this.look(id).skin; if (v.hero !== hero || v.skin !== skin) this.loadView(v, hero, skin); const mine = id === this.id; v.data = p; if (!v.ch) continue;
       let x, y, z, yaw, pitch, vx, vy, vz, fl = p[F.FL];
       if (mine && !(this.me?.dead > 0)) { const q = this.pos(this.acc / DT); ({ x, y, z } = q); yaw = this.input.yaw; pitch = this.input.pitch; vx = this.st.vx; vy = this.st.vy; vz = this.st.vz; if (this.st.dashT > 0) { vx = this.st.dvx; vz = this.st.dvz; } fl = fl & ~FLAG.GROUND | (this.st.ground ? 1 : 0); }
-      else { const a = A.map.get(id) || p, b = B.map.get(id) || p, far = Math.hypot(a[1] - b[1], a[3] - b[3]) > 5, q = far ? 1 : k; x = lerp(a[1], b[1], q); y = lerp(a[2], b[2], q); z = lerp(a[3], b[3], q); yaw = a[7] + wrapAngle(b[7] - a[7]) * q; pitch = lerp(a[8], b[8], q); vx = lerp(a[4], b[4], q); vy = lerp(a[5], b[5], q); vz = lerp(a[6], b[6], q); if (this.held?.id === id) this.hold(dt, o => { x = o.x; z = o.z; }); }
+      else { const a = A.map.get(id) || p, b = B.map.get(id) || p, far = Math.hypot(a[1] - b[1], a[3] - b[3]) > 5, q = far ? 1 : k; x = lerp(a[1], b[1], q); y = lerp(a[2], b[2], q); z = lerp(a[3], b[3], q); yaw = a[7] + wrapAngle(b[7] - a[7]) * q; pitch = lerp(a[8], b[8], q); vx = lerp(a[4], b[4], q); vy = lerp(a[5], b[5], q); vz = lerp(a[6], b[6], q); if (over && B === A && !(fl & FLAG.DEAD) && !far) { const S = Math.hypot(vx, vz); if (S > 0.5) { const d = { x: vx / S, y: 0, z: vz / S }, L = Math.min(S * over, 0.8, Math.max(0, raycast(this.map, { x, y: y + 1, z }, d, 1.2) - 0.4)); x += d.x * L; z += d.z * L; } } if (this.held?.id === id) this.hold(dt, o => { x = o.x; z = o.z; }); }
       const r = v.ch.root, dead = !!(fl & FLAG.DEAD), dist = Math.hypot(vx, vz); v.last = { x: r.position.x, y: r.position.y, z: r.position.z }; r.position.set(x, y, z); r.rotation.y = yaw; const sn = Math.sin(yaw), cs = Math.cos(yaw);
       // velocidade no referencial do personagem (x = esquerda, z = frente)
-      v.ch.update(dt, { vx: vx * cs - vz * sn, vz: vx * sn + vz * cs, vy, ground: !!(fl & FLAG.GROUND), pitch, dead }); v.deadT = dead ? (v.deadT || 0) + dt : 0;
+      if (v.ch.outline && v.ch.alpha === 1) v.ch.outline.visible = this.full || !mine && this.roster.get(id)?.team !== this.team; const slow = !this.full && !mine && Math.hypot(x - this.camPos.x, z - this.camPos.z) > 18; v.owed = (v.owed || 0) + dt; if (!slow || (v.turn = (v.turn || 0) + 1) % 3 === 0) { v.ch.update(v.owed, { vx: vx * cs - vz * sn, vz: vx * sn + vz * cs, vy, ground: !!(fl & FLAG.GROUND), pitch, dead }); v.owed = 0; } v.deadT = dead ? (v.deadT || 0) + dt : 0;
       const hid = fl & FLAG.HIDDEN ? 1 : 0; v.sink = lerp(v.sink || 0, hid, 1 - Math.exp(-16 * dt)); v.ch.model.position.y = -1.55 * v.sink; v.ch.u.fade.value = Math.max(v.sink * 0.95, dead ? clamp((v.deadT - 1.6) / 0.8, 0, 1) : 0); r.visible = !(dead && v.deadT > 2.6) && !(mine && this.camClose);
       if (hid && Math.random() < 0.8) this.fx.trail(v.ch, '#15122c', 2, true); if (fl & FLAG.EMPOWER) { v.ch.u.rim.value.set(CHARACTERS[hero].colors.main); v.ch.u.rimK.value = 1.5 + Math.sin(this.t * 9) * 0.4; if (Math.random() < 0.7) this.fx.trail(v.ch, Math.random() < 0.5 ? CHARACTERS[hero].colors.main : CHARACTERS[hero].colors.alt, 1); } else { v.ch.u.rim.value.set(0x9fb4ff); v.ch.u.rimK.value = 0.32 * this.rim; }
       if (fl & FLAG.ROOT && !(fl & FLAG.STUN) && Math.random() < 0.4) this.fx.dark.add(x + (Math.random() - 0.5) * 0.8, y + 0.2, z + (Math.random() - 0.5) * 0.8, 0, 1.4, 0, new THREE.Color('#15122c'), 0.35, 0.5, 0, 1, 0.8);
@@ -179,7 +182,9 @@ export class Game {
   podium(w) { for (const v of this.views.values()) if (v.ch && this.roster.get(v.id)?.team === w) v.ch.anim.play(this.look(v.id).intro || 'show'); }
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** Opções gráficas, na entrada e no meio da partida. */
-  graphics(g) { this.world.graphics(g); this.fx.graphics(g); this.camera.far = this.world.far; this.camera.updateProjectionMatrix(); this.rim = g.lights ? 1 : 0; }
+  graphics(g) { this.full = !!g.cast; this.world.graphics(g); this.fx.graphics(g); this.camera.far = this.world.far; this.camera.updateProjectionMatrix(); this.rim = g.lights ? 1 : 0; }
+  /** Prepara tudo o que ainda não apareceu na tela, por trás da tela de carregamento. */
+  warm(say) { return warmUp(this, say); }
   render() {
     if (!this.world) return; const h = [this.fx.glow.u.h, this.fx.dark.u.h]; for (const u of h) u.value /= 2; this.world.reflect(this.renderer, this.camera, this.screen); for (const u of h) u.value *= 2;   // o espelho tem metade do tamanho
     this.screen.render(this.scene, this.camera, this.world.look.glow);

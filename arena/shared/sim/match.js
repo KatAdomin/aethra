@@ -8,6 +8,9 @@ import { stepMove, newMoveState, clampRooms, raycast, cameraRay, lineOfSight } f
 import { BEHAVIORS, stepProjectiles, stepEntities, landing, release, repel, carry, wake } from './behaviors.js';
 import { BotBrain, botName } from './bots.js';
 
+const GREET = 16, GREET_MAX = 20;                                     // segundos
+/** Até quantos passos no passado um golpe pode valer (250 ms). */
+const PAST = 15;
 const IDLE = { b: 0, mx: 0, mz: 0, yaw: 0, pitch: 0 };
 
 export class Match {
@@ -16,11 +19,11 @@ export class Match {
     this.mode = MODES[mode]; this.cfg = { ...CONFIG, ...this.mode.config, ...config }; this.map = getMap(map); this.layout = this.map.layouts[mode]; this.rng = makeRng(seed);
     this.players = new Map(); this.projectiles = []; this.entities = []; this.timers = []; this.events = [];
     this.tick = 0; this.time = 0; this.nextId = 1; this.rosterDirty = true;
-    this.packs = this.map.packs.map(() => 0);
+    this.packs = this.map.packs.map(() => 0); this.waited = 0;
     this.resetRound();
   }
   resetRound() {
-    this.phase = 'select'; this.phaseT = this.cfg.phase.select;
+    this.phase = 'select'; this.phaseT = this.cfg.phase.select; this.waited = 0;
     this.obj = this.mode.init(this); this.winner = -1; this.clearField();
     for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; p.use = {}; this.spawn(p); }
     this.rosterDirty = true;
@@ -38,7 +41,7 @@ export class Match {
     const p = {
       id, name, bot, team, look, can, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
       hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, cast: null, stun: 0, mute: 0, dragT: 0, empower: null, brace: null, boost: null, parry: null, charge: null, vault: false, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
-      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9, use: {},
+      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, lag: 0, hist: new Float32Array((PAST + 1) * 3), mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9, use: {},
     };
     if (bot) p.brain = new BotBrain(this, p);
     this.players.set(id, p); this.spawn(p); this.rosterDirty = true; return p;
@@ -91,11 +94,14 @@ export class Match {
 
   // ---------------------------------------------------------------- entrada
   /** cmds: lista de [seq, botões, mx, mz, yaw, pitch] já validada pela camada de rede. */
-  queue(id, cmds) {
+  /** view: passo da partida que a pessoa estava vendo ao dar estes comandos. */
+  queue(id, cmds, view = 0) {
     const p = this.players.get(id); if (!p) return;
-    for (const c of cmds) if (c[0] > (p.cmds.length ? p.cmds[p.cmds.length - 1].seq : p.seq)) p.cmds.push({ seq: c[0], b: c[1], mx: c[2], mz: c[3], yaw: c[4], pitch: c[5] });
+    for (const c of cmds) if (c[0] > (p.cmds.length ? p.cmds[p.cmds.length - 1].seq : p.seq)) p.cmds.push({ seq: c[0], b: c[1], mx: c[2], mz: c[3], yaw: c[4], pitch: c[5], view });
     if (p.cmds.length > 30) p.cmds.splice(0, p.cmds.length - 30);
   }
+  /** Entrou alguém na escolha de personagem: garante um tempo mínimo para carregar e escolher, sem segurar os outros para sempre. */
+  greet() { if (this.phase !== 'select') return; const more = Math.min(GREET - this.phaseT, GREET_MAX - this.waited); if (more > 0) { this.phaseT += more; this.waited += more; } }
   emit(...e) { this.events.push(e); }
   after(t, fn) { this.timers.push({ t: this.time + t, fn }); }
 
@@ -111,6 +117,7 @@ export class Match {
       if (this.timers.length) { const due = this.timers.filter(x => x.t <= this.time); this.timers = this.timers.filter(x => x.t > this.time); for (const x of due) x.fn(); }
     }
     if (this.phase === 'play') { this.mode.step(this, DT); this.stepPacks(DT); }
+    for (const p of this.players.values()) { const h = p.hist, i = this.tick % (PAST + 1) * 3; h[i] = p.st.x; h[i + 1] = p.st.y; h[i + 2] = p.st.z; }
   }
   stepPlayer(p) {
     if (this.phase === 'play') p.use[p.hero] = (p.use[p.hero] || 0) + DT;   // tempo em jogo, por personagem
@@ -126,7 +133,7 @@ export class Match {
         const c = p.cmds.shift();
         if (c) { p.cmd = c; p.seq = c.seq; p.starve = 0; p.credit--; }
         else { p.starve = (p.starve || 0) + 1; if (p.starve > 12) p.cmd = { ...p.cmd, b: 0, mx: 0, mz: 0 }; else break; }
-        this.runCommand(p, p.cmd);
+        p.lag = p.cmd.view ? clamp(this.tick - p.cmd.view, 0, PAST) : 0; this.runCommand(p, p.cmd);
       }
     }
     this.stepStatus(p, DT);
@@ -235,12 +242,17 @@ export class Match {
   }
 
   // ---------------------------------------------------------------- mira
+  /** Onde a pessoa p estava vendo e: quem mira acerta o que está na tela dela, apesar do atraso da rede. Devolve { st }. */
+  seen(p, e) {
+    if (!p.lag) return e; const i = (this.tick - p.lag + PAST + 1) % (PAST + 1) * 3, h = e.hist, x = h[i], y = h[i + 1], z = h[i + 2];
+    return Math.abs(x - e.st.x) + Math.abs(z - e.st.z) > 4 || Math.abs(y - e.st.y) > 4 ? e : { id: e.id, st: { x, y, z } };   // renasceu ou trocou de lugar: vale onde está
+  }
   /** Ponto do mundo que está sob a retícula do jogador. */
   aimPoint(p, max = 60) {
     const { origin, dir } = cameraRay(p.st), skip = this.cfg.camera.dist * 0.9;
     const o = { x: origin.x + dir.x * skip, y: origin.y + dir.y * skip, z: origin.z + dir.z * skip };
     let d = raycast(this.map, o, dir, max);
-    for (const e of this.enemiesOf(p)) { const h = rayPlayer(o, dir, e, 0.1); if (h !== null && h < d) d = h; }
+    for (const e of this.enemiesOf(p)) { const h = rayPlayer(o, dir, this.seen(p, e), 0.1); if (h !== null && h < d) d = h; }
     return { x: o.x + dir.x * d, y: o.y + dir.y * d, z: o.z + dir.z * d, d };
   }
   muzzle(p, hand = 1) {

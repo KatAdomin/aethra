@@ -6,7 +6,7 @@ const loader = new GLTFLoader(), cache = new Map(), ready = new Set();
 /** Baixa o modelo (o da skin, se houver) uma vez só. progress recebe de 0 a 1 quando o tamanho é conhecido. */
 export function loadCharacter(id, skin, progress) {
   const at = modelOf(id, skin);
-  if (!cache.has(at)) cache.set(at, loader.loadAsync(new URL(`../assets/${at}.glb`, import.meta.url).href, e => { if (e.lengthComputable) progress?.(e.loaded / e.total); }).then(g => { ready.add(at); return prepare(g, () => loader.loadAsync(new URL(`../assets/${at}.glb`, import.meta.url).href).then(q => { let img; q.scene.traverse(o => { if (o.isMesh) img = o.material.map.image; }); return img; })); }).catch(e => { cache.delete(at); if (at !== modelOf(id)) return loadCharacter(id); throw e; }));   // skin que não chegou: joga com o original
+  if (!cache.has(at)) cache.set(at, loader.loadAsync(new URL(`../assets/${at}.glb`, import.meta.url).href, e => { if (e.lengthComputable) progress?.(Math.min(1, e.loaded / e.total)); }).then(g => { ready.add(at); return prepare(g, () => loader.loadAsync(new URL(`../assets/${at}.glb`, import.meta.url).href).then(q => { let img; q.scene.traverse(o => { if (o.isMesh) img = o.material.map.image; }); return img; })); }).catch(e => { cache.delete(at); if (at !== modelOf(id)) return loadCharacter(id); throw e; }));   // skin que não chegou: joga com o original
   return cache.get(at);
 }
 /** O modelo já foi baixado? */

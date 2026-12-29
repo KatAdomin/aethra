@@ -5,6 +5,8 @@ import { CONFIG, PROTOCOL } from '../shared/config.js';
 import { MODE_IDS, validMode } from '../shared/modes/index.js';
 import { loadAll, validMap, FOR } from '../shared/maps/index.js';
 import { Social } from './social.js';
+import { Pace } from './pace.js';
+import { packShared, packMe, pack } from '../shared/codec.js';
 import { Accounts, cleanName, validHero } from './accounts.js';
 
 await loadAll();                                                      // o servidor guarda a forma de todos os mapas; o cliente baixa um por vez
@@ -25,9 +27,12 @@ class Room {
     if (!this.clients.size && !this.away.size) { if (now - (this.empty ||= now) > 15000) this.lobby.closeRoom(this); } else this.empty = 0;
   }
   broadcast() {
-    const m = this.match, ev = m.takeEvents(), msg = { t: 's', ...m.sharedSnapshot(), ev }; if (m.rosterDirty) { msg.r = m.roster(); m.rosterDirty = false; }
-    const body = JSON.stringify(msg).slice(0, -1);
-    for (const [id, ws] of this.clients) if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(`${body},"me":${JSON.stringify(m.privateSnapshot(id))}${ws.needRoster && !msg.r ? `,"r":${JSON.stringify(m.roster())}` : ''}}`), ws.needRoster = false;
+    const m = this.match, ev = m.takeEvents(), msg = { ...m.sharedSnapshot(), ev }; if (m.rosterDirty) { msg.r = m.roster(); m.rosterDirty = false; }
+    const body = packShared(msg);
+    for (const [id, ws] of this.clients) {
+      if (ws.readyState !== 1) continue; const P = ws.pace; if (!P.due(m.tick, ws.bufferedAmount) && !msg.r) { P.keep(ev); continue; }
+      const late = P.take(), r = ws.needRoster && !msg.r, extra = late.length || r ? { ...late.length && { ev: late }, ...r && { r: m.roster() } } : null; ws.needRoster = false; ws.send(pack(body, packMe(m.privateSnapshot(id)), extra));
+    }
   }
   /** Lugares livres de um lado, descontando os guardados para outras pessoas. */
   free(team, account) { const now = performance.now(); let n = this.match.cfg.teamSize; for (const p of this.match.players.values()) if (!p.bot && p.team === team) n--; for (const [id, h] of this.holds) if (h.until < now) this.holds.delete(id); else if (h.team === team && id !== account) n--; return n; }
@@ -36,11 +41,11 @@ class Room {
   isFull(account) { return this.free(0, account) + this.free(1, account) <= 0; }
   hold(account, team) { this.holds.set(account, { team, until: performance.now() + HOLD_MS }); }
   join(ws, name, team = null) {
-    const id = ws.account?.id, kept = this.holds.get(id)?.team; this.holds.delete(id); team ??= kept ?? null; if (team === null || this.free(team) < 1) team = this.free(0) >= this.free(1) ? 0 : 1;
+    const id = ws.account?.id, kept = this.holds.get(id)?.team; this.holds.delete(id); this.match.greet(); team ??= kept ?? null; if (team === null || this.free(team) < 1) team = this.free(0) >= this.free(1) ? 0 : 1;
     const a = ws.account, A = this.lobby.accounts, p = this.match.addPlayer({ name, team, hero: a?.hero, look: a && (hero => A.look(a, hero)), can: hero => A.can(a, hero) }); this.seat(ws, p);
   }
   seat(ws, p) {
-    ws.room = this; ws.pid = p.id; ws.needRoster = true; this.clients.set(p.id, ws);
+    ws.room = this; ws.pid = p.id; ws.pace = Object.assign(new Pace(), { every: ws.every === 2 ? 2 : 1 }); ws.needRoster = true; this.clients.set(p.id, ws);
     ws.send(JSON.stringify({ t: 'welcome', id: p.id, code: this.code, open: this.open, hero: p.hero, team: p.team, mode: this.match.mode.id, map: this.match.map.id }));
   }
   /** Partida terminada, ou abandonada, vai para o registro da conta. Quem joga sem conta não tem onde guardar. */
@@ -82,10 +87,10 @@ export class Lobby {
   /** Sem modo, sorteia um que caiba no mapa pedido; sem mapa, vale o recomendado para o modo. */
   newRoom(open, mode, map) { if (this.rooms.size >= MAX_ROOMS) return null; let c; do c = String(randomInt(100000, 1000000)); while (this.rooms.has(c)); const ids = MODE_IDS.filter(id => !map || FOR[id].includes(map)); mode ||= ids[randomInt(ids.length)]; const r = new Room(this, c, open, mode, map || FOR[mode][0]); this.rooms.set(c, r); this.clock ??= setInterval(() => this.tick(), 1000 / CONFIG.tick); return r; }   // um relógio só para todas as salas, parado quando não há nenhuma
   connect(ws) {
-    ws.budget = 90; ws.tries = 0; ws.refill = performance.now();
+    ws.budget = 120; ws.tries = 0; ws.refill = performance.now();
     ws.on('pong', () => { ws.dead = false; }); ws.on('error', () => {}); ws.on('close', code => { this.links.delete(ws); ws.room?.leave(ws, code); this.gone(ws); });
     ws.on('message', (d, bin) => {
-      const now = performance.now(); ws.budget = Math.min(90, ws.budget + (now - ws.refill) * 0.07); ws.refill = now; if (--ws.budget < 0) return ws.close(1008, 'excesso de mensagens');
+      const now = performance.now(); ws.budget = Math.min(120, ws.budget + (now - ws.refill) * 0.095); ws.refill = now; if (--ws.budget < 0) return ws.close(1008, 'excesso de mensagens');
       if (bin) return; let m; try { m = JSON.parse(d); } catch { return; } if (m && typeof m === 'object') this.handle(ws, m);
     });
   }
@@ -101,7 +106,7 @@ export class Lobby {
     const p = a && this.social.party(a.id), group = p?.members.length > 1 ? p : null, lead = !group || group.lead === a.id, name = group && this.accounts.get(group.lead)?.name, busy = 'O servidor está lotado. Tente de novo em instantes.';
     const crew = group && lead ? group.members.filter(id => id !== a.id && this.link(id) && !this.playing(id)) : [], need = 1 + crew.length, fits = (r, n = need) => { const f = [0, 1].map(t => r.free(t, a?.id)); return f[0] >= f[1] ? f[0] >= n ? 0 : null : f[1] >= n ? 1 : null; };
     const game = m.game === undefined ? 'altar' : validMode(m.game);   // null = qualquer modo; quem não informa joga o modo original
-    const map = m.map === undefined ? 'map01' : game ? validMap(game, m.map) : null;   // página aberta antes da atualização só conhece o primeiro mapa
+    const map = game ? validMap(game, m.map) : null;
     if (m.mode === 'code') {
       const room = this.rooms.get(String(m.code)); if (!room) return { error: 'Não achei essa sala. Confira o código.' }; if (room.isFull(a?.id)) return { error: 'Essa sala está cheia.' };
       const mate = group?.members.map(id => id !== a.id && this.playing(id)).find(x => x?.room === room), team = room.holds.get(a?.id)?.team ?? (mate && room.free(mate.team) >= need ? mate.team : fits(room)); if (crew.length && team === null) return { error: 'Essa sala não tem lugar para a equipe inteira do mesmo lado.' }; return { room, team, crew };
@@ -127,9 +132,10 @@ export class Lobby {
     if (m.t === 'me' && ws.account && !r) { this.accounts.update(ws.account, m); this.social.changed(ws.account.id); return ws.send(JSON.stringify({ t: 'me', me: this.accounts.own(ws.account) })); }
     if (m.t === 'bag' && ws.account && !r) { const why = this.accounts.bag(ws.account, m); if (why) return fail(why); this.social.changed(ws.account.id); return ws.send(JSON.stringify({ t: 'me', me: this.accounts.own(ws.account) })); }
     if (m.t === 'join' && !r) {
+      if (m.v !== PROTOCOL) return fail('O jogo foi atualizado. Recarregue a página para jogar.'); ws.every = m.every;
       if (m.mode === 'code' && ++ws.tries > 8) return ws.close(1008, 'muitas tentativas');
       const a = ws.account || this.accounts.find(m.token); if (a && this.rejoin(ws, a, m)) return; if (m.mode === 'back') return fail('Essa partida já acabou.');
-      const s = this.seat(a, m); if (s.error) return fail(s.error); if (m.map === undefined && s.room.match.map.id !== 'map01') return fail('O jogo foi atualizado. Recarregue a página para entrar nessa partida.'); if (a && !ws.account) this.bind(ws, a);
+      const s = this.seat(a, m); if (s.error) return fail(s.error); if (a && !ws.account) this.bind(ws, a);
       this.links.delete(ws); s.room.join(ws, a?.name ?? cleanName(m.name), s.team); if (!a) return; this.accounts.played(a); this.social.changed(a.id);
       for (const id of s.crew) { s.room.hold(id, s.room.match.players.get(ws.pid).team); this.link(id)?.send(JSON.stringify({ t: 'go', code: s.room.code, by: a.name })); } return;
     }
@@ -141,9 +147,10 @@ export class Lobby {
     if (!r) return;
     if (m.t === 'c' && Array.isArray(m.c)) {
       const list = []; for (const c of m.c.slice(-12)) if (Array.isArray(c) && Number.isSafeInteger(c[0]) && c[0] > 0) list.push([c[0], num(c[1], 0, 63) | 0, num(c[2], -1, 1), num(c[3], -1, 1), num(c[4], -10, 10), num(c[5], -1.4, 1.4)]);
-      r.match.queue(ws.pid, list);
+      if (Number.isSafeInteger(m.k) && m.k > 0 && m.k <= r.match.tick) ws.pace.seen(m.k, r.match.tick); r.match.queue(ws.pid, list, Number.isSafeInteger(m.v) && m.v > 0 ? m.v : 0);
     } else if (m.t === 'hero' && validHero(m.id)) r.match.setHero(ws.pid, m.id);
     else if (m.t === 'ping') { const p = r.match.players.get(ws.pid); if (p) p.ping = num(m.rtt, 0, 999) | 0; ws.send(JSON.stringify({ t: 'pong', ts: num(m.ts, 0, 1e15) })); }
+    else if (m.t === 'net') { ws.every = ws.pace.every = m.every === 2 ? 2 : 1; }
     else if (m.t === 'gesture') r.match.gesture(ws.pid);
     else if (m.t === 'ready' && r.match.phase === 'select' && r.expected() === 1) r.match.phaseT = Math.min(r.match.phaseT, 1);
   }

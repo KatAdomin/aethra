@@ -1,5 +1,5 @@
 // Amizades, convites e equipes, com o servidor de verdade e várias contas ligadas ao mesmo tempo.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path';
+import { read, write } from './wire.mjs'; import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import WebSocket from 'ws';
 import { PROTOCOL } from '../shared/config.js';
 const PORT = 24000 + Math.floor(Math.random() * 2000), DIR = mkdtempSync(path.join(tmpdir(), 'arena-')), FILE = path.join(DIR, 'accounts.json');
@@ -10,8 +10,8 @@ async function server() {
   await new Promise(r => p.stdout.once('data', r)); return { p, stop: () => new Promise(r => { p.once('exit', r); p.kill('SIGTERM'); }) };
 }
 async function open(first) {
-  const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, notes: [], errors: [], gos: [], soc: null, send: m => ws.send(JSON.stringify(m)), close: () => ws.close() };
-  ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'social') c.soc = m; else if (m.t === 'note') c.notes.push(m); else if (m.t === 'error') c.errors.push(m.msg); else if (m.t === 'go') c.gos.push(m); else if (m.t === 's') { if (m.r) c.roster = m.r; c.snap = m; } else c[m.t] = m; });
+  const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, notes: [], errors: [], gos: [], soc: null, send: m => ws.send(write(m)), close: () => ws.close() };
+  ws.on('message', d => { const m = read(d); if (m.t === 'social') c.soc = m; else if (m.t === 'note') c.notes.push(m); else if (m.t === 'error') c.errors.push(m.msg); else if (m.t === 'go') c.gos.push(m); else if (m.t === 's') { if (m.r) c.roster = m.r; c.snap = m; } else c[m.t] = m; });
   await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); c.send(first); return c;
 }
 const enter = async (name, token) => { const c = await open({ t: 'hello', v: PROTOCOL, name, token }); await until(() => c.hello && c.soc, 'hello'); c.id = c.hello.me.id; c.token = c.hello.token || token; return c; };

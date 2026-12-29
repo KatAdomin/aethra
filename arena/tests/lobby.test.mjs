@@ -1,5 +1,5 @@
 // Lobby: identidade, gravação em disco, presença e convivência com clientes antigos.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path';
+import { read, write } from './wire.mjs'; import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import WebSocket from 'ws';
 import { PROTOCOL } from '../shared/config.js';
 const PORT = 21000 + Math.floor(Math.random() * 2000), DIR = mkdtempSync(path.join(tmpdir(), 'arena-')), FILE = path.join(DIR, 'accounts.json');
@@ -8,7 +8,7 @@ async function server() {
   const p = spawn(process.execPath, [path.join(import.meta.dirname, '../server/index.js')], { env: { ...process.env, PORT, DATA_DIR: DIR }, stdio: ['ignore', 'pipe', 'pipe'] }); p.err = ''; p.stderr.on('data', d => { p.err += d; });
   await new Promise(r => p.stdout.once('data', r)); return { p, stop: () => new Promise(r => { p.once('exit', r); p.kill('SIGTERM'); }) };
 }
-async function open(first) { const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, got: {}, send: m => ws.send(JSON.stringify(m)) }; ws.on('message', d => { const m = JSON.parse(d); c.got[m.t] = m; }); ws.on('close', () => { c.closed = true; }); await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); if (first) c.send(first); return c; }
+async function open(first) { const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, got: {}, send: m => ws.send(write(m)) }; ws.on('message', d => { const m = read(d); c.got[m.t] = m; }); ws.on('close', () => { c.closed = true; }); await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); }); if (first) c.send(first); return c; }
 const hello = async m => { const c = await open({ t: 'hello', v: PROTOCOL, ...m }); await until(() => c.got.hello); c.me = c.got.hello.me; return c; };
 
 test('lobby', async t => {
@@ -29,7 +29,7 @@ test('lobby', async t => {
     assert.ok(g.got.s.p.length); g.ws.close(); await until(() => a.got.lobby.playing === 0); b.ws.close(); b2.ws.close(); await until(() => a.got.lobby.online === 1);
   });
   await t.test('na partida vale o nome da conta; cliente antigo, sem token, continua entrando', async () => {
-    const g = await open({ t: 'join', mode: 'create', token, name: 'mentira' }), old = await open(); await until(() => g.got.welcome && g.got.s); let r; g.ws.on('message', d => { r = JSON.parse(d).r || r; });
+    const g = await open({ t: 'join', mode: 'create', token, name: 'mentira' }), old = await open(); await until(() => g.got.welcome && g.got.s); let r; g.ws.on('message', d => { r = read(d).r || r; });
     old.send({ t: 'join', mode: 'code', code: g.got.welcome.code, name: 'Antigo' }); await until(() => old.got.welcome && r?.some(p => p.name === 'Antigo')); assert.ok(r.some(p => p.name === 'Bia')); assert.ok(!r.some(p => p.name === 'mentira')); g.ws.close(); old.ws.close();
   });
   await t.test('ping no lobby e lixo na entrada', async () => { a.send({ t: 'ping', ts: 7 }); await until(() => a.got.pong); assert.equal(a.got.pong.ts, 7); for (const m of ['x', 'null', '[]', '{"t":"me","name":{},"hero":[]}', '{"t":"hello","token":{}}']) a.ws.send(m); a.got.pong = null; a.send({ t: 'ping', ts: 8 }); await until(() => a.got.pong); const j = await hello({ token: { x: 1 }, name: null, hero: 5 }); assert.equal(j.me.name, 'Jogador'); j.ws.close(); });
