@@ -1,37 +1,10 @@
 // Adversários e aliados controlados pelo computador: usam os mesmos comandos de um jogador.
 import { BTN, ABILITY_BTN, DT, PLAYER } from '../config.js';
 import { wrapAngle, clamp, dist2 } from '../math.js';
-import { stepMove, newMoveState, lineOfSight, cameraRay, groundAt } from '../physics.js';
+import { lineOfSight, cameraRay, groundAt } from '../physics.js'; import { navOf, smooth } from './nav.js';
 
 const NAMES = ['Aurora', 'Brisa', 'Cobalto', 'Delta', 'Eco', 'Faísca', 'Granito', 'Horizonte', 'Íris', 'Jade', 'Lince', 'Maré', 'Nimbo', 'Orla', 'Prisma', 'Rubi'];
 export const botName = m => { const used = new Set([...m.players.values()].map(p => p.name)), f = NAMES.filter(n => !used.has(n + ' (bot)')); return f[Math.floor(m.rng() * f.length)] + ' (bot)'; };
-
-/** Grafo de navegação: liga dois pontos se um corpo consegue andar em linha reta entre eles. */
-const graphs = new Map();
-export function navGraph(map) {
-  if (graphs.has(map.id)) return graphs.get(map.id);
-  const def = { speed: 6.5, jump: 8, abilities: [{ cooldown: 1 }] };
-  const top = (x, z, lim = 99) => { let y = -99; for (const s of map.solids) if (s.mat !== 'clip' && s.y0 <= lim && (s.t === 'r' || s.y1 <= lim + 0.6) && (s.t !== 'c' ? x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 : Math.hypot(x - s.x, z - s.z) < s.r)) y = Math.max(y, s.t === 'r' ? s.y0 + (s.y1 - s.y0) * (s.up > 0 ? (x - s.x0) / (s.x1 - s.x0) : 1 - (x - s.x0) / (s.x1 - s.x0)) : s.y1); return y; };
-  const N = map.nodes.map(([x, z, y]) => ({ x, z, y: top(x, z, y), e: [] }));
-  const walk = (a, b) => {
-    const x0 = Math.min(a.x, b.x) - 2, x1 = Math.max(a.x, b.x) + 2, z0 = Math.min(a.z, b.z) - 2, z1 = Math.max(a.z, b.z) + 2, near = { ...map, solids: map.solids.filter(s => s.t === 'c' ? s.x + s.r > x0 && s.x - s.r < x1 && s.z + s.r > z0 && s.z - s.r < z1 : s.x1 > x0 && s.x0 < x1 && s.z1 > z0 && s.z0 < z1) };   // só o que está perto do trecho
-    const st = Object.assign(newMoveState(), { x: a.x, y: a.y, z: a.z, ground: 1 }), d = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, b.z - a.z);
-    for (let i = 0; i < d / 6.5 * 30 * 1.25 + 8; i++) { stepMove(st, { b: 0, mx: 0, mz: 1, yaw, pitch: 0 }, def, near, 1 / 30); if (Math.hypot(st.x - b.x, st.z - b.z) < 0.7) return Math.abs(st.y - b.y) < 0.7; }
-    return false;
-  };
-  N.forEach((a, i) => N.forEach((b, j) => { const d = Math.hypot(a.x - b.x, a.z - b.z); if (i !== j && d < 14 && walk(a, b)) a.e.push([j, d]); }));
-  graphs.set(map.id, N); return N;
-}
-export function findPath(N, from, to) {
-  const near = (p, any) => { let b = 0, bd = 1e9; N.forEach((n, i) => { const d = Math.hypot(n.x - p.x, n.z - p.z) + Math.abs(n.y - p.y) * 4; if (d < bd && (any || n.e.length)) { bd = d; b = i; } }); return b; };
-  const s = near(from), g = near(to), cost = new Map([[s, 0]]), prev = new Map(), open = new Set([s]);
-  while (open.size) {
-    let c = -1, bf = 1e9; for (const i of open) { const f = cost.get(i) + Math.hypot(N[i].x - N[g].x, N[i].z - N[g].z); if (f < bf) { bf = f; c = i; } }
-    if (c === g) { const o = [g]; while (prev.has(o[0])) o.unshift(prev.get(o[0])); return o.map(i => N[i]); }
-    open.delete(c); for (const [j, d] of N[c].e) { const k = cost.get(c) + d; if (k < (cost.get(j) ?? 1e9)) { cost.set(j, k); prev.set(j, c); open.add(j); } }
-  }
-  return null;
-}
 
 export class BotBrain {
   constructor(m, p) { this.m = m; this.p = p; this.skill = 0.45 + m.rng() * 0.4; this.path = null; this.repath = 0; this.look = 0; this.target = null; this.strafe = 1; this.strafeT = 0; this.err = { x: 0, y: 0, t: 0 }; this.react = 0; this.stuck = 0; this.last = { x: 0, z: 0 }; this.goalJ = [0, 0]; this.goal = null; }
@@ -51,7 +24,7 @@ export class BotBrain {
       const ex = st.x + wx * 2.2, ez = st.z + wz * 2.2; if (!(groundAt(m.map, ex, ez, st.y + 0.6) > st.y - 6)) { this.strafe *= -1; wx = O.x - st.x; wz = O.z - st.z; }   // não recua para o vazio
       if (r() < 0.006) c.b |= BTN.JUMP;
     } else if (this.path?.length) {
-      const n = this.path[0]; if (dist2(st, n) < 1.1) this.path.shift(); wx = n.x - st.x; wz = n.z - st.z;
+      const n = this.path[0]; if (dist2(st, n) < 1.1) { this.path.shift(); if (this.path.length > 1 && st.ground) this.path = smooth(m.map, st, this.path, 4); } wx = n.x - st.x; wz = n.z - st.z;
     } else if (!onPoint || !seen) { wx = O.x + this.goalJ[0] * 0.8 * wide - st.x; wz = O.z + this.goalJ[1] * 0.8 * wide - st.z; if (Math.hypot(wx, wz) < 1) wx = wz = 0; }
     // mira
     let yaw = Math.hypot(wx, wz) > 0.2 ? Math.atan2(wx, wz) : st.yaw, pitch = 0;
@@ -93,10 +66,10 @@ export class BotBrain {
   }
   plan(t) {
     const { m, p } = this; const O = this.goal = m.mode.goal(m, p), wide = Math.min(1, O.r / 7.5); let g = { x: O.x + this.goalJ[0] * 0.5 * wide, z: O.z + this.goalJ[1] * 0.5 * wide, y: O.y };
-    if (p.hp < p.def.health * 0.4 && !O.rush) { let bd = 22; m.map.packs.forEach((k, i) => { const d = dist2(k, p.st); if (!(m.packs[i] > 0) && d < bd) { bd = d; g = { ...k, exact: true }; } }); }
+    if (p.hp < p.def.health * 0.4 && !O.rush) { let bd = 30; m.map.packs.forEach((k, i) => { const d = dist2(k, p.st); if (!(m.packs[i] > 0) && d < bd) { bd = d; g = { ...k, exact: true }; } }); }
     else if (t && !O.rush && p.def.ai.range[1] < 5) g = t.st;
     if (dist2(g, p.st) < Math.min(5, O.r) && Math.abs(g.y - p.st.y) < 1.6 && !g.exact) { this.path = null; return; }
-    this.path = findPath(navGraph(m.map), p.st, g); if (this.path) { if (this.path.length > 1 && dist2(p.st, this.path[1]) < dist2(this.path[0], this.path[1]) + 0.5) this.path.shift(); if (g.exact) this.path.push(g); }
+    this.path = navOf(m.map).path(p.st, g); if (this.path) { this.path = p.st.ground ? smooth(m.map, p.st, this.path) : this.path; if (g.exact) this.path.push(g); }
   }
 }
 export { DT };

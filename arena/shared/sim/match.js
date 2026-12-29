@@ -139,6 +139,8 @@ export class Match {
     for (const p of this.players.values()) { const h = p.hist, i = this.tick % (PAST + 1) * 3; h[i] = p.st.x; h[i + 1] = p.st.y; h[i + 2] = p.st.z; }
   }
   stepPlayer(p) {
+    // saída da base: corre mais por alguns segundos, até atacar ou levar dano. Os mapas são grandes, e a volta à luta não pode demorar
+    if (this.phase === 'play' && this.mode.online) p.sprint = this.inSpawn(p) ? this.cfg.sprint.time : Math.max(0, (p.sprint || 0) - DT);
     if (this.phase === 'play') p.use[p.hero] = (p.use[p.hero] || 0) + DT;   // tempo em jogo, por personagem
     if (p.dead > 0) {
       p.dead -= DT; if (p.cmds.length) { p.seq = p.cmds[p.cmds.length - 1].seq; p.cmds.length = 0; }
@@ -161,7 +163,7 @@ export class Match {
     const st = p.st, frozen = this.phase === 'ended';
     if (p.stun > 0 || frozen) cmd = { ...cmd, b: 0, mx: 0, mz: 0 };
     if (this.phase === 'select') cmd = { ...cmd, b: cmd.b & BTN.JUMP };
-    st.busy = p.cast || p.stun > 0 ? 1 : 0; st.spd = (p.empower ? p.empower.speed : 1) * (p.boost ? p.boost.speed : 1) * (p.cast ? 0.6 : 1);
+    st.busy = p.cast || p.stun > 0 ? 1 : 0; st.spd = (p.empower ? p.empower.speed : 1) * (p.boost ? p.boost.speed : 1) * (p.cast ? 0.6 : 1) * (p.sprint > 0 ? this.cfg.sprint.speed : 1);
     if (p.stun > 0) st.root = Math.max(st.root, DT * 1.5);
     stepMove(st, cmd, p.def, this.map, DT);
     this.keepInBounds(p);
@@ -179,7 +181,7 @@ export class Match {
     if (s.y < this.cfg.killY) { const by = this.lastAttacker(p); this.kill(p, by, 'fall'); }
   }
   useAbilities(p, cmd) {
-    const A = p.def.abilities;
+    const A = p.def.abilities; if (cmd.b & ~(BTN.JUMP | BTN.A1 | BTN.RELOAD) && !this.inSpawn(p)) p.sprint = 0;
     if (p.st.surgeT > 0 && A[0].cloak && cmd.b & ~(BTN.JUMP | BTN.A1 | BTN.RELOAD)) p.st.surgeT = 0;          // atacar revela
     if (cmd.b & BTN.RELOAD) this.startReload(p);
     if (p.cast || p.st.surgeT > 0 && !A[0].soar || p.st.dashT > 0.05) return;
@@ -236,7 +238,7 @@ export class Match {
     if (dst.st.surgeT > 0 && dst.def.abilities[0].guard) amount *= 1 - dst.def.abilities[0].guard;
     if (dst.brace) { dst.brace.stored += amount * dst.brace.ab.store; amount *= 1 - dst.brace.ab.guard; }
     amount = Math.round(amount); const real = Math.min(amount, dst.hp + dst.shield);
-    const s = Math.min(dst.shield, amount); dst.shield -= s; dst.hp -= amount - s; if (dst.shelter?.undying) dst.hp = Math.max(1, dst.hp); dst.lastHurt = this.time;
+    const s = Math.min(dst.shield, amount); dst.shield -= s; dst.hp -= amount - s; if (dst.shelter?.undying) dst.hp = Math.max(1, dst.hp); dst.lastHurt = this.time; dst.sprint = 0;
     src.stats.damage += real; src.ult = Math.min(100, src.ult + real * this.cfg.ultimate.perDamage);
     dst.hurtBy.set(src.id, this.time); this.mode.onDamage?.(this, src, dst, real);
     if (knock) { const [x, z, f, lift = 0] = knock, L = Math.hypot(x, z) || 1; dst.st.vx += x / L * f; dst.st.vz += z / L * f; if (lift) { dst.st.vy = Math.max(dst.st.vy, lift); dst.st.ground = 0; dst.st.y += 0.03; } }

@@ -1,7 +1,7 @@
 // Conquista do Altar: uma área no centro. Quem a controla pontua; não há limite de tempo.
 import { newPoint, stepPoint, locked, pointState, base } from './control.js';
 
-const RULES = { unlock: 12, capture: 4, perSecond: 0.8, target: 100 };
+const RULES = { unlock: 16, capture: 4, perSecond: 0.8, target: 100 };
 export default {
   id: 'altar', name: 'Conquista do Altar', short: 'Altar', online: true, target: RULES.target,
   desc: `Controle o altar no centro até marcar ${RULES.target} pontos.`,

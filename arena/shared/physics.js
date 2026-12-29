@@ -2,6 +2,20 @@
 import { CONFIG, PLAYER, BTN } from './config.js';
 import { clamp, aimDir } from './math.js';
 
+// Os mapas têm centenas de sólidos: um índice em quadrados de 6 m deixa cada conta olhar só os que estão perto.
+const CELL = 6, SLACK = 1.3, NONE = [];
+const extent = s => s.t === 'c' ? [s.x - s.r, s.x + s.r, s.z - s.r, s.z + s.r] : [s.x0, s.x1, s.z0, s.z1];
+/** near: sólidos a até SLACK do quadrado, na ordem do mapa; tight: índices dos que tocam o quadrado, para os raios. */
+function index(map) {
+  if (map.ix?.of === map.solids) return map.ix; const of = map.solids, E = of.map(extent), x0 = Math.min(...E.map(e => e[0])) - 2, z0 = Math.min(...E.map(e => e[2])) - 2, nx = Math.ceil((Math.max(...E.map(e => e[1])) + 2 - x0) / CELL), nz = Math.ceil((Math.max(...E.map(e => e[3])) + 2 - z0) / CELL);
+  const make = () => Array.from({ length: nx * nz }, () => []), near = make(), tight = make(), each = (e, m, fn) => { for (let i = Math.max(0, Math.floor((e[0] - m - x0) / CELL)); i <= Math.min(nx - 1, Math.floor((e[1] + m - x0) / CELL)); i++) for (let j = Math.max(0, Math.floor((e[2] - m - z0) / CELL)); j <= Math.min(nz - 1, Math.floor((e[3] + m - z0) / CELL)); j++) fn(i + j * nx); };
+  of.forEach((s, i) => { each(E[i], SLACK, c => near[c].push(s)); each(E[i], 0.01, c => tight[c].push(i)); }); return map.ix = { of, x0, z0, nx, nz, near, tight, seen: new Int32Array(of.length), turn: 0 };
+}
+/** Sólidos que podem tocar um círculo de raio r em (x,z). */
+export function around(map, x, z, r = 0) {
+  if (r > SLACK) return map.solids; const g = index(map), i = Math.floor((x - g.x0) / CELL), j = Math.floor((z - g.z0) / CELL); return i >= 0 && j >= 0 && i < g.nx && j < g.nz ? g.near[i + j * g.nx] : NONE;
+}
+
 /** Altura do topo de um sólido em (x,z). */
 export function topAt(s, x, z) {
   if (s.t !== 'r') return s.y1;
@@ -16,7 +30,7 @@ const overlaps = (s, x, z, r) => {
 };
 export function groundAt(map, x, z, y, r = PLAYER.radius * 0.7) {
   let g = -Infinity;
-  for (const s of map.solids) {
+  for (const s of around(map, x, z, r)) {
     if (!overlaps(s, x, z, r)) continue;
     const t = topAt(s, x, z);
     if (t <= y + PLAYER.step && t > g) g = t;
@@ -25,8 +39,8 @@ export function groundAt(map, x, z, y, r = PLAYER.radius * 0.7) {
 }
 function ceilingAt(map, x, z, y) {
   let c = Infinity;
-  for (const s of map.solids) {
-    const b = s.t === 'r' ? s.y0 : s.y0;
+  for (const s of around(map, x, z, PLAYER.radius)) {
+    const b = s.y0;
     if (b >= y - 0.05 && b < c && overlaps(s, x, z, PLAYER.radius * 0.7)) c = b;
   }
   return c;
@@ -34,7 +48,7 @@ function ceilingAt(map, x, z, y) {
 /** Empurra o círculo do jogador para fora das paredes. Devolve true se encostou. */
 export function pushOut(map, p, r = PLAYER.radius, h = PLAYER.height) {
   let hit = false;
-  for (let k = 0; k < 2; k++) for (const s of map.solids) {
+  for (let k = 0; k < 2; k++) for (const s of around(map, p.x, p.z, r)) {
     if (p.y + h <= s.y0 + 0.02 || p.y + PLAYER.step >= topAt(s, p.x, p.z)) continue;
     if (s.t === 'c') {
       const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + r;
@@ -55,32 +69,40 @@ export function pushOut(map, p, r = PLAYER.radius, h = PLAYER.height) {
 
 /** Distância até o primeiro sólido no raio, ou max. */
 export function raycast(map, o, d, max) {
-  let best = max;
-  for (const s of map.solids) {
-    let t0 = 0, t1 = best;
-    if (s.t === 'c') {
-      const ox = o.x - s.x, oz = o.z - s.z, a = d.x * d.x + d.z * d.z, b = ox * d.x + oz * d.z, c = ox * ox + oz * oz - s.r * s.r;
-      if (a < 1e-9) { if (c > 0) continue; }
-      else { const q = b * b - a * c; if (q < 0) continue; const w = Math.sqrt(q); t0 = Math.max(t0, (-b - w) / a); t1 = Math.min(t1, (-b + w) / a); }
-    } else {
-      let miss = false;
-      for (const [p, v, a, b] of [[o.x, d.x, s.x0, s.x1], [o.z, d.z, s.z0, s.z1]]) {
-        if (Math.abs(v) < 1e-9) { if (p < a || p > b) { miss = true; break; } continue; }
-        const i = (a - p) / v, j = (b - p) / v; t0 = Math.max(t0, Math.min(i, j)); t1 = Math.min(t1, Math.max(i, j));
-      }
-      if (miss) continue;
-    }
-    if (Math.abs(d.y) < 1e-9) { if (o.y < s.y0 || o.y > s.y1) continue; }
-    else { const i = (s.y0 - o.y) / d.y, j = (s.y1 - o.y) / d.y; t0 = Math.max(t0, Math.min(i, j)); t1 = Math.min(t1, Math.max(i, j)); }
-    if (t0 > t1) continue;
-    if (s.t === 'r') {           // dentro da caixa da rampa: procura onde o raio cruza a superfície
-      let found = -1;
-      for (let t = t0; t <= t1 + 0.1; t += 0.1) if (o.y + d.y * t <= topAt(s, o.x + d.x * t, o.z + d.z * t)) { found = t; break; }
-      if (found < 0) continue; t0 = found;
-    }
-    if (t0 < best) best = t0;
+  const g = index(map), turn = ++g.turn; let best = max;
+  // atravessa os quadrados na ordem em que o raio passa por eles e para no primeiro que já fica depois da batida
+  let i = Math.floor((o.x - g.x0) / CELL), j = Math.floor((o.z - g.z0) / CELL); const si = d.x > 0 ? 1 : -1, sj = d.z > 0 ? 1 : -1, ax = Math.abs(d.x) < 1e-9 ? Infinity : CELL / Math.abs(d.x), az = Math.abs(d.z) < 1e-9 ? Infinity : CELL / Math.abs(d.z);
+  let tx = ax === Infinity ? Infinity : (g.x0 + (i + (si > 0)) * CELL - o.x) / d.x, tz = az === Infinity ? Infinity : (g.z0 + (j + (sj > 0)) * CELL - o.z) / d.z;
+  for (let t = 0; t < best;) {
+    if (i >= 0 && j >= 0 && i < g.nx && j < g.nz) for (const q of g.tight[i + j * g.nx]) if (g.seen[q] !== turn) { g.seen[q] = turn; const h = hit(g.of[q], o, d, best); if (h < best) best = h; }
+    if (tx === Infinity && tz === Infinity) break; if (tx < tz) { t = tx; tx += ax; i += si; } else { t = tz; tz += az; j += sj; }
   }
   return best;
+}
+/** Onde o raio encontra um sólido, ou max. */
+function hit(s, o, d, max) {
+  let t0 = 0, t1 = max;
+  if (s.t === 'c') {
+    const ox = o.x - s.x, oz = o.z - s.z, a = d.x * d.x + d.z * d.z, b = ox * d.x + oz * d.z, c = ox * ox + oz * oz - s.r * s.r;
+    if (a < 1e-9) { if (c > 0) return max; }
+    else { const q = b * b - a * c; if (q < 0) return max; const w = Math.sqrt(q); t0 = Math.max(t0, (-b - w) / a); t1 = Math.min(t1, (-b + w) / a); }
+  } else {
+    let miss = false;
+    for (const [p, v, a, b] of [[o.x, d.x, s.x0, s.x1], [o.z, d.z, s.z0, s.z1]]) {
+      if (Math.abs(v) < 1e-9) { if (p < a || p > b) { miss = true; break; } continue; }
+      const i = (a - p) / v, j = (b - p) / v; t0 = Math.max(t0, Math.min(i, j)); t1 = Math.min(t1, Math.max(i, j));
+    }
+    if (miss) return max;
+  }
+  if (Math.abs(d.y) < 1e-9) { if (o.y < s.y0 || o.y > s.y1) return max; }
+  else { const i = (s.y0 - o.y) / d.y, j = (s.y1 - o.y) / d.y; t0 = Math.max(t0, Math.min(i, j)); t1 = Math.min(t1, Math.max(i, j)); }
+  if (t0 > t1) return max;
+  if (s.t === 'r') {           // dentro da caixa da rampa: procura onde o raio cruza a superfície
+    let found = -1;
+    for (let t = t0; t <= t1 + 0.1; t += 0.1) if (o.y + d.y * t <= topAt(s, o.x + d.x * t, o.z + d.z * t)) { found = t; break; }
+    if (found < 0) return max; t0 = found;
+  }
+  return Math.min(t0, max);
 }
 export function lineOfSight(map, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz);

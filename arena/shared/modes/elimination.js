@@ -2,7 +2,7 @@
 import { dist2 } from '../math.js';
 import { clock, base } from './control.js';
 
-const RULES = { target: 40, time: 420, extra: 60 };
+const RULES = { target: 30, time: 480, extra: 60 };
 export default {
   id: 'elimination', name: 'Combate em Equipe', short: 'Combate', online: true, target: RULES.target, noObjective: true, config: { respawnTime: 5 },
   desc: `Cada eliminação vale um ponto. Vence quem fizer ${RULES.target} ou estiver na frente aos ${RULES.time / 60} minutos.`,

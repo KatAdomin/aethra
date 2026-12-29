@@ -4,7 +4,7 @@ import { r2, dist2 } from '../math.js';
 import { groundAt } from '../physics.js';
 import { base } from './control.js';
 
-const RULES = { lock: 12, time: 110, bonus: 60, radius: 5.5, speed: 1.1, more: 0.3, back: 0.6, idle: 7, pause: 7 };
+const RULES = { lock: 15, time: 130, bonus: 60, radius: 6, speed: 1.9, more: 0.3, back: 0.8, idle: 7, pause: 7 };
 const tracks = new Map();
 /** Caminho de uma equipe: pontos com a distância percorrida até cada um. A equipe 1 usa o mesmo caminho girado. */
 export function track(map, team) {

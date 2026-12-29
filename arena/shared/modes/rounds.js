@@ -3,7 +3,7 @@ import { r2, dist2 } from '../math.js';
 import { base } from './control.js';
 
 const OUT = 600;                                                      // eliminado: só volta na próxima rodada
-const RULES = { target: 4, max: 9, lock: 5, time: 95, close: 25, shrink: 50, wide: 64, tight: 8, hurt: 0.05, more: 0.09, pause: 4.5, late: 8 };
+const RULES = { target: 4, max: 9, lock: 5, time: 105, close: 25, shrink: 55, wide: 134, tight: 9, hurt: 0.05, more: 0.09, pause: 4.5, late: 8 };
 /** Raio da barreira com `u` segundos de rodada: espera, fecha até um círculo pequeno e, no fim do tempo, some de vez. */
 export const barrier = u => u < RULES.close ? RULES.wide : u < RULES.close + RULES.shrink ? RULES.wide - (RULES.wide - RULES.tight) * (u - RULES.close) / RULES.shrink : Math.max(0, RULES.tight * (RULES.time - u) / (RULES.time - RULES.close - RULES.shrink));
 const alive = (m, t) => m.team(t).filter(p => !(p.dead > 0)).length;

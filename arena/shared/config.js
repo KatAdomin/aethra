@@ -1,6 +1,6 @@
 // Regras gerais da partida. Tudo que é ajuste de jogo fica aqui ou em shared/characters.
 /** Versão da conversa entre navegador e servidor. Suba quando uma mudança exigir recarregar a página. */
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 export const CONFIG = {
   tick: 60,               // passos de simulação por segundo
   snapshotEvery: 3,       // envia estado a cada N passos (20 por segundo)
@@ -10,6 +10,7 @@ export const CONFIG = {
   gravity: 23,
   killY: -14,
   respawnTime: 6,
+  sprint: { time: 9, speed: 1.4 },                                 // corrida ao sair da base
   regenDelay: 6,          // segundos sem levar dano até começar a regenerar
   regenRate: 54,          // vida por segundo
   pack: { small: 310, big: 680 },                                  // cruzes de cura do mapa

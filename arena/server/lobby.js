@@ -3,14 +3,14 @@ import { randomInt } from 'node:crypto';
 import { Match } from '../shared/sim/match.js';
 import { CONFIG, PROTOCOL } from '../shared/config.js';
 import { MODE_IDS, validMode } from '../shared/modes/index.js';
-import { loadAll, validMap, FOR } from '../shared/maps/index.js';
+import { loadAll, getMap, validMap, FOR, MAP_IDS } from '../shared/maps/index.js'; import { navOf } from '../shared/sim/nav.js';
 import { Social } from './social.js';
 import { Pace } from './pace.js';
 import { packShared, packMe, pack } from '../shared/codec.js';
 import { RANKED, drawMatch, rankOf } from '../shared/rank.js';
 import { Accounts, cleanName, validHero } from './accounts.js';
 
-await loadAll();                                                      // o servidor guarda a forma de todos os mapas; o cliente baixa um por vez
+await loadAll(); for (const id of MAP_IDS) navOf(getMap(id));                                                      // o servidor guarda a forma de todos os mapas; o cliente baixa um por vez
 const MAX_ROOMS = +process.env.MAX_ROOMS || 20, HOLD_MS = 20000, AWAY_MS = +process.env.DROP_MS || 60000;   // quanto a sala espera quem foi chamado, e quem caiu
 /** Fim de conexão sem despedida: queda de rede, celular bloqueado, página recarregada. Quem escolhe sair fecha de outro jeito. */
 const DROPPED = [1001, 1006], ELSEWHERE = 4001;

@@ -2,7 +2,7 @@
 import { dist2 } from '../math.js';
 import { newPoint, stepPoint, locked, clock, pointState, base } from './control.js';
 
-const RULES = { unlock: 10, capture: 3.5, perSecond: 0.4, target: 150, time: 420, extra: 60 };
+const RULES = { unlock: 15, capture: 3.5, perSecond: 0.4, target: 150, time: 480, extra: 60 };
 export default {
   id: 'zones', name: 'Dominação', short: 'Dominação', online: true, target: RULES.target,
   desc: `Três áreas no mapa, e cada uma soma pontos para quem a controla. Vence quem chegar a ${RULES.target} ou estiver na frente aos ${RULES.time / 60} minutos.`,
@@ -18,7 +18,7 @@ export default {
     const o = m.obj, team = m.team(p.team), k = team.indexOf(p), mates = team.filter(q => q !== p && !(q.dead > 0)); let best = o.points[0], low = 1e9;
     o.points.forEach((a, i) => {
       const there = mates.filter(q => q.brain ? q.brain.zone === i : dist2(q.st, a) < a.r + 3).length, mine = a.owner === p.team, danger = a.n[1 - p.team] > 0;
-      const cost = dist2(p.st, a) * 0.7 + there * 13 + (mine ? danger ? 4 : 30 : 0) - (p.brain?.zone === i ? 7 : 0) + (k * 7 + (p.team ? o.points.length - 1 - i : i) * 5) % 11; if (cost < low) { low = cost; best = a; if (p.brain) p.brain.next = i; }
+      const cost = dist2(p.st, a) * 0.45 + there * 13 + (mine ? danger ? 4 : 30 : 0) - (p.brain?.zone === i ? 7 : 0) + (k * 7 + (p.team ? o.points.length - 1 - i : i) * 5) % 11; if (cost < low) { low = cost; best = a; if (p.brain) p.brain.next = i; }
     });
     if (p.brain) p.brain.zone = p.brain.next; return best;
   },

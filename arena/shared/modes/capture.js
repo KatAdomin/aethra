@@ -3,7 +3,7 @@ import { r2, dist2 } from '../math.js';
 import { groundAt } from '../physics.js';
 import { clock, base } from './control.js';
 
-const RULES = { target: 3, time: 420, extra: 90, grab: 1.7, score: 2.4, slow: 0.12, back: 14 };
+const RULES = { target: 3, time: 480, extra: 90, grab: 1.7, score: 2.4, slow: 0.12, back: 14 };
 /** by: quem carrega (0 = ninguém). t: segundos até voltar sozinho, quando está no chão. */
 const planted = home => ({ home, pos: { ...home }, by: 0, t: 0 });
 const atHome = f => !f.by && !(f.t > 0);
