@@ -4,7 +4,7 @@ import { FileStore } from './store.js';
 import { CHARACTERS } from '../shared/characters/index.js';
 import { claim, purchase, wear, publicLook, badgeOf } from '../shared/cosmetics.js';
 import { record, reap, emptyRecord, fixRecord, totals } from '../shared/record.js';
-import { STARTERS, buy, collect, fixHonor, hasHero, settle } from '../shared/honor.js';
+import { STARTERS, buy, collect, claimRank, fixHonor, hasHero, settle } from '../shared/honor.js';
 import { fixElo, settleElo } from '../shared/rank.js';
 import { SEASON } from '../shared/season.js';
 import { collectPass, earnXp, fixPass, openPlus } from '../shared/pass.js';
@@ -22,7 +22,7 @@ export class Accounts {
   constructor(store = new FileStore('accounts')) {
     this.store = store; this.byToken = new Map(); this.byName = new Map(); this.made = []; const old = Date.now() - IDLE_DAYS * DAY;
     // conta criada só por abrir a página, que nunca jogou nem voltou, sai depois de 90 dias
-    for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && !a.items && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); a.honor = fixHonor(a.honor); a.elo = fixElo(a.elo); if (a.pass || SEASON.open) a.pass = fixPass(a.pass); if (!this.can(a, a.hero)) a.hero = STARTERS[0]; }   // contas de antes da honra
+    for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && !a.items && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); a.honor = fixHonor(a.honor); a.elo = fixElo(a.elo); claimRank(a.honor, a.elo); if (a.pass || SEASON.open) a.pass = fixPass(a.pass); if (!this.can(a, a.hero)) a.hero = STARTERS[0]; }   // contas de antes da honra
   }
   get(id) { return typeof id === 'string' ? this.store.get(id) : undefined; }
   index(a, old) { if (old !== undefined) this.byName.get(old)?.delete(a); const k = fold(a.name); this.byName.has(k) ? this.byName.get(k).add(a) : this.byName.set(k, new Set([a])); if (old !== undefined && !this.byName.get(old)?.size) this.byName.delete(old); }
@@ -45,7 +45,7 @@ export class Accounts {
    *  partida vale honra (open), acerta honra, moedas e o passe. ranked: vale Elo, mesmo saindo antes de a luta começar.
    *  Devolve { won, gain }, ou null se nada contou. */
   finished(a, report, open, ranked) {
-    const rec = a.rec ? fixRecord(a.rec) : emptyRecord(), ok = record(rec, report), elo = ranked ? settleElo(a.elo, report) : null; if (!ok && !elo) return null; if (ok) a.rec = rec; const won = ok ? reap(a, rec) : [], h = ok && open ? settle(a.honor, report) : null, xp = h && a.pass ? earnXp(a.pass, report) : null;
+    const rec = a.rec ? fixRecord(a.rec) : emptyRecord(), ok = record(rec, report), elo = ranked ? settleElo(a.elo, report) : null; if (!ok && !elo) return null; if (elo) { const L = claimRank(a.honor, a.elo); if (L.length) elo.heroes = L; } if (ok) a.rec = rec; const won = ok ? reap(a, rec) : [], h = ok && open ? settle(a.honor, report) : null, xp = h && a.pass ? earnXp(a.pass, report) : null;
     this.store.touch(); return { won, gain: h || elo ? { ...h || { r: report.r, honor: 0, now: a.honor.now, run: a.honor.run, coins: 0 }, ...elo && { elo }, ...xp && { xp } } : null };
   }
   /** Ícone, moldura e título em uso, para as listas. */

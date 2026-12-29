@@ -5,6 +5,7 @@ import { icon } from '../../icons.js';
 import { swap } from '../people.js';
 import { ALL_FREE, GEMS, HONOR, LOCKED, PASS_HERO, PRICE, ROAD, STAGES, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
 import { SEASON } from '../../../../shared/season.js';
+import { rankFor } from '../../../../shared/rank.js';
 import { heroLevel, levelOf } from '../../../../shared/pass.js';
 import { displayName } from '../../../../shared/characters/index.js';
 
@@ -14,6 +15,7 @@ const off = app => !app.closet.open || app.closet.waiting ? 'disabled' : '';
 export function lockBox(app) {
   const id = app.hero, C = app.closet, h = C.honor; if (C.can(id)) return '';
   if (id === PASS_HERO) { const L = levelOf(C.pass) >= heroLevel; return `<div class="lockbox"><p class="lockline">${icon('lock')}<b>Exclusivo do passe ${esc(SEASON.name)}</b></p><button class="btn main wide" data-pass data-f="pass">${icon('pass')} ${L ? 'Receber no passe' : 'Ver o passe'}</button><small>${L ? 'Ele já está esperando por você.' : `Ele chega no nível ${heroLevel}, na trilha livre.`}</small><button class="btn wide" data-try data-f="try">Testar no treino</button></div>`; }
+  const R = rankFor(id); if (R) { const top = C.elo.top; return `<div class="lockbox"><p class="lockline">${icon('lock')}<b>Prêmio do ${R.name}</b></p><u class="meter" style="--k:${Math.min(1, top / R.at)}"></u><small>Chegue ao ${R.name} na Ranqueada para liberar. Faltam ${R.at - C.elo.now} de Elo.</small><button class="btn main wide" data-ranked data-f="ranked">${icon('ranked')} Ir para a Ranqueada</button><button class="btn wide" data-try data-f="try">Testar no treino</button></div>`; }
   const can = h.coins >= PRICE, pick = ready(h).find(s => s.kind === 'hero');
   return `<div class="lockbox"><p class="lockline">${icon('lock')}<b>Bloqueado</b></p>
     ${pick ? `<button class="btn main wide" data-gift="${pick.at}" data-f="gift" ${off(app)}>Liberar com a recompensa da honra</button>` : ''}
@@ -29,7 +31,7 @@ export function sure(b) {
 /** Botões do lockBox. Devolve se o clique era de um deles. */
 export function lockClick(app, lobby, b) {
   const d = b.dataset; if ('buy' in d) { if (sure(b)) app.closet.buy(app.hero); }
-  else if ('gift' in d) app.closet.collect(+d.gift, app.hero); else if ('try' in d) app.train(); else if ('road' in d) lobby.go('honor'); else if ('pass' in d) lobby.go('pass'); else return false; return true;
+  else if ('gift' in d) app.closet.collect(+d.gift, app.hero); else if ('try' in d) app.train(); else if ('road' in d) lobby.go('honor'); else if ('pass' in d) lobby.go('pass'); else if ('ranked' in d) { app.setMode('ranked'); lobby.go('play'); } else return false; return true;
 }
 
 let pick = null;                                                        // recompensa de personagem sendo escolhida

@@ -70,6 +70,12 @@ const P = {
   honor: '<path d="M32 3 58 13v18c0 16-11 25-26 31C17 56 6 47 6 31V13z" fill="currentColor"/><path d="M32 14l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#171330"/>',
   coin: '<circle cx="32" cy="32" r="27" fill="currentColor"/><circle cx="32" cy="32" r="20" fill="none" stroke="#171330" stroke-width="4"/><path d="M32 19 44 32 32 45 20 32z" fill="#171330"/>',
   lock: '<path d="M12 28h40v31H12z" fill="currentColor"/><path d="M20 28v-9a12 12 0 0 1 24 0v9" fill="none" stroke="currentColor" stroke-width="7"/>',
+  feather: '<path d="M56 6Q26 8 14 32q-4 9-2 18L4 60l4 2 9-10q26 0 34-22l-9 2 11-9q3-8 3-17z" fill="currentColor"/><path d="M46 17 15 51" stroke="#0b0e1a" stroke-width="3" stroke-linecap="round"/>',
+  wings: '<path d="M30 50Q30 26 4 8q-2 9 4 16-5 0-5 1 2 7 9 10-4 1-4 2 4 5 11 6l-3 3q6 5 14 4zM34 50Q34 26 60 8q2 9-4 16 5 0 5 1-2 7-9 10 4 1 4 2-4 5-11 6l3 3q-6 5-14 4z" fill="currentColor"/>',
+  skybeam: '<path d="M24 2h16l5 42H19z" fill="currentColor"/><ellipse cx="32" cy="50" rx="26" ry="9" fill="none" stroke="currentColor" stroke-width="5"/><path d="M8 18l7 5M56 18l-7 5M10 34h6M54 34h-6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+  embrace: '<circle cx="32" cy="17" r="9" fill="currentColor"/><path d="M22 60q0-30 10-30t10 30z" fill="currentColor"/><path d="M28 58Q4 56 3 22q9 2 13 13 4 9 12 11zM36 58q24-2 25-36-9 2-13 13-4 9-12 11z" fill="currentColor"/>',
+  ladder: '<path d="M22 2h20l12 58H10z" fill="currentColor" opacity=".35"/><path d="M20 4 12 60M44 4l8 56" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M20 14h24M18 26h28M16 38h32M14 50h36" stroke="currentColor" stroke-width="5"/>',
+  check: '<path d="M8 34 24 50 56 14" fill="none" stroke="currentColor" stroke-width="9"/>',
   // navegação do lobby
   darts: '<path d="M4 22 40 8l-8 10zM10 40l44-14-10 11zM22 60l34-12-8 10z" fill="currentColor"/><circle cx="9" cy="54" r="4" fill="currentColor"/>',
   wake: '<path d="M24 12 54 22 28 34l4-11z" fill="currentColor"/><path d="M4 16h14M8 27h16" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M4 48q7-8 14-1t13-2 14 2 15 1q-3 12-28 12T4 48z" fill="currentColor"/>',

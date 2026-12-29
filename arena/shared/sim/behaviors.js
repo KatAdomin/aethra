@@ -4,7 +4,7 @@ import { PLAYER } from '../config.js';
 import { r2, clamp, aimDir } from '../math.js';
 import { raycast, groundAt, lineOfSight, pushOut, cameraRay } from '../physics.js';
 import { rayPlayer } from './match.js';
-import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, effects } from './common.js';
+import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, effects, strip, setback, quench } from './common.js';
 import { ARTS, ART_STEPS } from './arts.js';
 import { FEATS, FEAT_STEPS } from './feats.js';
 
@@ -104,7 +104,8 @@ export const BEHAVIORS = {
       m.emit('fx', slot, p.id, r2(x), r2(y), r2(z), 0, 0);
       m.after(ab.delay, () => {
         m.emit('fx', slot, p.id, r2(x), r2(y), r2(z), 1, 0);
-        for (const e of m.enemiesOf(p)) if (Math.hypot(e.st.x - x, e.st.z - z) < ab.radius + 0.3 && Math.abs(e.st.y - y) < 2.2) m.damage(p, e, ab.damage, effects(ab, { knock: ab.lift ? [e.st.x - x || 0.01, e.st.z - z, ab.knock || 0, ab.lift] : null }));
+        if (ab.quench) quench(m, p, ab, { x, y, z });
+        for (const e of m.enemiesOf(p)) if (Math.hypot(e.st.x - x, e.st.z - z) < ab.radius + 0.3 && Math.abs(e.st.y - y) < 2.2) { if (!m.invulnerable(e)) { if (ab.strip) strip(e); if (ab.setback) setback(e, ab.setback); } m.damage(p, e, ab.damage, effects(ab, { knock: ab.lift ? [e.st.x - x || 0.01, e.st.z - z, ab.knock || 0, ab.lift] : null })); }
         if (ab.heal) for (const a of m.alliesOf(p)) if (Math.hypot(a.st.x - x, a.st.z - z) < ab.radius + 0.3 && Math.abs(a.st.y - y) < 2.6) m.heal(p, a, ab.heal);
         hitSummons(m, p, { x, y, z }, ab.radius, ab.damage);
       });

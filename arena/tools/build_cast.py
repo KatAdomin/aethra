@@ -6,7 +6,7 @@ com as peças de build_skins.py.
 
 Do 13 em diante cada personagem tem o próprio arquivo em tools/cast/, com as peças comuns em tools/cast/parts.py.
 
-Uso:  python3 tools/build_cast.py [11 12 … 40]
+Uso:  python3 tools/build_cast.py [11 12 … 41]
 """
 import importlib, math, sys
 import numpy as np
@@ -157,12 +157,16 @@ def ribbon(m, path, wd, th, paint, c0):
         c = (np.mean(r0, 0) + np.mean(r1, 0)) / 2
         for i in range(4): j = (i + 1) % 4; m.quad(r0[i], r0[j], r1[j], r1[i], rigid('head'), paint, (r0[i] + r0[j] + r1[i] + r1[j]) / 4 - c)
 
-CAST = range(13, 41)
+CAST = range(13, 42)
+BASE = B.JOINTS
 def build(i):
     if i in AXES: ax, fn = AXES[i], globals()[f'character{i}']
     else: q = importlib.import_module(f'cast.character{i}'); ax, fn = q.AXES, q.build
+    B.JOINTS = BASE + getattr(q if i not in AXES else None, 'BONES', []); B.JI = {n: k for k, (n, _, _) in enumerate(B.JOINTS)}   # ossos a mais (asas, auréola)
     B.__dict__.update(B.DEFAULT_AXES | {k: v for k, v in ax.items() if k != 'FACE'}); sh = Sheet(i); m = Mesh(); fn(m, sh)
-    B.write_glb(B.OUT / f'character{i}.glb', f'Character{i}', m, B.atlas(sh, m), compact=i in CAST); B.portrait(sh, i, ax.get('FACE'))
+    B.write_glb(B.OUT / f'character{i}.glb', f'Character{i}', m, B.atlas(sh, m), compact=i in CAST)
+    if i not in AXES and hasattr(q, 'portrait'): q.portrait(B.OUT / f'character{i}.webp')
+    else: B.portrait(sh, i, ax.get('FACE'))
 
 if __name__ == '__main__':
     for i in [int(a) for a in sys.argv[1:]] or [*AXES, *CAST]: build(i)

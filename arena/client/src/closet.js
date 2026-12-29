@@ -2,7 +2,7 @@
 // Na versão sem servidor as mesmas regras (shared/cosmetics.js) rodam neste aparelho e ficam salvas nele.
 import { claim, emptyBag, getItem, lookOf, owns, purchase, titleOf, wear } from '../../shared/cosmetics.js';
 import { emptyRecord, record, reap } from '../../shared/record.js';
-import { buy, collect, fixHonor, hasHero, ready, settle } from '../../shared/honor.js';
+import { buy, claimRank, collect, fixHonor, hasHero, ready, settle } from '../../shared/honor.js';
 import { fixElo, settleElo } from '../../shared/rank.js';
 import { SEASON } from '../../shared/season.js';
 import { LEVELS, collectPass, earnXp, fixPass, openPlus, waiting } from '../../shared/pass.js';
@@ -10,7 +10,7 @@ import { displayName } from '../../shared/characters/index.js';
 import { toast } from './toast.js';
 
 export class Closet {
-  constructor(app) { this.app = app; this.waiting = null; app.settings.bag ||= emptyBag(); app.settings.honor = fixHonor(app.settings.honor); app.settings.elo = fixElo(app.settings.elo); if (SEASON.open) app.settings.pass = fixPass(app.settings.pass); }
+  constructor(app) { this.app = app; this.waiting = null; app.settings.bag ||= emptyBag(); app.settings.honor = fixHonor(app.settings.honor); app.settings.elo = fixElo(app.settings.elo); if (app.offline) claimRank(app.settings.honor, app.settings.elo); if (SEASON.open) app.settings.pass = fixPass(app.settings.pass); }
   /** Honra, moedas e personagens liberados. Sem conexão, os últimos números que o servidor mandou. */
   get honor() { return this.app.settings.honor; }
   /** Elo da Ranqueada e o passe da temporada, do mesmo jeito. */
@@ -30,7 +30,7 @@ export class Closet {
   get record() { return this.app.offline ? this.app.settings.record ||= emptyRecord() : this.app.link.me?.rec || null; }
   /** Só na versão sem servidor: a partida contra bots entra no registro deste aparelho. ranked: vale Elo também. */
   finished(report, ranked) {
-    const ok = record(this.record, report), elo = ranked ? settleElo(this.elo, report) : null; if (!ok && !elo) return; const ids = ok ? reap(this.bag, this.record) : [], H = this.honor, h = ok ? settle(H, report) : null, xp = h ? earnXp(this.pass, report) : null; this.app.save();
+    const ok = record(this.record, report), elo = ranked ? settleElo(this.elo, report) : null; if (!ok && !elo) return; if (elo) { const L = claimRank(this.honor, this.elo); if (L.length) elo.heroes = L; } const ids = ok ? reap(this.bag, this.record) : [], H = this.honor, h = ok ? settle(H, report) : null, xp = h ? earnXp(this.pass, report) : null; this.app.save();
     if (h || elo) this.app.gained({ ...h || { r: report.r, honor: 0, now: H.now, run: H.run, coins: 0 }, ...elo && { elo }, ...xp && { xp } }); this.earned(ids);
   }
   earned(ids) { const L = ids.map(getItem).filter(Boolean); if (L.length) toast(`${L.length > 1 ? 'Recompensas novas' : 'Recompensa nova'}: ${L.map(i => i.name).join(', ')}.`, { kind: 'good', time: 9000 }); }

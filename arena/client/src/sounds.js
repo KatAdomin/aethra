@@ -162,7 +162,14 @@ export default (T, Z) => {
       3: o => { boom(o, 0.4, 0.4, 0.2, 80); many(3, 0.12, (t, i) => moan(o, [190, 250, 150][i], 0.4, 0.15, 0.18 + t)); }, 4: o => { many(9, 0.1, (t, i) => moan(o, 130 + (i * 70) % 230, 0.3, 0.07 + i * 0.008, t)); T(o, { f: 45, to: 190, d: 1, v: 0.42, a: 0.8, type: 'sawtooth', fm: 18, fr: 23 }); boom(o, 1, 0.9, 1, 110); T(o, { f: 74, to: 60, d: 1.9, v: 0.5, at: 1, type: 'sawtooth', fm: 30, fr: 15 }); air(o, 500, 2600, 1.8, 0.42, 1, 0.6); },
       hit: o => { Z(o, { f: 1300, to: 320, d: 0.1, v: 0.38, type: 'lowpass' }); moan(o, 320, 0.09, 0.2); }, bite: o => { crack(o, 0.2); Z(o, { f: 800, to: 240, d: 0.1, v: 0.34, type: 'lowpass' }); moan(o, 210, 0.12, 0.14); },
     },
+    // 41: sinos limpos, coro e bater de asas
+    character41: {
+      0: o => { air(o, 1400, 4200, 0.12, 0.2, 0, 1.6); T(o, { f: 1568, to: 1319, d: 0.16, v: 0.07, type: 'triangle' }); }, 1: o => { many(3, 0.17, (t, i) => air(o, 260, 1500, 0.22, 0.42 - i * 0.08, t, 0.7)); [784, 988, 1175].forEach((f, i) => T(o, { f, d: 0.35, v: 0.07, at: 0.05 + i * 0.07, type: 'triangle' })); }, 2: o => { T(o, { f: 2093, to: 523, d: 0.6, v: 0.09, a: 0.05 }); choir(o, 392, 0.7, 0.05, 0.08); air(o, 5200, 900, 0.55, 0.2, 0.15); },
+      3: o => { [659, 880, 1109, 1319].forEach((f, i) => bell(o, f, 0.09, 0.7, 0.08 + i * 0.06)); air(o, 400, 1700, 0.4, 0.26, 0.1, 0.7); }, 4: o => { choir(o, 220, 2.6, 0.09, 0.1); choir(o, 330, 2.3, 0.07, 0.35); T(o, { f: 55, to: 110, d: 0.9, v: 0.34, a: 0.6 }); bell(o, 880, 0.18, 2, 0.8); bell(o, 1320, 0.12, 2, 0.86); boom(o, 0.9, 1, 0.8, 100); air(o, 7000, 500, 1.1, 0.34, 0.5, 0.6); },
+      hit: o => { T(o, { f: 1175, to: 880, d: 0.09, v: 0.14, type: 'triangle' }); Z(o, { f: 3200, to: 1200, d: 0.06, v: 0.26 }); T(o, { f: 260, to: 120, d: 0.07, v: 0.26 }); }, strike: o => { boom(o, 0.65, 0.5, 0, 130); bell(o, 1047, 0.18, 1); bell(o, 1568, 0.1, 0.9, 0.03); Z(o, { f: 6200, to: 900, d: 0.35, v: 0.3, q: 0.5 }); }, last: o => { boom(o, 1, 1.1, 0, 95); [523, 784, 1047, 1568].forEach((f, i) => bell(o, f, 0.13, 1.6, i * 0.04)); choir(o, 262, 1.2, 0.07); },
+    },
   };
+  function choir(o, f, d, v, at = 0) { for (const [k, w] of [[1, 1], [1.26, 0.7], [1.5, 0.8], [2, 0.45]]) T(o, { f: f * k, d, v: v * w, at, a: d * 0.35, type: 'triangle', fm: f * 0.012, fr: 5.4 }); }
   function bubbles(o, v, at = 0, n = 6) { many(n, 0.055, (t, i) => T(o, { f: 380 + (i * 170) % 420, to: 900 + (i * 230) % 600, d: 0.055, v, at: at + t })); }
   function servo(o, f, to, d, v, at = 0) { T(o, { f, to, d, v, at, type: 'sawtooth', fm: 14, fr: 48 }); Z(o, { f: f * 9, to: to * 9, d, v: v * 0.5, at, q: 4 }); }
   function zap(o, v, at = 0, d = 0.1) { T(o, { f: 130, to: 90, d, v, at, type: 'sawtooth', fm: 420, fr: 97 }); Z(o, { f: 5200, to: 2600, d: d * 0.8, v: v * 1.1, at, q: 0.8, a: 0.001 }); }

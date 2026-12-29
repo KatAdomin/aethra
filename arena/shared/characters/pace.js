@@ -13,7 +13,7 @@ export const PACE = {
 export const MAGS = {
   character01: [9, 1.5], character03: [14, 1.5], character04: [10, 1.4], character07: [8, 1.5], character10: [10, 1.4], character11: [12, 1.5], character13: [9, 1.4], character14: [9, 1.5],
   character16: [9, 1.6], character18: [8, 1.5], character22: [12, 1.4], character23: [9, 1.4], character24: [6, 1.8], character27: [10, 1.4], character29: [8, 1.5], character30: [6, 1.6],
-  character33: [6, 1.25], character37: [8, 1.5], character38: [7, 1.5], character39: [7, 1.6], character40: [10, 1.5],
+  character33: [6, 1.25], character37: [8, 1.5], character38: [7, 1.5], character39: [7, 1.6], character40: [10, 1.5], character41: [12, 1.4],
 };
 const HARM = ['damage', 'echoDamage', 'embedDamage', 'base', 'perMark', 'missing', 'last', 'slam', 'tick'], CARE = ['heal', 'mend', 'regen', 'shield', 'ward'], TOLL = ['toll', 'cost'];
 const fit = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;

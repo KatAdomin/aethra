@@ -2,10 +2,10 @@
 import { read, write } from './wire.mjs'; import './locked.mjs'; import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import WebSocket from 'ws';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { createHash } from 'node:crypto';
 import { HONOR, COINS, LOCKED, PASS_HERO, PRICE, ROAD, STAGES, STARTERS, buy, collect, emptyHonor, fixHonor, hasHero, ready, settle, stageState } from '../shared/honor.js';
-import { CHARACTER_IDS, displayName } from '../shared/characters/index.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { PROTOCOL } from '../shared/config.js';
+import { CHARACTER_IDS, displayName } from '../shared/characters/index.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { PROTOCOL } from '../shared/config.js'; import { RANKS } from '../shared/rank.js';
 const g = (r, more) => ({ r, t: 300, k: 0, x: 0, a: 0, dmg: 500, heal: 0, obj: 0, ...more });
 
-test('começam liberados os quatro primeiros', () => { assert.deepEqual(STARTERS.map(displayName), ['Gojou', 'Yuuji', 'Megumi', 'Nobara']); assert.equal(LOCKED.length, CHARACTER_IDS.length - 4 - (PASS_HERO ? 1 : 0)); for (const id of STARTERS) assert.ok(hasHero(emptyHonor(), id)); for (const id of LOCKED) assert.ok(!hasHero(emptyHonor(), id)); });
+test('começam liberados os quatro primeiros', () => { assert.deepEqual(STARTERS.map(displayName), ['Gojou', 'Yuuji', 'Megumi', 'Nobara']); assert.equal(LOCKED.length, CHARACTER_IDS.length - 4 - (PASS_HERO ? 1 : 0) - RANKS.filter(r => r.hero).length); for (const id of STARTERS) assert.ok(hasHero(emptyHonor(), id)); for (const id of LOCKED) assert.ok(!hasHero(emptyHonor(), id)); });
 test('vitória 20, cada seguida 2 a mais, derrota tira 10 e zera a sequência', () => {
   const h = emptyHonor(), win = () => settle(h, g('w')).honor; assert.deepEqual([win(), win(), win(), win()], [20, 22, 24, 26]); assert.equal(h.now, 92); assert.equal(h.run, 4);
   assert.deepEqual([settle(h, g('d')).honor, h.run], [0, 4], 'empate não mexe'); const l = settle(h, g('l')); assert.deepEqual([l.honor, l.broke, h.now, h.run, h.best, h.top], [-10, 4, 82, 0, 4, 92]); assert.equal(win(), 20);

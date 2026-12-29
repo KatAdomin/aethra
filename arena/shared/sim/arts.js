@@ -3,7 +3,7 @@
 import { r2, clamp, aimDir } from '../math.js';
 import { raycast, groundAt, pushOut, lineOfSight } from '../physics.js';
 import { rayPlayer } from './match.js';
-import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, underAim, effects } from './common.js';
+import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, underAim, effects, strip, setback, quench } from './common.js';
 
 export const only = (m, p, kind) => { m.entities = m.entities.filter(e => !(e.owner === p.id && e.kind === kind)); };
 export const place = (m, p, kind, ab, slot, c, extra) => { const e = { id: m.nextId++, kind, owner: p.id, team: p.team, ab, slot, x: c.x, y: c.y, z: c.z, yaw: p.st.yaw, life: ab.duration, t: 0, ...extra }; m.entities.push(e); return e; };
@@ -64,8 +64,7 @@ export const ARTS = {
     fire(m, p, ab, slot) {
       const d = aimDir(p.st.yaw, 0), front = { x: p.st.x + d.x * 1.9, y: p.st.y + 1.1, z: p.st.z + d.z * 1.9 }, hits = inCone(m, p, ab.range, ab.angle); m.emit('fx', slot, p.id, ...at(front), 0, r2(p.st.yaw)); if (ab.lunge) { p.st.vx += d.x * ab.lunge; p.st.vz += d.z * ab.lunge; }
       for (const e of hits) {
-        if (m.invulnerable(e)) continue; if (ab.strip) { e.shield = 0; e.empower = e.boost = e.brace = e.parry = e.shelter = e.charge = null; }
-        if (ab.delay) for (let i = 1; i < 4; i++) if (!e.def.abilities[i].ultimate) e.cds[i] = Math.min(e.def.abilities[i].cooldown, e.cds[i] + ab.delay);
+        if (m.invulnerable(e)) continue; if (ab.strip) strip(e); if (ab.delay) setback(e, ab.delay);
         if (ab.steal) { const s = Math.min(e.ult, ab.steal); e.ult -= s; p.ult = Math.min(100, p.ult + s); }
         m.damage(p, e, ab.damage, effects(ab, { crit: 1, knock: ab.knock ? [d.x, d.z, ab.knock, ab.lift] : null })); m.emit('fx', slot, p.id, ...at(chest(e)), 1, e.id);
       }
@@ -180,14 +179,14 @@ export const ART_STEPS = {
     const y = groundAt(m.map, e.x, e.z, e.y + 0.2); e.vy -= 23 * dt; e.y += e.vy * dt; if (e.y <= y) { e.y = y; e.vy = 0; } if (e.y < -10) e.life = 0;
     if (!best || L > 1.3 || Math.abs(g.y - e.y) > 1.8) return; e.life = 0; const c = { x: e.x, y: e.y + 0.7, z: e.z }; m.emit('fx', e.slot, owner.id, ...at(c), 1, 0); for (const t of inSphere(m, owner, c, ab.radius)) m.damage(owner, t, ab.damage, effects(ab, { knock: away(c, t, 4, 3) })); hitSummons(m, owner, c, ab.radius, ab.damage);
   },
-  /** Regras possíveis: float (tira do chão), damage, slow, mark, weak, mute, pull, leech (vira vida), execute (derruba quem está quase caindo), heal, finale (estouro no fim). */
+  /** Regras possíveis: float (tira do chão), damage, slow, mark, weak, mute, pull, leech (vira vida), execute (derruba quem está quase caindo), heal, finale (estouro no fim), strip (tira escudo e reforços), quench (desfaz invocações). */
   field(m, e, dt, owner) {
     const ab = e.ab, inside = inField(m, owner, ab, e), end = ab.finale && !e.done && e.life < 0.1; e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every; let drunk = 0;
     for (const t of inside) {
       if (ab.slow) t.st.slow = Math.max(t.st.slow, ab.slow); if (ab.float) { t.st.vy += (Math.min(3, (e.y + ab.float - t.st.y) * 2.4) - t.st.vy) * Math.min(1, 6 * dt) + 23 * dt; t.st.ground = 0; if (t.st.y - e.y < 0.05) t.st.y += 0.03; } if (ab.pull) { const dx = e.x - t.st.x, dz = e.z - t.st.z, L = Math.hypot(dx, dz) || 1, k = Math.min(1, L / 1.2) * ab.pull * dt; t.st.vx += (dx * 1 - dz * 0.6) / L * k; t.st.vz += (dz * 1 + dx * 0.6) / L * k; }
-      if (tick) { const real = m.damage(owner, t, ab.damage, effects(ab)); drunk += real; if (real) m.emit('hit', owner.id, e.slot, ...at(chest(t))); if (ab.execute && m.alive(t) && t.hp < t.def.health * ab.execute) { m.emit('fx', e.slot, owner.id, ...at(chest(t)), 2, t.id); m.damage(owner, t, (t.hp + t.shield) * 3 + 9, { crit: 1 }); } }
+      if (tick) { if (ab.strip && !m.invulnerable(t)) strip(t); const real = m.damage(owner, t, ab.damage, effects(ab)); drunk += real; if (real) m.emit('hit', owner.id, e.slot, ...at(chest(t))); if (ab.execute && m.alive(t) && t.hp < t.def.health * ab.execute) { m.emit('fx', e.slot, owner.id, ...at(chest(t)), 2, t.id); m.damage(owner, t, (t.hp + t.shield) * 3 + 9, { crit: 1 }); } }
     }
-    if (tick) { hitSummons(m, owner, { x: e.x, y: e.y + 0.8, z: e.z }, ab.radius, ab.damage); if (ab.leech && drunk) m.heal(owner, owner, drunk * ab.leech, true); if (ab.heal) for (const a of m.alliesOf(owner)) if (Math.hypot(a.st.x - e.x, a.st.z - e.z) < ab.radius && Math.abs(a.st.y - e.y) < 4) m.heal(owner, a, ab.heal); }
+    if (tick) { if (ab.quench) quench(m, owner, ab, e); hitSummons(m, owner, { x: e.x, y: e.y + 0.8, z: e.z }, ab.radius, ab.damage); if (ab.leech && drunk) m.heal(owner, owner, drunk * ab.leech, true); if (ab.heal) for (const a of m.alliesOf(owner)) if (Math.hypot(a.st.x - e.x, a.st.z - e.z) < ab.radius && Math.abs(a.st.y - e.y) < 4) m.heal(owner, a, ab.heal); }
     if (end) { e.done = true; const F = ab.finale, c = { x: e.x, y: e.y + 0.9, z: e.z }; m.emit('fx', e.slot, owner.id, ...at(e), 1, 0); for (const t of inSphere(m, owner, c, F.radius)) m.damage(owner, t, F.damage, { knock: away(c, t, F.knock, F.lift), crit: 1 }); hitSummons(m, owner, c, F.radius, F.damage); }
   },
   tide(m, e, dt, owner) {

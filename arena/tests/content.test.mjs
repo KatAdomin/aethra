@@ -10,6 +10,6 @@ for (const id of CHARACTER_IDS) test(`${id} está completo`, () => {
   for (const c of ['primary0', 'a1', 'a2', 'a3', 'a4', 'show']) assert.ok(ANIMATIONS[id].clips[c], `animação ${c}`);
   for (const s of ['0', '1', '2', '3', '4', 'hit']) assert.ok(SOUND_KEYS[id].includes(s), `som ${s}`);
   assert.ok(existsSync(file(`${d.model}.webp`))); const b = readFileSync(file(`${d.model}.glb`)); assert.equal(b.toString('latin1', 0, 4), 'glTF');
-  const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); assert.equal(j.skins[0].joints.length, 17);
+  const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); assert.ok(j.skins[0].joints.length >= 17); assert.equal(new Set(j.skins[0].joints).size, j.skins[0].joints.length);
 });
 test('os kits não repetem ícones nem nomes', () => { const all = CHARACTER_IDS.flatMap(id => [CHARACTERS[id].primary, ...CHARACTERS[id].abilities]); assert.equal(new Set(all.map(a => a.icon)).size, all.length); assert.equal(new Set(all.map(a => a.name)).size, all.length); });

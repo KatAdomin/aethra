@@ -26,7 +26,7 @@ function sample(c, t, out) {
 
 export class Animator {
   constructor(ch) {
-    this.set = ANIMATIONS[ch.id]; this.b = K.map(k => ch.bones[BONES[k]]); this.hips = ch.bones.hips; this.hipY = this.hips.position.clone(); this.cur = new Float32Array(N); this.tmp = new Float32Array(N); this.out = new Float32Array(N);
+    this.set = ANIMATIONS[ch.id]; this.bones = ch.bones; this.b = K.map(k => ch.bones[BONES[k]]); this.hips = ch.bones.hips; this.hipY = this.hips.position.clone(); this.cur = new Float32Array(N); this.tmp = new Float32Array(N); this.out = new Float32Array(N);
     this.phase = Math.random() * 6; this.t = Math.random() * 10; this.act = null; this.move = 0; this.air = 0; this.dir = 0; this.lean = [0, 0]; this.jolt = 0; this.dead = 0; this.load = 0; this.land = 0; this.wasGround = true; this.idle = compile(this.set.idle); this.airPose = compile(this.set.air); this.deadPose = compile(this.set.dead); this.first = true;
   }
   /** Toca um golpe. speed estica/encolhe; hold mantém o último quadro. */
@@ -66,6 +66,6 @@ export class Animator {
     if (this.dead > 0.01) for (let i = 0; i < N; i++) o[i] += (this.deadPose[i] - o[i]) * this.dead;
     const r = this.first ? 1 : 1 - Math.exp(-32 * dt); this.first = false; for (let i = 0; i < N; i++) this.cur[i] += (o[i] - this.cur[i]) * r;
     for (let i = 0; i < this.b.length; i++) this.b[i].rotation.set(this.cur[i * 3], this.cur[i * 3 + 1], this.cur[i * 3 + 2]); this.hips.position.set(this.hipY.x + this.cur[POS], this.hipY.y + this.cur[POS + 1], this.hipY.z + this.cur[POS + 2]);
-    if (a) this.whirl(a);
+    if (a) this.whirl(a); if (this.set.bones && this.bones.halo) this.set.bones(this.bones, dt, s, this);   // ossos que só este personagem tem
   }
 }

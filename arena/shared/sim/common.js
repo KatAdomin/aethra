@@ -44,5 +44,15 @@ export function underAim(m, p, { range, angle }, allies = false) {
   }
   return best;
 }
+/** Arranca escudo e reforços. */
+export const strip = e => { e.shield = 0; e.empower = e.boost = e.brace = e.parry = e.shelter = e.charge = null; };
+/** Atrasa as habilidades, menos a suprema, em tantos segundos. */
+export function setback(e, by) {
+  for (let i = 1; i < 4; i++) if (!e.def.abilities[i].ultimate) e.cds[i] = Math.min(e.def.abilities[i].cooldown, e.cds[i] + by);
+}
+/** Desfaz as invocações e áreas da outra equipe em volta de um ponto. As que vêm de uma suprema só cedem a outra suprema. */
+export function quench(m, p, ab, c) {
+  for (const e of m.entities) if (e.ab && e.team !== p.team && e.life > 0 && (ab.ultimate || !e.ab.ultimate) && Math.hypot(e.x - c.x, e.z - c.z) < ab.radius && Math.abs(e.y - c.y) < 5) { e.done = true; e.life = 0; }
+}
 /** Efeitos que uma habilidade pode deixar no alvo, além do dano: só repassa os que a definição traz. */
 export const effects = (ab, extra) => ({ root: ab.root, mute: ab.mute, stun: ab.stun, mark: ab.mark, frail: ab.frail, weak: ab.weak, poison: ab.poison, ...extra });

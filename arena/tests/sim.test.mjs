@@ -12,8 +12,8 @@ const duel = (a, b, d = 6) => {                                       // dois jo
   return { m, p, q, run(t, b = 0) { for (let i = 0; i < t * 60; i++) { const [y, k] = aim(); m.queue(p.id, [[++s, b, 0, 0, y, k]]); m.step(); } } };
 };
 
-test('definições: 40 personagens, 4 habilidades cada, comportamentos existentes', () => {
-  assert.equal(CHARACTER_IDS.length, 40);
+test('definições: 41 personagens, 4 habilidades cada, comportamentos existentes', () => {
+  assert.equal(CHARACTER_IDS.length, 41);
   for (const c of Object.values(CHARACTERS)) {
     assert.equal(c.abilities.length, 4); assert.equal(c.abilities.filter(a => a.ultimate).length, 1); assert.ok(BEHAVIORS[c.primary.behavior]);
     for (const a of c.abilities.slice(1)) assert.ok(BEHAVIORS[a.behavior], a.behavior);

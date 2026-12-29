@@ -6,17 +6,19 @@ import { FOR } from './maps/index.js';
 export const RANKED = 'ranked';
 /** Elo por vitória. A derrota depende do grau. */
 export const WIN = 10;
-/** Graus, do mais baixo ao mais alto. at: Elo para entrar nele. loss: quanto uma derrota tira de quem está nele.
+/** Graus, do mais baixo ao mais alto. at: Elo para entrar nele. loss: quanto uma derrota tira de quem está nele. hero: personagem que só sai ao chegar aqui.
  *  Para criar o Grau 2 basta mais uma linha: a tela, as contas e os textos seguem esta lista. */
 export const RANKS = [
   { n: 5, name: 'Grau 5', at: 0, loss: 5 },
   { n: 4, name: 'Grau 4', at: 150, loss: 7 },
-  { n: 3, name: 'Grau 3', at: 300, loss: 8 },
+  { n: 3, name: 'Grau 3', at: 300, loss: 8, hero: 'character41' },
 ];
 /** now Elo atual; top o maior já alcançado; w, l e d vitórias, derrotas e empates. */
 export const emptyElo = () => ({ now: 0, top: 0, w: 0, l: 0, d: 0 });
 /** Conta de antes da Ranqueada, ou dado com defeito: completa e limpa. */
 export function fixElo(e) { const o = emptyElo(); if (!e || typeof e !== 'object') return o; for (const k in o) if (Number.isSafeInteger(e[k]) && e[k] > 0) o[k] = e[k]; o.top = Math.max(o.top, o.now); return o; }
+/** O grau que libera este personagem, ou undefined. */
+export const rankFor = hero => RANKS.find(r => r.hero === hero);
 export const rankOf = elo => RANKS.findLast(r => elo >= r.at) || RANKS[0];
 /** O grau seguinte, ou null para quem já está no maior. */
 export const nextRank = elo => RANKS[RANKS.indexOf(rankOf(elo)) + 1] || null;
