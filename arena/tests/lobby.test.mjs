@@ -17,7 +17,7 @@ test('lobby', async t => {
   await t.test('conta nova: identificador, nome limpo, personagem', () => { assert.match(a.me.id, /^[2-9A-HJ-NP-Z]{8}$/); assert.equal(a.me.name, 'Ana b Lima'); assert.equal(a.me.hero, 'character03'); assert.ok(a.me.saved); assert.ok(token.length >= 32); assert.equal(a.me.key, undefined); assert.equal(a.got.hello.v, PROTOCOL); });
   await t.test('o mesmo token volta para a mesma conta; token errado cria outra', async () => {
     const again = await hello({ token, name: 'Outro' }); assert.equal(again.me.id, a.me.id); assert.equal(again.me.name, 'Ana b Lima'); assert.equal(again.got.hello.token, undefined);
-    const wrong = await hello({ token: token.slice(0, -1) + '_', name: 'Intruso' }); assert.notEqual(wrong.me.id, a.me.id); assert.ok(wrong.got.hello.token); again.ws.close(); wrong.ws.close();
+    const wrong = await hello({ token: token.slice(0, -1) + (token.endsWith('_') ? '-' : '_'), name: 'Intruso' }); assert.notEqual(wrong.me.id, a.me.id); assert.ok(wrong.got.hello.token); again.ws.close(); wrong.ws.close();
   });
   await t.test('mudança de nome e personagem; valores inválidos são ignorados', async () => {
     a.send({ t: 'me', name: 'Bia', hero: 'character04' }); await until(() => a.got.me); assert.deepEqual([a.got.me.me.name, a.got.me.me.hero], ['Bia', 'character04']);

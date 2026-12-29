@@ -1,7 +1,7 @@
 // Regras de cada modo: vitória por pontuação e por tempo, disputa, empate, paradas, troca de papéis e treinamento.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Match } from '../shared/sim/match.js'; import { BTN } from '../shared/config.js'; import { CHARACTERS } from '../shared/characters/index.js'; import { MODES, MODE_IDS, validMode } from '../shared/modes/index.js';
-import { FOR, loadAll, getMap } from '../shared/maps/index.js'; import { track } from '../shared/modes/escort.js'; import { barrier } from '../shared/modes/rounds.js'; import { LESSONS } from '../shared/modes/training.js';
+import { FOR, loadAll, getMap } from '../shared/maps/index.js'; import { track } from '../shared/modes/escort.js'; import { barrier } from '../shared/modes/rounds.js';
 import { readFileSync } from 'node:fs';
 
 await loadAll();
@@ -76,9 +76,10 @@ test('treinamento: sozinho com os alvos, sem fim, recargas e troca livres', () =
   m.damage(k.dummies[0], p, 99999); assert.ok(p.hp > 0 && !(p.dead > 0), 'não é eliminado'); m.obj.opt.immortal = false; m.damage(k.dummies[0], p, 99999); assert.ok(p.dead > 0); run(2.2); assert.equal(p.dead, 0);
   m.obj.opt.immortal = true; m.obj.opt.targets = 'attack'; let h = false; for (let i = 0; i < 40 && !h; i++) { run(0.25); h = p.hp < p.def.health; } assert.ok(h, 'alvos revidam'); m.damage(p, k.dummies[1], 99999); assert.ok(k.dummies[1].dead > 0); run(2.2); assert.equal(k.dummies[1].dead, 0); assert.equal(m.phase, 'play');
 });
-for (const hero of Object.keys(CHARACTERS)) test(`lições completas com ${hero}`, () => {
-  const { m, p, run, dummies } = school(hero), id = () => LESSONS[m.obj.lesson]?.id; assert.equal(id(), 'move'); run(3, 0, 1); run(0.5); assert.equal(id(), 'jump'); for (let i = 0; i < 2; i++) { run(0.1, BTN.JUMP); run(1.2); } assert.equal(id(), 'attack');
-  const face = () => { const d = dummies.find(q => !(q.dead > 0)) || dummies[0]; Object.assign(p.st, { x: d.st.x - 1.9, y: d.st.y, z: d.st.z, vx: 0, vz: 0 }); return m.aimAt(p, d); }; for (let i = 0; i < 60 && id() === 'attack'; i++) { const a = face(); run(0.2, BTN.PRIMARY, 0, a.yaw, a.pitch); } assert.equal(id(), 'a1');
-  for (const [k, b] of [['a1', BTN.A1], ['a2', BTN.A2], ['a3', BTN.A3], ['a4', BTN.A4]]) { assert.equal(id(), k); for (let i = 0; i < 20 && id() === k; i++) { const a = face(); run(0.3, i % 2 ? b : BTN.PRIMARY, 0, a.yaw, a.pitch); run(0.5); } } assert.equal(id(), undefined); assert.equal(m.obj.lesson, LESSONS.length);
+test('treinamento: sem lições, e a suprema só fica pronta se a pessoa pedir', () => { const k = school('character01'), s = k.m.sharedSnapshot().o; assert.ok(!('ls' in s) && !('lesson' in k.m.obj)); k.run(1); assert.ok(k.p.ult < 5); });
+for (const hero of Object.keys(CHARACTERS)) test(`treinamento: ataque, medidor de dano e as quatro habilidades de ${hero}`, () => {
+  const { m, p, run, dummies } = school(hero), used = new Set(), cast = m.emit.bind(m); m.emit = (k, id, i, ...a) => { if (k === 'cast' && id === p.id && i) used.add(i); return cast(k, id, i, ...a); }; m.obj.opt.ultimate = true;
+  const face = () => { const d = dummies.find(q => !(q.dead > 0)) || dummies[0]; Object.assign(p.st, { x: d.st.x - 1.9, y: d.st.y, z: d.st.z, vx: 0, vz: 0 }); return m.aimAt(p, d); }; let top = 0; for (let i = 0; i < 60 && top < 200; i++) { const a = face(); run(0.2, BTN.PRIMARY, 0, a.yaw, a.pitch); top = Math.max(top, m.sharedSnapshot().o.sum); } assert.ok(top >= 100, String(top));
+  [BTN.A1, BTN.A2, BTN.A3, BTN.A4].forEach((b, k) => { for (let i = 0; i < 20 && !used.has(k + 1); i++) { const a = face(); run(0.3, i % 2 ? b : BTN.PRIMARY, 0, a.yaw, a.pitch); run(0.5); } assert.ok(used.has(k + 1), `habilidade ${k + 1}`); });
 });
 test('cada modo tem a sua vista no cliente e um ícone', () => { const v = readFileSync(new URL('../client/src/modes/index.js', import.meta.url), 'utf8'), i = readFileSync(new URL('../client/src/icons.js', import.meta.url), 'utf8'); for (const id of Object.keys(MODES)) assert.match(v, new RegExp(`\\b${id}: `)); for (const id of ['any', ...MODE_IDS]) assert.match(i, new RegExp(`\\n  ${id}: '`)); });

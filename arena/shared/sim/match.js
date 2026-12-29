@@ -167,7 +167,7 @@ export class Match {
     if (p.stun > 0) st.root = Math.max(st.root, DT * 1.5);
     stepMove(st, cmd, p.def, this.map, DT);
     this.keepInBounds(p);
-    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); p.vault = !!p.def.abilities[0].land; p.raised = !!p.def.abilities[0].raise && !(st.rT > 0); this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); if (p.def.abilities[0].prime) { p.combo = p.def.primary.nth.n - 1; p.comboT = 4; p.ammo = Math.max(1, p.ammo); p.reload = 0; } if (p.def.abilities[0].burst) repel(this, p, p.def.abilities[0].burst); if (p.def.abilities[0].wake) wake(this, p, p.def.abilities[0]); if (p.def.abilities[0].mend) this.heal(p, p, p.def.abilities[0].mend); this.mode.onCast?.(this, p, 1); }
+    if (st.mobSeq !== p.mobSeen) { p.mobSeen = st.mobSeq; p.cds[0] = p.def.abilities[0].cooldown; p.dashHits = new Set(); p.vault = !!p.def.abilities[0].land; p.raised = !!p.def.abilities[0].raise && !(st.rT > 0); this.emit('cast', p.id, 1, r2(st.x), r2(st.y), r2(st.z)); if (p.def.abilities[0].prime) { p.combo = p.def.primary.nth.n - 1; p.comboT = 4; p.ammo = Math.max(1, p.ammo); p.reload = 0; } if (p.def.abilities[0].burst) repel(this, p, p.def.abilities[0].burst); if (p.def.abilities[0].wake) wake(this, p, p.def.abilities[0]); if (p.def.abilities[0].mend) this.heal(p, p, p.def.abilities[0].mend); }
     const mob = p.def.abilities[0];
     const charging = st.dashT > 0 && !(p.dragT > 0), rolling = mob.roll && st.surgeT > 0;
     if ((charging || rolling) && mob.damage) for (const e of this.enemiesOf(p)) if (!p.dashHits?.has(e.id) && Math.hypot(e.st.x - st.x, e.st.z - st.z) < mob.radius && Math.abs(e.st.y - st.y) < 2) {
@@ -189,7 +189,7 @@ export class Match {
       const ab = A[i]; if (ab.ultimate ? p.ult < 100 : p.cds[i] > 0) continue;
       if (BEHAVIORS[ab.behavior].ready && !BEHAVIORS[ab.behavior].ready(this, p, ab)) continue;
       if (ab.ultimate) { p.ult = 0; this.fill(p); } else p.cds[i] = ab.cooldown;
-      p.cast = { ab, i: i + 1, t: ab.cast }; this.emit('cast', p.id, i + 1, r2(p.st.x), r2(p.st.y), r2(p.st.z)); this.mode.onCast?.(this, p, i + 1); return;
+      p.cast = { ab, i: i + 1, t: ab.cast }; this.emit('cast', p.id, i + 1, r2(p.st.x), r2(p.st.y), r2(p.st.z)); return;
     }
     if (cmd.b & BTN.PRIMARY && p.attackT <= 0 && (!p.def.primary.clip || p.reload <= 0 && p.ammo > 0)) {
       const pr = p.def.primary; p.attackT = pr.interval / ((p.empower ? p.empower.haste : 1) * (p.boost?.haste || 1));

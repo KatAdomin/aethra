@@ -73,7 +73,7 @@ Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `i
 | Captura do Estandarte | levar o estandarte inimigo até o lugar do seu 3 vezes, ou estar na frente aos 8 minutos |
 | Última Equipe | rodadas sem renascer, com uma barreira que fecha; a primeira equipe com 4 rodadas |
 | Ranqueada | um dos seis modos acima, sorteado, com banimentos, escolha em ordem e Elo |
-| Treinamento | sozinho, sem fim: lições, alvos e opções na pausa |
+| Treinamento | sozinho, sem fim: alvos, medidor de dano e opções na pausa |
 
 Todos, menos o Treinamento, são de 4 contra 4 e bots completam as vagas. Na partida rápida o jogo procura pessoas primeiro: passados 8 segundos sem chegar ninguém, os bots entram um a um, e quem chegar depois fica com o lugar de um deles, mesmo com a partida em andamento. Se todos confirmarem o personagem, ela começa em 3 segundos. Os tempos são `CALM`, `EACH` e `GO`, em `server/lobby.js`. Sala com código espera a contagem inteira antes de completar, ou começa na hora se quem criou estiver sozinho e confirmar. Dá para jogá-los em partida rápida, em sala com código ou contra bots, sem servidor. "Qualquer modo" entra na sala que tiver mais gente.
 
