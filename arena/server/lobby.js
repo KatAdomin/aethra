@@ -107,7 +107,7 @@ export class Lobby {
   hello(ws, m) {
     let token, a = this.accounts.find(m.token);
     if (a) this.accounts.seen(a); else { const made = this.accounts.create(m); if (!made) return ws.send(JSON.stringify({ t: 'error', msg: 'Muita gente entrando agora. Tente de novo em um minuto.' })); a = made.account; token = made.token; }
-    this.bind(ws, a); this.links.add(ws); ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token, me: this.accounts.own(a), ...this.waiting(a.id) ? { back: 1 } : {}, ...this.presence() })); this.social.changed(a.id);
+    this.bind(ws, a); this.links.add(ws); ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, b: this.build, token, me: this.accounts.own(a), ...this.waiting(a.id) ? { back: 1 } : {}, ...this.presence() })); this.social.changed(a.id);
   }
   /** Escolhe sala e lado. Quem lidera uma equipe leva junto quem estiver no lobby: os lugares ficam guardados.
    *  Devolve { error } ou { room, team, crew }. */

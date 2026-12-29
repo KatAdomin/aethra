@@ -26,7 +26,7 @@ export class Link extends EventTarget {
     ws.onmessage = e => {
       const m = JSON.parse(e.data); this.heard = performance.now();
       if (m.t === 'hello') { clearTimeout(late); this.tries = 0; if (m.token) { this.token = m.token; try { localStorage.setItem(KEY, JSON.stringify({ ...tokens(), [serverUrl()]: m.token })); } catch { /* navegação privada: a conta dura até fechar a página */ } }
-        this.me = m.me; this.online = m.online; this.playing = m.playing; this.set('online'); this.tell('hello', { newer: m.v > PROTOCOL, back: !!m.back }); this.ping(); }
+        this.me = m.me; this.online = m.online; this.playing = m.playing; this.set('online'); this.tell('hello', { newer: m.v > PROTOCOL || !!(m.b && globalThis.ARENA_BUILD && m.b !== globalThis.ARENA_BUILD), back: !!m.back }); this.ping(); }
       else if (m.t === 'me') { this.me = m.me; this.tell('me'); }
       else if (m.t === 'social') { this.social = m; this.tell('social'); }
       else if (m.t === 'found' || m.t === 'profile' || m.t === 'earned' || m.t === 'gain' || m.t === 'note' || m.t === 'go') this.tell(m.t, m);
