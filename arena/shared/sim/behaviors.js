@@ -6,11 +6,14 @@ import { raycast, groundAt, lineOfSight, pushOut, cameraRay } from '../physics.j
 import { rayPlayer } from './match.js';
 import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, effects } from './common.js';
 import { ARTS, ART_STEPS } from './arts.js';
+import { FEATS, FEAT_STEPS } from './feats.js';
 
 export const BEHAVIORS = {
-  ...ARTS,
+  ...ARTS, ...FEATS,
   projectile: {
     fire(m, p, ab, slot) {
+      if (ab.burst) { const { count, every } = ab.burst, one = { ...ab, burst: null }, { def } = p; for (let i = 1; i < count; i++) m.after(i * every, () => { if (m.alive(p) && p.def === def && !(p.stun > 0)) this.fire(m, p, one, slot); }); }
+      if (ab.nth && p.combo === ab.nth.n - 1) ab = { ...ab, ...ab.nth.gains, damage: ab.damage * ab.nth.mult };
       const o = m.muzzle(p, ab.hand), d = m.aimFrom(p, o), F = slot ? null : p.empower?.fan; if (!F) { launch(m, p, ab, slot, d, o); return; }
       const yaw = Math.atan2(d.x, d.z), pitch = Math.asin(clamp(d.y, -1, 1)); for (let i = 0; i < F.count; i++) launch(m, p, { ...ab, damage: ab.damage * F.mult }, slot, aimDir(yaw + (i - (F.count - 1) / 2) * F.spread * Math.PI / 180, pitch), o);
     },
@@ -36,8 +39,8 @@ export const BEHAVIORS = {
           for (const e of inSphere(m, p, q, quake.radius)) if (!hits.includes(e) && m.sees(p, e)) m.damage(p, e, quake.damage, { knock: away(q, e, 3, quake.lift) });
         }
         for (const e of hits) {
-          const far = ab.tip && Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) > ab.tip.from, luck = ab.luck && m.lucky(p, ab.luck), back = ab.back && Math.sin(e.st.yaw) * (e.st.x - p.st.x) + Math.cos(e.st.yaw) * (e.st.z - p.st.z) > 0.5 * Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z), mult = far ? ab.tip.mult : luck ? ab.luck.mult : loaded ? loaded.mult : back ? ab.back : 1;
-          m.damage(p, e, dmg * mult, { crit: luck || loaded || back || far && !last ? 1 : 0, knock: last || loaded ? away(c, e, ab.knock, 2.5) : null }); m.emit('hit', p.id, luck || loaded ? 5 : slot, ...at(chest(e)));   // 5: golpe de sorte ou dobrado
+          const L = Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) / ab.range, spot = ab.ratio && (p.empower?.ratio || L > ab.ratio.from && L < ab.ratio.to), far = ab.tip && Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) > ab.tip.from, luck = ab.luck && m.lucky(p, ab.luck), back = ab.back && Math.sin(e.st.yaw) * (e.st.x - p.st.x) + Math.cos(e.st.yaw) * (e.st.z - p.st.z) > 0.5 * Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z), mult = spot ? ab.ratio.mult : far ? ab.tip.mult : luck ? ab.luck.mult : loaded ? loaded.mult : back ? ab.back : 1;
+          m.damage(p, e, dmg * mult, { crit: spot || luck || loaded || back || far && !last ? 1 : 0, mark: ab.mark, knock: last || loaded ? away(c, e, ab.knock, 2.5) : null }); m.emit('hit', p.id, spot || luck || loaded ? 5 : slot, ...at(chest(e)));   // 5: golpe de sorte ou dobrado
         }
         hitSummons(m, p, { x: c.x + Math.sin(p.st.yaw) * 1.6, y: c.y, z: c.z + Math.cos(p.st.yaw) * 1.6 }, 1.8, dmg);
       });
@@ -154,7 +157,7 @@ export const BEHAVIORS = {
       p.parry = { t: ab.ticks * ab.every, r: ab.radius, slot }; m.emit('fx', slot, p.id, ...at(p.st), 0, 0);
       for (let i = 0; i < ab.ticks; i++) m.after(i * ab.every, () => {
         if (!m.alive(p)) return; const c = chest(p), end = i === ab.ticks - 1;
-        for (const e of inSphere(m, p, c, ab.radius)) if (Math.abs(e.st.y - p.st.y) < 2.4 && m.sees(p, e)) { m.damage(p, e, ab.damage, end ? { knock: away(c, e, ab.knock, ab.lift) } : {}); m.emit('hit', p.id, slot, ...at(chest(e))); }
+        for (const e of inSphere(m, p, c, ab.radius)) if (Math.abs(e.st.y - p.st.y) < 2.4 && m.sees(p, e)) { m.damage(p, e, ab.damage, effects(ab, end ? { knock: away(c, e, ab.knock, ab.lift) } : {})); m.emit('hit', p.id, slot, ...at(chest(e))); }
         hitSummons(m, p, c, ab.radius, ab.damage);
       });
     },
@@ -259,6 +262,7 @@ export const BEHAVIORS = {
   /** Esfera que para no ar e estoura depois de um tempo (ver STEP.orb). */
   mine: {
     fire(m, p, ab, slot) {
+      if (ab.cost) { p.hp = Math.max(1, p.hp - ab.cost); p.lastHurt = m.time; }
       const o = m.muzzle(p), a = m.aimFrom(p, o), L = Math.min(a.L, ab.range), q = launch(m, p, { ...ab, damage: 0, life: L / ab.speed, radius: 0.3 }, slot, a, o);
       q.end = c => { const y = Math.max(c.y, groundAt(m.map, c.x, c.z, c.y) + 1.1); m.entities.push({ id: m.nextId++, kind: 'orb', owner: p.id, team: p.team, ab, slot, x: c.x, y, z: c.z, life: ab.delay + 0.5, t: ab.delay }); };
     },
@@ -420,7 +424,7 @@ export function stepProjectiles(m, dt) {
 
 // -------------------------------------------------------------------- zonas e invocações
 const STEP = {
-  ...ART_STEPS,
+  ...ART_STEPS, ...FEAT_STEPS,
   pull(m, e, dt, owner) {
     const ab = e.ab; if (e.follow) { if (owner.dead > 0) { e.life = 0; return; } Object.assign(e, { x: owner.st.x, y: owner.st.y + 1.7, z: owner.st.z }); } e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every;
     for (const t of inSphere(m, owner, e, ab.radius)) {
@@ -439,7 +443,7 @@ const STEP = {
   hound(m, e, dt, owner) {
     const ab = e.ab; let best = null, bd = ab.sight;
     for (const t of m.enemiesOf(owner)) { if (m.invulnerable(t)) continue; const d = Math.hypot(t.st.x - e.x, t.st.z - e.z) + Math.abs(t.st.y - e.y) * 3; if (d < bd) { bd = d; best = t; } }
-    const g = best ? best.st : owner.st, dx = g.x - e.x, dz = g.z - e.z, L = Math.hypot(dx, dz) || 1, stop = best ? 1.2 : 3; e.t -= dt;
+    const s = best ? best.st : owner.st, g = e.spot === undefined ? s : { x: s.x + Math.sin(e.spot) * 1.2, y: s.y, z: s.z + Math.cos(e.spot) * 1.2 }, dx = g.x - e.x, dz = g.z - e.z, L = Math.hypot(dx, dz) || 1, stop = best ? 1.2 : 3; e.t -= dt;
     if (L > stop) {
       const px = e.x, pz = e.z; e.x += dx / L * ab.speed * dt; e.z += dz / L * ab.speed * dt; if (pushOut(m.map, e, 0.45, 1)) { // contorna obstáculos deslizando de lado
         if (Math.hypot(e.x - px, e.z - pz) < ab.speed * dt * 0.4) { e.side = e.side || (m.rng() < 0.5 ? 1 : -1); e.x += -dz / L * ab.speed * dt * e.side; e.z += dx / L * ab.speed * dt * e.side; pushOut(m.map, e, 0.45, 1); } } else e.side = 0;

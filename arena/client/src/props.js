@@ -15,8 +15,8 @@ function makeHammer() {
   mesh(g, new THREE.CylinderGeometry(0.018, 0.022, 0.42, 6), wood, 0, -0.12); mesh(g, new THREE.BoxGeometry(0.075, 0.075, 0.2), iron, 0, -0.33); mesh(g, new THREE.ConeGeometry(0.04, 0.12, 4).rotateX(-Math.PI / 2), iron, 0, -0.33, -0.15);
   g.position.set(0, -0.09, 0.02); g.rotation.x = -1.35; return g;
 }
-function makeKatana() {
-  const g = new THREE.Group(), wrap = solid(0x2c2740), gold = solid(0xd9a441, 0x2a1a00), steel = solid(0xeef0fa, 0x4a4560), glow = new THREE.MeshBasicMaterial({ color: 0xc79bff, transparent: true, opacity: 0.38, depthWrite: false });
+function makeKatana(tint = 0xc79bff, cloth = 0x2c2740) {
+  const g = new THREE.Group(), wrap = solid(cloth), gold = solid(0xd9a441, 0x2a1a00), steel = solid(0xeef0fa, 0x4a4560), glow = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.38, depthWrite: false });
   mesh(g, new THREE.CylinderGeometry(0.02, 0.018, 0.3, 6), wrap, 0, 0.03); for (const y of [0.12, 0.05, -0.02]) mesh(g, new THREE.TorusGeometry(0.021, 0.006, 4, 6).rotateX(Math.PI / 2), solid(0xd8d0ea), 0, y);
   mesh(g, new THREE.CylinderGeometry(0.058, 0.058, 0.014, 8), gold, 0, -0.13); mesh(g, bladeGeometry(1.1, 0.028, -0.09), steel, 0, -0.14); mesh(g, bladeGeometry(1.14, 0.052, -0.09), glow, 0, -0.14).castShadow = false;
   g.position.set(0, -0.09, 0.02); g.rotation.x = -0.85; g.scale.setScalar(1.08); return g;
@@ -51,7 +51,44 @@ function makeGuitar() {
   mesh(g, new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1, curveSegments: 7 }), red); mesh(g, new THREE.BoxGeometry(0.055, 0.72, 0.03), wood, 0, 0.5, 0.06); mesh(g, new THREE.BoxGeometry(0.1, 0.17, 0.03), dark, 0.012, 0.93, 0.05); for (const y of [-0.02, 0.1]) mesh(g, new THREE.BoxGeometry(0.15, 0.04, 0.02), dark, 0, y, 0.075); mesh(g, new THREE.BoxGeometry(0.16, 0.03, 0.03), metal, 0, -0.16, 0.075); mesh(g, new THREE.BoxGeometry(0.03, 0.98, 0.004), metal, 0, 0.36, 0.09);
   g.position.set(-0.04, -0.2, 0.27); g.rotation.set(0.1, 0, -1.12); g.scale.setScalar(0.95); g.userData.bone = 'chest'; return g;
 }
-const HELD = { character04: makeHammer, character05: makeKatana, character06: makeSpear, character14: makeGuitar, character19: makeAxe, character25: makeGavel, character28: makeBlade };
+/** Bastão de metal com pontas em forma de forquilha: conduz os raios. */
+function makeStaff() {
+  const g = new THREE.Group(), steel = solid(0xb9c7d6, 0x1c2a3c), dark = solid(0x3a4660), gold = solid(0xe8c95a, 0x3a2a04);
+  mesh(g, new THREE.CylinderGeometry(0.02, 0.02, 1.9, 8), steel, 0, -0.35); for (const y of [-0.06, 0.1]) mesh(g, new THREE.CylinderGeometry(0.026, 0.026, 0.1, 8), dark, 0, y);
+  for (const s of [-1, 1]) { const y = -0.35 + s * 0.95; mesh(g, new THREE.CylinderGeometry(0.034, 0.034, 0.05, 8), gold, 0, y); const t = mesh(g, new THREE.TorusGeometry(0.075, 0.014, 5, 14, Math.PI), steel, 0, y + s * 0.1); if (s > 0) t.rotation.z = Math.PI; for (const x of [-1, 1]) mesh(g, new THREE.ConeGeometry(0.014, 0.1, 5).rotateX(s < 0 ? Math.PI : 0), steel, x * 0.075, y + s * 0.15); }
+  return hold(g, -0.5);
+}
+/** Revólver: o cano segue o braço esticado. */
+function makeRevolver() {
+  const g = new THREE.Group(), steel = solid(0x8b93a3, 0x16181e), dark = solid(0x2a2c36), wood = solid(0x7a4a2c);
+  mesh(g, new THREE.CylinderGeometry(0.017, 0.017, 0.26, 8), steel, 0, -0.22, 0.045); mesh(g, new THREE.BoxGeometry(0.016, 0.26, 0.022), dark, 0, -0.22, 0.066); mesh(g, new THREE.CylinderGeometry(0.036, 0.036, 0.085, 6), steel, 0, -0.055, 0.03); mesh(g, new THREE.BoxGeometry(0.034, 0.13, 0.062), dark, 0, -0.03, 0.028);
+  mesh(g, new THREE.BoxGeometry(0.03, 0.06, 0.15), wood, 0, 0.045, -0.035).rotation.x = -0.35; mesh(g, new THREE.TorusGeometry(0.026, 0.005, 4, 10).rotateY(Math.PI / 2), dark, 0, -0.03, -0.022); mesh(g, new THREE.BoxGeometry(0.012, 0.03, 0.035), steel, 0, 0.045, 0.066); return hold(g, 0, 1.25);
+}
+/** Lâmina cega e larga, enrolada em pano manchado. */
+function makeWrapped() {
+  const g = new THREE.Group(), cloth = solid(0xe9e4d6, 0x1c1a14), spot = solid(0x2f2a2c), grip = solid(0x4a3428), s = new THREE.Shape(); s.moveTo(-0.045, 0); s.lineTo(-0.075, -0.6); s.lineTo(-0.02, -0.72); s.lineTo(0.09, -0.66); s.lineTo(0.06, 0); s.lineTo(-0.045, 0);
+  mesh(g, new THREE.CylinderGeometry(0.02, 0.022, 0.2, 7), grip, 0, 0.02); mesh(g, new THREE.ExtrudeGeometry(s, { depth: 0.028, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }).translate(0, 0, -0.014).rotateY(-Math.PI / 2), cloth, 0, -0.09);
+  for (let i = 0; i < 6; i++) { const b = mesh(g, new THREE.BoxGeometry(0.048, 0.012, 0.15), solid(0xcfc8b6), 0, -0.16 - i * 0.1); b.rotation.x = 0.3; } for (const [y, z] of [[-0.2, 0.02], [-0.32, -0.03], [-0.42, 0.04], [-0.54, -0.02], [-0.64, 0.05], [-0.7, 0]]) mesh(g, new THREE.CylinderGeometry(0.022, 0.022, 0.052, 7).rotateZ(Math.PI / 2), spot, 0, y, z);
+  return hold(g, -0.85, 1.05);
+}
+/** Corda trançada, dobrada na mão; a parte que voa é desenhada pelos efeitos. */
+function makeRope() {
+  const g = new THREE.Group(), a = solid(0x2a2430, 0x0c0a10), b = solid(0x6a4f8a, 0x1a1028); for (let i = 0; i < 3; i++) { const t = mesh(g, new THREE.TorusGeometry(0.11 + i * 0.012, 0.014, 5, 20), i % 2 ? b : a, 0, -0.06, (i - 1) * 0.026); t.rotation.set(i * 0.16, 0.12 * i, 0); }
+  mesh(g, new THREE.CylinderGeometry(0.018, 0.012, 0.42, 6), a, 0, -0.32); return hold(g, -0.5);
+}
+/** Vassoura de palha. Usada também pelos efeitos de voo. */
+export function makeBroom() {
+  const g = new THREE.Group(), wood = solid(0x9a6a3c, 0x160c04), straw = solid(0xe0b45a, 0x2a1a04), dark = solid(0x5a3a5e);
+  mesh(g, new THREE.CylinderGeometry(0.018, 0.02, 1.35, 7), wood, 0, -0.15); mesh(g, new THREE.CylinderGeometry(0.04, 0.05, 0.1, 8), dark, 0, -0.84); mesh(g, new THREE.CylinderGeometry(0.05, 0.14, 0.4, 9), straw, 0, -1.08); for (let i = 0; i < 7; i++) { const x = i / 7 * 6.283, c = mesh(g, new THREE.ConeGeometry(0.03, 0.16, 4).rotateX(Math.PI), straw, Math.cos(x) * 0.09, -1.33, Math.sin(x) * 0.09); c.rotation.set(Math.sin(x) * 0.25, 0, -Math.cos(x) * -0.25); }
+  return hold(g, -0.5, 0.95);
+}
+/** Lâmina que sai do antebraço. */
+function makeArmblade() {
+  const g = new THREE.Group(), steel = solid(0xe2e8f0, 0x2e3442), iron = solid(0x5a4a3a), glow = new THREE.MeshBasicMaterial({ color: 0xffb35c, transparent: true, opacity: 0.35, depthWrite: false });
+  mesh(g, new THREE.BoxGeometry(0.1, 0.16, 0.12), iron, 0, -0.12, 0.02); mesh(g, bladeGeometry(1.0, 0.06, 0.05), steel, 0, -0.18, 0.05); mesh(g, bladeGeometry(1.04, 0.1, 0.05), glow, 0, -0.18, 0.05).castShadow = false; g.userData.bone = 'lowerArmR'; return g;
+}
+const HELD = { character04: makeHammer, character05: makeKatana, character06: makeSpear, character14: makeGuitar, character19: makeAxe, character25: makeGavel, character28: makeBlade,
+  character30: makeArmblade, character31: makeStaff, character33: makeRevolver, character34: () => makeKatana(0x7fb4ff, 0x22304e), character35: makeWrapped, character36: makeRope, character37: makeBroom };
 
 /** Prende a arma ao modelo (mão direita, ou o osso que ela pedir), se o personagem tiver uma. A arma cresce ao ser usada e some depois. */
 export function holdProp(ch) {

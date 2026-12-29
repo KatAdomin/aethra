@@ -17,7 +17,7 @@ export function inCone(m, p, range, angle) {
 export const inSphere = (m, p, c, r) => m.enemiesOf(p).filter(e => Math.hypot(e.st.x - c.x, e.st.y + 0.9 - c.y, e.st.z - c.z) < r + PLAYER.radius);
 /** Aliados em volta, contando quem usou. */
 export const near = (m, p, r) => m.alliesOf(p).filter(a => Math.hypot(a.st.x - p.st.x, a.st.y - p.st.y, a.st.z - p.st.z) < r);
-export const away = (c, e, f, lift) => [e.st.x - c.x || 0.01, e.st.z - c.z, f, lift];
+export const away = (c, e, f = 0, lift) => [e.st.x - c.x || 0.01, e.st.z - c.z, f, lift];
 export const hitSummons = (m, p, c, r, dmg) => { for (const e of m.entities) if (e.hp && e.team !== p.team && Math.hypot(e.x - c.x, e.y + 0.5 - c.y, e.z - c.z) < r + 0.6) hurtSummon(m, p, e, dmg); };
 export function hurtSummon(m, p, e, dmg) { e.hp -= dmg; m.emit('hit', p.id, 0, r2(e.x), r2(e.y + 0.6), r2(e.z)); if (e.hp <= 0) e.life = 0; }
 
@@ -45,4 +45,4 @@ export function underAim(m, p, { range, angle }, allies = false) {
   return best;
 }
 /** Efeitos que uma habilidade pode deixar no alvo, além do dano: só repassa os que a definição traz. */
-export const effects = (ab, extra) => ({ root: ab.root, mute: ab.mute, stun: ab.stun, mark: ab.mark, frail: ab.frail, weak: ab.weak, ...extra });
+export const effects = (ab, extra) => ({ root: ab.root, mute: ab.mute, stun: ab.stun, mark: ab.mark, frail: ab.frail, weak: ab.weak, poison: ab.poison, ...extra });

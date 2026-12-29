@@ -101,7 +101,69 @@ export default (T, Z) => {
       0: o => { Z(o, { f: 2200, to: 7000, d: 0.09, v: 0.26, q: 1.6 }); T(o, { f: 3100, to: 2300, d: 0.05, v: 0.05, type: 'triangle' }); }, 1: o => { Z(o, { f: 1400, to: 200, d: 0.35, v: 0.2 }); T(o, { f: 75, to: 45, d: 0.35, v: 0.35 }); }, 2: o => { many(8, 0.045, (t, i) => T(o, { f: 1500 + (i * 370) % 900, to: 1100, d: 0.04, v: 0.12, at: 0.16 + t, type: 'square' })); air(o, 700, 2600, 0.4, 0.24, 0.16); }, 3: o => { air(o, 400, 6500, 0.2, 0.3); cut(o, 0.44, 0.17); T(o, { f: 700, to: 60, d: 0.35, v: 0.3, at: 0.18, fm: 200, fr: 60 }); },
       4: o => { many(4, 0.1, (t, i) => T(o, { f: 58, to: 40, d: 0.12, v: 0.4 + i * 0.12, at: t })); boom(o, 0.9, 0.6, 0.42); T(o, { f: 82, to: 123, d: 0.8, v: 0.24, at: 0.44, type: 'sawtooth', fm: 9, fr: 13 }); cut(o, 0.4, 0.46); }, hit: o => { cut(o, 0.3); T(o, { f: 170, to: 55, d: 0.09, v: 0.5 }); },
     },
+    // 29: água funda, bolhas e um sino que treme
+    character29: {
+      0: o => { T(o, { f: 620, to: 1240, d: 0.12, v: 0.12, fm: 60, fr: 24 }); air(o, 1400, 3600, 0.1, 0.14); }, 1: o => { bubbles(o, 0.12, 0, 7); T(o, { f: 330, to: 494, d: 0.6, v: 0.13, a: 0.1, fm: 8, fr: 6 }); air(o, 300, 1200, 0.6, 0.22); }, 2: o => { bell(o, 740, 0.1, 0.9, 0.18); bubbles(o, 0.09, 0.15, 5); }, 3: o => { Z(o, { f: 400, to: 1900, d: 0.3, v: 0.32, at: 0.22, q: 1.6 }); T(o, { f: 180, to: 420, d: 0.26, v: 0.24, at: 0.22, fm: 70, fr: 30 }); },
+      4: o => { T(o, { f: 82, to: 110, d: 2, v: 0.4, a: 0.7, fm: 5, fr: 4 }); [370, 494, 740].forEach((f, i) => bell(o, f, 0.12, 1.5, 0.6 + i * 0.14)); bubbles(o, 0.1, 0.3, 14); air(o, 200, 1400, 1.2, 0.28, 0.5); }, hit: o => { T(o, { f: 900, to: 380, d: 0.1, v: 0.18, fm: 90, fr: 34 }); Z(o, { f: 1500, to: 500, d: 0.07, v: 0.26 }); }, pulse: o => { bell(o, 740, 0.05, 0.5); bubbles(o, 0.05, 0, 3); },
+    },
+    // 30: servo, pistão e canhão pequeno
+    character30: {
+      0: o => many(3, 0.07, t => { Z(o, { f: 2600, to: 500, d: 0.07, v: 0.28, at: t, a: 0.001 }); T(o, { f: 420, to: 120, d: 0.07, v: 0.24, at: t, type: 'square' }); }), 1: o => { air(o, 300, 2400, 0.55, 0.42); T(o, { f: 70, to: 180, d: 0.5, v: 0.4, type: 'sawtooth' }); }, 2: o => { servo(o, 240, 700, 0.16, 0.14); many(5, 0.16, t => cut(o, 0.2, 0.15 + t)); }, 3: o => { servo(o, 180, 500, 0.18, 0.16); boom(o, 0.6, 0.3, 0.2, 140); air(o, 500, 2800, 0.45, 0.3, 0.2); },
+      4: o => { many(4, 0.17, (t, i) => { servo(o, 140 + i * 40, 320 + i * 60, 0.14, 0.18, t); knock(o, 0.35 + i * 0.1, t + 0.13); }); boom(o, 1, 0.8, 0.8, 90); T(o, { f: 55, d: 1.2, v: 0.4, at: 0.8, type: 'sawtooth', fm: 4, fr: 12 }); }, hit: o => { Z(o, { f: 2200, to: 500, d: 0.06, v: 0.34 }); T(o, { f: 260, to: 90, d: 0.07, v: 0.32, type: 'square' }); }, land: o => { boom(o, 0.9, 0.5); knock(o, 0.4, 0.03); },
+    },
+    // 31: descarga elétrica e metal girando
+    character31: {
+      0: o => { Z(o, { f: 900, to: 3600, d: 0.13, v: 0.26, q: 1.3 }); zap(o, 0.12, 0.06); }, 1: o => { zap(o, 0.32, 0, 0.2); air(o, 900, 6000, 0.22, 0.3); }, 2: o => { T(o, { f: 160, to: 900, d: 0.24, v: 0.14, type: 'sawtooth' }); zap(o, 0.18, 0.05, 0.18); }, 3: o => { knock(o, 0.6, 0.22); bell(o, 392, 0.12, 0.6, 0.23); zap(o, 0.24, 0.25, 0.25); },
+      4: o => { T(o, { f: 55, to: 440, d: 0.6, v: 0.3, a: 0.4, type: 'sawtooth', fm: 20, fr: 30 }); many(7, 0.08, (t, i) => zap(o, 0.1 + i * 0.02, t, 0.08)); thunderclap(o, 0.9, 0.58); }, hit: o => { zap(o, 0.24, 0, 0.09); T(o, { f: 240, to: 90, d: 0.08, v: 0.34, type: 'triangle' }); }, strike: o => { thunderclap(o, 1); zap(o, 0.35, 0, 0.16); }, pulse: o => { zap(o, 0.16, 0, 0.14); bell(o, 392, 0.05, 0.4); },
+    },
+    // 32: pancada surda e costura esticando
+    character32: {
+      0: o => { Z(o, { f: 380, to: 1300, d: 0.14, v: 0.3 }); T(o, { f: 110, to: 72, d: 0.13, v: 0.26 }); }, 1: o => { air(o, 280, 1600, 0.36, 0.36); T(o, { f: 85, to: 60, d: 0.35, v: 0.4 }); }, 2: o => { T(o, { f: 523, to: 784, d: 0.12, v: 0.14, type: 'triangle', at: 0.2 }); T(o, { f: 659, to: 988, d: 0.14, v: 0.14, type: 'triangle', at: 0.34 }); Z(o, { f: 700, to: 300, d: 0.12, v: 0.3, at: 0.24, type: 'lowpass' }); }, 3: o => { boom(o, 0.5, 0.35, 0.3, 100); [392, 523, 659].forEach((f, i) => T(o, { f, d: 0.4, v: 0.1, at: 0.32 + i * 0.07, type: 'triangle' })); },
+      4: o => { [392, 494, 587, 784].forEach((f, i) => { T(o, { f, to: f * 1.4, d: 0.16, v: 0.16, at: 0.5 + i * 0.14, type: 'triangle' }); Z(o, { f: 600, to: 260, d: 0.12, v: 0.34, at: 0.54 + i * 0.14, type: 'lowpass' }); }); T(o, { f: 98, to: 147, d: 0.6, v: 0.3, a: 0.4 }); }, hit: o => { T(o, { f: 140, to: 46, d: 0.15, v: 0.66 }); Z(o, { f: 900, to: 240, d: 0.1, v: 0.4, type: 'lowpass' }); }, punch: o => { Z(o, { f: 800, to: 260, d: 0.09, v: 0.34, type: 'lowpass' }); T(o, { f: 320, to: 180, d: 0.08, v: 0.18, type: 'triangle' }); }, pulse: o => { [523, 659].forEach((f, i) => T(o, { f, d: 0.25, v: 0.06, at: i * 0.05, type: 'triangle' })); },
+    },
+    // 33: estalo de tambor e tiro seco
+    character33: {
+      0: o => gun(o, 0.6), 1: o => { air(o, 700, 2600, 0.24, 0.22); many(6, 0.045, t => click(o, 0.2, 0.08 + t)); click(o, 0.4, 0.4); }, 2: o => { T(o, { f: 880, to: 1760, d: 0.5, v: 0.08, a: 0.3 }); T(o, { f: 1320, to: 2640, d: 0.5, v: 0.04, a: 0.3 }); click(o, 0.36, 0.42); gun(o, 1, 0.6); boom(o, 0.6, 0.6, 0.6, 110); }, 3: o => { gun(o, 0.6, 0.14); T(o, { f: 1500, to: 500, d: 0.16, v: 0.1, at: 0.18 }); },
+      4: o => { many(8, 0.04, t => click(o, 0.24, t)); click(o, 0.5, 0.38); T(o, { f: 110, to: 98, d: 1.8, v: 0.16, a: 0.4, type: 'triangle' }); }, hit: o => { Z(o, { f: 2800, to: 700, d: 0.05, v: 0.36, a: 0.001 }); T(o, { f: 380, to: 130, d: 0.06, v: 0.32, type: 'square' }); }, shot: o => gun(o, 0.75), last: o => { gun(o, 1); boom(o, 0.9, 0.8, 0, 100); },
+    },
+    // 34: aço fino, respiração e silêncio antes do corte
+    character34: {
+      0: o => { air(o, 1500, 6400, 0.12, 0.26, 0, 1.8); T(o, { f: 2700, to: 2200, d: 0.1, v: 0.05, type: 'triangle' }); }, 1: o => { air(o, 800, 4800, 0.22, 0.3); cut(o, 0.24, 0.12); }, 2: o => { T(o, { f: 587, d: 0.9, v: 0.09, a: 0.08 }); T(o, { f: 880, d: 0.8, v: 0.05, a: 0.1 }); air(o, 2400, 900, 0.4, 0.14); }, 3: o => { air(o, 900, 5600, 0.26, 0.34, 0.16, 1.6); T(o, { f: 1760, to: 1175, d: 0.35, v: 0.1, at: 0.2 }); },
+      4: o => { air(o, 500, 260, 0.7, 0.14); T(o, { f: 294, d: 0.75, v: 0.1, a: 0.5 }); click(o, 0.3, 0.62); air(o, 1200, 9000, 0.16, 0.5, 0.8, 1.4); T(o, { f: 3520, to: 3300, d: 0.9, v: 0.05, at: 0.84 }); }, hit: o => { cut(o, 0.3); T(o, { f: 200, to: 80, d: 0.07, v: 0.34 }); }, cut: o => { cut(o, 0.42); T(o, { f: 1760, to: 1480, d: 0.2, v: 0.1 }); }, final: o => { cut(o, 0.6); boom(o, 0.85, 0.7); bell(o, 1175, 0.12, 1); },
+    },
+    // 35: relógio de ponto, batida exata
+    character35: {
+      0: o => { Z(o, { f: 500, to: 1900, d: 0.13, v: 0.3 }); T(o, { f: 170, to: 120, d: 0.1, v: 0.16, type: 'triangle' }); }, 1: o => { air(o, 400, 2200, 0.28, 0.32); click(o, 0.3); click(o, 0.3, 0.12); }, 2: o => { knock(o, 0.7, 0.24); boom(o, 0.6, 0.35, 0.25); }, 3: o => { [494, 494, 740].forEach((f, i) => T(o, { f, d: 0.07, v: 0.14, at: i * 0.07, type: 'square' })); air(o, 500, 2600, 0.16, 0.3, 0.14); },
+      4: o => { many(8, 0.075, (t, i) => click(o, 0.2 + i * 0.03, t)); bell(o, 587, 0.2, 1.4, 0.6); bell(o, 440, 0.16, 1.4, 0.72); boom(o, 0.8, 0.6, 0.6); T(o, { f: 73, to: 147, d: 0.8, v: 0.3, at: 0.6, type: 'sawtooth' }); }, hit: o => { knock(o, 0.5); T(o, { f: 130, to: 50, d: 0.12, v: 0.5 }); }, rise: o => { boom(o, 0.85, 0.5); many(6, 0.035, t => crack(o, 0.2, t)); }, mark: o => { knock(o, 0.8); bell(o, 988, 0.14, 0.5); },
+    },
+    // 36: corda no ar, tambor de mão
+    character36: {
+      0: o => { air(o, 500, 3400, 0.18, 0.3); crack(o, 0.26, 0.15); drum(o, 0.2, 0.02); }, 1: o => { drum(o, 0.4); drum(o, 0.28, 0.1, 1.4); air(o, 500, 1800, 0.22, 0.24); }, 2: o => { many(3, 0.09, t => air(o, 600, 1800, 0.09, 0.22, t)); air(o, 700, 3800, 0.3, 0.34, 0.26); }, 3: o => { many(4, 0.18, (t, i) => { air(o, 500, 2200, 0.16, 0.3, 0.12 + t); drum(o, 0.4, 0.12 + t, i % 2 ? 1.5 : 1); }); },
+      4: o => { many(12, 0.15, (t, i) => { drum(o, 0.42, 0.42 + t, [1, 1.5, 1, 2][i % 4]); if (i % 2 === 0) air(o, 400, 2000, 0.26, 0.26, 0.42 + t); }); boom(o, 0.6, 0.5, 0.42); }, hit: o => { crack(o, 0.34); T(o, { f: 200, to: 80, d: 0.09, v: 0.4 }); },
+    },
+    // 37: vento e apito de palha
+    character37: {
+      0: o => { air(o, 700, 3800, 0.2, 0.3, 0, 1.6); T(o, { f: 1047, to: 784, d: 0.14, v: 0.06 }); }, 1: o => { air(o, 300, 2400, 0.8, 0.4); [659, 784, 988].forEach((f, i) => T(o, { f, d: 0.2, v: 0.09, at: i * 0.08, type: 'triangle' })); }, 2: o => { air(o, 260, 1900, 0.55, 0.6, 0.18, 0.7); T(o, { f: 196, to: 330, d: 0.4, v: 0.14, at: 0.2 }); }, 3: o => { [988, 1319, 1568].forEach((f, i) => T(o, { f, d: 0.5, v: 0.08, a: 0.02, at: 0.22 + i * 0.09 })); caw(o, 0.06, 0.24, 1.7); },
+      4: o => { air(o, 200, 1500, 0.6, 0.34, 0, 0.8); many(5, 0.05, t => air(o, 600, 5200, 0.42, 0.34, 0.58 + t, 1.4)); T(o, { f: 147, to: 294, d: 0.9, v: 0.24, at: 0.5 }); }, hit: o => { air(o, 2600, 900, 0.1, 0.34); T(o, { f: 420, to: 190, d: 0.07, v: 0.26, type: 'triangle' }); }, mark: o => T(o, { f: 1568, to: 1319, d: 0.2, v: 0.08, type: 'triangle' }),
+    },
+    // 38: papel, caixa registradora e coisas pesadas
+    character38: {
+      0: o => many(3, 0.025, (t, i) => Z(o, { f: 4200 + i * 700, to: 7600, d: 0.07, v: 0.2, at: t, q: 1.8 })), 1: o => { register(o, 0.16); air(o, 400, 2400, 0.4, 0.26); }, 2: o => { register(o, 0.2); air(o, 2400, 300, 0.6, 0.24, 0.2); }, 3: o => { register(o, 0.12); bubbles(o, 0.11, 0.3, 12); air(o, 500, 1300, 1, 0.24, 0.3); }, 4: o => { many(5, 0.13, (t, i) => register(o, 0.1 + i * 0.03, t)); air(o, 3000, 260, 2.6, 0.26, 0.6); T(o, { f: 65, to: 98, d: 2.4, v: 0.3, a: 1.2, at: 0.5 }); },
+      hit: o => { Z(o, { f: 5200, to: 1600, d: 0.06, v: 0.3 }); T(o, { f: 300, to: 140, d: 0.06, v: 0.24, type: 'triangle' }); }, crash: o => { boom(o, 0.75, 0.45); many(4, 0.03, t => crack(o, 0.22, t)); knock(o, 0.5); }, house: o => { boom(o, 1, 1.2, 0, 85); many(12, 0.05, (t, i) => { crack(o, 0.3 - i * 0.015, t); knock(o, 0.4 - i * 0.02, t + 0.02); }); },
+    },
+    // 39: estouro abafado e carne que cresce
+    character39: {
+      0: o => { air(o, 500, 2000, 0.12, 0.26); T(o, { f: 300, to: 190, d: 0.07, v: 0.18, type: 'square' }); }, 1: o => { boom(o, 0.8, 0.4, 0, 140); air(o, 400, 2200, 0.4, 0.28); }, 2: o => { T(o, { f: 260, to: 90, d: 0.14, v: 0.26, fm: 80, fr: 30 }); air(o, 400, 1800, 0.3, 0.26, 0.2); }, 3: o => { T(o, { f: 110, to: 330, d: 0.9, v: 0.26, a: 0.2, fm: 40, fr: 14 }); many(7, 0.12, t => Z(o, { f: 500, to: 1300, d: 0.1, v: 0.22, at: t, q: 2 })); [392, 494, 587].forEach((f, i) => T(o, { f, d: 0.6, v: 0.07, at: 0.4 + i * 0.12 })); },
+      4: o => { T(o, { f: 60, to: 240, d: 0.68, v: 0.4, a: 0.5, type: 'sawtooth', fm: 16, fr: 19 }); boom(o, 1, 1.1, 0.7, 120); Z(o, { f: 7000, to: 180, d: 0.9, v: 0.6, at: 0.7, q: 0.4 }); }, hit: o => { Z(o, { f: 1600, to: 260, d: 0.13, v: 0.46, type: 'lowpass' }); T(o, { f: 150, to: 45, d: 0.12, v: 0.5 }); }, land: o => boom(o, 1, 0.6, 0, 130), boom: o => { boom(o, 0.9, 0.6, 0, 140); Z(o, { f: 4200, to: 300, d: 0.3, v: 0.4 }); },
+    },
   };
+  function bubbles(o, v, at = 0, n = 6) { many(n, 0.055, (t, i) => T(o, { f: 380 + (i * 170) % 420, to: 900 + (i * 230) % 600, d: 0.055, v, at: at + t })); }
+  function servo(o, f, to, d, v, at = 0) { T(o, { f, to, d, v, at, type: 'sawtooth', fm: 14, fr: 48 }); Z(o, { f: f * 9, to: to * 9, d, v: v * 0.5, at, q: 4 }); }
+  function zap(o, v, at = 0, d = 0.1) { T(o, { f: 130, to: 90, d, v, at, type: 'sawtooth', fm: 420, fr: 97 }); Z(o, { f: 5200, to: 2600, d: d * 0.8, v: v * 1.1, at, q: 0.8, a: 0.001 }); }
+  function thunderclap(o, v, at = 0) { Z(o, { f: 7000, to: 240, d: 0.5, v: v * 0.7, at, q: 0.3, a: 0.001 }); boom(o, v, 0.9, at, 100); }
+  function gun(o, v, at = 0) { Z(o, { f: 5200, to: 420, d: 0.13, v: v * 0.75, at, q: 0.5, a: 0.001 }); T(o, { f: 260, to: 48, d: 0.13, v: v * 0.8, at }); Z(o, { f: 900, to: 220, d: 0.3, v: v * 0.22, at: at + 0.03, type: 'lowpass' }); }
+  function drum(o, v, at = 0, k = 1) { T(o, { f: 165 * k, to: 98 * k, d: 0.13, v, at }); Z(o, { f: 900 * k, to: 400 * k, d: 0.03, v: v * 0.6, at, a: 0.001 }); }
+  function register(o, v, at = 0) { click(o, v * 1.4, at); bell(o, 1976, v * 0.7, 0.45, at + 0.05); bell(o, 2637, v * 0.4, 0.4, at + 0.08); }
   function caw(o, v, at = 0, k = 1) { T(o, { f: 820 * k, to: 540 * k, d: 0.16, v, at, type: 'sawtooth', fm: 160, fr: 62 }); Z(o, { f: 1700 * k, to: 1100 * k, d: 0.15, v: v * 0.8, at, q: 2.5 }); }
   function click(o, v, at = 0) { Z(o, { f: 3400, to: 2600, d: 0.014, v, at, q: 1, a: 0.001 }); T(o, { f: 1100, to: 700, d: 0.012, v: v * 0.6, at, type: 'square' }); }
   function brass(o, fs, v, d, at = 0) { for (const f of fs) { T(o, { f, d, v, at, a: 0.02, type: 'sawtooth', fm: 3, fr: 6 }); T(o, { f: f / 2, d, v: v * 0.4, at, type: 'square' }); } }
