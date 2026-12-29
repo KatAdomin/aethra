@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>trailer</title><canvas id="c"></canvas>
+<script type="module">
+import { Film, Shot, seed, FPS } from './film.js';
+globalThis.open_ = async (id, W, H) => {
+  if (!globalThis.fontsOk) { for (const [n, u] of [['Reggae One', 'reggae'], ['New Tegomin', 'tegomin']]) { const f = new FontFace(n, `url(fonts/${u}.woff2)`); document.fonts.add(await f.load()); } globalThis.fontsOk = 1; }
+  if (globalThis.S) { S.dispose(); } if (!globalThis.film || film.W !== W) globalThis.film = new Film(document.getElementById('c'), W, H);
+  const file = id.split('.')[0], s = (await import(`./shots/${file}.js`)).default[id]; if (!s) throw new Error('plano ' + id); seed([...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) + (s.seed || 0)); globalThis.s = s; globalThis.S = await Shot.open(film, s); return s.dur;
+};
+/** Desenha o próximo quadro. skip: só anda no tempo. */
+globalThis.next_ = (n, skip) => { if (skip) { S.advance(1 / FPS); return null; } film.frame(S, { n: n || s.n || 6, shutter: s.shutter ?? 0.55 }); return film.r.domElement.toDataURL('image/jpeg', 0.97); };
+globalThis.ok = 1;
+</script>

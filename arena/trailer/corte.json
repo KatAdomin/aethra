@@ -1,0 +1,8 @@
+{ "fps": 24, "bpm": 96, "corte": [
+["gelo.a",20],["preto",1],["antes.a",8],["antes.b",3],["antes.c",2],["preto2",2],["antes.d",6],["antes.e",2],["antes.f",2],["antes.g",3],["antes.h",2],["antes.i",2],["antes.j",3],
+["duelo.a",8],["duelo.b",2],["duelo.c",2],["duelo.d",1],["duelo.e",1],["duelo.f",1],["duelo.c",1,19],["duelo.g",2],
+["duelo.h",3],["duelo.i",3],["duelo.j",2],["duelo.k",2],["duelo.l",2],
+["mundos.palma1",1],["mundos.maki",2],["mundos.yuuta",2],["mundos.kashimo",2],["mundos.inumaki",2],["mundos.palma2",1],["mundos.geto",2],["mundos.nanami",2],["mundos.higuruma",2],["mundos.ishigori",2],["mundos.dagon",2],
+["mundos.toji",1],["mundos.gakuganji",1],["mundos.hakari",1],["mundos.junpei",1],["mundos.momo",0.5333],["mundos.mai",0.4667,8],["mundos.yuki",0.5333],["mundos.hazenoki",0.4667,8],["mundos.panda",0.5333],["mundos.uraume",0.4667,6],["mundos.choso",0.5333,8],["mundos.hana",0.4667],
+["mosaico",8],["fim.a",5],["fim.b",3],["fim.c",3],["dominios",5],["logo",14],["todo",8]
+] }
