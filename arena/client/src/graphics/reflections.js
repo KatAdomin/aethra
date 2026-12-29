@@ -14,6 +14,7 @@ export class Reflections {
   patch({ m, power }) {
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 flat0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nflat0=vec2(normal.y,position.y);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mirror;uniform vec2 mirrorSize;uniform float mirrorOn;varying vec2 flat0;')
+        .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength*=step(.5,flat0.x)*step(abs(flat0.y),1.);')     // só o piso no nível da rua reflete
         .replace('#include <opaque_fragment>', `if(mirrorOn>0.&&flat0.x>.9&&abs(flat0.y)<.1){vec2 q=gl_FragCoord.xy/mirrorSize;q.y=1.-q.y;q+=(diffuseColor.rg-.5)*.012;float e=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.);vec3 r=texture2D(mirror,q).rgb;r=mix(r/12.92,pow((r+.055)/1.055,vec3(2.4)),step(.04045,r));outgoingLight=mix(outgoingLight,r,${(power * 1.7).toFixed(2)}*(.25+.75*e));}\n#include <opaque_fragment>`);
     };
   }

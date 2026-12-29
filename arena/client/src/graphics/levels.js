@@ -24,8 +24,8 @@ export const PRESET_IDS = Object.keys(PRESETS), MIN_SCALE = 0.25;
 
 /** O que cada nível significa na prática. */
 export const SHADOWS = [null, { size: 1024, reach: 20, soft: false }, { size: 2048, reach: 26, soft: true }, { size: 4096, reach: 38, soft: true }];
-/** Fração da névoa do mapa e até onde a câmera enxerga, em metros. O menor alcance ainda cobre a arena de ponta a ponta. */
-export const DISTANCE = [{ near: 45, far: 115 }, { near: 60, far: 170 }, null];
+/** Fração da névoa do mapa e até onde a câmera enxerga, em metros. O menor alcance ainda cobre o centro inteiro visto de qualquer entrada. */
+export const DISTANCE = [{ near: 55, far: 125 }, { near: 75, far: 190 }, null];
 export const TEXTURES = [{ max: 512, aniso: 1 }, { max: 1024, aniso: 4 }, { max: 4096, aniso: 16 }];
 export const DENSITY = [0.35, 0.65, 1];
 /** Limite de quadros por segundo; 0 = o que a tela aguentar. Menos quadros gastam menos bateria e esquentam menos. */

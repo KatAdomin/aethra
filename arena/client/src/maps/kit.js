@@ -72,7 +72,7 @@ export function wedge(k) { const X = k.axis === 'x', L = X ? k.x1 - k.x0 : k.z1 
 /** Guarda-corpo: montantes e duas barras. */
 export function railing(b, k, c, top = c, gap = 1.6) { const w = k.x1 - k.x0, d = k.z1 - k.z0, [x, , z] = mid(k), X = w > d, L = Math.max(w, d), n = Math.max(1, Math.round(L / gap)), h = k.y1 - k.y0; for (let i = 0; i <= n; i++) { const o = (i / n - 0.5) * (L - 0.1); b.add(boxG(0.09, h, 0.09, X ? x + o : x, k.y0 + h / 2, X ? z : z + o), c, 0); } for (const [y, t] of [[k.y1 - 0.05, 0.12], [k.y0 + h * 0.5, 0.06]]) b.add(boxG(X ? L : t, t, X ? t : L, x, y, z), y > k.y0 + h * 0.6 ? top : c, 0); }
 /** Luminárias embaixo de um piso ou telhado. */
-export function ceiling(b, k, c, every = 6, size = 1.1) { const w = k.x1 - k.x0, d = k.z1 - k.z0, n = Math.floor(w / every), m = Math.floor(d / every); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b.lamp(boxG(size, 0.06, size * 0.36, k.x0 + w * (i + 0.5) / n, k.y0 - 0.035, k.z0 + d * (j + 0.5) / m), c); }
+export function ceiling(b, k, c, every = 6, size = 1.1) { const w = k.x1 - k.x0, d = k.z1 - k.z0, n = Math.max(+(w > 1.6), Math.floor(w / every)), m = Math.max(+(d > 1.6), Math.floor(d / every)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b.lamp(boxG(size, 0.06, size * 0.36, k.x0 + w * (i + 0.5) / n, k.y0 - 0.035, k.z0 + d * (j + 0.5) / m), c); }
 /** Molduras de portas e janelas, cantos e frisos de um prédio em que se entra (map.houses). */
 export function trims(b, H, { frame, corner = frame, band = frame, lamp, glass, t = 0.5, eave }) {
   const { x0, x1, z0, z1, y, h, F } = H, top = y + h * F;

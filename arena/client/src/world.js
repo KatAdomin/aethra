@@ -3,6 +3,9 @@ import * as THREE from '../lib/three.module.min.js'; import { Builder } from './
 
 import { SHADOWS, DISTANCE, DENSITY } from './graphics/levels.js'; import { untrack } from './graphics/textures.js'; import { Reflections } from './graphics/reflections.js';
 
+// Triângulo visto exatamente de lado pode dar uma cor que não é número; o brilho e os reflexos espalhariam isso em quadrados pretos.
+THREE.ShaderChunk.opaque_fragment = 'if(!(dot(outgoingLight,vec3(1.))<1e4))outgoingLight=vec3(.2);\n' + THREE.ShaderChunk.opaque_fragment;
+
 export const TEAM = { ally: 0x3fa9ff, enemy: 0xff4757, neutral: 0xf3ead8 };
 const LOOKS = { map01: () => import('./maps/map01.js'), map02: () => import('./maps/map02.js'), map03: () => import('./maps/map03.js'), map04: () => import('./maps/map04.js') };
 /** Baixa só o mapa pedido: a forma (colisão) e a aparência. */

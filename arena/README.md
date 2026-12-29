@@ -81,14 +81,14 @@ A Ranqueada tem fila própria e não aceita quem chega depois do cara ou coroa. 
 
 ## Mapas
 
-| Mapa | Como é | Modos (em negrito, os que o recomendam) |
+| Mapa | Como é | Recomendado para |
 |---|---|---|
-| Distrito Urbano | cidade japonesa à noite: avenida, praça, ruas laterais, becos, lojas e telhados baixos | **Dominação**, **Captura do Estandarte**, Combate em Equipe, Última Equipe |
-| Complexo Industrial | galpão com passarelas altas, pátio de contêineres e linha de carga | **Escolta**, Combate em Equipe, Captura do Estandarte, Última Equipe |
-| Centro de Treinamento | arena aberta com pódio, mezaninos, torres e blocos | **Combate em Equipe**, **Treinamento**, **Última Equipe**, Conquista do Altar, Captura do Estandarte |
-| Santuário Suspenso | templos sobre ilhas no céu; dá para cair | **Conquista do Altar**, Dominação, Escolta, Combate em Equipe, Captura do Estandarte, Última Equipe |
+| Distrito Urbano | cidade japonesa à noite: avenida, duas ruas de comércio, prédios em que se entra, garagem de três andares e metrô por baixo da praça | Dominação, Captura do Estandarte |
+| Complexo Industrial | usina com passarelas em duas alturas, oficina, administração, pátio de contêineres, canal e galeria de serviço subterrânea | Escolta |
+| Centro de Treinamento | arena com arquibancadas, ginásio, casa de simulação, pista de obstáculos, piscina, vestiários e corredor técnico | Combate em Equipe, Última Equipe, Treinamento |
+| Santuário Suspenso | arquipélago no céu: mosteiro no alto, vila embaixo, jardim, dois santuários e uma gruta por dentro das ilhas; dá para cair | Conquista do Altar |
 
-A escolha aparece em Jogar, abaixo do modo. Sem escolha, vale o recomendado. O navegador baixa só o mapa da partida.
+Cada mapa mede cerca de 236 x 124 m e **serve para os seis modos**; a Ranqueada sorteia entre todos. O desenho e as medidas estão em `docs/MAPAS-GRANDES.md`. A escolha aparece em Jogar, abaixo do modo. Sem escolha, vale o recomendado. O navegador baixa só o mapa da partida.
 
 ## Onde fica cada coisa
 
@@ -160,7 +160,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 ## Limites conhecidos
 
-- As passarelas do Complexo Industrial não têm parapeito, de propósito: dá para saltar delas. Telhados altos e o lado de fora das arenas são fechados por barreiras invisíveis.
+- As passarelas de grade da usina não têm parapeito, de propósito: dá para saltar delas. Telhados muito altos e o lado de fora das arenas são fechados por barreiras invisíveis.
 - Os 40 modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
 - O corpo a corpo, a Lança Perfurante e a Palma Trocada valem contra o que está na tela, até 250 ms no passado. Os projéteis não: com ping alto é preciso mirar à frente do alvo.
 - As salas ficam na memória do servidor; reiniciar encerra as partidas e desfaz as equipes. As amizades ficam.

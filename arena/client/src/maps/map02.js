@@ -117,7 +117,7 @@ export default {
     for (const k of map.solids) {
       if (k.mat === 'clip') continue;
       const x = (k.x0 + k.x1) / 2, z = (k.z0 + k.z1) / 2, y = (k.y0 + k.y1) / 2, w = k.x1 - k.x0, d = k.z1 - k.z0, h = k.y1 - k.y0, s = x > 0 ? -1 : 1; n++;
-      if (k.mat === 'asphalt') { b.tex('asphalt', span(k.x0 <= -124 ? k.x0 - 90 : k.x0, k.x1 >= 124 ? k.x1 + 90 : k.x1, -5.4, k.y1, k.z0 <= -68 ? k.z0 - 90 : k.z0, k.z1 >= 68 ? k.z1 + 90 : k.z1), 7); continue; }
+      if (k.mat === 'asphalt') { const X0 = k.x0 <= -124 ? k.x0 - 90 : k.x0, X1 = k.x1 >= 124 ? k.x1 + 90 : k.x1, Z0 = k.z0 <= -68 ? k.z0 - 90 : k.z0, Z1 = k.z1 >= 68 ? k.z1 + 90 : k.z1; b.tex('asphalt', new THREE.PlaneGeometry(X1 - X0, Z1 - Z0).rotateX(-Math.PI / 2).translate((X0 + X1) / 2, k.y1, (Z0 + Z1) / 2), 7); b.tex('tiles', span(X0, X1, -5.4, k.y1 - 0.02, Z0, Z1), 3, 0xb9c4d8); continue; }
       if (k.mat === 'metro') { b.tex('tiles', span(k.x0, k.x1, k.y1 - 0.3, k.y1, k.z0, k.z1), 3, 0xb9c4d8); continue; }
       if (k.mat === 'paving') { b.tex('paving', span(k.x0, k.x1, k.y0, k.y1, k.z0, k.z1), 4); ceiling(b, k, 0xeaf6ff, 5, 2.2); continue; }
       if (k.mat === 'pole') { pole(b, k); continue; } if (k.mat === 'pole2') { b.add(cylG(0.16, 0.2, h, 8, k.x, y || k.y1 / 2, k.z), PAL.wood); continue; }

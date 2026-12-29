@@ -1,5 +1,5 @@
 // Interface: telas (menu, escolha, pausa, placar, fim) e o painel da partida.
-import { fullButton, syncFull } from './fullscreen.js'; import { quality } from './net/options.js'; import * as THREE from '../lib/three.module.min.js'; import { CONFIG, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS, displayName } from '../../shared/characters/index.js'; import { MODES, MODE_IDS } from '../../shared/modes/index.js'; import { trainingForm } from './modes/training.js'; import { clockText } from './modes/parts.js'; import { icon } from './icons.js'; import { ui as snd } from './audio.js'; import { $, el, esc, portrait, KEYS, cards, markCard, kit, copy } from './dom.js'; import { crosshair } from './cosmetics/index.js'; import { settingsForm } from './settings-form.js'; import { toast } from './toast.js'; import { screen as artScreen, fill } from './loading.js'; import { HONOR, nextWin } from '../../shared/honor.js'; import { emblem } from './emblem.js'; import { RANKS, nextRank } from '../../shared/rank.js';
+import { placeAt } from '../../shared/maps/kit.js'; import { fullButton, syncFull } from './fullscreen.js'; import { quality } from './net/options.js'; import * as THREE from '../lib/three.module.min.js'; import { CONFIG, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS, displayName } from '../../shared/characters/index.js'; import { MODES, MODE_IDS } from '../../shared/modes/index.js'; import { trainingForm } from './modes/training.js'; import { clockText } from './modes/parts.js'; import { icon } from './icons.js'; import { ui as snd } from './audio.js'; import { $, el, esc, portrait, KEYS, cards, markCard, kit, copy } from './dom.js'; import { crosshair } from './cosmetics/index.js'; import { settingsForm } from './settings-form.js'; import { toast } from './toast.js'; import { screen as artScreen, fill } from './loading.js'; import { HONOR, nextWin } from '../../shared/honor.js'; import { emblem } from './emblem.js'; import { RANKS, nextRank } from '../../shared/rank.js';
 const v3 = new THREE.Vector3(), fmt = n => n >= 10 ? Math.ceil(n) : n.toFixed(1);
 /** Endereço que abre o jogo já com a sala preenchida. */
 export const inviteLink = code => { const u = new URL(location.href); u.searchParams.set('sala', code); u.hash = ''; return u.href; };
@@ -45,7 +45,7 @@ export class Screens {
 export class Hud {
   constructor(root, app) {
     this.app = app; this.input = app.input; this.root = el(`<div id="hud" hidden>
-      <div id="top"><div class="sc ally"><b>0</b><i><u></u></i></div><div id="mid"><time></time><div class="pips"></div></div><div class="sc enemy"><i><u></u></i><b>0</b></div><div id="track" hidden><u></u><s></s></div><div id="objtxt"></div></div>
+      <div id="top"><div class="sc ally"><b>0</b><i><u></u></i></div><div id="mid"><time></time><div class="pips"></div></div><div class="sc enemy"><i><u></u></i><b>0</b></div><div id="track" hidden><u></u><s></s></div><div id="objtxt"></div><div id="where" aria-hidden="true"></div></div>
       ${crosshair().replace('<div', '<div id="cross"').replace('</div>', '<b></b></div>')}<div id="hitm"></div><div id="dirs"></div><div id="nums"></div><div id="plates"></div><div id="marks"></div>
       <div id="feed" aria-live="off"></div><div id="ban" role="status"></div><div id="ultc"></div>
       <div id="life"><img alt=""><div><b><span>0</span><small></small></b><div class="bar"><u class="g"></u><u class="h"></u><u class="s"></u></div></div></div>
@@ -92,7 +92,12 @@ export class Hud {
     const c = V.clock?.(o), t = this.q('#mid time'); t.hidden = c === null || c === undefined; if (!t.hidden) { t.textContent = clockText(c); t.classList.toggle('hot', c < 30); }
     const P = V.pips?.(o) || [], box = this.q('.pips'); if (box.children.length !== P.length) box.innerHTML = P.map(() => '<i><span></span><em></em></i>').join(''); P.forEach((p, i) => { const n = box.children[i]; n.className = p.cls + (p.hot ? ' hot' : ''); n.style.setProperty('--k', p.k); n.style.setProperty('--kc', p.kc); $('em', n).textContent = p.t; });
     const w = V.track?.(o), W = this.q('#track'); W.hidden = !w; if (w) { W.className = w.cls; $('u', W).style.transform = `scaleX(${w.k})`; if (W.children.length !== w.stops.length + 2) W.append(...w.stops.map(k => { const n = el('<i></i>'); n.style.left = k * 100 + '%'; return n; })); W.querySelectorAll('i').forEach((n, i) => n.classList.toggle('on', w.k >= w.stops[i] - 0.002)); const m = $('s', W); m.hidden = w.mark === null; m.style.left = (w.mark || 0) * 100 + '%'; }
-    this.q('#objtxt').textContent = s.ph === 'select' ? this.mode.online ? s.d ? 'Draft' : this.who ? / e | jogadores$/.test(this.who) && s.pt > 0 ? `${this.who}, começa em ${Math.ceil(s.pt)} s` : this.who : 'Preparação' : '' : V.text(o);
+    this.q('#objtxt').textContent = s.ph === 'select' ? this.mode.online ? s.d ? 'Draft' : this.who ? / e | jogadores$/.test(this.who) && s.pt > 0 ? `${this.who}, começa em ${Math.ceil(s.pt)} s` : this.who : 'Preparação' : '' : V.text(o); this.place(s, g);
+  }
+  /** Nome do lugar, por uns segundos, ao entrar em um lugar novo do mapa. */
+  place(s, g) {
+    const w = s.ph === 'play' && g.me && !(g.me.dead > 0) ? placeAt(g.map, g.st) : '', now = performance.now(); if (w !== this.near) { this.near = w; this.nearAt = now; } if (!w || w === this.where || now - this.nearAt < 350) return;
+    this.where = w; const n = this.q('#where'); n.textContent = w; n.className = ''; void n.offsetWidth; n.className = 'on';
   }
   /** Marcadores dos objetivos, presos à borda quando estão fora da tela. */
   mark(g) {
