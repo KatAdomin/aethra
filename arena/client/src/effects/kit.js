@@ -64,3 +64,20 @@ export const within = (p, R, y = 0.1) => { const a = rand(0, 6.283), r = Math.sq
 export const chest = (p, y = 1.1) => V(p.x, p.y + y, p.z);
 /** Golpe corpo a corpo: espera a mão chegar e desenha o arco na frente. */
 export const swipe = (fx, ch, def, draw) => fx.later(def.primary.hitDelay * 0.55, () => { const p = ch.root.position, yaw = ch.root.rotation.y, d = heading(yaw), o = chest(p); draw(o, yaw, d, def.primary.range, o.clone().addScaledVector(d, def.primary.range * 0.55)); });
+
+// ---- modelos de poucas faces: várias peças coloridas fundidas em uma malha só (um desenho por objeto).
+export const CYL = new THREE.CylinderGeometry(1, 1, 1, 10), CONE = new THREE.ConeGeometry(1, 1, 8), BALL = new THREE.IcosahedronGeometry(1, 2);
+export const clay = (e = 0) => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, emissive: e });
+/** Peça: [forma, cor, x, y, z, escala, [giroX, giroY, giroZ]]. */
+export function sculpt(list) {
+  return mergeGeometries(list.map(([geo, c, x = 0, y = 0, z = 0, s = 1, r = [0, 0, 0]]) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone(), k = Array.isArray(s) ? s : [s, s, s], q = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); g.deleteAttribute('uv');
+    g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), V(...k))); for (let i = 0; i < n; i++) q.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+  }));
+}
+/** Desenho no chão que dura um tempo e, se `ch` vier, anda junto. */
+export function area(fx, p, R, c1, c2, glsl, life, { body = 0.9, ch = null, rise = 6, fall = 4, y = 0.09, grow = 0 } = {}) {
+  const f = floor(R, c1, c2, glsl, body), u = f.material.uniforms, e = fx.put(f.geometry, f.material, p, life, (k, o, dt) => { u.t.value += dt; u.k.value = Math.min(1, k * rise, (1 - k) * fall); const q = ch?.root.parent ? ch.root.position : p; o.position.set(q.x, q.y + y, q.z); if (grow) o.scale.setScalar(R * Math.min(1, k * grow)); }); e.o.scale.setScalar(R); e.o.renderOrder = 2; return e;
+}
+/** Peça que acompanha alguém: fn(k, peça, dt, posição, giro). */
+export const ride = (fx, ch, geo, mat, life, fn) => fx.put(geo, mat, ch.root.position.clone(), life, (k, o, dt) => { const p = ch.root.position; o.visible = ch.root.visible; o.position.copy(p); o.rotation.set(0, ch.root.rotation.y, 0); fn(k, o, dt, p, ch.root.rotation.y); });

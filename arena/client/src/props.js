@@ -76,8 +76,8 @@ function makeRope() {
   const g = new THREE.Group(), a = solid(0x2a2430, 0x0c0a10), b = solid(0x6a4f8a, 0x1a1028); for (let i = 0; i < 3; i++) { const t = mesh(g, new THREE.TorusGeometry(0.11 + i * 0.012, 0.014, 5, 20), i % 2 ? b : a, 0, -0.06, (i - 1) * 0.026); t.rotation.set(i * 0.16, 0.12 * i, 0); }
   mesh(g, new THREE.CylinderGeometry(0.018, 0.012, 0.42, 6), a, 0, -0.32); return hold(g, -0.5);
 }
-/** Vassoura de palha. Usada também pelos efeitos de voo. */
-export function makeBroom() {
+/** Vassoura de palha. */
+function makeBroom() {
   const g = new THREE.Group(), wood = solid(0x9a6a3c, 0x160c04), straw = solid(0xe0b45a, 0x2a1a04), dark = solid(0x5a3a5e);
   mesh(g, new THREE.CylinderGeometry(0.018, 0.02, 1.35, 7), wood, 0, -0.15); mesh(g, new THREE.CylinderGeometry(0.04, 0.05, 0.1, 8), dark, 0, -0.84); mesh(g, new THREE.CylinderGeometry(0.05, 0.14, 0.4, 9), straw, 0, -1.08); for (let i = 0; i < 7; i++) { const x = i / 7 * 6.283, c = mesh(g, new THREE.ConeGeometry(0.03, 0.16, 4).rotateX(Math.PI), straw, Math.cos(x) * 0.09, -1.33, Math.sin(x) * 0.09); c.rotation.set(Math.sin(x) * 0.25, 0, -Math.cos(x) * -0.25); }
   return hold(g, -0.5, 0.95);
