@@ -10,7 +10,7 @@ s.add(new T.HemisphereLight(0xffffff,0x8a8090,flat?0:2.4));const d=new T.Directi
 const g=await new GLTFLoader().loadAsync(isNaN(c)?`../client/assets/skins/${c}.glb`:`../client/assets/characters/character${String(c).padStart(2,'0')}.glb`);
 g.scene.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(flat)o.material=new T.MeshBasicMaterial({map:o.material.map,side:2});}});
 s.add(g.scene);r.autoClear=false;r.clear();
-const cx=q.has('cx')?q.get('cx').split(',').map(Number):{9:[234,622,987,1358],10:[236,620,980.5,1357]}[c]||[225.5,612,981,1345];r.setScissorTest(true);const G=+q.get('g')||{9:1000,10:1008}[c]||998;
+const cx=q.has('cx')?q.get('cx').split(',').map(Number):{9:[234,622,987,1358],10:[236,620,980.5,1357],11:[239,626,1005,1385],12:[230,622,1003,1373]}[c]||[225.5,612,981,1345];r.setScissorTest(true);const G=+q.get('g')||{9:1000,10:1008,11:1007,12:1007}[c]||998;
 for(let v=0;v<4;v++){const x0=[0,440,790,1190][v],x1=[440,790,1190,1536][v],w=x1-x0;
  r.setViewport(x0,0,w,1024);r.setScissor(x0,0,w,1024);
  const L=(x0-cx[v])*Sx,R=(x1-cx[v])*Sx;const cam=new T.OrthographicCamera(L,R,G*Sx,(G-1024)*Sx,.1,20);

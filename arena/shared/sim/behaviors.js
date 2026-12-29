@@ -2,7 +2,7 @@
 // então qualquer personagem pode usar qualquer comportamento em qualquer espaço.
 import { PLAYER } from '../config.js';
 import { r2, clamp, aimDir } from '../math.js';
-import { raycast, groundAt, lineOfSight, pushOut } from '../physics.js';
+import { raycast, groundAt, lineOfSight, pushOut, cameraRay } from '../physics.js';
 import { rayPlayer } from './match.js';
 
 const chest = p => ({ x: p.st.x, y: p.st.y + 1.1, z: p.st.z });
@@ -27,7 +27,12 @@ function launch(m, p, ab, slot, dir, o) {
 }
 
 export const BEHAVIORS = {
-  projectile: { fire(m, p, ab, slot) { const o = m.muzzle(p, ab.hand), d = m.aimFrom(p, o); launch(m, p, ab, slot, d, o); } },
+  projectile: {
+    fire(m, p, ab, slot) {
+      const o = m.muzzle(p, ab.hand), d = m.aimFrom(p, o), F = slot ? null : p.empower?.fan; if (!F) { launch(m, p, ab, slot, d, o); return; }
+      const yaw = Math.atan2(d.x, d.z), pitch = Math.asin(clamp(d.y, -1, 1)); for (let i = 0; i < F.count; i++) launch(m, p, { ...ab, damage: ab.damage * F.mult }, slot, aimDir(yaw + (i - (F.count - 1) / 2) * F.spread * Math.PI / 180, pitch), o);
+    },
+  },
 
   volley: {
     fire(m, p, ab, slot) {
@@ -43,14 +48,14 @@ export const BEHAVIORS = {
       m.after(ab.hitDelay / haste, () => {
         if (!m.alive(p)) return; const c = chest(p);
         if (last && ab.wave) { const o = m.muzzle(p, 0); launch(m, p, ab.wave, slot, m.aimFrom(p, o), o); }
-        const quake = p.empower?.quake, hits = inCone(m, p, ab.range, ab.angle);
+        const quake = p.empower?.quake, hits = inCone(m, p, ab.range, ab.angle), loaded = hits.length && p.charge; if (loaded) p.charge = null;   // depois de uma troca de lugar
         if (quake) {                                                 // a força passa pelo chão e pega quem está em volta
           const q = { x: c.x + Math.sin(p.st.yaw) * 2.2, y: p.st.y + 0.6, z: c.z + Math.cos(p.st.yaw) * 2.2 }; m.emit('fx', 4, p.id, r2(q.x), r2(p.st.y), r2(q.z), 1, 0);
           for (const e of inSphere(m, p, q, quake.radius)) if (!hits.includes(e) && m.sees(p, e)) m.damage(p, e, quake.damage, { knock: away(q, e, 3, quake.lift) });
         }
         for (const e of hits) {
-          const far = ab.tip && Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) > ab.tip.from, luck = ab.luck && m.lucky(p, ab.luck), mult = far ? ab.tip.mult : luck ? ab.luck.mult : 1;
-          m.damage(p, e, dmg * mult, { crit: luck || far && !last ? 1 : 0, knock: last ? away(c, e, ab.knock, 2.5) : null }); m.emit('hit', p.id, luck ? 5 : slot, ...at(chest(e)));   // 5: golpe de sorte
+          const far = ab.tip && Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) > ab.tip.from, luck = ab.luck && m.lucky(p, ab.luck), mult = far ? ab.tip.mult : luck ? ab.luck.mult : loaded ? loaded.mult : 1;
+          m.damage(p, e, dmg * mult, { crit: luck || loaded || far && !last ? 1 : 0, knock: last || loaded ? away(c, e, ab.knock, 2.5) : null }); m.emit('hit', p.id, luck || loaded ? 5 : slot, ...at(chest(e)));   // 5: golpe de sorte ou dobrado
         }
         hitSummons(m, p, { x: c.x + Math.sin(p.st.yaw) * 1.6, y: c.y, z: c.z + Math.cos(p.st.yaw) * 1.6 }, 1.8, dmg);
       });
@@ -257,6 +262,65 @@ export const BEHAVIORS = {
     },
   },
 
+  /** Feixe instantâneo que atravessa todos até a primeira parede (ou porta de aço). */
+  beam: {
+    fire(m, p, ab, slot) {
+      const o = m.muzzle(p, 0), d = m.aimFrom(p, o), gate = doorAhead(m, p, o, d, ab.range), L = Math.min(gate ? gate.t : ab.range, raycast(m.map, o, d, ab.range));
+      m.emit('fx', slot, p.id, r2(o.x + d.x * L), r2(o.y + d.y * L), r2(o.z + d.z * L), 0, 0); if (gate && gate.t <= L) hurtSummon(m, p, gate.door, ab.damage);
+      for (const e of m.enemiesOf(p)) { const t = rayPlayer(o, d, e, ab.radius); if (t === null || t > L + 0.1) continue; const n = e.marks.get(p.id)?.n || 0; m.damage(p, e, ab.damage + ab.perMark * n, { knock: [d.x, d.z, ab.knock], crit: n >= 3 }); m.emit('hit', p.id, slot, r2(o.x + d.x * t), r2(o.y + d.y * t), r2(o.z + d.z * t)); }
+      const near = (e, r) => { const x = e.x - o.x, y = e.y - o.y, z = e.z - o.z, t = clamp(x * d.x + y * d.y + z * d.z, 0, L); return Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < r; };
+      for (const e of m.entities) if (e.kind === 'orb' && e.owner === p.id && near(e, 0.9)) { e.big = true; e.t = 0; } else if (e.hp > 0 && e.team !== p.team && e.kind !== 'shutter' && near({ ...e, y: e.y + 0.5 }, 0.6 + ab.radius)) hurtSummon(m, p, e, ab.damage);
+    },
+  },
+
+  /** Esfera que para no ar e estoura depois de um tempo (ver STEP.orb). */
+  mine: {
+    fire(m, p, ab, slot) {
+      const o = m.muzzle(p), a = m.aimFrom(p, o), L = Math.min(a.L, ab.range), q = launch(m, p, { ...ab, damage: 0, life: L / ab.speed, radius: 0.3 }, slot, a, o);
+      q.end = c => { const y = Math.max(c.y, groundAt(m.map, c.x, c.z, c.y) + 1.1); m.entities.push({ id: m.nextId++, kind: 'orb', owner: p.id, team: p.team, ab, slot, x: c.x, y, z: c.z, life: ab.delay + 0.5, t: ab.delay }); };
+    },
+  },
+
+  overflow: { fire(m, p, ab, slot) { p.empower = { t: ab.duration, speed: ab.speed, haste: ab.haste, power: ab.power, fan: ab.fan, drain: ab.drain, bleed: ab.bleed }; m.heal(p, p, ab.heal); m.emit('fx', slot, p.id, ...at(p.st), 0, 0); } },
+
+  /** Troca de lugar com quem está mais perto da mira. Sem ninguém à vista, a habilidade não é gasta. */
+  swap: {
+    pick(m, p, ab) {
+      if (m.inSpawn(p)) return null; const d = aimDir(p.st.yaw, p.st.pitch); let best = null, bk = Math.cos(ab.angle * Math.PI / 180);
+      for (const e of m.players.values()) {
+        if (e === p || e.dead > 0 || m.inSpawn(e) || m.invulnerable(e) || e.team !== p.team && m.cloaked(e)) continue;
+        const o = cameraRay(p.st).pivot, x = e.st.x - o.x, y = e.st.y + 1 - o.y, z = e.st.z - o.z, L = Math.hypot(x, y, z), k = (x * d.x + y * d.y + z * d.z) / (L || 1); if (L < ab.range && k > bk && m.sees(p, e)) { bk = k; best = e; }
+      }
+      return best;
+    },
+    ready(m, p, ab) { return !!this.pick(m, p, ab); },
+    fire(m, p, ab, slot) {
+      const e = this.pick(m, p, ab), E = p.empower?.swap; if (!e) { p.cds[slot - 1] = 0.5; return; } if (E) p.cds[slot - 1] = E.cooldown;
+      const a = p.st, b = e.st, A = { x: a.x, y: a.y, z: a.z }; for (const [s, q] of [[a, { x: b.x, y: b.y, z: b.z }], [b, A]]) Object.assign(s, q, { vx: 0, vy: 0, vz: 0, dashT: 0, surgeT: 0 }); e.dragT = 0;
+      p.charge = { t: ab.charge.duration, mult: ab.charge.mult }; m.emit('fx', slot, p.id, ...at(a), 0, e.id); m.emit('fx', slot, p.id, ...at(b), 1, e.id);
+      if (e.team === p.team) e.shield = Math.max(e.shield, ab.shield); else m.damage(p, e, ab.damage, { root: ab.root });
+      if (E) for (const c of [chest(p), chest(e)]) for (const t of inSphere(m, p, c, E.radius)) m.damage(p, t, E.damage, { knock: away(c, t, E.knock, E.lift) });
+    },
+  },
+
+  /** Fenda que corre pelo chão a partir de quem usou, seguindo o relevo, até uma parede ou o fim do alcance. */
+  fissure: {
+    fire(m, p, ab, slot) {
+      const d = aimDir(p.st.yaw, 0), hit = new Set(), team = p.team; let y = p.st.y; m.emit('fx', slot, p.id, ...at(p.st), 0, r2(p.st.yaw));
+      for (let i = 1; i <= ab.length / ab.step; i++) {
+        const L = i * ab.step, x = p.st.x + d.x * L, z = p.st.z + d.z * L, px = x - d.x * ab.step, pz = z - d.z * ab.step, g = groundAt(m.map, x, z, y + 0.7);
+        if (g < y - 1.6 || raycast(m.map, { x: px, y: y + 0.8, z: pz }, d, ab.step) < ab.step - 0.05) break; y = g; const c = { x, y, z };
+        m.after(L / ab.speed, () => {
+          if (p.team !== team) return; m.emit('fx', slot, p.id, ...at(c), 1, r2(Math.atan2(d.x, d.z)));
+          for (const e of m.enemiesOf(p)) if (!hit.has(e.id) && Math.hypot(e.st.x - c.x, e.st.z - c.z) < ab.width + 0.3 && Math.abs(e.st.y - c.y) < 1.7) { hit.add(e.id); m.damage(p, e, ab.damage, { knock: [d.x, d.z, 2, ab.lift] }); m.emit('hit', p.id, slot, ...at(chest(e))); }
+          hitSummons(m, p, { ...c, y: c.y + 0.5 }, ab.width * 0.6, ab.damage);
+        });
+      }
+    },
+  },
+
+  encore: { fire(m, p, ab, slot) { p.empower = { t: ab.duration, speed: ab.speed, haste: ab.haste, power: ab.power, lifesteal: ab.lifesteal, swap: ab.swap }; p.shield = Math.max(p.shield, ab.shield); p.cds[1] = 0; m.emit('fx', slot, p.id, ...at(p.st), 0, 0); } },
+
   colossus: { fire(m, p, ab, slot) { p.empower = { t: ab.duration, speed: ab.speed, haste: ab.haste, power: ab.power, lifesteal: ab.lifesteal, quake: ab.quake }; p.shield = Math.max(p.shield, ab.shield); m.emit('fx', slot, p.id, ...at(p.st), 0, 0); } },
 };
 const near = (m, p, r) => m.alliesOf(p).filter(a => Math.hypot(a.st.x - p.st.x, a.st.y - p.st.y, a.st.z - p.st.z) < r);
@@ -270,6 +334,20 @@ export function landing(m, p, ab) {
   const c = { x: p.st.x, y: p.st.y + 0.6, z: p.st.z }; m.emit('fx', 1, p.id, ...at(p.st), 0, 0);
   for (const e of inSphere(m, p, c, ab.radius)) if (Math.abs(e.st.y - p.st.y) < 2.2) m.damage(p, e, ab.damage, { knock: away(c, e, ab.knock, ab.lift) });
   hitSummons(m, p, c, ab.radius, ab.damage);
+}
+/** Poças deixadas ao longo de um avanço. */
+export function wake(m, p, ab) {
+  const w = ab.wake; for (let i = 0; i < w.drops; i++) m.after(i * ab.duration / (w.drops - 1), () => {
+    if (!m.alive(p)) return; const y = groundAt(m.map, p.st.x, p.st.z, p.st.y + 0.3); if (y < p.st.y - 5) return; m.entities.push({ id: m.nextId++, kind: 'pool', owner: p.id, team: p.team, ab: w, slot: 1, x: p.st.x, y, z: p.st.z, life: w.duration, t: 0.15 });
+  });
+}
+/** Leva o alvo junto até o fim da investida; se havia uma parede no caminho, ele bate nela. */
+export function carry(m, p, e, ab) {
+  const s = p.st, t = s.dashT, L = Math.hypot(s.dvx, s.dvz) || 1, d = { x: s.dvx / L, y: 0, z: s.dvz / L }; if (!m.alive(e) || m.invulnerable(e) || t < 0.05) return;
+  Object.assign(e.st, { dashT: t, dvx: s.dvx * 1.06, dvz: s.dvz * 1.06, dvy: 1.2, surgeT: 0 }); e.dragT = t;
+  m.after(t, () => {
+    if (!m.alive(p) || !m.alive(e) || raycast(m.map, chest(e), d, 1.2) > 0.9) return; m.emit('fx', 1, p.id, ...at(chest(e)), 1, r2(Math.atan2(d.x, d.z))); m.damage(p, e, ab.carry.damage, { stun: ab.carry.stun, crit: 1 });
+  });
 }
 /** Empurrão em volta de quem acabou de saltar. */
 export function repel(m, p, ab) {
@@ -404,6 +482,18 @@ const STEP = {
     if (tick) hitSummons(m, owner, e, ab.radius, ab.damage);
   },
   nail() {},
+  /** Parada no ar até estourar; a lança do dono adianta e aumenta o estouro. */
+  orb(m, e, dt, owner) {
+    if ((e.t -= dt) > 0) return; const ab = e.ab, { radius, damage } = e.big ? ab.big : ab; e.life = 0; m.emit('fx', e.slot, owner.id, ...at(e), e.big ? 2 : 1, 0);
+    for (const t of inSphere(m, owner, e, radius)) if (lineOfSight(m.map, e, chest(t))) { m.damage(owner, t, damage, { mark: ab.mark, knock: away(e, t, ab.knock, ab.lift), crit: e.big }); m.emit('hit', owner.id, e.slot, ...at(chest(t))); }
+    hitSummons(m, owner, e, radius, damage);
+  },
+  /** Poça no chão: atrasa e faz sangrar. */
+  pool(m, e, dt, owner) {
+    const ab = e.ab, inside = m.enemiesOf(owner).filter(t => Math.hypot(t.st.x - e.x, t.st.z - e.z) < ab.radius && Math.abs(t.st.y - e.y) < 1.2 && !m.invulnerable(t)); e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every;
+    // poças lado a lado contam uma vez só
+    for (const t of inside) { t.st.slow = Math.max(t.st.slow, ab.slow); if (tick && m.time - (t.pooled ?? -9) > ab.every - 0.05) { t.pooled = m.time; m.damage(owner, t, ab.damage, { mark: 1 }); } }
+  },
   /** A porta empurra de volta o adversário que tenta atravessá-la. */
   shutter(m, e, dt, owner) {
     const s = Math.sin(e.yaw), c = Math.cos(e.yaw);

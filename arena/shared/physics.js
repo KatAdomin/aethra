@@ -114,6 +114,11 @@ export const MOBILITY = {
     const d = aimDir(st.yaw, clamp(st.pitch, -0.3, 0.55)), v = ab.distance / ab.duration;
     st.dashT = ab.duration; st.dvx = d.x * v; st.dvy = d.y * v + 1; st.dvz = d.z * v;
   },
+  /** Avanço rente ao chão, para o lado em que a pessoa está andando. */
+  glide(st, ab, cmd) {
+    const d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) }, v = ab.distance / ab.duration;
+    st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = 1;
+  },
   surge(st, ab) { st.dashT = 0; st.surgeT = ab.duration; },
   leap(st, ab, cmd) {
     const d = moveDir(cmd) || { x: -Math.sin(st.yaw), z: -Math.cos(st.yaw) }, v = ab.distance / ab.duration;

@@ -94,7 +94,7 @@ export class Hud {
   target(on) { this.q('#cross').classList.toggle('hot', on); this.q('.fire').classList.toggle('auto', on); }
   locked(on) { this.q('#cross').classList.toggle('lock', on); }
   hitmark(c) { this.hitT = performance.now(); this.q('#hitm').className = c ? 'crit' : ''; }
-  number(p, v, c) { if (!this.app.settings.numbers || this.numbers.length > 24) return; const n = el(`<b class="${c ? 'crit' : ''}">${v}</b>`); this.q('#nums').append(n); this.numbers.push({ n, p: { x: p.x, y: p.y, z: p.z }, t: 0, dx: (Math.random() - 0.5) * 46 }); }
+  number(p, v, c) { if (!this.app.settings.numbers || this.numbers.length > 24) return; const n = el(`<b class="${['', 'crit', 'dot'][c]}">${v}</b>`); this.q('#nums').append(n); this.numbers.push({ n, p: { x: p.x, y: p.y, z: p.z }, t: 0, dx: (Math.random() - 0.5) * 46 }); }
   hurt(a) { if (a === null) return; const n = el('<i></i>'); this.q('#dirs').append(n); (this.dir ||= []).push({ n, a, t: 1 }); if (this.dir.length > 5) this.dir.shift().n.remove(); }
   cast(b) { if (b) for (const n of this.slots[b - 1]) { n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); } }
   kill(s, t, team, me, how) { const N = r => r ? `<span class="${r.team === team ? 'ally' : 'enemy'}${r.id === me ? ' me' : ''}"><img src="${portrait(r.hero, r.l?.skin)}" alt="">${esc(this.input.touch || innerWidth < 1100 ? r.name.replace(' (bot)', '') : r.name)}</span>` : '', n = el(`<div>${N(s)}<i>${!s ? '' : how === 'fall' ? 'derrubou' : '✕'}</i>${N(t)}${s ? '' : '<i>caiu</i>'}</div>`), f = this.q('#feed'); f.append(n); while (f.children.length > 5) f.firstChild.remove(); setTimeout(() => n.remove(), 5500); if (s?.id === me && t) this.banner(`Eliminou ${t.name}`, 'ally small'); }
