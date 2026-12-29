@@ -1,4 +1,5 @@
 // Ícones das habilidades (desenho próprio, em SVG). A cor vem do personagem.
+import glyphs from './glyphs.js';
 const P = {
   orb: '<circle cx="32" cy="32" r="11" fill="currentColor"/><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="22 8"/><path d="M4 32h10M50 32h10" stroke="currentColor" stroke-width="4"/>',
   blink: '<path d="M10 44 30 12l-3 16h12L22 52l4-14z" fill="currentColor"/><path d="M42 20h14M46 32h12M40 44h12" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
@@ -84,6 +85,7 @@ const P = {
   gear: '<path d="M27 4h10l2 8 6 3 8-3 5 9-6 6v8l6 6-5 9-8-3-6 3-2 8H27l-2-8-6-3-8 3-5-9 6-6v-8l-6-6 5-9 8 3 6-3z" fill="currentColor"/><circle cx="32" cy="31" r="9" fill="#171330"/>',
   prev: '<path d="M42 10 20 32l22 22" fill="none" stroke="currentColor" stroke-width="7"/>',
   next: '<path d="M22 10l22 22-22 22" fill="none" stroke="currentColor" stroke-width="7"/>',
+  ...glyphs,
 };
 export const icon = n => `<svg viewBox="0 0 64 64" aria-hidden="true">${P[n] || P.orb}</svg>`;
 export const ICONS = Object.keys(P);

@@ -366,7 +366,7 @@ function steer(m, q, dt) {
   const ab = q.ab; if (!m.alive(q.prey) || q.prey.team === q.team || m.invulnerable(q.prey) || m.cloaked(q.prey)) {
     q.prey = null; let bk = 0.72; for (const e of m.enemiesOf(q.owner)) { if (m.invulnerable(e) || m.cloaked(e) || q.hit?.has(e.id)) continue; const x = e.st.x - q.x, y = e.st.y + 1 - q.y, z = e.st.z - q.z, L = Math.hypot(x, y, z) || 1, k = (x * q.dx + y * q.dy + z * q.dz) / L; if (L < 24 && k > bk && lineOfSight(m.map, q, chest(e))) { bk = k; q.prey = e; } }
   }
-  if (!q.prey) return; const e = q.prey.st, x = e.x - q.x, y = e.y + 1 - q.y, z = e.z - q.z, L = Math.hypot(x, y, z) || 1, k = Math.min(1, ab.homing * dt), a = q.dx + (x / L - q.dx) * k, b = q.dy + (y / L - q.dy) * k, c = q.dz + (z / L - q.dz) * k, D = Math.hypot(a, b, c) || 1; q.dx = a / D; q.dy = b / D; q.dz = c / D;
+  if (!q.prey) return; const e = q.prey.st, far = Math.hypot(e.x - q.x, e.y + 1 - q.y, e.z - q.z) / ab.speed, x = e.x + e.vx * far - q.x, y = e.y + 1 - q.y, z = e.z + e.vz * far - q.z, L = Math.hypot(x, y, z) || 1, k = Math.min(1, ab.homing * dt), a = q.dx + (x / L - q.dx) * k, b = q.dy + (y / L - q.dy) * k, c = q.dz + (z / L - q.dz) * k, D = Math.hypot(a, b, c) || 1; q.dx = a / D; q.dy = b / D; q.dz = c / D;
   if ((q.told = (q.told ?? 0.08) - dt) <= 0) { q.told = 0.08; m.emit('ps', q.id, q.owner.id, q.slot, ...at(q), r2(q.dx * ab.speed), r2(q.dy * ab.speed), r2(q.dz * ab.speed)); }
 }
 /** Estouro onde o projétil parou. */

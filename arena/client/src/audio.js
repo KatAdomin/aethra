@@ -1,4 +1,5 @@
 // Todos os sons são sintetizados aqui, sem arquivos. Cada personagem tem suas próprias receitas.
+import more from './sounds.js';
 let ctx = null, master = null, noiseBuf = null, volume = 0.7; const listener = { x: 0, y: 0, z: 0, rx: 1, rz: 0 };
 export function unlockAudio() {
   if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); master = ctx.createGain(); master.gain.value = volume; const c = ctx.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 6; master.connect(c).connect(ctx.destination); noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
@@ -124,6 +125,7 @@ const SFX = {
     crack: o => { T(o, { f: 95 + Math.random() * 40, to: 40, d: 0.12, v: 0.34 }); Z(o, { f: 900 + Math.random() * 700, to: 260, d: 0.12, v: 0.3 }); },
     wall: o => { T(o, { f: 90, to: 28, d: 0.45, v: 0.9 }); Z(o, { f: 1800, to: 140, d: 0.4, v: 0.6 }); T(o, { f: 300, to: 110, d: 0.12, v: 0.3, type: 'square' }); },
   },
+  ...more(T, Z),
 };
 const UI = {
   click: o => T(o, { f: 660, to: 880, d: 0.06, v: 0.12, type: 'triangle' }), select: o => { T(o, { f: 440, d: 0.12, v: 0.14, type: 'triangle' }); T(o, { f: 660, d: 0.2, v: 0.14, at: 0.07, type: 'triangle' }); },
