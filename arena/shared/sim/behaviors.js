@@ -4,29 +4,11 @@ import { PLAYER } from '../config.js';
 import { r2, clamp, aimDir } from '../math.js';
 import { raycast, groundAt, lineOfSight, pushOut, cameraRay } from '../physics.js';
 import { rayPlayer } from './match.js';
-
-const chest = p => ({ x: p.st.x, y: p.st.y + 1.1, z: p.st.z });
-const at = p => [r2(p.x), r2(p.y), r2(p.z)];
-
-/** Inimigos num cone à frente do jogador, sem parede no meio. */
-function inCone(m, p, range, angle) {
-  const d = aimDir(p.st.yaw, clamp(p.st.pitch, -0.7, 0.7)), c = Math.cos(angle * Math.PI / 180);
-  return m.enemiesOf(p).filter(q => {
-    const e = m.seen(p, q), x = e.st.x - p.st.x, y = e.st.y - p.st.y, z = e.st.z - p.st.z, L = Math.hypot(x, y, z);
-    return L < range + PLAYER.radius && (L < 1.1 || (x * d.x + y * d.y + z * d.z) / L > c) && m.sees(p, e);
-  });
-}
-function inSphere(m, p, c, r) { return m.enemiesOf(p).filter(e => Math.hypot(e.st.x - c.x, e.st.y + 0.9 - c.y, e.st.z - c.z) < r + PLAYER.radius); }
-const away = (c, e, f, lift) => [e.st.x - c.x || 0.01, e.st.z - c.z, f, lift];
-const hitSummons = (m, p, c, r, dmg) => { for (const e of m.entities) if (e.hp && e.team !== p.team && Math.hypot(e.x - c.x, e.y + 0.5 - c.y, e.z - c.z) < r + 0.6) hurtSummon(m, p, e, dmg); };
-function hurtSummon(m, p, e, dmg) { e.hp -= dmg; m.emit('hit', p.id, 0, r2(e.x), r2(e.y + 0.6), r2(e.z)); if (e.hp <= 0) e.life = 0; }
-
-function launch(m, p, ab, slot, dir, o) {
-  const q = { id: m.nextId++, owner: p, team: p.team, ab, slot, x: o.x, y: o.y, z: o.z, dx: dir.x, dy: dir.y, dz: dir.z, life: ab.life, hit: ab.pierce ? new Set() : null };
-  m.projectiles.push(q); m.emit('ps', q.id, p.id, slot, ...at(o), r2(dir.x * ab.speed), r2(dir.y * ab.speed), r2(dir.z * ab.speed)); return q;
-}
+import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, effects } from './common.js';
+import { ARTS, ART_STEPS } from './arts.js';
 
 export const BEHAVIORS = {
+  ...ARTS,
   projectile: {
     fire(m, p, ab, slot) {
       const o = m.muzzle(p, ab.hand), d = m.aimFrom(p, o), F = slot ? null : p.empower?.fan; if (!F) { launch(m, p, ab, slot, d, o); return; }
@@ -48,14 +30,14 @@ export const BEHAVIORS = {
       m.after(ab.hitDelay / haste, () => {
         if (!m.alive(p)) return; const c = chest(p);
         if (last && ab.wave) { const o = m.muzzle(p, 0); launch(m, p, ab.wave, slot, m.aimFrom(p, o), o); }
-        const quake = p.empower?.quake, hits = inCone(m, p, ab.range, ab.angle), loaded = hits.length && p.charge; if (loaded) p.charge = null;   // depois de uma troca de lugar
+        const quake = p.empower?.quake, hits = inCone(m, p, ab.range + (p.empower?.reach || 0), ab.angle), loaded = hits.length && p.charge; if (loaded) p.charge = null;   // depois de uma troca de lugar
         if (quake) {                                                 // a força passa pelo chão e pega quem está em volta
           const q = { x: c.x + Math.sin(p.st.yaw) * 2.2, y: p.st.y + 0.6, z: c.z + Math.cos(p.st.yaw) * 2.2 }; m.emit('fx', 4, p.id, r2(q.x), r2(p.st.y), r2(q.z), 1, 0);
           for (const e of inSphere(m, p, q, quake.radius)) if (!hits.includes(e) && m.sees(p, e)) m.damage(p, e, quake.damage, { knock: away(q, e, 3, quake.lift) });
         }
         for (const e of hits) {
-          const far = ab.tip && Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) > ab.tip.from, luck = ab.luck && m.lucky(p, ab.luck), mult = far ? ab.tip.mult : luck ? ab.luck.mult : loaded ? loaded.mult : 1;
-          m.damage(p, e, dmg * mult, { crit: luck || loaded || far && !last ? 1 : 0, knock: last || loaded ? away(c, e, ab.knock, 2.5) : null }); m.emit('hit', p.id, luck || loaded ? 5 : slot, ...at(chest(e)));   // 5: golpe de sorte ou dobrado
+          const far = ab.tip && Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) > ab.tip.from, luck = ab.luck && m.lucky(p, ab.luck), back = ab.back && Math.sin(e.st.yaw) * (e.st.x - p.st.x) + Math.cos(e.st.yaw) * (e.st.z - p.st.z) > 0.5 * Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z), mult = far ? ab.tip.mult : luck ? ab.luck.mult : loaded ? loaded.mult : back ? ab.back : 1;
+          m.damage(p, e, dmg * mult, { crit: luck || loaded || back || far && !last ? 1 : 0, knock: last || loaded ? away(c, e, ab.knock, 2.5) : null }); m.emit('hit', p.id, luck || loaded ? 5 : slot, ...at(chest(e)));   // 5: golpe de sorte ou dobrado
         }
         hitSummons(m, p, { x: c.x + Math.sin(p.st.yaw) * 1.6, y: c.y, z: c.z + Math.cos(p.st.yaw) * 1.6 }, 1.8, dmg);
       });
@@ -65,7 +47,7 @@ export const BEHAVIORS = {
   coneBlast: {
     fire(m, p, ab, slot) {
       const c = chest(p); m.emit('fx', slot, p.id, ...at(c), r2(p.st.yaw), r2(p.st.pitch));
-      for (const e of inCone(m, p, ab.range, ab.angle)) m.damage(p, e, ab.damage, { knock: away(c, e, ab.knock, ab.lift) });
+      for (const e of inCone(m, p, ab.range, ab.angle)) { m.damage(p, e, ab.damage, effects(ab, { knock: away(c, e, ab.knock, ab.lift), crit: ab.ultimate ? 1 : 0 })); if (ab.stun) m.emit('hit', p.id, slot, ...at(chest(e))); }
       hitSummons(m, p, c, ab.range * 0.7, ab.damage);
     },
   },
@@ -119,7 +101,8 @@ export const BEHAVIORS = {
       m.emit('fx', slot, p.id, r2(x), r2(y), r2(z), 0, 0);
       m.after(ab.delay, () => {
         m.emit('fx', slot, p.id, r2(x), r2(y), r2(z), 1, 0);
-        for (const e of m.enemiesOf(p)) if (Math.hypot(e.st.x - x, e.st.z - z) < ab.radius + 0.3 && Math.abs(e.st.y - y) < 2.2) m.damage(p, e, ab.damage, { root: ab.root });
+        for (const e of m.enemiesOf(p)) if (Math.hypot(e.st.x - x, e.st.z - z) < ab.radius + 0.3 && Math.abs(e.st.y - y) < 2.2) m.damage(p, e, ab.damage, effects(ab, { knock: ab.lift ? [e.st.x - x || 0.01, e.st.z - z, ab.knock || 0, ab.lift] : null }));
+        if (ab.heal) for (const a of m.alliesOf(p)) if (Math.hypot(a.st.x - x, a.st.z - z) < ab.radius + 0.3 && Math.abs(a.st.y - y) < 2.6) m.heal(p, a, ab.heal);
         hitSummons(m, p, { x, y, z }, ab.radius, ab.damage);
       });
     },
@@ -157,7 +140,7 @@ export const BEHAVIORS = {
     },
   },
 
-  hook: { fire(m, p, ab, slot) { const o = m.muzzle(p), d = m.aimFrom(p, o); launch(m, p, { ...ab, hook: true, life: ab.range / ab.speed }, slot, d, o); } },
+  hook: { fire(m, p, ab, slot) { const o = m.muzzle(p), d = m.aimFrom(p, o); launch(m, p, { ...ab, hook: !ab.zip, life: ab.range / ab.speed }, slot, d, o); } },
 
   guardian: {
     fire(m, p, ab, slot) {
@@ -267,7 +250,7 @@ export const BEHAVIORS = {
     fire(m, p, ab, slot) {
       const o = m.muzzle(p, 0), d = m.aimFrom(p, o), gate = doorAhead(m, p, o, d, ab.range), L = Math.min(gate ? gate.t : ab.range, raycast(m.map, o, d, ab.range));
       m.emit('fx', slot, p.id, r2(o.x + d.x * L), r2(o.y + d.y * L), r2(o.z + d.z * L), 0, 0); if (gate && gate.t <= L) hurtSummon(m, p, gate.door, ab.damage);
-      for (const e of m.enemiesOf(p)) { const t = rayPlayer(o, d, m.seen(p, e), ab.radius); if (t === null || t > L + 0.1) continue; const n = e.marks.get(p.id)?.n || 0; m.damage(p, e, ab.damage + ab.perMark * n, { knock: [d.x, d.z, ab.knock], crit: n >= 3 }); m.emit('hit', p.id, slot, r2(o.x + d.x * t), r2(o.y + d.y * t), r2(o.z + d.z * t)); }
+      for (const e of m.enemiesOf(p)) { const t = rayPlayer(o, d, m.seen(p, e), ab.radius); if (t === null || t > L + 0.1) continue; const n = e.marks.get(p.id)?.n || 0, low = ab.missing ? 1 - e.hp / e.def.health : 0; m.damage(p, e, ab.damage + (ab.perMark || 0) * n + (ab.missing || 0) * low, { knock: [d.x, d.z, ab.knock], crit: n >= 3 || low > 0.5 }); m.emit('hit', p.id, slot, r2(o.x + d.x * t), r2(o.y + d.y * t), r2(o.z + d.z * t)); }
       const near = (e, r) => { const x = e.x - o.x, y = e.y - o.y, z = e.z - o.z, t = clamp(x * d.x + y * d.y + z * d.z, 0, L); return Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < r; };
       for (const e of m.entities) if (e.kind === 'orb' && e.owner === p.id && near(e, 0.9)) { e.big = true; e.t = 0; } else if (e.hp > 0 && e.team !== p.team && e.kind !== 'shutter' && near({ ...e, y: e.y + 0.5 }, 0.6 + ab.radius)) hurtSummon(m, p, e, ab.damage);
     },
@@ -323,21 +306,16 @@ export const BEHAVIORS = {
 
   colossus: { fire(m, p, ab, slot) { p.empower = { t: ab.duration, speed: ab.speed, haste: ab.haste, power: ab.power, lifesteal: ab.lifesteal, quake: ab.quake }; p.shield = Math.max(p.shield, ab.shield); m.emit('fx', slot, p.id, ...at(p.st), 0, 0); } },
 };
-const near = (m, p, r) => m.alliesOf(p).filter(a => Math.hypot(a.st.x - p.st.x, a.st.y - p.st.y, a.st.z - p.st.z) < r);
-/** Ponto do chão sob a mira, limitado ao alcance. */
-function groundTarget(m, p, range) {
-  const a = m.aimPoint(p, 60), o = p.st, dx = a.x - o.x, dz = a.z - o.z, L = Math.hypot(dx, dz), k = L > range ? range / L : 1, x = o.x + dx * k, z = o.z + dz * k; let y = groundAt(m.map, x, z, Math.max(a.y + 0.3, o.y)); if (y < -5) y = o.y;
-  return { x, y, z };
-}
 /** Queda de um salto que termina em golpe no chão. */
 export function landing(m, p, ab) {
   const c = { x: p.st.x, y: p.st.y + 0.6, z: p.st.z }; m.emit('fx', 1, p.id, ...at(p.st), 0, 0);
   for (const e of inSphere(m, p, c, ab.radius)) if (Math.abs(e.st.y - p.st.y) < 2.2) m.damage(p, e, ab.damage, { knock: away(c, e, ab.knock, ab.lift) });
+  if (ab.heal) for (const a of near(m, p, ab.radius)) m.heal(p, a, ab.heal);
   hitSummons(m, p, c, ab.radius, ab.damage);
 }
 /** Poças deixadas ao longo de um avanço. */
 export function wake(m, p, ab) {
-  const w = ab.wake; for (let i = 0; i < w.drops; i++) m.after(i * ab.duration / (w.drops - 1), () => {
+  const w = ab.wake; for (let i = 0; i < w.drops; i++) m.after(w.drops > 1 ? i * ab.duration / (w.drops - 1) : 0, () => {
     if (!m.alive(p)) return; const y = groundAt(m.map, p.st.x, p.st.z, p.st.y + 0.3); if (y < p.st.y - 5) return; m.entities.push({ id: m.nextId++, kind: 'pool', owner: p.id, team: p.team, ab: w, slot: 1, x: p.st.x, y, z: p.st.z, life: w.duration, t: 0.15 });
   });
 }
@@ -365,10 +343,8 @@ export function release(m, p, { ab, slot, stored }) {
 // -------------------------------------------------------------------- projéteis
 /** Puxa o alvo até perto de quem usou, pelo mesmo caminho de um avanço (o cliente do alvo consegue prever). */
 const drag = (m, p, e, ab) => dragTo(m, e, p.st, ab.drag, 1.7);
-function dragTo(m, e, to, speed, stop, max = 9) {
-  const dx = to.x - e.st.x, dy = to.y - e.st.y, dz = to.z - e.st.z, L = Math.hypot(dx, dz), t = Math.min(max, Math.max(0, L - stop) / speed); if (!m.alive(e) || t < 0.03 || m.invulnerable(e)) return;
-  e.st.dashT = e.dragT = t; e.st.surgeT = 0; e.st.dvx = dx / L * speed; e.st.dvz = dz / L * speed; e.st.dvy = clamp(dy / t + 23 * t * 0.25, -10, 12);
-}
+/** Parte do dano vira cura para o aliado mais ferido por perto. */
+function share(m, p, v) { const a = near(m, p, 18).filter(a => a.hp < a.def.health).sort((a, b) => a.hp / a.def.health - b.hp / b.def.health)[0]; if (a) { m.heal(p, a, v); m.emit('hit', p.id, 6, ...at(chest(a))); } }
 /** Distância até a porta de aço inimiga mais próxima no trecho que o projétil vai andar. */
 function doorAhead(m, q, o, d, L) {
   let door = null, best = L;
@@ -385,17 +361,30 @@ function rebound(map, o, d) {
   for (const k of ['x', 'y', 'z']) if (Math.abs(d[k]) > 0.02) { const a = { x: 0, y: 0, z: 0 }; a[k] = Math.sign(d[k]); if (raycast(map, o, a, 0.4) < 0.39) { r[k] = -d[k]; hit = true; } }
   return hit ? r : { x: -d.x, y: d.y, z: -d.z };
 }
+/** Vira o projétil aos poucos para o alvo; avisa os clientes de cada curva. */
+function steer(m, q, dt) {
+  const ab = q.ab; if (!m.alive(q.prey) || q.prey.team === q.team || m.invulnerable(q.prey) || m.cloaked(q.prey)) {
+    q.prey = null; let bk = 0.72; for (const e of m.enemiesOf(q.owner)) { if (m.invulnerable(e) || m.cloaked(e) || q.hit?.has(e.id)) continue; const x = e.st.x - q.x, y = e.st.y + 1 - q.y, z = e.st.z - q.z, L = Math.hypot(x, y, z) || 1, k = (x * q.dx + y * q.dy + z * q.dz) / L; if (L < 24 && k > bk && lineOfSight(m.map, q, chest(e))) { bk = k; q.prey = e; } }
+  }
+  if (!q.prey) return; const e = q.prey.st, x = e.x - q.x, y = e.y + 1 - q.y, z = e.z - q.z, L = Math.hypot(x, y, z) || 1, k = Math.min(1, ab.homing * dt), a = q.dx + (x / L - q.dx) * k, b = q.dy + (y / L - q.dy) * k, c = q.dz + (z / L - q.dz) * k, D = Math.hypot(a, b, c) || 1; q.dx = a / D; q.dy = b / D; q.dz = c / D;
+  if ((q.told = (q.told ?? 0.08) - dt) <= 0) { q.told = 0.08; m.emit('ps', q.id, q.owner.id, q.slot, ...at(q), r2(q.dx * ab.speed), r2(q.dy * ab.speed), r2(q.dz * ab.speed)); }
+}
+/** Estouro onde o projétil parou. */
+function splash(m, q, c, hit) { const S = q.ab.splash; for (const e of inSphere(m, q.owner, c, S.radius)) if (e !== hit && lineOfSight(m.map, c, chest(e))) m.damage(q.owner, e, S.damage, { knock: away(c, e, S.knock || 2, 2) }); hitSummons(m, q.owner, c, S.radius, S.damage); }
 export function stepProjectiles(m, dt) {
+  const back = [];
   for (const q of m.projectiles) {
     const block = !q.ab.ultimate && m.enemiesOf(q.owner).find(e => e.parry && Math.hypot(q.x - e.st.x, q.y - e.st.y - 1, q.z - e.st.z) < e.parry.r * 0.75);
+    if (block && block.parry.back) { const R = block.parry.back, k = -1 / (Math.hypot(q.dx, q.dy, q.dz) || 1); q.life = -1; m.emit('pe', q.id, ...at(q), 0); back.push([block, { ...R, damage: Math.max(R.damage, q.ab.damage * R.mult), radius: R.size, pierce: false, splash: q.ab.splash }, block.parry.slot, { x: q.dx * k, y: q.dy * k, z: q.dz * k }, { x: q.x, y: q.y, z: q.z }]); continue; }
     if (block) { q.life = -1; m.emit('pe', q.id, ...at(q), 0); m.emit('hit', block.id, block.parry.slot, ...at(q)); continue; }     // a arma girando rebate
+    if (q.ab.homing) steer(m, q, dt);
     const ab = q.ab, L = Math.min(ab.speed * dt, ab.speed * Math.max(q.life, 0)), d = { x: q.dx, y: q.dy, z: q.dz }, o = { x: q.x, y: q.y, z: q.z };
     q.life -= dt; const radius = ab.radius + (ab.grow ? ab.grow * (1 - Math.max(0, q.life) / ab.life) : 0); let wall = ab.ghost ? L + 1 : raycast(m.map, o, d, L), end = null, target = null; const gate = ab.ghost ? null : doorAhead(m, q, o, d, Math.min(L, wall)); if (gate) wall = gate.t;
     if (ab.damage) {
       let best = Math.min(L, wall) + 0.02;
       for (const e of m.enemiesOf(q.owner)) {
         if (q.hit?.has(e.id) || m.invulnerable(e)) continue;
-        if (ab.pierce) { const mx = q.x + d.x * L / 2, my = q.y + d.y * L / 2, mz = q.z + d.z * L / 2; if (Math.hypot(e.st.x - mx, e.st.y + 0.9 - my, e.st.z - mz) < ab.radius + 0.8) { q.hit.add(e.id); m.damage(q.owner, e, ab.damage, ab.ghost ? { knock: [d.x, d.z, 6, 4], crit: 1 } : { knock: [d.x, d.z, ab.knock || 0] }); } continue; }
+        if (ab.pierce) { const mx = q.x + d.x * L / 2, my = q.y + d.y * L / 2, mz = q.z + d.z * L / 2; if (Math.hypot(e.st.x - mx, e.st.y + 0.9 - my, e.st.z - mz) < Math.max(ab.radius, radius) + 0.8) { q.hit.add(e.id); m.damage(q.owner, e, ab.damage, ab.ghost ? { knock: [d.x, d.z, 6, 4], crit: 1 } : effects(ab, { knock: [d.x, d.z, ab.knock || 0, ab.lift || 0] })); m.emit('hit', q.owner.id, q.slot, ...at(chest(e))); } continue; }
         const t = rayPlayer(o, d, e, radius); if (t !== null && t <= best) { best = t; target = e; }
       }
       for (const e of m.entities) if (e.hp > 0 && e.team !== q.team && e.kind !== 'shutter') {
@@ -405,7 +394,7 @@ export function stepProjectiles(m, dt) {
       if (target) {
         end = { x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best };
         if (target.kind) hurtSummon(m, q.owner, target, ab.damage);
-        else { m.damage(q.owner, target, ab.damage * (q.power || 1), { mark: ab.mark, stun: ab.stun, knock: ab.knock ? [d.x, d.z, ab.knock] : null }); if (ab.hook) drag(m, q.owner, target, ab); }
+        else { m.damage(q.owner, target, ab.damage * (q.power || 1), effects(ab, { knock: ab.knock ? [d.x, d.z, ab.knock] : null })); if (ab.hook) drag(m, q.owner, target, ab); if (ab.zip) { dragTo(m, q.owner, target.st, ab.zip, 1.6); q.owner.dragT = 0; q.owner.dashHits = new Set(m.enemiesOf(q.owner).map(e => e.id)); } if (ab.share) share(m, q.owner, ab.damage * ab.share); }
       }
     }
     if (!end && gate) { end = { x: o.x + d.x * wall, y: o.y + d.y * wall, z: o.z + d.z * wall }; if (ab.damage) hurtSummon(m, q.owner, gate.door, ab.damage * (q.power || 1)); }
@@ -420,17 +409,20 @@ export function stepProjectiles(m, dt) {
         m.entities.push({ id: m.nextId++, kind: 'nail', owner: q.owner.id, team: q.team, x: end.x, y: end.y, z: end.z, yaw: Math.atan2(d.x, d.z), life: 9, ab });
       }
     }
-    if (end) { q.life = -1; Object.assign(q, end); m.emit('pe', q.id, ...at(end), target ? 1 : 0); }
+    if (ab.mend && !end) for (const a of m.alliesOf(q.owner)) if (a !== q.owner && !q.met?.has(a.id) && a.hp < a.def.health && Math.hypot(a.st.x - q.x, a.st.y + 1 - q.y, a.st.z - q.z) < 1.1) { (q.met ||= new Set()).add(a.id); m.heal(q.owner, a, ab.mend); m.emit('hit', q.owner.id, 6, ...at(chest(a))); }
+    if (end) { q.life = -1; Object.assign(q, end); if (ab.splash) splash(m, q, end, target); m.emit('pe', q.id, ...at(end), target ? 1 : 0); }
     else { q.x += d.x * L; q.y += d.y * L; q.z += d.z * L; if (q.life <= 0) m.emit('pe', q.id, ...at(q), 0); }
     if (q.life <= 0) q.end?.({ x: q.x, y: q.y, z: q.z });
   }
+  for (const [p, ab, slot, d, o] of back) { launch(m, p, ab, slot, d, o); m.emit('hit', p.id, slot, ...at(o)); }
   m.projectiles = m.projectiles.filter(q => q.life > 0);
 }
 
 // -------------------------------------------------------------------- zonas e invocações
 const STEP = {
+  ...ART_STEPS,
   pull(m, e, dt, owner) {
-    const ab = e.ab; e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every;
+    const ab = e.ab; if (e.follow) { if (owner.dead > 0) { e.life = 0; return; } Object.assign(e, { x: owner.st.x, y: owner.st.y + 1.7, z: owner.st.z }); } e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every;
     for (const t of inSphere(m, owner, e, ab.radius)) {
       if (m.invulnerable(t)) continue; const dx = e.x - t.st.x, dy = e.y - 0.9 - t.st.y, dz = e.z - t.st.z, L = Math.hypot(dx, dy, dz) || 1, k = ab.force * dt * Math.min(1, L / 1.5);
       t.st.vx += dx / L * k * 3; t.st.vz += dz / L * k * 3; if (dy > 0.3) { t.st.vy += dy / L * k * 1.6 + 23 * dt * 0.5; t.st.ground = 0; }
@@ -492,7 +484,8 @@ const STEP = {
   pool(m, e, dt, owner) {
     const ab = e.ab, inside = m.enemiesOf(owner).filter(t => Math.hypot(t.st.x - e.x, t.st.z - e.z) < ab.radius && Math.abs(t.st.y - e.y) < 1.2 && !m.invulnerable(t)); e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every;
     // poças lado a lado contam uma vez só
-    for (const t of inside) { t.st.slow = Math.max(t.st.slow, ab.slow); if (tick && m.time - (t.pooled ?? -9) > ab.every - 0.05) { t.pooled = m.time; m.damage(owner, t, ab.damage, { mark: 1 }); } }
+    for (const t of inside) { t.st.slow = Math.max(t.st.slow, ab.slow); if (tick && m.time - (t.pooled ?? -9) > ab.every - 0.05) { t.pooled = m.time; if (ab.damage) m.damage(owner, t, ab.damage, { mark: ab.mark ?? 1 }); } }
+    if (tick && ab.heal) for (const a of m.alliesOf(owner)) if (Math.hypot(a.st.x - e.x, a.st.z - e.z) < ab.radius && Math.abs(a.st.y - e.y) < 1.4 && m.time - (a.pooled ?? -9) > ab.every - 0.05) { a.pooled = m.time; m.heal(owner, a, ab.heal); }
   },
   /** A porta empurra de volta o adversário que tenta atravessá-la. */
   shutter(m, e, dt, owner) {

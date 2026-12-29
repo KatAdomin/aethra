@@ -1,6 +1,6 @@
 // Regras gerais da partida. Tudo que é ajuste de jogo fica aqui ou em shared/characters.
 /** Versão da conversa entre navegador e servidor. Suba quando uma mudança exigir recarregar a página. */
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 export const CONFIG = {
   tick: 60,               // passos de simulação por segundo
   snapshotEvery: 3,       // envia estado a cada N passos (20 por segundo)
@@ -24,4 +24,4 @@ export const BTN = { JUMP: 1, PRIMARY: 2, A1: 4, A2: 8, A3: 16, A4: 32 };
 export const ABILITY_BTN = [BTN.A1, BTN.A2, BTN.A3, BTN.A4];
 
 // Estados enviados como bits em cada foto do mundo
-export const FLAG = { GROUND: 1, DASH: 2, ROOT: 4, SLOW: 8, INVULN: 16, EMPOWER: 32, DEAD: 64, STUN: 128, HIDDEN: 256, BOT: 512, CLOAK: 1024, ROLL: 2048, BRACE: 4096, BOOST: 8192, MUTE: 16384, CHARGED: 32768 };
+export const FLAG = { GROUND: 1, DASH: 2, ROOT: 4, SLOW: 8, INVULN: 16, EMPOWER: 32, DEAD: 64, STUN: 128, HIDDEN: 256, BOT: 512, CLOAK: 1024, ROLL: 2048, BRACE: 4096, BOOST: 8192, MUTE: 16384, CHARGED: 32768, FRAIL: 65536, WEAK: 131072, SHELTER: 262144, MIRROR: 524288, SOAR: 1048576 };

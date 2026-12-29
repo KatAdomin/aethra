@@ -119,7 +119,13 @@ export const MOBILITY = {
     const d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) }, v = ab.distance / ab.duration;
     st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = 1;
   },
-  surge(st, ab) { st.dashT = 0; st.surgeT = ab.duration; },
+  surge(st, ab) { st.dashT = 0; st.surgeT = ab.duration; if (ab.soar) { st.vy = ab.lift; st.ground = 0; st.y += 0.05; } },
+  /** Várias investidas curtas seguidas, dentro da janela; a recarga começa na última. rx conta quantas faltam. */
+  chain(st, ab, cmd) {
+    const d = moveDir(cmd) || { x: Math.sin(st.yaw), z: Math.cos(st.yaw) }, v = ab.distance / ab.duration, left = st.rT > 0 ? st.rx - 1 : ab.hops - 1;
+    st.rx = left; if (left > 0) { st.rT = ab.window; st.mobCd = ab.duration + 0.04; } else st.rT = 0;
+    st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = 1;
+  },
   leap(st, ab, cmd) {
     const d = moveDir(cmd) || { x: -Math.sin(st.yaw), z: -Math.cos(st.yaw) }, v = ab.distance / ab.duration;
     st.dashT = ab.duration; st.dvx = d.x * v; st.dvz = d.z * v; st.dvy = ab.lift;
@@ -171,7 +177,8 @@ export function stepMove(st, cmd, def, map, dt) {
   let vx = st.vx, vz = st.vz;
   if (st.dashT > 0) {
     st.dashT -= dt; vx = st.dvx; vz = st.dvz; st.vy = st.dvy; st.dvy -= CONFIG.gravity * dt * 0.5; st.vx = vx * 0.45; st.vz = vz * 0.45; st.ground = 0;
-  } else st.vy -= CONFIG.gravity * dt * (st.vy < 0 && def.fall ? def.fall : 1);
+  } else if (st.surgeT > 0 && mob.soar) st.vy += ((cmd.b & BTN.JUMP ? mob.climb : -0.4) - st.vy) * (1 - Math.exp(-3.2 * dt));   // paira; pular sobe
+  else st.vy -= CONFIG.gravity * dt * (st.vy < 0 && def.fall ? def.fall : 1);
   if (st.vy < -28) st.vy = -28;
   const n = Math.max(1, Math.ceil(Math.hypot(vx, vz) * dt / 0.25));
   for (let i = 0; i < n; i++) {

@@ -12,8 +12,8 @@ const duel = (a, b, d = 6) => {                                       // dois jo
   return { m, p, q, run(t, b = 0) { for (let i = 0; i < t * 60; i++) { const [y, k] = aim(); m.queue(p.id, [[++s, b, 0, 0, y, k]]); m.step(); } } };
 };
 
-test('definições: 12 personagens, 4 habilidades cada, comportamentos existentes', () => {
-  assert.equal(CHARACTER_IDS.length, 12);
+test('definições: 28 personagens, 4 habilidades cada, comportamentos existentes', () => {
+  assert.equal(CHARACTER_IDS.length, 28);
   for (const c of Object.values(CHARACTERS)) {
     assert.equal(c.abilities.length, 4); assert.equal(c.abilities.filter(a => a.ultimate).length, 1); assert.ok(BEHAVIORS[c.primary.behavior]);
     for (const a of c.abilities.slice(1)) assert.ok(BEHAVIORS[a.behavior], a.behavior);
@@ -27,11 +27,11 @@ for (const id of CHARACTER_IDS) test(`${id}: ataque básico e habilidades causam
   CHARACTERS[id].abilities.slice(1).forEach((ab, i) => {
     k = duel(id, 'character02', d); k.p.ult = 100; if (['detonate', 'resonance', 'attract'].includes(ab.behavior)) k.run(1, BTN.PRIMARY);
     if (ab.behavior === 'constellation') { const a = k.m.addPlayer({ name: 'C', hero: 'character01', team: 0 }); Object.assign(a.st, { x: d, y: 0.7, z: 0 }); }
-    const h = k.q.hp; k.p.ult = 100; k.run(0.2, B[i]); k.run(2.6); if (['empower', 'colossus', 'fortune', 'overflow', 'encore'].includes(ab.behavior)) assert.ok(k.p.empower); else if (ab.behavior === 'ward') assert.ok(k.p.shield > 0); else if (ab.behavior === 'rally') assert.ok(k.p.boost); else assert.ok(k.q.hp < h || k.q.dead > 0, ab.id);
+    const h = k.q.hp; k.p.ult = 100; k.run(0.2, B[i]); k.run(2.6); if (['empower', 'colossus', 'fortune', 'overflow', 'encore', 'awaken'].includes(ab.behavior)) assert.ok(k.p.empower); else if (ab.behavior === 'load') assert.ok(k.p.charge); else if (ab.behavior === 'mirror') assert.ok(k.p.cds[i + 1] > 0); else if (ab.behavior === 'shelter') assert.ok(k.p.shelter); else if (ab.behavior === 'ward') assert.ok(k.p.shield > 0); else if (['rally', 'cheer', 'bless', 'aura'].includes(ab.behavior)) assert.ok(k.p.boost); else assert.ok(k.q.hp < h || k.q.dead > 0, ab.id);
     assert.ok(ab.ultimate ? k.p.ult < 60 : k.p.cds[i + 1] > 0, 'recarga ' + ab.id);
   });
 });
-test('mobilidade desloca e entra em recarga', () => { for (const id of CHARACTER_IDS) { const k = duel(id, 'character02', 14), x = k.p.st.x, z = k.p.st.z; k.run(0.05, BTN.A1); k.run(0.6); if (!['character03', 'character07'].includes(id)) assert.ok(Math.hypot(k.p.st.x - x, k.p.st.z - z) > 3, id); assert.ok(k.p.cds[0] > 0 || k.p.st.rT > 0, id); } });
+test('mobilidade desloca e entra em recarga', () => { for (const id of CHARACTER_IDS) { const k = duel(id, 'character02', 14), x = k.p.st.x, z = k.p.st.z; k.run(0.05, BTN.A1); k.run(0.6); if (CHARACTERS[id].abilities[0].behavior !== 'surge') assert.ok(Math.hypot(k.p.st.x - x, k.p.st.z - z) > 3, id); assert.ok(k.p.cds[0] > 0 || k.p.st.rT > 0, id); } });
 test('invulnerável durante o mergulho nas sombras', () => { const k = duel('character03', 'character02'); k.run(0.05, BTN.A1); const h = k.p.hp; k.m.damage(k.q, k.p, 100); assert.equal(k.p.hp, h); });
 test('eliminação conta, renasce e o objetivo leva à vitória', () => {
   const k = duel('character01', 'character02', 6); k.m.damage(k.p, k.q, 9999); assert.ok(k.q.dead > 0); assert.equal(k.p.stats.kills, 1);
