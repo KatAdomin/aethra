@@ -1,7 +1,7 @@
 // Partida vista pelo jogador: previsão do próprio movimento, interpolação dos outros, câmera e reação aos eventos.
 import * as THREE from '../lib/three.module.min.js'; import { CONFIG, DT, PLAYER, FLAG, BTN } from '../../shared/config.js'; import { CHARACTERS } from '../../shared/characters/index.js';
 import { stepMove, newMoveState, cameraRay, raycast, clampRooms, lineOfSight } from '../../shared/physics.js'; import { lerp, wrapAngle, clamp, r3, aimDir } from '../../shared/math.js'; import { rayPlayer } from '../../shared/sim/match.js';
-import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { AimLock } from './aimlock.js'; import { sfx, ui as snd, setListener } from './audio.js'; import { SnapClock } from './net/clock.js'; import { DATA } from './net/options.js'; import { warmUp } from './warm.js';
+import { MODES } from '../../shared/modes/index.js'; import { VIEWS } from './modes/index.js'; import { World, loadWorld, TEAM } from './world.js'; import { Effects } from './fx.js'; import { holdProp } from './props.js'; import { energy, SPH } from './effects/parts.js'; import { makeCharacter, isReady } from './character.js'; import { makeTrail, arrive, finish } from './cosmetics/index.js'; import { AimLock } from './aimlock.js'; import { sfx, ui as snd, setListener } from './audio.js'; import { SnapClock } from './net/clock.js'; import { DATA } from './net/options.js'; import { warmUp, warmHero } from './warm.js';
 
 const AHEAD = 0.1;                                                    // foto atrasada: por quanto tempo os outros seguem no mesmo passo (s)
 const REWIND = 0.25;                                                  // até onde o servidor volta no tempo para conferir um golpe (s)
@@ -171,7 +171,7 @@ export class Game {
     const put = async s => {
       const ch = await makeCharacter(hero, { skin: s, outline: mine ? 0x0c0a14 : ally ? TEAM.ally : TEAM.enemy, width: mine ? 0.007 : 0.014 }), old = v.ch;
       if (this.disposed || this.views.get(v.id) !== v || v.hero !== hero || v.skin !== skin) return ch.dispose();
-      if (old) { ch.root.position.copy(old.root.position); ch.root.rotation.copy(old.root.rotation); old.dispose(); } v.shell = null; v.ch = ch; ch.root.userData.mobile = true; this.scene.add(ch.root); v.prop = holdProp(ch);
+      if (old) { ch.root.position.copy(old.root.position); ch.root.rotation.copy(old.root.rotation); old.dispose(); } v.shell = null; v.ch = ch; ch.root.userData.mobile = true; this.scene.add(ch.root); v.prop = holdProp(ch); if (this.warmed) warmHero(this, hero, ch);
     };
     // enquanto a skin baixa, o original aparece no lugar: ninguém fica invisível
     try { if (skin && !isReady(hero, skin)) await put(); await put(skin); } catch { if (v.hero === hero && !v.ch) v.hero = null; }

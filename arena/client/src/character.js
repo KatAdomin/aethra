@@ -1,16 +1,28 @@
 // Modelo 3D do personagem: carrega o .glb, aplica o material do jogo e o contorno de equipe.
 import * as THREE from '../lib/three.module.min.js'; import { GLTFLoader } from '../lib/GLTFLoader.js'; import { clone } from '../lib/SkeletonUtils.js';
-import { CHARACTERS } from '../../shared/characters/index.js'; import { modelOf } from '../../shared/cosmetics.js'; import { Animator } from './animator.js'; import { track } from './graphics/textures.js';
+import { CHARACTERS } from '../../shared/characters/index.js'; import { modelOf } from '../../shared/cosmetics.js'; import { Animator } from './animator.js'; import { track, untrack } from './graphics/textures.js';
 
-const loader = new GLTFLoader(), cache = new Map(), ready = new Set();
+const loader = new GLTFLoader(), cache = new Map(), ready = new Set(), url = at => new URL(`../assets/${at}.glb`, import.meta.url).href;
+const ROOM = 12;   // modelos prontos ao mesmo tempo. Uma partida cabe inteira; os que ninguém está usando saem, do mais antigo para o mais novo
+let turn = 0;
 /** Baixa o modelo (o da skin, se houver) uma vez só. progress recebe de 0 a 1 quando o tamanho é conhecido. */
 export function loadCharacter(id, skin, progress) {
-  const at = modelOf(id, skin);
-  if (!cache.has(at)) cache.set(at, loader.loadAsync(new URL(`../assets/${at}.glb`, import.meta.url).href, e => { if (e.lengthComputable) progress?.(Math.min(1, e.loaded / e.total)); }).then(g => { ready.add(at); return prepare(g, () => loader.loadAsync(new URL(`../assets/${at}.glb`, import.meta.url).href).then(q => { let img; q.scene.traverse(o => { if (o.isMesh) img = o.material.map.image; }); return img; })); }).catch(e => { cache.delete(at); if (at !== modelOf(id)) return loadCharacter(id); throw e; }));   // skin que não chegou: joga com o original
-  return cache.get(at);
+  const at = modelOf(id, skin), old = cache.get(at); if (old) { old.last = ++turn; return old.p; }
+  const e = { at, last: ++turn, used: 0, gltf: null, p: null }; cache.set(at, e);
+  e.p = loader.loadAsync(url(at), x => { if (x.lengthComputable) progress?.(Math.min(1, x.loaded / x.total)); }).then(g => { ready.add(at); g.entry = e; e.gltf = prepare(g, () => loader.loadAsync(url(at)).then(q => { let img; q.scene.traverse(o => { if (o.isMesh) img = o.material.map.image; }); return img; })); tidy(); return g; }).catch(err => { cache.delete(at); if (at !== modelOf(id)) return loadCharacter(id); throw err; });   // skin que não chegou: joga com o original
+  return e.p;
 }
-/** O modelo já foi baixado? */
+/** O modelo já está pronto para aparecer? */
 export const isReady = (id, skin) => ready.has(modelOf(id, skin));
+/** Solta da memória os modelos parados há mais tempo. O arquivo continua no navegador: se voltar a aparecer, não baixa de novo. */
+function tidy() {
+  let extra = cache.size - ROOM; if (extra <= 0) return;
+  for (const e of [...cache.values()].sort((a, b) => a.last - b.last)) { if (extra <= 0) break; if (e.used || !e.gltf || e.last > turn - 3) continue; cache.delete(e.at); ready.delete(e.at); extra--; e.gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); untrack(o.material.map); o.material.dispose(); } }); }
+}
+/** Traz só os arquivos, um de cada vez, para a hora em que forem usados. busy(): enquanto for verdade, espera. */
+export async function fetchAhead(ids, busy) {
+  for (const id of ids) { while (busy()) await new Promise(r => setTimeout(r, 1500)); if (cache.has(modelOf(id))) continue; try { await (await fetch(url(modelOf(id)))).arrayBuffer(); } catch { /* sem conexão agora: baixa quando precisar */ } }
+}
 /** again: baixa a textura original outra vez, para quando a opção de texturas sobe (o arquivo está no cache do navegador). */
 function prepare(gltf, again) {
   gltf.scene.traverse(o => { if (!o.isMesh) return;
@@ -41,7 +53,7 @@ function outlineMaterial(color, width) {
 }
 export class Character {
   constructor(id, gltf, { outline = null, width = 0.011 } = {}) {
-    this.id = id; this.def = CHARACTERS[id]; this.root = new THREE.Group(); this.model = clone(gltf.scene); this.root.add(this.model); this.bones = {};
+    this.id = id; this.def = CHARACTERS[id]; this.entry = gltf.entry; if (this.entry) { this.entry.used++; this.entry.last = ++turn; } this.root = new THREE.Group(); this.model = clone(gltf.scene); this.root.add(this.model); this.bones = {};
     let body = null; this.model.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) body = o; });
     this.material = bodyMaterial(body.material.map); body.material = this.material; body.castShadow = true; body.frustumCulled = false; this.body = body;
     if (outline !== null) {
@@ -55,6 +67,6 @@ export class Character {
   flash(color, k = 0.5) { this.u.flash.value.set(color).multiplyScalar(k); this.flashT = 0.12; }
   update(dt, s) { if (this.flashT > 0 && (this.flashT -= dt) <= 0) this.u.flash.value.setRGB(0, 0, 0); this.anim.update(dt, s); }
   boneWorld(name, v = new THREE.Vector3()) { return this.bones[name].getWorldPosition(v); }
-  dispose() { this.material.dispose(); this.outline?.material.dispose(); this.root.removeFromParent(); this.body.skeleton.dispose(); }
+  dispose() { if (this.entry) { this.entry.used--; this.entry = null; tidy(); } this.material.dispose(); this.outline?.material.dispose(); this.root.removeFromParent(); this.body.skeleton.dispose(); }
 }
 export async function makeCharacter(id, opt) { return new Character(id, await loadCharacter(id, opt?.skin), opt); }
