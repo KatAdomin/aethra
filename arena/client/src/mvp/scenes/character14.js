@@ -1,0 +1,25 @@
+// Solo Final: luzes apagadas, a plateia no escuro, e um diretor de respeito esmerilhando a guitarra.
+import { V, rand, pose, L, A, H, out, fast, snap, STARS, RAYS, chest, rays, crowd, spotlight, built, spray, glow, BOX, CYL, BALL, TUBE, sign, wave, clampK } from '../kit.js';
+import { bolts, arc, BOLT } from '../../effects/character14.js';
+const VIO = '#f0b8ff', YEL = '#ffe27a', HOT = '#b45cff', g = { uL: [-0.75, -0.1, 0.75], lL: [-1.45, 0, 0.2], uR: [-0.35, 0.3, -0.35], lR: [-1.25, 0, 0] }, st = k => ({ ...g, uR: [-0.35 - k * 0.12, 0.3, -0.35], lR: [-1.25 + k * 0.45, 0, 0] });
+export default {
+  title: 'Solo Final', time: 6.4, arm: true, sky: ['#0a0518', '#2a1050', '#7a2ab8'], paint: [RAYS(180, 0, 20, '#b45cff', 0.4, 0.4), STARS(0.99, '#ffe27a', 60)], floor: 0x241440, fog: null,
+  light: { sky: 0xe8d0ff, ground: 0x5a2a90, soft: 1.8, key: 0xffe8c0, back: '#ff9aff', edge: 1.2 }, shade: '#1c0638', type: ['#fff8d8', '#b45cff', '#12061f'], bloom: 0.42,
+  body: [[0, pose(L.stand, g, H.down)], [1.2, pose(L.stand, g, H.down)], [1.45, fast(pose(L.stand, { ...g, uR: [-2.5, 0, -0.5], lR: [-0.4, 0, 0] }, H.down))], [1.75, pose(L.stand, { ...g, uR: [-2.7, 0, -0.45], lR: [-0.2, 0, 0] }, { hd: [0.1, 0, 0] })], [1.86, fast(pose(L.wide, st(1), { ch: [0.15, 0, 0], hd: [0.25, 0, 0] }))], ...Array.from({ length: 18 }, (_, i) => [2.05 + i * 0.12, pose(i < 9 ? L.wide : L.lunge, st(i % 2), { ch: [i % 4 < 2 ? 0.12 : -0.12, 0, 0], hd: [i % 4 < 2 ? 0.35 : -0.3, 0, 0], ...i > 8 && { ch: [-0.35, 0, 0], sp: [-0.15, 0, 0], hd: [-0.35, 0, 0] } })]), [4.5, out(pose(L.leap, { ...g, uR: [-2.7, 0, -0.45], lR: [-0.2, 0, 0], hd: [-0.2, 0, 0] }))], [4.95, fast(pose(L.land, st(1), { hd: [0.2, 0, 0] }))], [5.35, snap(pose(L.wide, { ...g, uR: [-2.75, 0, -0.55], lR: [-0.15, 0, 0], ch: [-0.18, 0.1, 0], hd: [-0.05, 0, 0.08] }))], [6.4, pose(L.wide, { ...g, uR: [-2.8, 0, -0.55], lR: [-0.1, 0, 0], ch: [-0.2, 0.1, 0], hd: [-0.07, 0, 0.1] })]],
+  path: [[0, 0, 0, 0, 0], [4.15, 0, 0, 0, 0], [4.5, 0, 1.1, 0.4, 0, 'out'], [4.95, 0, 0, 0.8, 0, 'in'], [6.4, 0, 0, 0.8, 0]],
+  shots: [
+    { t: 0, p: [0, 1.6, -4.8], q: [0, 1.7, -3.6], l: [0, 1.1, 2], f: 46 }, { t: 1.3, p: [0.5, 1.2, 1.7], q: [0.4, 1.25, 1.5], l: [0, 1.35, 0], f: 40 }, { t: 1.86, p: [-1.8, 0.35, 3], q: [1.6, 0.45, 3], l: [0, 1.15, 0], f: 44, r: -5 }, { t: 2.95, on: 'chest', p: [-0.7, -0.15, 1.05], q: [-0.45, -0.1, 0.9], l: [0.05, -0.08, 0.1], f: 38, r: 9 }, { t: 3.5, p: [0.2, 0.2, 3.3], q: [0, 0.25, 4], l: [0, 1.5, 0], f: 52 },
+    { t: 4.9, p: [-0.6, 0.35, 5], q: [-0.5, 0.5, 4.2], l: [0, 1.25, 0.8], f: 42, e: 'out' },
+  ],
+  build(S) {
+    const amp = (x, z, s) => { const o = built(S, [[BOX, 0x1a1026, 0, 0.75, 0, [1.4, 1.5, 0.8]], [BOX, 0x3a2456, 0, 1.4, 0.41, [1.3, 0.12, 0.04]]], x, 0, z, s), c = [0.45, 1.0].map(y => glow(S, CYL, HOT, x, y * s, z + 0.42 * s, [0.24 * s, 0.05, 0.24 * s])); c.forEach(q => { q.rotation.x = Math.PI / 2; }); S.tick(t => { const k = t > 1.86 ? 1 + Math.max(0, Math.sin(t * 26)) * 0.2 : 0.7; c.forEach(q => q.scale.set(0.24 * s * k, 0.05, 0.24 * s * k)); o.scale.setScalar(s * (t > 1.86 ? 1 + Math.max(0, Math.sin(t * 26)) * 0.03 : 1)); }); };
+    for (const [x, z, s] of [[-3.4, -2.6, 1.5], [3.4, -2.6, 1.5], [-5.4, -2, 1.9], [5.4, -2, 1.9]]) amp(x, z, s); crowd(S, 70, 7, 0x0d0618, [VIO, YEL, HOT], 10); for (const x of [-4.5, -1.6, 1.6, 4.5]) { const m = spotlight(S, x, -3.4, x % 1 ? HOT : YEL, { h: 9, w: 2, o: 0 }); S.tick(t => { m.material.uniforms.o.value = t < 1.2 ? 0 : 0.18 + (Math.sin(t * 13 + x * 3) > 0 ? 0.2 : 0); m.rotation.z = Math.sin(t * 3 + x) * 0.45; }); }
+    const top = spotlight(S, 0, 0, '#fff0d8', { h: 9, w: 1.7, o: 0.3 }); S.tick(t => { top.position.z = S.p.z; });
+    for (let i = 0; i < 2; i++) for (const y of [4.6, 5.6]) glow(S, BOX, i ? HOT : VIO, i ? 3 : -3, y, -5, [5.4, 0.08, 0.08]); const sig = glow(S, BOLT, YEL, 0, 5, -5.2, 2.6); S.tick(t => { sig.visible = t > 1.86; sig.scale.setScalar(2.6 * (1 + Math.max(0, Math.sin(t * 13)) * 0.1)); });
+  },
+  beats: [
+    [0.5, S => S.note('tick')], [0.9, S => S.note('tick')], [1.3, S => S.sound(1)], [1.86, S => { S.impact('#ffe27a', 3); S.sound(4); S.note('boom'); S.split(0.05); S.shake(1); bolts(S.fx, chest(S.p), 18, 2.2, 0.8); for (const x of [-3, 3]) spray(S, 'ember', V(x, 0.2, -1.4), 34, [YEL, HOT, '#fff'], { v: 3, up: 9, grav: 7, size: 0.16, life: 1.2 }); }],
+    ...Array.from({ length: 9 }, (_, i) => [2.1 + i * 0.25, S => { S.cast(0, i % 3); const p = chest(S.p, 1.05).add(V(0, 0, 0.4)); S.fx.ring(p, i % 2 ? YEL : HOT, 0.3, 3.4, 0.4, { y: 0, normal: V(0, 0, 1) }); bolts(S.fx, p, 5, 1.3, 0.5); if (i % 2) arc(S.fx, V(-3.4, 2, -2), V(3.4, 2, -2), YEL, 0.05, 0.16); S.shake(0.25); }]),
+    [4.5, S => S.slow(0.45, 0.2)], [4.95, S => { S.impact('#f0b8ff', 3); S.sound('land'); S.note('boom'); S.shake(1); S.fx.ring(S.p, YEL, 0.4, 8, 0.7); S.fx.ring(S.p, HOT, 0.4, 5, 0.6); for (const x of [-4, -2, 2, 4]) spray(S, 'ember', V(x, 0.2, -1.8), 34, [YEL, HOT, '#fff'], { v: 2.5, up: 11, grav: 8, size: 0.18, life: 1.5 }); }], [5.3, S => { S.note('stamp'); bolts(S.fx, S.hand('handR'), 9, 0.8, 0.6); S.flash('#fff0c0', 0.4); }],
+  ],
+};

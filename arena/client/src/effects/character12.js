@@ -4,7 +4,7 @@ import { rand, V, UP, FRONT, col, basic, heading, rubble, mergeGeometries } from
 const AMBER = '#ffb52e', SKY = '#7fd4ff', PALE = '#fff6df', DUST = '#cbbfb0', HOT = '#ff8a1f';
 // estrela de impacto: raios finos e desiguais, sempre com um miolo vazado
 const BOLTS = [0, 1, 2].map(() => { const g = []; for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + rand(0.14), r = rand(0.62, 1.05), w = rand(0.05, 0.1), s = new THREE.Shape(); s.moveTo(Math.cos(a - w) * 0.24, Math.sin(a - w) * 0.24); s.lineTo(Math.cos(a) * r, Math.sin(a) * r); s.lineTo(Math.cos(a + w) * 0.24, Math.sin(a + w) * 0.24); g.push(new THREE.ShapeGeometry(s)); } return mergeGeometries(g); });
-const bolt = (fx, p, dir, r, life, c = AMBER, o = 1) => { const m = basic(c, o), e = fx.put(BOLTS[Math.random() * 3 | 0], m, p, life, (k, q) => { q.scale.setScalar(r * (0.4 + 0.6 * (1 - (1 - k) ** 4))); m.opacity = o * Math.min(1, (1 - k) * 2.6); }); e.o.quaternion.setFromUnitVectors(FRONT, dir); e.o.rotateZ(rand(3)); return e; };
+export const bolt = (fx, p, dir, r, life, c = AMBER, o = 1) => { const m = basic(c, o), e = fx.put(BOLTS[Math.random() * 3 | 0], m, p, life, (k, q) => { q.scale.setScalar(r * (0.4 + 0.6 * (1 - (1 - k) ** 4))); m.opacity = o * Math.min(1, (1 - k) * 2.6); }); e.o.quaternion.setFromUnitVectors(FRONT, dir); e.o.rotateZ(rand(3)); return e; };
 const dust = (fx, p, n = 14, v = 4) => fx.burst(p, DUST, n, v, 0.42, 0.55, { dark: true, alpha: 0.5, up: 1.2 });
 /** Raio em zigue-zague entre dois pontos. */
 const spark = (fx, a, b, c, life, w = 0.03, j = 0.3) => { let q = a.clone(); const n = 5; for (let i = 1; i <= n; i++) { const r = a.clone().lerp(b, i / n); if (i < n) r.add(V(rand(j), rand(j), rand(j))); fx.line(q, r, c, w, life); q = r; } };

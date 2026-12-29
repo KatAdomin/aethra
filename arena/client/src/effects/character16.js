@@ -5,7 +5,7 @@ const TONGUE = new THREE.ConeGeometry(0.34, 1, 6, 3).translate(0, 0.5, 0), CRAG 
 const flames = (fx, p, r, n, h, life = 0.6) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rand(0.3), q = r * rand(0.5, 1), s = rand(0.6, 1.1); sprout(fx, V(p.x + Math.cos(a) * q, p.y, p.z + Math.sin(a) * q), TONGUE, basic(i % 3 ? FIRE : GOLD, 0.92), life * rand(0.7, 1.2), { s: [s, h * rand(0.6, 1.2), s], tilt: rand(0.25), rise: 5, sway: 0.16, sink: 2 }); } };
 const smoke = (fx, p, n, v = 3, s = 0.7) => fx.burst(p, ASH, n, v, s, 1, { dark: true, alpha: 0.6, up: 2 });
 const hot = (fx, p, d, n, v, s = 0.13) => { bits(fx, p, d, n, v, { colors: [FIRE, GOLD, '#ff4a12'], size: s, life: 0.7, spread: 0.7, fall: 14 }); bits(fx, p, d, n >> 1, v * 0.8, { colors: [0x2a1a18, 0x4a2418], size: s * 1.3, life: 0.8, spread: 0.8, fall: 14, lit: true }); };
-const boulder = (r, heat = 1) => { const g = new THREE.Group(); part(g, ROCK, lam(0x33201c, 0x2a0a02), 0, 0, 0, r); part(g, SPH, energy(GOLD, '#ff3b08', heat, 0), 0, 0, 0, r * 1.28); part(g, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: FIRE, wireframe: true, transparent: true, opacity: 0.8 }), 0, 0, 0, r * 1.02).userData.own = true; return g; };
+export const boulder = (r, heat = 1) => { const g = new THREE.Group(); part(g, ROCK, lam(0x33201c, 0x2a0a02), 0, 0, 0, r); part(g, SPH, energy(GOLD, '#ff3b08', heat, 0), 0, 0, 0, r * 1.28); part(g, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: FIRE, wireframe: true, transparent: true, opacity: 0.8 }), 0, 0, 0, r * 1.02).userData.own = true; return g; };
 
 export default {
   cast: {

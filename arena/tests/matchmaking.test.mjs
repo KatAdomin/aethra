@@ -32,5 +32,5 @@ test('sala com código não junta bots antes da hora: espera os amigos', t => {
   const x = setup(); t.after(x.end); const a = x.enter({ mode: 'create' }), r = a.room; x.enter({ mode: 'code', code: r.code }); x.run(r, 14); assert.equal(x.count(r).bots, 0); assert.equal(a.last('s').q, undefined); x.run(r, 8); assert.equal(r.match.phase, 'play'); assert.deepEqual(x.count(r).sides, [4, 4]);
 });
 test('rodada seguinte: os bots já estão lá e a confirmação vale na hora', t => {
-  const x = setup(); t.after(x.end); const a = x.enter(), r = a.room; a.say({ t: 'ready' }); x.run(r, 12); r.match.finish(0); x.run(r, 13); assert.equal(r.match.phase, 'select'); assert.ok(r.match.phaseT > 10, 'a confirmação da rodada anterior não vale'); a.say({ t: 'ready' }); x.run(r, 3.5); assert.equal(r.match.phase, 'play');
+  const x = setup(); t.after(x.end); const a = x.enter(), r = a.room; a.say({ t: 'ready' }); x.run(r, 12); r.match.finish(0); x.run(r, r.match.cfg.phase.ended + 1); assert.equal(r.match.phase, 'select'); assert.ok(r.match.phaseT > 10, 'a confirmação da rodada anterior não vale'); a.say({ t: 'ready' }); x.run(r, 3.5); assert.equal(r.match.phase, 'play');
 });

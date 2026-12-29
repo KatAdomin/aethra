@@ -3,7 +3,7 @@ import * as THREE from '../../lib/three.module.min.js';
 import { rand, V, UP, FRONT, col, basic, energy, heading, SPH } from './parts.js';
 const PINK = '#d65cff', TEAL = '#45e6dc', GOLD = '#ffd257', PALE = '#f6eaff', NIGHT = '#3a2f63', MIX = [PINK, TEAL, GOLD];
 const starShape = (inner = 0.45) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 1.571, r = i % 2 ? inner : 1; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return s; };
-const STAR = new THREE.ShapeGeometry(starShape()), SOLID = new THREE.ExtrudeGeometry(starShape(0.5), { depth: 0.24, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 1 }).translate(0, 0, -0.12), BEAM = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).rotateX(Math.PI / 2);
+export const STAR = new THREE.ShapeGeometry(starShape()), SOLID = new THREE.ExtrudeGeometry(starShape(0.5), { depth: 0.24, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 1 }).translate(0, 0, -0.12), BEAM = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).rotateX(Math.PI / 2);
 const OUT = (() => { const s = starShape(0.52), h = new THREE.Path(); starShape(0.52).getPoints().forEach((p, i) => h[i ? 'lineTo' : 'moveTo'](p.x * 0.88, p.y * 0.88)); s.holes.push(h); return new THREE.ShapeGeometry(s); })();
 /** Contorno de estrela que se abre (r0 -> r1), de frente para dir. */
 const outline = (fx, p, dir, color, r0, r1, life, spin = 1.2, o = 0.95) => { const m = basic(color, o), e = fx.put(OUT, m, p.clone(), life, (k, q, dt) => { q.scale.setScalar(Math.max(0.01, r0 + (r1 - r0) * (1 - (1 - k) ** 3))); q.rotateZ(spin * dt * 3 * (1 - k)); m.opacity = o * Math.min(1, (1 - k) * 2); }); e.o.quaternion.setFromUnitVectors(FRONT, dir); e.o.rotateZ(rand(3)); return e; };
@@ -26,7 +26,7 @@ const link = {
 // o céu: estrelas presas a uma cúpula que gira, ligadas por fios, e um grande desenho no chão
 const SKY = (() => { const o = []; for (let i = 0; i < 26; i++) { const y = 0.06 + i / 26 * 0.86, r = Math.sqrt(1 - y * y), a = i * 2.39996; o.push(V(Math.cos(a) * r, y, Math.sin(a) * r)); } return o; })();
 const THREADS = (() => { const p = []; SKY.forEach((a, i) => SKY.map((b, j) => [a.distanceTo(b), j]).filter(([d, j]) => j > i).sort((x, y) => x[0] - y[0]).slice(0, 2).forEach(([d, j]) => d < 0.75 && p.push(a.x, a.y, a.z, SKY[j].x, SKY[j].y, SKY[j].z))); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; })();
-const dome = {
+export const dome = {
   make(fx, e) {
     const R = e.R = e.def.abilities[3].radius, sky = e.sky = new THREE.Group(); e.o.add(sky); e.line = new THREE.LineBasicMaterial({ color: PALE, transparent: true, opacity: 0, depthWrite: false }); sky.add(new THREE.LineSegments(THREADS, e.line));
     e.mats = MIX.map(c => basic(c, 1)); e.stars = SKY.map((p, i) => { const s = new THREE.Mesh(STAR, e.mats[i % 3]); s.position.copy(p); s.quaternion.setFromUnitVectors(FRONT, p.clone().normalize()); sky.add(s); return s; }); sky.scale.setScalar(0.01);

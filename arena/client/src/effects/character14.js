@@ -1,11 +1,11 @@
 // Som elétrico: anéis serrados roxos, raios amarelos em zigue-zague e uma caixa de som de verdade no palco.
 import { THREE, rand, V, UP, col, SPH, energy, basic, heading, wave, lam, part, flat, floor, glowUp, coil, during, sign, within, chest, bits, BOX, LOOP, aimed, rubble } from './kit.js';
 const MAIN = '#f0b8ff', YEL = '#ffe27a', DEEP = '#4a2a6b', HOT = '#b45cff';
-const ZIG = flat([[-0.5, 0.04], [-0.22, 0.24], [-0.16, 0.06], [0.1, 0.26], [0.12, 0.02], [0.5, 0], [0.2, -0.24], [0.14, -0.05], [-0.12, -0.24], [-0.14, -0.04]]), BOLT = flat([[0.1, 0.5], [-0.24, -0.04], [-0.02, -0.04], [-0.12, -0.5], [0.26, 0.1], [0.04, 0.1], [0.24, 0.5]]);
-const PICK = new THREE.ExtrudeGeometry((() => { const s = new THREE.Shape(); s.moveTo(0, -0.6); s.quadraticCurveTo(0.62, 0.2, 0.42, 0.42); s.quadraticCurveTo(0, 0.6, -0.42, 0.42); s.quadraticCurveTo(-0.62, 0.2, 0, -0.6); return s; })(), { depth: 0.08, bevelEnabled: false }).rotateX(-Math.PI / 2);
-const bolts = (fx, p, n, r, s = 0.4) => { for (let i = 0; i < n; i++) sign(fx, BOLT, i % 3 ? YEL : MAIN, V(p.x + rand(r), p.y + rand(r * 0.6), p.z + rand(r)), rand(0.12, 0.26), { s: s * rand(0.6, 1.3), up: 0.1, grow: 20, spin: 1 }); };
+export const ZIG = flat([[-0.5, 0.04], [-0.22, 0.24], [-0.16, 0.06], [0.1, 0.26], [0.12, 0.02], [0.5, 0], [0.2, -0.24], [0.14, -0.05], [-0.12, -0.24], [-0.14, -0.04]]), BOLT = flat([[0.1, 0.5], [-0.24, -0.04], [-0.02, -0.04], [-0.12, -0.5], [0.26, 0.1], [0.04, 0.1], [0.24, 0.5]]);
+export const PICK = new THREE.ExtrudeGeometry((() => { const s = new THREE.Shape(); s.moveTo(0, -0.6); s.quadraticCurveTo(0.62, 0.2, 0.42, 0.42); s.quadraticCurveTo(0, 0.6, -0.42, 0.42); s.quadraticCurveTo(-0.62, 0.2, 0, -0.6); return s; })(), { depth: 0.08, bevelEnabled: false }).rotateX(-Math.PI / 2);
+export const bolts = (fx, p, n, r, s = 0.4) => { for (let i = 0; i < n; i++) sign(fx, BOLT, i % 3 ? YEL : MAIN, V(p.x + rand(r), p.y + rand(r * 0.6), p.z + rand(r)), rand(0.12, 0.26), { s: s * rand(0.6, 1.3), up: 0.1, grow: 20, spin: 1 }); };
 /** Descarga em zigue-zague entre dois pontos. */
-const arc = (fx, a, b, c = YEL, w = 0.05, life = 0.18) => { let q = a.clone(); const n = 5; for (let i = 1; i <= n; i++) { const e = a.clone().lerp(b, i / n); if (i < n) e.add(V(rand(0.35), rand(0.35), rand(0.35))); fx.line(q, e, c, w, life); q = e; } };
+export const arc = (fx, a, b, c = YEL, w = 0.05, life = 0.18) => { let q = a.clone(); const n = 5; for (let i = 1; i <= n; i++) { const e = a.clone().lerp(b, i / n); if (i < n) e.add(V(rand(0.35), rand(0.35), rand(0.35))); fx.line(q, e, c, w, life); q = e; } };
 const strum = (fx, p, d, r = 0.5) => { for (let i = 0; i < 2; i++) wave(fx, p, d, i ? YEL : HOT, 0.06, r * (1 + i * 0.4), 0.2 + i * 0.06, { move: 0.5, spin: rand(3) }); };
 
 export default {

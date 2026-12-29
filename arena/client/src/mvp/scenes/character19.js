@@ -1,0 +1,28 @@
+// Lance Mais Alto: chuva de ouro, os corvos chegam, a conta fecha. Ela senta no trono e o contador ainda está subindo.
+import { THREE, V, rand, pose, L, A, H, out, even, fast, snap, RAYS, CLOUDS, STARS, chest, rays, many, CYL, BOX, drift, spray, built, label, clampK, slash, BALL } from '../kit.js';
+import { crow, feathers, mark } from '../../effects/character19.js';
+const GOLD = '#ffd86a', NIGHT = '#1b1730', BLUE = '#8fb8ff', lounge = pose(L.throne, { uL: [-0.25, 0, 0.75], lL: [-1.35, 0, 0.3], hL: [0.2, 0, 0], uR: [-0.65, 0, -0.4], lR: [-1.75, 0, 0.35], hd: [0, 0.05, -0.18], ch: [-0.08, 0, -0.06], sp: [-0.06, 0, 0] });
+export default {
+  title: 'Lance Mais Alto', gap: 0.5, high: 0.5, time: 6.5, arm: true, sky: ['#120c28', '#4a2f78', '#ffcf7a'], paint: [RAYS(180, 10, 18, '#ffd86a', 0.3, 0.08), CLOUDS('#2a1a4a', 0, 0.6, { cover: 0.52 }), STARS(0.985, '#fff0c0', 50)], floor: 0x5a4260, fog: ['#c08a70', 14, 60],
+  light: { sky: 0xffeacc, ground: 0x8a5a50, key: 0xffe4b0, back: '#ffd86a', edge: 1 }, shade: '#2a1444', type: ['#fffbe8', '#ffcf4a', '#1a1030'], bloom: 0.34,
+  body: [[0, pose(L.stand, { uR: [-0.4, 0, -0.35], lR: [-0.9, 0, 0], uL: [-1.5, 0, 0.55], lL: [-0.55, 0, 0], hd: [-0.05, 0.4, 0] })], [1.1, pose(L.stand, { uR: [-0.4, 0, -0.35], lR: [-0.9, 0, 0], uL: [-1.55, 0, 0.6], lL: [-0.5, 0, 0], hd: [-0.08, 0.45, 0.06] })], [1.6, pose(L.low, A.cutIn, { hd: [0, 0.75, 0] })], [2.05, pose(L.low, A.cutIn, { hd: [0, 0.8, 0], hp: [0.1, -0.3, 0] })], [2.22, fast(pose(L.wide, A.cutOut, { hd: [0, -0.5, 0] }))], [2.9, pose(L.wide, A.cutOut, { hd: [0, -0.4, 0] })], [3.3, pose(L.stand, { uR: [-0.4, 0, -0.35], lR: [-0.9, 0, 0], uL: [0.45, 0, 0.62], lL: [-1.55, 0, -0.9], hd: [0, 0, 0] })], [4.1, even(lounge)], [5.0, lounge], [6.5, { ...lounge, hd: [-0.05, 0.05, -0.24], lR: [-1.85, 0, 0.35] }]],
+  path: [[0, 0, 0, 0, 0], [2.05, 0, 0, 0, 0], [2.22, 0, 0, 1.1, 0, 'out'], [2.95, 0, 0, 1.1, 0], [3.35, 0, 0, 0.6, 0], [4.1, 0, 0.62, -0.35, 0, 'io'], [6.5, 0, 0.62, -0.35, 0]],
+  shots: [
+    { t: 0, p: [0.9, 1.2, 2.6], q: [0.5, 1.25, 2.2], l: [0.1, 1.35, 0], f: 40 }, { t: 1.15, on: 'handL', p: [-0.75, 0.25, 1.25], q: [-0.6, 0.2, 1.05], l: [-0.12, 0.08, 0], f: 40 }, { t: 1.75, p: [-1.8, 0.45, 3.4], q: [-1.5, 0.5, 3], l: [0, 1.15, 0.4], f: 44, r: 6 }, { t: 2.18, p: [3.2, 1.3, 4.4], q: [3.6, 1.4, 4.8], l: [0, 1.2, 2], f: 46, r: -6, e: 'out' },
+    { t: 3.0, p: [0, 1.3, 4], q: [0, 1.5, 5], l: [0, 1.4, 0], f: 42 }, { t: 4.6, p: [-0.4, 1.0, 4.1], q: [-0.4, 1.15, 3.3], l: [0, 1.3, 0], f: 42, e: 'out' },
+  ],
+  build(S) {
+    // o trono feito de moedas, com pilhas em volta
+    built(S, [[BOX, 0x3a1f52, 0, 0.35, 0, [1.5, 0.7, 1.1]], [BOX, 0x8a2f5a, 0, 0.74, 0.05, [1.2, 0.14, 1]], [BOX, 0x3a1f52, 0, 1.7, -0.55, [1.5, 2.2, 0.2]], [BOX, 0x8a2f5a, 0, 1.6, -0.43, [1.15, 1.6, 0.06]], [BOX, 0xe0a83a, 0, 2.85, -0.55, [1.7, 0.16, 0.26]], ...[-1, 1].flatMap(q => [[BOX, 0xe0a83a, 0.74 * q, 0.95, 0.05, [0.2, 0.14, 1.1]], [BOX, 0xe0a83a, 0.8 * q, 1.8, -0.55, [0.12, 2.3, 0.26]], [BALL, 0xffd86a, 0.8 * q, 3.05, -0.55, 0.16]])], 0, 0, -0.55);
+    const P = []; for (let i = 0; i < 46; i++) { const a = 1.1 + i / 46 * 4.1, r = rand(1.7, 5.5), n = rand(3, 16) | 0; for (let j = 0; j < n; j++) P.push([Math.sin(a) * r + rand(0.02), 0.045 + j * 0.09, Math.cos(a) * r + rand(0.02)]); } many(S, CYL, P.length, i => [...P[i], [0.2, 0.08, 0.2], 0, 0, 0, i % 4 ? 0xe8b83a : 0xffe08a], { emissive: 0x3a2400 });
+    drift(S, 'coin', [GOLD, '#ffe9a8'], { rate: 20, r: 5, h: 6, vy: -2, grav: 1.2, size: 0.22, wind: [0, 0], life: 2.6 });
+    const birds = this.birds = Array.from({ length: 16 }, (_, i) => { const c = crow(i ? rand(1, 1.5) : 0.62); c.k = [i / 16 * 6.283, rand(2.6, 6), rand(2, 4.6), rand(0.7, 1.2)]; S.add(c); return c; }), a = V(), b = V(), at = (c, t, o) => { const [w, r, y, v] = c.k, q = w + t * v; return o.set(Math.sin(q) * r, y + Math.sin(q * 3) * 0.2, Math.cos(q) * r - 1); };
+    const flap = (c, t, i) => c.children.forEach((w, j) => { if (j > 3) w.rotation.z = (j % 2 ? 1 : -1) * Math.sin(t * 14 + i) * 0.7; }); S.tick(t => birds.forEach((c, i) => { if (!i && t < 3) { c.position.copy(S.hand('handL')).add(V(0, 0.16, 0)); c.rotation.set(0, 0.4, 0); return; } if (i === 1 && t > 4.3) { c.position.set(-0.8, 3.33, -1.1); c.rotation.set(0, 0.3, 0); return; } at(c, t, a); at(c, t + 0.05, b); c.position.copy(a); c.lookAt(b); flap(c, t, i); }));
+    this.foe = S.curse(1, 0, 0, 3.4, 1.2, Math.PI); this.bill = [0, 1, 2, 3].map(i => label(S, ['$ 1.000.000', '$ 25.000.000', '$ 700.000.000', '$ 999.999.999'][i], -2.6, 2.35, -1.2, 0.62, { color: '#ffe27a', edge: '#2a1444' })); S.tick(t => this.bill.forEach((o, i) => { o.visible = t > 4.45 && (i === Math.min(3, Math.floor((t - 4.45) / 0.16))) && t < 5.7; }));
+  },
+  beats: [
+    [0.2, S => S.sound(1)], [1.2, S => { mark(S.fx, V(0, 0.1, 3.4), 1.4, 1); S.note('chime'); }], [1.95, S => S.slow(0.45, 0.14)], [2.22, S => { S.impact('#ffd86a', 3); S.sound(0); S.sound('strike'); S.lines(0.9, 0.4); S.shake(0.7); slash(S.fx, V(0, 1.2, 1.8), { yaw: 0, tilt: 0.15, radius: 3.2, half: 1.6, width: 0.45, life: 0.4, c1: '#fff6d0', c2: BLUE }); }],
+    [2.5, S => { const c = S.script.foe; c.pop(GOLD); spray(S, 'coin', c.o.position, 60, [GOLD, '#ffe9a8'], { v: 5, up: 6, grav: 9, size: 0.26, life: 1.6 }); S.sound('hit'); }], [3.2, S => { S.cast(4); feathers(S.fx, chest(S.p), V(0, 1, 0), 22, 5); }], [4.05, S => { S.note('stamp', 0.6); S.shake(0.25); spray(S, 'coin', V(0, 0.8, 0.2), 30, [GOLD, '#ffe9a8'], { v: 4, up: 4, grav: 9, size: 0.2 }); }],
+    ...[4.45, 4.61, 4.77].map(t => [t, S => S.note('tick')]), [4.93, S => { S.note('chime'); S.flash('#ffe9a8', 0.4); rays(S.fx, V(0, 2, -1.4), 18, 4.6, 0.7, { c: GOLD, c2: '#fff' }); }],
+  ],
+};

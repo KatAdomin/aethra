@@ -29,8 +29,8 @@ export class Animator {
     this.set = ANIMATIONS[ch.id]; this.bones = ch.bones; this.b = K.map(k => ch.bones[BONES[k]]); this.hips = ch.bones.hips; this.hipY = this.hips.position.clone(); this.cur = new Float32Array(N); this.tmp = new Float32Array(N); this.out = new Float32Array(N);
     this.phase = Math.random() * 6; this.t = Math.random() * 10; this.act = null; this.move = 0; this.air = 0; this.dir = 0; this.lean = [0, 0]; this.jolt = 0; this.dead = 0; this.load = 0; this.land = 0; this.wasGround = true; this.idle = compile(this.set.idle); this.airPose = compile(this.set.air); this.deadPose = compile(this.set.dead); this.first = true;
   }
-  /** Toca um golpe. speed estica/encolhe; hold mantém o último quadro. */
-  play(name, { speed = 1, hold = false } = {}) { const c = this.set.clips[name] || EXTRAS[name]; if (!c) return; compileClip(c); this.act = { c, t: 0, speed, hold, w: 0, out: 0 }; }
+  /** Toca um golpe, pelo nome ou pelo próprio desenho ({ keys }). speed estica/encolhe; hold mantém o último quadro. */
+  play(name, { speed = 1, hold = false } = {}) { const c = name.keys ? name : this.set.clips[name] || EXTRAS[name]; if (!c) return; compileClip(c); this.act = { c, t: 0, speed, hold, w: 0, out: 0 }; }
   /** Voltas completas durante um golpe: turn = [início, fim, voltas] gira em pé; roll = [início, fim, voltas] rola para a frente. */
   whirl({ c, t }) {
     const turns = q => { const k = Math.max(0, Math.min(1, (t - q[0]) / (q[1] - q[0]))); return k * k * (3 - 2 * k) * 0.35 + k * 0.65; }, h = this.hips;

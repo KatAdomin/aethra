@@ -93,10 +93,13 @@ const HELD = { character04: makeHammer, character05: makeKatana, character06: ma
 /** Prende a arma ao modelo (mão direita, ou o osso que ela pedir), se o personagem tiver uma. A arma cresce ao ser usada e some depois. */
 export function holdProp(ch) {
   const make = HELD[ch.id]; if (!make) return null; const o = make(), size = o.scale.x; let t = 0, k = 0; o.visible = false; (ch.bones[o.userData.bone] || ch.bones.handR).add(o);
+  let kept = null;
   return {
     object: o,
+    /** true: fica na mão; false: some; null: volta a obedecer aos golpes. */
+    keep(v) { kept = v; },
     /** Chamar quando um golpe começa: só mostra a arma se a animação pedir. */
     use(clip) { const c = ch.anim.set.clips[clip]; if (c?.prop) t = Math.max(1.3, c.keys[c.keys.length - 1][0] + 0.25); },
-    update(dt) { t = Math.max(0, t - dt); k += ((t > 0 ? 1 : 0) - k) * (1 - Math.exp(-22 * dt)); o.scale.setScalar(Math.max(0.01, k * size)); o.visible = k > 0.05; },
+    update(dt) { t = Math.max(0, t - dt); k += (((kept ?? t > 0) ? 1 : 0) - k) * (1 - Math.exp(-22 * dt)); o.scale.setScalar(Math.max(0.01, k * size)); o.visible = k > 0.05; },
   };
 }

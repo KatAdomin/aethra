@@ -1,12 +1,12 @@
 // Força crua, sem brilho mágico: aço cinza, fumaça escura, elos de corrente e um fio de luz fria no gume.
 import { THREE, rand, V, UP, FRONT, col, SPH, energy, basic, heading, slash, lam, part, flat, coil, during, sign, chest, swipe, bits, rays, rubble, LOOP, NEEDLE, aimed } from './kit.js';
 const STEEL = '#eaf2ea', LIL = '#a98be0', DARK = '#2a2436', NIGHT = '#120e1c';
-const LINK = new THREE.TorusGeometry(0.09, 0.026, 5, 10).scale(1, 1.5, 1).rotateX(Math.PI / 2), TIP = new THREE.OctahedronGeometry(1).scale(0.07, 0.16, 0.42);
-const smoke = (fx, p, n, v = 2.5, s = 0.6) => fx.burst(p, NIGHT, n, v, s, 0.8, { dark: true, alpha: 0.75, up: 0.8 });
-const sparks = (fx, p, d, n, v) => bits(fx, p, d, n, v, { geo: NEEDLE, colors: [STEEL, '#ffffff', '#ffd9a0'], size: 0.4, life: 0.3, fall: 9, spread: 0.7 });
-const edge = (fx, p, d, L, w = 1, life = 0.2) => { for (const [c, k0] of [[LIL, 2.6], ['#ffffff', 1.2]]) aimed(fx, NEEDLE, basic(c, 0.95), p, d, life, (k, o) => o.scale.set(w * k0 * (1 - k), w * k0 * (1 - k), L * Math.min(1, k * 12))); };
+export const LINK = new THREE.TorusGeometry(0.09, 0.026, 5, 10).scale(1, 1.5, 1).rotateX(Math.PI / 2), TIP = new THREE.OctahedronGeometry(1).scale(0.07, 0.16, 0.42);
+export const smoke = (fx, p, n, v = 2.5, s = 0.6) => fx.burst(p, NIGHT, n, v, s, 0.8, { dark: true, alpha: 0.75, up: 0.8 });
+export const sparks = (fx, p, d, n, v) => bits(fx, p, d, n, v, { geo: NEEDLE, colors: [STEEL, '#ffffff', '#ffd9a0'], size: 0.4, life: 0.3, fall: 9, spread: 0.7 });
+export const edge = (fx, p, d, L, w = 1, life = 0.2) => { for (const [c, k0] of [[LIL, 2.6], ['#ffffff', 1.2]]) aimed(fx, NEEDLE, basic(c, 0.95), p, d, life, (k, o) => o.scale.set(w * k0 * (1 - k), w * k0 * (1 - k), L * Math.min(1, k * 12))); };
 /** Corrente entre dois pontos, elo por elo. */
-const chainLine = (fx, a, b, life) => { const d = b.clone().sub(a), L = d.length(), n = Math.min(46, Math.ceil(L / 0.24)); d.normalize(); for (let i = 0; i < n; i++) { const m = lam(0xaeb4c0, 0x20222c, 1), e = aimed(fx, LINK, m, a.clone().addScaledVector(d, i / n * L), d, life * (0.6 + 0.4 * i / n), (k, o) => { o.scale.setScalar(Math.min(1, (1 - k) * 4)); }); if (i % 2) e.o.rotateZ(Math.PI / 2); } };
+export const chainLine = (fx, a, b, life) => { const d = b.clone().sub(a), L = d.length(), n = Math.min(46, Math.ceil(L / 0.24)); d.normalize(); for (let i = 0; i < n; i++) { const m = lam(0xaeb4c0, 0x20222c, 1), e = aimed(fx, LINK, m, a.clone().addScaledVector(d, i / n * L), d, life * (0.6 + 0.4 * i / n), (k, o) => { o.scale.setScalar(Math.min(1, (1 - k) * 4)); }); if (i % 2) e.o.rotateZ(Math.PI / 2); } };
 
 export default {
   cast: {

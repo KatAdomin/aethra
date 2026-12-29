@@ -41,21 +41,22 @@ export class Screen {
   resize(w, h) { this.w = w; this.h = h; this.size(); }
   get ratio() { return Math.max(0.2, devicePixelRatio * this.g.scale * this.auto.k); }
   size() { const r = this.r, k = this.ratio; r.setPixelRatio(k); r.setSize(this.w, this.h, false); const c = r.domElement; if (this.main && (this.main.width !== c.width || this.main.height !== c.height)) this.free(); }
-  free() { for (const t of [this.main, ...this.glow || []]) t?.dispose(); this.main = this.glow = null; }
+  free() { for (const t of [this.main, this.last, ...this.glow || []]) t?.dispose(); this.main = this.last = this.glow = null; }
   /** Imagem com as mesmas cores da tela: o three.js só converte para a tela ou para um alvo marcado assim, e a mistura das transparências depende disso.
    *  O formato fica explícito: sem ele a textura e as amostras do MSAA saem diferentes e a cópia falha. */
   target(w, h, opt = {}) { const t = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { depthBuffer: false, ...opt }); t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; t.texture.internalFormat = 'RGBA8'; return t; }
   draw(mat, to) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.render(this.stage, this.cam); }
-  /** bloom: quanto o cenário brilha com o pós-processamento. Mapas claros usam pouco, para não lavar a imagem. */
-  render(scene, camera, bloom = 0.2) {
-    const g = this.g, r = this.r; if (!g.aa && !g.post) { r.render(scene, camera); return; }
+  /** bloom: quanto o cenário brilha com o pós-processamento. Mapas claros usam pouco, para não lavar a imagem.
+   *  over: um passe a mais por cima do quadro pronto (cenas de MVP). */
+  render(scene, camera, bloom = 0.2, over = null) {
+    const g = this.g, r = this.r; if (!g.aa && !g.post && !over) { r.render(scene, camera); return; }
     const c = r.domElement, W = c.width, H = c.height; this.main ||= this.target(W, H, { depthBuffer: true, samples: [0, 0, 2, 4][g.aa] }); r.setRenderTarget(this.main); r.render(scene, camera); const F = this.final, u = F.uniforms, auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
     if (g.post) {
       const G = this.glow ||= [4, 4, 12, 12].map(k => this.target(W / k | 0, H / k | 0)); this.bright.uniforms.a.value = this.main.texture; this.bright.uniforms.p.value.set(1 / W, 1 / H); this.draw(this.bright, G[0]); const B = this.blur.uniforms;
       for (const [from, to, x, y] of [[0, 1, 1, 0], [1, 0, 0, 1], [0, 2, 1, 0], [2, 3, 0, 1], [3, 2, 1, 0], [2, 3, 0, 1]]) { B.a.value = G[from].texture; B.p.value.set(x / G[to].width, y / G[to].height); this.draw(this.blur, G[to]); }
       u.b.value = G[0].texture; u.d.value = G[3].texture;
     }
-    u.a.value = this.main.texture; u.p.value.set(1 / W, 1 / H); u.bloom.value = g.post ? bloom : 0; u.grade.value = g.post > 1 ? 1 : 0; const fx = g.aa === 1; if (!!F.defines.FXAA !== fx) { if (fx) F.defines.FXAA = 1; else delete F.defines.FXAA; F.needsUpdate = true; } this.draw(F, null); r.shadowMap.autoUpdate = auto;
+    u.a.value = this.main.texture; u.p.value.set(1 / W, 1 / H); u.bloom.value = g.post ? bloom : 0; u.grade.value = g.post > 1 ? 1 : 0; const fx = g.aa === 1; if (!!F.defines.FXAA !== fx) { if (fx) F.defines.FXAA = 1; else delete F.defines.FXAA; F.needsUpdate = true; } if (over) { this.last ||= this.target(W, H); this.draw(F, this.last); over.uniforms.a.value = this.last.texture; over.uniforms.p.value.set(1 / W, 1 / H); this.draw(over, null); } else this.draw(F, null); r.shadowMap.autoUpdate = auto;
   }
   /** Chamado a cada quadro com o tempo real: conta os FPS e ajusta a resolução automática. */
   tick(dt) {

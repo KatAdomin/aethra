@@ -2,8 +2,8 @@
 import { THREE, rand, V, UP, col, SPH, energy, basic, heading, part, coil, during, chest, bits, rays, beam, jet, rubble, HOOP, LOOP, DROP, aimed } from './kit.js';
 const BLUE = '#66b8ff', WARM = '#fff6c9', DEEP = '#1c3a7a', ELEC = '#2f7dff';
 const RAMP = new THREE.ConeGeometry(1, 1, 18, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
-const shock = (fx, p, d, r0, r1, life, c = BLUE) => { const m = basic(c, 0.95); aimed(fx, HOOP, m, p, d, life, (k, o) => { const s = r0 + (r1 - r0) * (1 - (1 - k) ** 3); o.scale.set(s, s, s * (1 + (1 - k) * 3)); m.opacity = 0.95 * (1 - k); }); };
-const sparks = (fx, p, d, n, v, s = 0.09) => bits(fx, p, d, n, v, { geo: DROP, colors: [BLUE, WARM, '#ffffff', ELEC], size: s, life: 0.45, fall: 6, spread: 0.7, long: 2 });
+export const shock = (fx, p, d, r0, r1, life, c = BLUE) => { const m = basic(c, 0.95); aimed(fx, HOOP, m, p, d, life, (k, o) => { const s = r0 + (r1 - r0) * (1 - (1 - k) ** 3); o.scale.set(s, s, s * (1 + (1 - k) * 3)); m.opacity = 0.95 * (1 - k); }); };
+export const sparks = (fx, p, d, n, v, s = 0.09) => bits(fx, p, d, n, v, { geo: DROP, colors: [BLUE, WARM, '#ffffff', ELEC], size: s, life: 0.45, fall: 6, spread: 0.7, long: 2 });
 
 export default {
   cast: {

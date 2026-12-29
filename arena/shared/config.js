@@ -14,7 +14,7 @@ export const CONFIG = {
   regenDelay: 6,          // segundos sem levar dano até começar a regenerar
   regenRate: 54,          // vida por segundo
   pack: { small: 310, big: 680 },                                  // cruzes de cura do mapa
-  phase: { select: 20, ended: 12 },
+  phase: { select: 20, ended: 22 },                               // o fim tem a cena de MVP e o placar
   // voo: quem está no ar leva mais dano. O teto conta a partir do chão que está embaixo; soltar cedo demais não vale (um toque duplo sem querer)
   flight: { frail: 1.5, ceiling: 11, grace: 0.35 },
   daze: { rest: 3, mult: 0.45 },                                   // quem acabou de ser atordoado resiste ao próximo atordoamento por um tempo

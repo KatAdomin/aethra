@@ -1,12 +1,12 @@
 // Gelo: cristais facetados de verdade, flocos de seis pontas, névoa rasteira e um jardim inteiro que se parte.
 import { THREE, rand, V, UP, FRONT, col, SPH, energy, basic, heading, lam, part, flat, floor, wall, glowUp, coil, during, sign, within, chest, bits, rays, jet, sprout, LOOP, mergeGeometries, BOX } from './kit.js';
 const ICE = '#a8ecff', WHITE = '#ffffff', DEEP = '#2a5a86', MID = '#6cc6ee';
-const CRYSTAL = mergeGeometries([new THREE.CylinderGeometry(0.16, 0.2, 0.7, 6).translate(0, 0.35, 0).toNonIndexed(), new THREE.ConeGeometry(0.16, 0.36, 6).translate(0, 0.88, 0).toNonIndexed()]), SHARD = new THREE.OctahedronGeometry(1).scale(0.09, 0.09, 0.5);
-const FLAKE = mergeGeometries(Array.from({ length: 6 }, (_, i) => mergeGeometries([new THREE.PlaneGeometry(0.07, 1).translate(0, 0.5, 0), new THREE.PlaneGeometry(0.06, 0.34).rotateZ(0.9).translate(0.13, 0.6, 0), new THREE.PlaneGeometry(0.06, 0.34).rotateZ(-0.9).translate(-0.13, 0.6, 0), new THREE.PlaneGeometry(0.05, 0.22).rotateZ(0.9).translate(0.09, 0.84, 0), new THREE.PlaneGeometry(0.05, 0.22).rotateZ(-0.9).translate(-0.09, 0.84, 0)]).rotateZ(i * Math.PI / 3)));
-const FLAKEF = FLAKE.clone().rotateX(-Math.PI / 2);
+export const CRYSTAL = mergeGeometries([new THREE.CylinderGeometry(0.16, 0.2, 0.7, 6).translate(0, 0.35, 0).toNonIndexed(), new THREE.ConeGeometry(0.16, 0.36, 6).translate(0, 0.88, 0).toNonIndexed()]), SHARD = new THREE.OctahedronGeometry(1).scale(0.09, 0.09, 0.5);
+export const FLAKE = mergeGeometries(Array.from({ length: 6 }, (_, i) => mergeGeometries([new THREE.PlaneGeometry(0.07, 1).translate(0, 0.5, 0), new THREE.PlaneGeometry(0.06, 0.34).rotateZ(0.9).translate(0.13, 0.6, 0), new THREE.PlaneGeometry(0.06, 0.34).rotateZ(-0.9).translate(-0.13, 0.6, 0), new THREE.PlaneGeometry(0.05, 0.22).rotateZ(0.9).translate(0.09, 0.84, 0), new THREE.PlaneGeometry(0.05, 0.22).rotateZ(-0.9).translate(-0.09, 0.84, 0)]).rotateZ(i * Math.PI / 3)));
+export const FLAKEF = FLAKE.clone().rotateX(-Math.PI / 2);
 const ice = (o = 0.86) => { const m = lam(0xb6ecff, 0x1d5c80, o); return m; };
-const splinters = (fx, p, d, n, v, s = 0.16) => bits(fx, p, d, n, v, { geo: SHARD, colors: [0xffffff, 0xa8ecff, 0x6cc6ee], size: s * 2.4, life: 0.65, fall: 10, spread: 0.9, lit: true });
-const mist = (fx, p, r, n) => { for (let i = 0; i < n; i++) { const q = within(p, r, rand(0.1, 0.5)); fx.dark.add(q.x, q.y, q.z, rand(0.7), rand(0.1, 0.5), rand(0.7), col('#dff6ff'), rand(0.7, 1.4), rand(0.8, 1.4), 0, 0.8, 0.3); } };
+export const splinters = (fx, p, d, n, v, s = 0.16) => bits(fx, p, d, n, v, { geo: SHARD, colors: [0xffffff, 0xa8ecff, 0x6cc6ee], size: s * 2.4, life: 0.65, fall: 10, spread: 0.9, lit: true });
+export const mist = (fx, p, r, n) => { for (let i = 0; i < n; i++) { const q = within(p, r, rand(0.1, 0.5)); fx.dark.add(q.x, q.y, q.z, rand(0.7), rand(0.1, 0.5), rand(0.7), col('#dff6ff'), rand(0.7, 1.4), rand(0.8, 1.4), 0, 0.8, 0.3); } };
 const snow = (fx, p, r, n) => { for (let i = 0; i < n; i++) { const q = within(p, r, rand(1, 3)); fx.glow.add(q.x, q.y, q.z, rand(0.5), -0.6, rand(0.5), col(i % 2 ? WHITE : ICE), 0.09, 1.2, 0.3); } };
 const cluster = (fx, p, r, n, h, life) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rand(0.2), q = i % 4 ? r * rand(0.55, 1) : r * rand(0, 0.35), x = Math.cos(a), z = Math.sin(a), s = rand(0.8, 1.7); sprout(fx, V(p.x + x * q, p.y - 0.05, p.z + z * q), CRYSTAL, ice(), life * rand(0.85, 1.1), { s: [s, h * rand(0.6, 1.2) * (1.25 - q / r * 0.5), s], tilt: rand(0.34), rise: 11 }); } };
 

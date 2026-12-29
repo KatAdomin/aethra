@@ -9,6 +9,7 @@ import { BEHAVIORS, stepProjectiles, stepEntities, landing, release, repel, carr
 import { BotBrain, botName } from './bots.js';
 import { perk, fresh } from './passives.js';
 import { Draft } from '../draft.js';
+import { pickMvp } from '../mvp.js';
 
 const GREET = 16, GREET_MAX = 20;                                     // segundos
 /** Até quantos passos no passado um golpe pode valer (250 ms). */
@@ -26,7 +27,7 @@ export class Match {
   }
   resetRound() {
     this.phase = 'select'; this.phaseT = this.cfg.phase.select; this.waited = 0; this.draft = null;
-    this.obj = this.mode.init(this); this.winner = -1; this.clearField();
+    this.obj = this.mode.init(this); this.winner = -1; this.mvp = 0; this.clearField();
     for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; p.use = {}; this.spawn(p); }
     this.rosterDirty = true;
   }
@@ -310,7 +311,7 @@ export class Match {
 
   // ---------------------------------------------------------------- fim e curas
   /** team: 0, 1 ou -1 (empate). */
-  finish(team) { this.winner = team; this.phase = 'ended'; this.phaseT = this.cfg.phase.ended; this.emit('phase', 'ended', team); this.rosterDirty = true; }
+  finish(team) { this.winner = team; this.phase = 'ended'; this.phaseT = this.cfg.phase.ended; this.mvp = this.mode.online ? pickMvp(this.players.values(), team)?.id || 0 : 0; this.emit('phase', 'ended', team); this.rosterDirty = true; }
   /** Resumo da partida para o registro de um jogador (shared/record.js). left: saiu antes do fim. */
   report(p, left = false) {
     const use = Object.fromEntries(Object.entries(p.use).map(([h, s]) => [h, Math.round(s)])), s = p.stats, score = this.obj.score, w = this.winner;
@@ -333,7 +334,7 @@ export class Match {
       | (p.brace ? FLAG.BRACE : 0) | (p.boost ? FLAG.BOOST : 0) | (p.mute > 0 ? FLAG.MUTE : 0) | (p.bot ? FLAG.BOT : 0) | (p.charge ? FLAG.CHARGED : 0)
       | (p.frail ? FLAG.FRAIL : 0) | (p.weak ? FLAG.WEAK : 0) | (p.shelter ? FLAG.SHELTER : 0) | (p.parry?.back ? FLAG.MIRROR : 0) | (flying(s, p.def) ? FLAG.SOAR : 0) | (p.poison ? FLAG.POISON : 0) | (p.reload > 0 ? FLAG.RELOAD : 0);
   }
-  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, ...(p.off ? { off: 1 } : {}), ...(p.rank ? { g: p.rank } : {}), s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])), ...(p.look ? { l: p.look(p.hero) } : {}) })); }
+  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, ...(p.off ? { off: 1 } : {}), ...(p.id === this.mvp ? { m: 1 } : {}), ...(p.rank ? { g: p.rank } : {}), s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])), ...(p.look ? { l: p.look(p.hero) } : {}) })); }
   /** Parte igual para todos (serializada uma vez só). */
   sharedSnapshot() {
     return {

@@ -1,10 +1,10 @@
 // Alma moldável: massa azul-acinzentada que estica, pontos de costura cor-de-rosa e criaturinhas deformadas que correm.
 import { THREE, rand, V, UP, col, SPH, energy, basic, heading, slash, lam, part, flat, curve, follow, coil, during, sign, chest, swipe, bits, rays, DROP, HOOP } from './kit.js';
 const MAIN = '#a9c4e8', PINK = '#ff8fb0', DEEP = '#3b4a6b', PALE = '#eef4ff';
-const X = flat([[-0.5, 0.36], [-0.36, 0.5], [0, 0.14], [0.36, 0.5], [0.5, 0.36], [0.14, 0], [0.5, -0.36], [0.36, -0.5], [0, -0.14], [-0.36, -0.5], [-0.5, -0.36], [-0.14, 0]]), PALM = flat([[-0.3, -0.5], [0.24, -0.5], [0.36, -0.1], [0.58, 0.06], [0.5, 0.18], [0.3, 0.1], [0.32, 0.5], [0.2, 0.52], [0.14, 0.14], [0.1, 0.62], [-0.03, 0.62], [-0.04, 0.14], [-0.14, 0.56], [-0.26, 0.52], [-0.2, 0.1], [-0.38, 0.36], [-0.48, 0.28], [-0.36, -0.06]]);
-const LIMB = curve(t => [Math.sin(t * 6) * 0.12 * (1 - t), Math.cos(t * 5) * 0.08 * (1 - t), t])(18, 0.09, 6), WAVY = curve(t => { const a = t * 6.283, r = 1 + Math.sin(a * 5) * 0.12; return [Math.cos(a) * r, Math.sin(a * 3) * 0.16, Math.sin(a) * r]; })(60, 0.04);
-const blobs = (fx, p, d, n, v, s = 0.13) => bits(fx, p, d, n, v, { geo: DROP, colors: [MAIN, DEEP, '#7f98c0', PINK], size: s, spread: 0.8, fall: 11, long: 1.5 });
-const stitch = (fx, p, n, r, life = 0.7) => { for (let i = 0; i < n; i++) sign(fx, X, i % 3 ? PINK : PALE, V(p.x + rand(r), p.y + rand(r), p.z + rand(r)), rand(0.6, 1.1) * life, { s: rand(0.12, 0.24), up: 0.25 }); };
+export const X = flat([[-0.5, 0.36], [-0.36, 0.5], [0, 0.14], [0.36, 0.5], [0.5, 0.36], [0.14, 0], [0.5, -0.36], [0.36, -0.5], [0, -0.14], [-0.36, -0.5], [-0.5, -0.36], [-0.14, 0]]), PALM = flat([[-0.3, -0.5], [0.24, -0.5], [0.36, -0.1], [0.58, 0.06], [0.5, 0.18], [0.3, 0.1], [0.32, 0.5], [0.2, 0.52], [0.14, 0.14], [0.1, 0.62], [-0.03, 0.62], [-0.04, 0.14], [-0.14, 0.56], [-0.26, 0.52], [-0.2, 0.1], [-0.38, 0.36], [-0.48, 0.28], [-0.36, -0.06]]);
+export const LIMB = curve(t => [Math.sin(t * 6) * 0.12 * (1 - t), Math.cos(t * 5) * 0.08 * (1 - t), t])(18, 0.09, 6), WAVY = curve(t => { const a = t * 6.283, r = 1 + Math.sin(a * 5) * 0.12; return [Math.cos(a) * r, Math.sin(a * 3) * 0.16, Math.sin(a) * r]; })(60, 0.04);
+export const blobs = (fx, p, d, n, v, s = 0.13) => bits(fx, p, d, n, v, { geo: DROP, colors: [MAIN, DEEP, '#7f98c0', PINK], size: s, spread: 0.8, fall: 11, long: 1.5 });
+export const stitch = (fx, p, n, r, life = 0.7) => { for (let i = 0; i < n; i++) sign(fx, X, i % 3 ? PINK : PALE, V(p.x + rand(r), p.y + rand(r), p.z + rand(r)), rand(0.6, 1.1) * life, { s: rand(0.12, 0.24), up: 0.25 }); };
 
 const runner = {
   make(fx, e, yaw) { // corpo torto, cabeça grande, dois braços desiguais

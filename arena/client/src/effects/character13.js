@@ -2,9 +2,9 @@
 import { THREE, rand, V, UP, col, SPH, energy, basic, heading, wave, lam, part, flat, floor, wall, glowUp, follow, coil, during, sign, within, chest, LOOP, HOOP, rays, sprout } from './kit.js';
 const MAIN = '#ffc6d6', RED = '#ff4f6a', DEEP = '#8e2340', GOLD = '#ffd98a';
 const NOTE = flat([[-0.5, -0.5], [-0.3, -0.62], [-0.06, -0.56], [0, -0.38], [0.02, 0.36], [0.5, 0.5], [0.5, 0.72], [-0.1, 0.6], [-0.1, -0.24], [-0.34, -0.2], [-0.5, -0.32]]);
-const FAN = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); for (let i = 0; i <= 12; i++) { const a = 0.5 + i / 12 * (Math.PI - 1), r = i % 2 ? 0.95 : 1; s.lineTo(Math.cos(a) * r, Math.sin(a) * r); } s.lineTo(0, 0); return new THREE.ShapeGeometry(s); })();
-const BELL = new THREE.LatheGeometry([[0.02, 1], [0.24, 0.96], [0.38, 0.8], [0.44, 0.45], [0.52, 0.16], [0.66, 0], [0.6, 0], [0.46, 0.12]].map(p => new THREE.Vector2(...p)), 14);
-const petals = (fx, p, n, r, up = 1.4) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.283), q = Math.sqrt(Math.random()) * r; fx.flakes('petal').add(p.x + Math.cos(a) * q, p.y + rand(0.1, 1.6), p.z + Math.sin(a) * q, -Math.sin(a) * 1.4, rand(0.3, up), Math.cos(a) * 1.4, i % 3 ? MAIN : RED, rand(0.13, 0.24), rand(1, 1.8), { grav: 0.7, sway: 0.7 }); } };
+export const FAN = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); for (let i = 0; i <= 12; i++) { const a = 0.5 + i / 12 * (Math.PI - 1), r = i % 2 ? 0.95 : 1; s.lineTo(Math.cos(a) * r, Math.sin(a) * r); } s.lineTo(0, 0); return new THREE.ShapeGeometry(s); })();
+export const BELL = new THREE.LatheGeometry([[0.02, 1], [0.24, 0.96], [0.38, 0.8], [0.44, 0.45], [0.52, 0.16], [0.66, 0], [0.6, 0], [0.46, 0.12]].map(p => new THREE.Vector2(...p)), 14);
+export const petals = (fx, p, n, r, up = 1.4) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.283), q = Math.sqrt(Math.random()) * r; fx.flakes('petal').add(p.x + Math.cos(a) * q, p.y + rand(0.1, 1.6), p.z + Math.sin(a) * q, -Math.sin(a) * 1.4, rand(0.3, up), Math.cos(a) * 1.4, i % 3 ? MAIN : RED, rand(0.13, 0.24), rand(1, 1.8), { grav: 0.7, sway: 0.7 }); } };
 const notes = (fx, p, n, r, color = MAIN) => { for (let i = 0; i < n; i++) fx.later(i * 0.07, () => sign(fx, NOTE, i % 2 ? color : GOLD, V(p.x + rand(r), p.y + rand(0.4, 1.5), p.z + rand(r)), 0.9, { s: rand(0.16, 0.26), up: 0.9 })); };
 
 export default {

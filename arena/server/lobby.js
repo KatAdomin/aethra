@@ -22,7 +22,7 @@ const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.min(
 
 class Room {
   constructor(lobby, code, open, mode, map, ranked = false) {
-    this.ranked = ranked; this.calm = ranked ? RANKED_CALM : CALM; this.lobby = lobby; this.code = code; this.open = open; this.match = new Match({ mode, map, ...ranked ? { config: { phase: { select: 30, ended: 14 } } } : {} }); this.clients = new Map(); this.holds = new Map(); this.away = new Map(); this.empty = 0; this.was = 'select'; this.came = this.botAt = 0;
+    this.ranked = ranked; this.calm = ranked ? RANKED_CALM : CALM; this.lobby = lobby; this.code = code; this.open = open; this.match = new Match({ mode, map, ...ranked ? { config: { phase: { select: 30, ended: 24 } } } : {} }); this.clients = new Map(); this.holds = new Map(); this.away = new Map(); this.empty = 0; this.was = 'select'; this.came = this.botAt = 0;
     this.last = performance.now(); this.acc = 0;
   }
   /** Ranqueada com o draft começado: ninguém mais entra. */

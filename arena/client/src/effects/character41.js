@@ -1,14 +1,14 @@
 // Luz que vem de cima: penas douradas, pilares claros e degraus de luz. Nada explode: tudo desce, abre e apaga.
 import { THREE, rand, V, UP, col, SPH, energy, basic, heading, wave, part, flat, floor, wall, glowUp, coil, during, soaring, within, chest, area, ride, rays, LOOP, HOOP, TUBE } from './kit.js';
 const GOLD = '#ffd76a', WARM = '#fff3cf', WHITE = '#ffffff', PALE = '#d9dcf5', DEEP = '#8a6a2a';
-const FEATHER = flat([[0, -0.6], [0.13, -0.3], [0.17, 0.05], [0.12, 0.38], [0, 0.62], [-0.12, 0.38], [-0.17, 0.05], [-0.13, -0.3]]).rotateX(Math.PI / 2);
+export const FEATHER = flat([[0, -0.6], [0.13, -0.3], [0.17, 0.05], [0.12, 0.38], [0, 0.62], [-0.12, 0.38], [-0.17, 0.05], [-0.13, -0.3]]).rotateX(Math.PI / 2);
 const QUILL = flat([[-0.015, -0.72], [0.015, -0.72], [0.006, 0.6], [-0.006, 0.6]]).rotateX(Math.PI / 2);
-const WING = (() => { const s = []; for (let i = 0; i < 6; i++) { const a = 1.25 - i * 0.34, L = 1.05 - i * 0.12; s.push([a, L]); } const pts = [[0, 0]]; for (const [a, L] of s) { pts.push([Math.cos(a + 0.12) * L * 0.72, Math.sin(a + 0.12) * L * 0.72], [Math.cos(a) * L, Math.sin(a) * L], [Math.cos(a - 0.15) * L * 0.66, Math.sin(a - 0.15) * L * 0.66]); } return flat(pts); })();
+export const WING = (() => { const s = []; for (let i = 0; i < 6; i++) { const a = 1.25 - i * 0.34, L = 1.05 - i * 0.12; s.push([a, L]); } const pts = [[0, 0]]; for (const [a, L] of s) { pts.push([Math.cos(a + 0.12) * L * 0.72, Math.sin(a + 0.12) * L * 0.72], [Math.cos(a) * L, Math.sin(a) * L], [Math.cos(a - 0.15) * L * 0.66, Math.sin(a - 0.15) * L * 0.66]); } return flat(pts); })();
 /** Penas soltas que caem devagar. */
-const drift = (fx, p, n, r, up = 1) => { for (let i = 0; i < n; i++) fx.flakes('petal').add(p.x + rand(r), p.y + rand(0.3, 1.9), p.z + rand(r), rand(0.6), rand(0.2, up), rand(0.6), i % 3 ? WHITE : GOLD, rand(0.14, 0.26), rand(1, 1.8), { grav: 0.6, sway: 0.8 }); };
+export const drift = (fx, p, n, r, up = 1) => { for (let i = 0; i < n; i++) fx.flakes('petal').add(p.x + rand(r), p.y + rand(0.3, 1.9), p.z + rand(r), rand(0.6), rand(0.2, up), rand(0.6), i % 3 ? WHITE : GOLD, rand(0.14, 0.26), rand(1, 1.8), { grav: 0.6, sway: 0.8 }); };
 /** Pilar de luz que desce, brilha e afina. */
 const PILLAR = 'float n=ns(vec2(u.x*22.,u.y*2.-t*2.6)),s=smoothstep(.45,.95,sin(u.x*62.8)*.5+.5);m=(.05+n*n*.26+s*n*.24)*(1.-u.y*.6)+smoothstep(.025,.0,u.y)*.5;q=mix(c2,c1,clamp(n*n*.9+s*.3-.1,0.,1.));';
-const pillar = (fx, p, R, H, life, { k = 1, from = 0.18 } = {}) => {
+export const pillar = (fx, p, R, H, life, { k = 1, from = 0.18 } = {}) => {
   for (const [r, a] of [[1, 0.75], [0.55, 1]]) { const w = wall(R * r, H, WHITE, GOLD, PILLAR, 0.4), u = w.material.uniforms; fx.put(w.geometry, w.material, p, life, (q, o, dt) => { u.t.value += dt; const f = Math.min(1, q / from), g = q < from ? 1 : 1 - (q - from) / (1 - from); o.position.set(p.x, p.y + H * (1 - f) * (1 - f), p.z); o.scale.set(R * r * (0.35 + 0.65 * g), H, R * r * (0.35 + 0.65 * g)); u.k.value = a * k * Math.min(1, f * 2) * g; }).o.renderOrder = 3; }
 };
 const RINGS = 'float b=smoothstep(.93,.98,r),g=smoothstep(.018,.0,abs(r-.7)),h=smoothstep(.016,.0,abs(r-.38)),l=smoothstep(.93,1.,abs(cos(a*6.)))*smoothstep(.38,.45,r)*smoothstep(.72,.66,r),n=ns(p*5.+t*.4);m=.20+b*.9+g*.8+h*.8+l*.7+n*.14;q=mix(c2,c1,clamp(b+g+h+l,0.,1.));';

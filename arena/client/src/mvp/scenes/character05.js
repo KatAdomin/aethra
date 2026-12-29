@@ -1,0 +1,24 @@
+// Rainha das Maldições: ele ajoelha diante da lua, ela abre os braços atrás, e os dois cortam juntos.
+import { V, rand, pose, L, A, H, out, fast, snap, STARS, DISK, NEBULA, chest, rays, slash, many, CONE, BALL, drift, streak, HOOP, glow } from '../kit.js';
+const LILAC = '#d3adff', GOLD = '#fff0c2', DEEP = '#7a45e0';
+export default {
+  title: 'Rainha das Maldições', time: 6.4, sky: ['#0d0722', '#4a2a7a', '#e0a0d8'], paint: [NEBULA('#7a3fb0', '#ff9ad0', 1.8, 0.5), STARS(0.982, '#fff0ff', 64), DISK(180, 22, 0.42, '#fff2dc', '#e0a8ff', { halo: 0.9 })], floor: 0x5a3f80, fog: ['#a878c0', 12, 60],
+  light: { sky: 0xf0dcff, ground: 0x5a3a80, key: 0xffeedd, back: '#ffe0ff', edge: 1 }, shade: '#2a1050', type: ['#fffaf0', '#d3adff', '#1c0f33'], bloom: 0.36,
+  body: [[0, pose(L.kneel, A.smash, H.down, { ch: [0.15, 0, 0], sp: [0.1, 0, 0], uL: [-1.05, -0.2, 0], lL: [-0.55, 0, 0], uR: [-1.0, 0.25, 0], lR: [-0.6, 0, 0], hd: [0.35, 0, 0] })], [1.6, pose(L.kneel, H.down, { ch: [0.12, 0, 0], uL: [-1.05, -0.2, 0], lL: [-0.55, 0, 0], uR: [-1.0, 0.25, 0], lR: [-0.6, 0, 0], hd: [0.3, 0, 0] })], [2.1, pose(L.kneel, { ch: [0.05, 0, 0], uL: [-1.05, -0.2, 0], lL: [-0.55, 0, 0], uR: [-1.0, 0.25, 0], lR: [-0.6, 0, 0], hd: [-0.15, 0, 0] })], [2.7, out(pose(L.stand, A.cutIn, { hd: [0, 0.7, 0] }))], [3.35, pose(L.lunge, A.cutIn, { hd: [0, 0.8, 0], pos: [0, -0.2, -0.1] })], [3.5, fast(pose(L.lunge, A.cutOut, { hd: [0, -0.6, 0] }))], [3.95, pose(L.lunge, A.cutOut, { hd: [0, -0.6, 0] })], [4.08, fast(pose(L.lunge, A.cutIn, { hd: [0, 0.6, 0] }))], [4.5, pose(L.lunge, A.cutIn, { hd: [0, 0.6, 0] })], [5.05, snap(pose(L.wide, { uR: [-1.42, 0, -0.35], lR: [-0.1, 0, 0], hR: [0.5, 0, 0], ch: [0, 0.35, 0], uL: [0.25, 0, 0.45], lL: [-0.6, 0, 0], hd: [0.02, -0.3, 0] }))], [6.4, pose(L.wide, { uR: [-1.48, 0, -0.36], lR: [-0.05, 0, 0], hR: [0.55, 0, 0], ch: [0, 0.38, 0], uL: [0.25, 0, 0.5], lL: [-0.6, 0, 0], hd: [0, -0.33, 0] })]],
+  path: [[0, 0, 0, 0, 0], [3.35, 0, 0, 0, 0], [3.5, 0, 0, 0.9, 0, 'out'], [4, 0, 0, 0.9, 0], [4.12, 0, 0, 1.6, 0, 'out'], [4.7, 0, 0, 1.6, 0]], arm: true,
+  shots: [
+    { t: 0, p: [0.5, 0.35, 3.4], q: [0.1, 0.45, 2.7], l: [0, 1.0, 0], f: 40 }, { t: 1.05, p: [-1.1, 1.05, 0.9], q: [-0.9, 1.05, 0.75], l: [0, 1.0, 0.1], f: 32 }, { t: 1.75, p: [0, 0.5, 4.6], q: [0, 0.35, 5.4], l: [0, 1.3, 0], m: [0, 1.9, 0], f: 48, e: 'out' },
+    { t: 3.05, p: [1.6, 1.0, 1.9], q: [1.4, 1.05, 2.2], l: [0, 1.15, 0.2], f: 40, r: 8 }, { t: 3.46, p: [-3.2, 1.2, 3.4], q: [-3.8, 1.3, 3.7], l: [0, 1.2, 2.4], f: 48, r: -6, e: 'out' }, { t: 4.7, on: 'root', p: [-0.6, 0.45, 4.0], q: [-0.55, 0.6, 3.3], l: [0, 1.3, 0], f: 42, e: 'out' },
+  ],
+  build(S) {
+    drift(S, 'petal', ['#ffd0ee', '#fff0ff', LILAC], { rate: 16, size: 0.15, sway: 1 }); many(S, CONE, 60, i => { const a = rand(1.5, 4.78), r = rand(6, 22); return [Math.sin(a) * r, rand(0.2, 0.6), Math.cos(a) * r - 4, [rand(0.4, 1.2), rand(0.5, 1.8), rand(0.4, 1.2)], rand(3), 0, 0, 0x5a3f88]; });
+    const halo = glow(S, HOOP, GOLD, 0, 3, -1.6, 0.01, 0.9); S.tick(t => { const k = Math.min(1, Math.max(0, (t - 1.9) / 0.6)); halo.position.set(S.p.x, 3.05, S.p.z - 1.75); halo.scale.setScalar(0.01 + k * 1.15); halo.rotation.set(0, 0, t * 0.6); const e = this.rika; if (e) { e.tx = S.p.x; e.tz = S.p.z - 1.35; e.o.position.z = e.tz; } }); this.foes = [[-0.8, 0, 3.6, 0], [0.9, 0, 3.3, 1], [0, 0.6, 4.4, 2], [1.7, 0, 4.6, 0]].map(([x, y, z, k]) => { const c = S.curse(k, x, y, z, 1, Math.PI); c.o.visible = false; return c; });
+  },
+  beats: [
+    [0.2, S => S.fx.gather(S.p, 1.4, [LILAC, GOLD], 2.6)], [1.8, S => { const T = S.script; T.rika = S.ent('guardian', 0, 0.1, -1.35, 0); T.rika.o.scale.setScalar(1.45); S.cast(4); S.shake(0.6); S.note('ult'); S.flash(LILAC, 0.6, 0.4); rays(S.fx, V(0, 2.4, -1.2), 20, 5, 0.6, { c: GOLD, c2: LILAC }); }],
+    [3.0, S => { for (const c of S.script.foes) c.o.visible = true; S.note('swish'); }], [3.3, S => S.slow(0.4, 0.2)],
+    [3.5, S => { S.after(LILAC, 0.5); S.impact('#ffe8ff', 3); S.sound(0); S.lines(0.8, 0.4); const p = chest(S.p).add(V(0, 0, 0.9)); slash(S.fx, p, { yaw: 0, tilt: 0.25, radius: 3.4, half: 1.6, width: 0.5, life: 0.4, c1: GOLD, c2: DEEP }); streak(S, chest(S.p).add(V(0, 0, 1.6)), 0.25, 9, '#ffffff', 0.07); S.script.foes.slice(0, 2).forEach(c => c.pop(LILAC)); }],
+    [4.08, S => { S.after(GOLD, 0.5); S.impact('#ffe8ff', 2); S.sound(0); S.sound('strike'); const p = chest(S.p).add(V(0, 0, 0.9)); slash(S.fx, p, { yaw: 0, tilt: -0.6, side: -1, radius: 3.6, half: 1.7, width: 0.55, life: 0.4, c1: GOLD, c2: DEEP }); streak(S, chest(S.p).add(V(0, 0, 1.6)), -0.6, 9, GOLD, 0.07); S.script.foes.slice(2).forEach(c => c.pop(GOLD)); S.shake(0.8); }],
+    [5.0, S => { S.flash(GOLD, 0.45); S.note('chime'); S.fx.ring(S.p, LILAC, 0.5, 6, 0.8); S.fx.burst(chest(S.p), GOLD, 36, 6, 0.16, 1, { up: 2 }); }],
+  ],
+};

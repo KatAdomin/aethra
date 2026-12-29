@@ -13,11 +13,11 @@ const KIND = [
   head: sculpt([[BALL, c, 0, 0.06, 0, [0.31, 0.28, 0.27]], [BALL, l, 0, -0.02, 0.2, [0.14, 0.1, 0.1]], [BALL, 0x2a2020, 0, 0.03, 0.3, [0.045, 0.032, 0.03]], ...[-1, 1].flatMap(s => [[CYL, 0x1c1a22, 0.12 * s, 0.11, 0.235, [0.05, 0.03, 0.05], [1.5, 0, 0]], [BOX, 0xffffff, 0.12 * s, 0.12, 0.256, [0.05, 0.01, 0.01], [0, 0, 0.8]], [BOX, 0x4b3420, 0.13 * s, 0.2, 0.235, [0.1, 0.02, 0.02], [0, 0, 0.35 * s]]]), ...ears(c, l)]),
   arm: sculpt([[BALL, c, 0, -0.1, 0, [0.075, 0.16, 0.075]], [BALL, g, 0, -0.27, 0.02, [0.13, 0.125, 0.14]], [CYL, 0xffffff, 0, -0.18, 0, [0.085, 0.04, 0.085]]]), leg: sculpt([[BALL, c, 0, -0.08, 0, [0.1, 0.15, 0.1]], [BALL, l, 0, -0.2, 0.05, [0.105, 0.07, 0.15]]]),
 }));
-function plush(o, i) { const K = KIND[i % 4], g = new THREE.Group(), q = { g, K }; o.add(g); const add = (geo, x, y, z) => { const m = part(g, geo, clay(0x120c08), x, y, z); m.castShadow = true; return m; }; q.body = add(K.body, 0, 0.5, 0); q.head = add(K.head, 0, 0.86, 0); q.arms = [-1, 1].map(s => add(K.arm, 0.25 * s, 0.62, 0)); q.legs = [-1, 1].map(s => add(K.leg, 0.13 * s, 0.27, 0)); return q; }
-const cotton = (fx, p, n, r = 0.4, v = 2.6) => { for (let i = 0; i < n; i++) fx.dark.add(p.x + rand(r), p.y + rand(r), p.z + rand(r), rand(v), rand(0.2, v), rand(v), col(i % 3 ? '#ffffff' : CREAM), rand(0.16, 0.4), rand(0.4, 0.9), 3, 2, 0.95); };
+export function plush(o, i) { const K = KIND[i % 4], g = new THREE.Group(), q = { g, K }; o.add(g); const add = (geo, x, y, z) => { const m = part(g, geo, clay(0x120c08), x, y, z); m.castShadow = true; return m; }; q.body = add(K.body, 0, 0.5, 0); q.head = add(K.head, 0, 0.86, 0); q.arms = [-1, 1].map(s => add(K.arm, 0.25 * s, 0.62, 0)); q.legs = [-1, 1].map(s => add(K.leg, 0.13 * s, 0.27, 0)); return q; }
+export const cotton = (fx, p, n, r = 0.4, v = 2.6) => { for (let i = 0; i < n; i++) fx.dark.add(p.x + rand(r), p.y + rand(r), p.z + rand(r), rand(v), rand(0.2, v), rand(v), col(i % 3 ? '#ffffff' : CREAM), rand(0.16, 0.4), rand(0.4, 0.9), 3, 2, 0.95); };
 const dust = (fx, p, n, r) => { for (let i = 0; i < n; i++) fx.dark.add(p.x + rand(r), p.y + rand(0.1, 0.4), p.z + rand(r), rand(2.4), rand(0.3, 1.6), rand(2.4), col(DUST), rand(0.35, 0.75), rand(0.4, 0.8), 0, 2, 0.45); };
-const buttons = (fx, p, n, v = 6) => bits(fx, p, UP, n, v, { geo: CYL, colors: [0xd8433f, 0x4b7fd6, 0xf0b63c, 0xffffff], lit: true, size: 0.07, long: 0.4, life: 0.8, fall: 14 });
-const pow = (fx, p, s, c = ORANGE) => { sign(fx, IMPACT, c, p, 0.2, { s, up: 0, spin: 0.4 }); sign(fx, IMPACT, '#ffffff', p, 0.15, { s: s * 0.6, up: 0, spin: -0.5 }); };
+export const buttons = (fx, p, n, v = 6) => bits(fx, p, UP, n, v, { geo: CYL, colors: [0xd8433f, 0x4b7fd6, 0xf0b63c, 0xffffff], lit: true, size: 0.07, long: 0.4, life: 0.8, fall: 14 });
+export const pow = (fx, p, s, c = ORANGE) => { sign(fx, IMPACT, c, p, 0.2, { s, up: 0, spin: 0.4 }); sign(fx, IMPACT, '#ffffff', p, 0.15, { s: s * 0.6, up: 0, spin: -0.5 }); };
 let turn = 0;
 
 export default {

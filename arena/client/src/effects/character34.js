@@ -2,10 +2,10 @@
 import { THREE, rand, V, UP, FRONT, col, SPH, energy, basic, heading, slash, ghost, part, flat, bits, rays, chest, during, swipe, area, aimed, NEEDLE, mergeGeometries } from './kit.js';
 const BLUE = '#7fb4ff', PALE = '#eaf4ff', DEEP = '#24386b', ICE = '#bfe0ff';
 const LINE = new THREE.OctahedronGeometry(1).scale(0.012, 0.012, 1), SLIP = flat([[-0.12, -0.5], [0.1, -0.42], [0.02, 0.5]]);
-const CRESC = (() => { const s = new THREE.Shape(); s.absarc(0, 0, 1, -1.25, 1.25, false); s.absarc(-0.34, 0, 1.03, 1.02, -1.02, true); return new THREE.ShapeGeometry(s, 24).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(0, 0, 0); })();
-const slips = (fx, p, d, n, v = 4) => bits(fx, p, d, n, v, { geo: SLIP, colors: [PALE, BLUE, ICE], size: 0.16, life: 0.5, fall: 3, spread: 0.9, spin: 8, o: 0.9 });
+export const CRESC = (() => { const s = new THREE.Shape(); s.absarc(0, 0, 1, -1.25, 1.25, false); s.absarc(-0.34, 0, 1.03, 1.02, -1.02, true); return new THREE.ShapeGeometry(s, 24).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(0, 0, 0); })();
+export const slips = (fx, p, d, n, v = 4) => bits(fx, p, d, n, v, { geo: SLIP, colors: [PALE, BLUE, ICE], size: 0.16, life: 0.5, fall: 3, spread: 0.9, spin: 8, o: 0.9 });
 /** Risco de corte: uma linha fina que cresce para os dois lados e apaga. */
-const cut = (fx, p, d, L, w, life, c = PALE) => { aimed(fx, LINE, basic(c, 1), p, d, life, (k, o) => { const g = 1 - (1 - Math.min(1, k * 3)) ** 3; o.scale.set(w * 5 * (1 - k), w * 5 * (1 - k), L * 0.5 * g); }); aimed(fx, LINE, basic(BLUE, 0.6), p, d, life * 1.1, (k, o) => { o.scale.set(w * 16 * (1 - k), w * 16 * (1 - k), L * 0.46 * Math.min(1, k * 4)); }); };
+export const cut = (fx, p, d, L, w, life, c = PALE) => { aimed(fx, LINE, basic(c, 1), p, d, life, (k, o) => { const g = 1 - (1 - Math.min(1, k * 3)) ** 3; o.scale.set(w * 5 * (1 - k), w * 5 * (1 - k), L * 0.5 * g); }); aimed(fx, LINE, basic(BLUE, 0.6), p, d, life * 1.1, (k, o) => { o.scale.set(w * 16 * (1 - k), w * 16 * (1 - k), L * 0.46 * Math.min(1, k * 4)); }); };
 const CIRCLE = 'float b=smoothstep(.012,.0,abs(r-.975)),i=smoothstep(.007,.0,abs(r-.93)),w=smoothstep(.02,.0,abs(r-fract(t*.45)))*(1.-fract(t*.45))*.6,s=smoothstep(.55,1.,sin(p.x*5.+t*.5)*sin(p.y*6.-t*.4)*.5+.5);m=.26+b+i*.7+w+s*.10;q=mix(c2,c1,clamp(b+i+w+s*.3,0.,1.));';
 
 export default {
