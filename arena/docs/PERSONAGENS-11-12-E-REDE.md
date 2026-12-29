@@ -1,7 +1,7 @@
 # Personagens 11 e 12, carregamento e rede
 
 ## Personagens
-Feitos a partir das duas folhas enviadas, por `tools/build_cast.py`. Sem nome definido, aparecem como "Personagem 11" e "Personagem 12"; o nome entra em `shared/characters/names.js`.
+Feitos a partir das duas folhas enviadas, por `tools/build_cast.py`. Os nomes ficam em `shared/characters/names.js`.
 
 | | Personagem 11, duelista | Personagem 12, vanguarda |
 |---|---|---|
