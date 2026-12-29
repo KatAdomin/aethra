@@ -12,10 +12,11 @@ export const node = (x, z, y) => ({ t: 'n', x, z, y });
 export const lid = (x0, x1, y, z0, z1) => box(x0, x1, y, TOP + 6, z0, z1, 'clip');
 /** Prédio maciço. */
 export const tower = (x0, x1, h, z0, z1, mat = 'tower') => [box(x0, x1, 0, h, z0, z1, mat), lid(x0, x1, h, z0, z1)];
-export const spin = s => s.t === 'c' || s.t === 'n' ? { ...s, x: -s.x, z: -s.z } : { ...s, x0: -s.x1, x1: -s.x0, z0: -s.z1, z1: -s.z0, up: s.up ? -s.up : undefined };
+const TURN = { n: 's', s: 'n', e: 'w', w: 'e' };
+export const spin = s => s.t === 'd' ? { ...s, x0: -s.x1, x1: -s.x0, z0: -s.z1, z1: -s.z0, gaps: s.gaps.map(g => ({ ...g, side: TURN[g.side], at: -g.at })) } : s.t === 'c' || s.t === 'n' ? { ...s, x: -s.x, z: -s.z } : { ...s, x0: -s.x1, x1: -s.x0, z0: -s.z1, z1: -s.z0, up: s.up ? -s.up : undefined };
 const flip = o => ({ ...o, x: -o.x, z: -o.z, ...(o.vz ? { vz: -o.vz } : {}), ...(o.vx ? { vx: -o.vx } : {}) });
 /** A lista deslocada. */
-export const move = (dx, dz, l) => l.flat(9).map(s => s.t === 'c' || s.t === 'n' ? { ...s, x: s.x + dx, z: s.z + dz } : { ...s, x0: s.x0 + dx, x1: s.x1 + dx, z0: s.z0 + dz, z1: s.z1 + dz });
+export const move = (dx, dz, l) => l.flat(9).map(s => s.t === 'c' || s.t === 'n' ? { ...s, x: s.x + dx, z: s.z + dz } : { ...s, x0: s.x0 + dx, x1: s.x1 + dx, z0: s.z0 + dz, z1: s.z1 + dz, ...s.gaps && { gaps: s.gaps.map(g => ({ ...g, at: g.at + (g.side === 'n' || g.side === 's' ? dx : dz) })) } });
 /** A lista e o reflexo dela, para o que é descrito em `center`. */
 export const both = l => [l, l.flat(9).map(spin)].flat(9);
 
@@ -42,13 +43,14 @@ export function wall(side, x0, x1, z0, z1, y, h, gaps, mat, t = 0.5) {
  *  doors: [lado, posição, largura, altura, andar]; stairs: { x0, x1, z0, z1, up, axis, f (andar de onde sai) }; win: distância entre janelas (0 = nenhuma);
  *  rail: true ou os vãos da mureta do terraço [lado, posição, largura]; blind: lados sem janelas. */
 export function house(x0, x1, z0, z1, { y = 0, h = 3.6, F = 1, mat = 'block', floor = 'floor', top = 'top', doors = [], stairs = [], win = 5, blind = '', rail = true, roof = true, railMat = 'parapet' } = {}) {
-  const T = 0.5, out = [], S = stairs.map(s => ({ f: 0, axis: 'x', ...s })), hole = s => { const k = 0.32; return s.axis === 'x' ? { ...s, x0: s.up > 0 ? s.x0 + (s.x1 - s.x0) * k : s.x0, x1: s.up > 0 ? s.x1 : s.x1 - (s.x1 - s.x0) * k } : { ...s, z0: s.up > 0 ? s.z0 + (s.z1 - s.z0) * k : s.z0, z1: s.up > 0 ? s.z1 : s.z1 - (s.z1 - s.z0) * k }; };
+  const T = 0.5, all = [], out = [{ t: 'd', x0, x1, z0, z1, y, h, F, mat, flat: !!rail, roof, gaps: all }], S = stairs.map(s => ({ f: 0, axis: 'x', ...s })), hole = s => { const k = 0.32; return s.axis === 'x' ? { ...s, x0: s.up > 0 ? s.x0 + (s.x1 - s.x0) * k : s.x0, x1: s.up > 0 ? s.x1 : s.x1 - (s.x1 - s.x0) * k } : { ...s, z0: s.up > 0 ? s.z0 + (s.z1 - s.z0) * k : s.z0, z1: s.up > 0 ? s.z1 : s.z1 - (s.z1 - s.z0) * k }; };
   for (let f = 0; f < F; f++) {
     const Y = y + f * h, last = f === F - 1, H = last && roof ? h - 0.3 : h;
     for (const side of 'nswe') {
       const alongX = side === 'n' || side === 's', a0 = alongX ? x0 : z0, a1 = alongX ? x1 : z1, gaps = doors.filter(d => d[0] === side && (d[4] || 0) === f).map(([, at, w = 3, dh = 2.9]) => ({ at, w, y: 0, h: dh }));
       for (const g of gaps) for (const o of [-1.5, 0.25, 2]) { const inner = side === 'n' ? z0 + o : side === 's' ? z1 - o : side === 'w' ? x0 + o : x1 - o; out.push(alongX ? node(g.at, inner, Y) : node(inner, g.at, Y)); }
       if (win && !blind.includes(side)) { const n = Math.floor((a1 - a0 - 1.4) / win), s = (a1 - a0) / (n || 1); for (let i = 0; i < n; i++) { const at = a0 + s * (i + 0.5); if (gaps.every(g => Math.abs(g.at - at) > g.w / 2 + 1.7)) gaps.push({ at, w: 2.2, y: 1.1, h: 2.7 }); } }
+      for (const g of gaps) all.push({ side, at: g.at, w: g.w, lo: Y + g.y, hi: Y + g.h, door: !g.y });
       out.push(wall(side, x0, x1, z0, z1, Y, H, gaps, mat, T));
     }
     if (f) out.push(slab(x0 + T, x1 - T, Y - 0.3, Y, z0 + T, z1 - T, S.filter(s => s.f === f - 1).map(hole), floor));
@@ -66,14 +68,14 @@ export const bridge = (x0, x1, y, z0, z1, axis = 'x', mat = 'bridge', rail = 'ra
  *  room: base da equipe 0; doors: saídas dela { z, y, w, h }; view: câmera do fim da partida { r, h };
  *  places: nomes dos lugares [nome, x0, x1, z0, z1, y0, y1], do mais específico para o mais geral; extra: dados só para o desenho. */
 export function build({ id, size, center, half, packs, pads = [], spawn, room, doors, view, layouts, places = [], extra = {} }) {
-  const H = half.flat(9), all = [...center.flat(9), ...H, ...H.map(spin)], solids = all.filter(s => s.t !== 'n'), { x: X, z: Z } = size, nodes = all.filter(s => s.t === 'n').map(n => [n.x, n.z, n.y]);
+  const H = half.flat(9), all = [...center.flat(9), ...H, ...H.map(spin)], solids = all.filter(s => s.t !== 'n' && s.t !== 'd'), { x: X, z: Z } = size, nodes = all.filter(s => s.t === 'n').map(n => [n.x, n.z, n.y]);
   for (const s of solids) if (s.t === 'r') {                          // pé, meio e topo de cada rampa, com um ponto de cada lado para dar a volta nela
     const q = s.axis === 'x', c = q ? (s.z0 + s.z1) / 2 : (s.x0 + s.x1) / 2, w = (q ? s.z1 - s.z0 : s.x1 - s.x0) / 2 + 0.9, a = q ? s.x0 : s.z0, b = q ? s.x1 : s.z1, at = (v, y, side = 0) => nodes.push(q ? [v, c + side, y] : [c + side, v, y]), lo = s.up > 0 ? s.y0 : s.y1, hi = s.up > 0 ? s.y1 : s.y0;
     for (const o of [0.55, 1.4]) { at(a - o, lo); at(b + o, hi); } for (const d of [-w, w]) { at(a - 1, lo, d); at(b + 1, hi, d); } at((a + b) / 2, (s.y0 + s.y1) / 2);
   }
   solids.push(box(-X - 6, X + 6, TOP, TOP + 6, -Z - 6, Z + 6, 'clip'), box(-X - 6, -X, -24, TOP, -Z - 6, Z + 6, 'clip'), box(X, X + 6, -24, TOP, -Z - 6, Z + 6, 'clip'), box(-X, X, -24, TOP, -Z - 6, -Z, 'clip'), box(-X, X, -24, TOP, Z, Z + 6, 'clip'));
   return {
-    id, layouts, view, doors, size, solids, nodes, extra, packs: [...packs, ...packs.map(flip)], pads: [...pads, ...pads.map(flip)], places: places.flatMap(([name, x0, x1, z0, z1, y0 = -99, y1 = 99]) => [{ name, x0, x1, z0, z1, y0, y1 }, { name, x0: -x1, x1: -x0, z0: -z1, z1: -z0, y0, y1 }]),
+    id, layouts, view, doors, size, solids, nodes, extra, houses: all.filter(s => s.t === 'd'), packs: [...packs, ...packs.map(flip)], pads: [...pads, ...pads.map(flip)], places: places.flatMap(([name, x0, x1, z0, z1, y0 = -99, y1 = 99]) => [{ name, x0, x1, z0, z1, y0, y1 }, { name, x0: -x1, x1: -x0, z0: -z1, z1: -z0, y0, y1 }]),
     spawns: [spawn, spawn.map(s => ({ ...s, x: -s.x, z: -s.z }))].map((l, t) => l.map(s => ({ ...s, yaw: t ? -Math.PI / 2 : Math.PI / 2 }))),
     /** Sala de cada equipe: o adversário não entra. */
     spawnRoom: [room, { x0: -room.x1, x1: -room.x0, z0: -room.z1, z1: -room.z0 }],

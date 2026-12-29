@@ -10,7 +10,7 @@ export async function loadWorld(id) { const [map, look] = await Promise.all([loa
 
 export class World {
   constructor({ map, look }) {
-    this.map = map; this.look = look; const s = this.scene = new THREE.Scene(), b = this.b = new Builder(s, look.textures); s.fog = new THREE.Fog(...look.fog); this.lights(s, look); look.build(b, map); b.finish(); this.pickups(s); this.barriers(s, look.door); this.mirrors = new Reflections(s, look, b.mats);
+    this.map = map; this.look = look; const s = this.scene = new THREE.Scene(), b = this.b = new Builder(s, look.textures, map.size); s.fog = new THREE.Fog(...look.fog); this.lights(s, look); look.build(b, map); b.finish(); this.pickups(s); this.barriers(s, look.door); this.mirrors = new Reflections(s, look, b.mats);
   }
   /** Opções gráficas, na entrada e quando mudam no meio da partida. */
   graphics(g) {

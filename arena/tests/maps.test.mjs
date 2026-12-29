@@ -42,9 +42,9 @@ for (const id of MAP_IDS) {
     for (let i = 0; i < 160; i++) { const o = { x: (rnd() - 0.5) * 230, y: rnd() * 12 - 5, z: (rnd() - 0.5) * 120 }, a = rnd() * 6.283, p = (rnd() - 0.5) * 1.2, d = { x: Math.sin(a) * Math.cos(p), y: Math.sin(p), z: Math.cos(a) * Math.cos(p) }, max = 5 + rnd() * 90; assert.ok(Math.abs(raycast(all, o, d, max) - slow(o, d, max)) < 1e-6); let g = -Infinity; for (const s of m.solids) g = Math.max(g, groundAt({ solids: [s] }, o.x, o.z, o.y)); assert.equal(groundAt(all, o.x, o.z, o.y), g); }
   });
   test(`${id}: corpo não atravessa paredes nem sai da arena`, () => {
-    const m = getMap(id), at = m.spawns[0][1], X = m.spawnRoom[1].x1 + 1, low = Math.min(...m.solids.map(s => s.y0)); let r = 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, ok = s => s.t === 'b';
+    const m = getMap(id), at = m.spawns[0][1], X = m.spawnRoom[1].x1 + 1, low = Math.min(...m.solids.map(s => s.y0)); let r = 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, ok = s => s.t === 'b', N = navOf(m).N.filter(n => n.on);
     for (let n = 0; n < 60; n++) {
-      const def = CHARACTERS[`character${String(n % 10 + 1).padStart(2, '0')}`], from = n % 2 ? at : m.nodes[n * 7 % m.nodes.length], st = Object.assign(newMoveState(), Array.isArray(from) ? { x: from[0], y: groundAt(m, from[0], from[1], from[2] ?? 5), z: from[1] } : { x: from.x, y: from.y, z: from.z }); let c = {};
+      const def = CHARACTERS[`character${String(n % 10 + 1).padStart(2, '0')}`], from = n % 2 ? at : N[n * 977 % N.length], st = Object.assign(newMoveState(), { x: from.x, y: from.y, z: from.z }); let c = {};
       for (let i = 0; i < 900; i++) {
         if (i % 40 === 0) c = { b: rnd() < .4 ? BTN.JUMP : rnd() < .3 ? BTN.A1 : 0, mx: rnd() * 2 - 1, mz: 1, yaw: rnd() * 6.28, pitch: rnd() - 0.3 }; if (i % 90 === 0) st.mobCd = 0; stepMove(st, c, def, m, 1 / 60);
         assert.ok(Number.isFinite(st.x + st.y + st.z)); for (const s of around(m, st.x, st.z)) if (ok(s)) assert.ok(!(st.x > s.x0 + .05 && st.x < s.x1 - .05 && st.z > s.z0 + .05 && st.z < s.z1 - .05 && st.y + .6 < s.y1 && st.y + 1 > s.y0), `dentro de ${s.mat} ${st.x} ${st.y} ${st.z}`);

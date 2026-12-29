@@ -13,6 +13,8 @@ const center = [
   isle(-30, 30, 0, -26, 26, both(cave).concat(hall)), both(dig(cave.filter(c => c.x0 !== -45), -8.4, 'cave')), dig([hall], -8.4, 'cave'),
   cyl(0, 0, 9.5, 0, 0.35, 'dais'), cyl(0, 0, 7.8, 0.35, 0.7, 'dais'),
 ];
+/** Casa com telhado de duas águas: em cima dele se pisa na altura da cumeeira. */
+const hut = (x0, x1, z0, z1, o) => [house(x0, x1, z0, z1, { mat: 'house', win: 4.2, rail: false, top: 'eaves', ...o }), box(x0, x1, (o.y || 0) + (o.h || 3.6), (o.y || 0) + (o.h || 3.6) + 1.9, z0, z1, 'clip')];
 const lantern = (x, z, y = 0) => cyl(x, z, 0.32, y, y + 1.7, 'lantern');
 const half = [
   // ilha da base
@@ -26,7 +28,7 @@ const half = [
   box(-38, -30, -6.2, -5.4, 6.4, 12.6, 'cave'), box(-38, -30, -1, -0.4, 6.4, 12.6, 'cave'), box(-38, -30, -5.4, -4.2, 6.4, 7, 'cave'), box(-38, -30, -5.4, -4.2, 12, 12.6, 'cave'),
   ramp(-56, -45, -5.4, 0, 7, 12, -1), box(-56, -45, 0, 1, 6.7, 7, 'fence'), box(-56, -45, 0, 1, 12, 12.3, 'fence'), box(-45.3, -45, 0, 1, 7, 12, 'fence'), ...[-43, -38, -33, -28, -22, -16].map(x => node(x, 9.5, -5.4)),
   cyl(-68, -3.6, 0.4, 0, 6, 'gate'), cyl(-68, 3.6, 0.4, 0, 6, 'gate'), box(-68.45, -67.55, 6, 6.8, -5.4, 5.4, 'gate'),
-  house(-62, -48, -20, -10, { h: 4.2, mat: 'house', doors: [['s', -55, 3.4], ['n', -58, 3], ['w', -15, 3], ['e', -15, 3]], win: 4.4, rail: false, top: 'eaves' }), box(-56.4, -53.6, 0, 1.2, -15.8, -14.4, 'crate'),
+  hut(-62, -48, -20, -10, { h: 4.2, doors: [['s', -55, 3.4], ['n', -58, 3], ['w', -15, 3], ['e', -15, 3]] }), box(-56.4, -53.6, 0, 1.2, -15.8, -14.4, 'crate'),
   box(-60, -58.6, 0, 2.3, -5, -1, 'wall'), box(-52, -50.6, 0, 1.3, 1, 5, 'wall'), box(-70, -67.4, 0, 1.4, 19, 21.6, 'crate'), cyl(-62, 17, 3.2, 0, 0.5, 'pond'), cyl(-62, 17, 1, 0.5, 2.8, 'rock'), box(-47, -45.8, 0, 2.2, 18, 23, 'wall'), box(-44, -42.6, 0, 1.4, -8, -5, 'crate'), lantern(-40, -5.2), lantern(-40, 5.2), box(-70, -68.8, 0, 2.2, -23, -18, 'wall'),
   // pontes do jardim para o centro
   bridge(-38, -30, 0, -4.2, 4.2, 'x', 'wood', 'fence'), bridge(-38, -30, 0, -21, -17, 'x', 'wood', 'fence'), bridge(-38, -30, 0, 17, 21, 'x', 'wood', 'fence'),
@@ -44,8 +46,8 @@ const half = [
   box(-14, -12.8, 2, 3.3, -47, -43, 'wall'), box(12.8, 14, 2, 3.3, -47, -43, 'wall'), box(-4, 4, 2, 3.1, -41.6, -40.6, 'wall'), box(16, 18.6, 2, 3.4, -58, -55.4, 'crate'), lantern(-21, -44, 2), lantern(21, -44, 2), lantern(22, -56, 2),
   rampZ(-22, -17, 0, 2, -38, -26, -1), rampZ(16, 21, 0, 2, -38, -26, -1),
   // vila: casas baixas, vielas e um mirante
-  isle(-100, -34, -2, 38, 62), house(-84, -72, 42, 51, { y: -2, mat: 'house', doors: [['n', -78, 3], ['e', 48, 3], ['w', 46, 3]], win: 4, rail: false, top: 'eaves' }), house(-66, -54, 47, 58, { y: -2, mat: 'house', doors: [['n', -60, 3], ['w', 53, 3], ['e', 52, 3]], win: 4, top: 'eaves', stairs: [{ x0: -64.4, x1: -55.8, z0: 54.8, z1: 57.2, up: 1 }], rail: [['e', 51, 4]] }),
-  house(-48, -38, 40, 49, { y: -2, mat: 'house', doors: [['w', 44, 3], ['e', 46, 3], ['s', -43, 3]], win: 4, rail: false, top: 'eaves' }), box(-84, -72, -2, 1.4, 56, 61, 'gallery'), ramp(-94, -84, -2, 1.4, 56.6, 60.4, 1), box(-84, -72, 1.4, 2.3, 56, 56.3, 'fence'), bridge(-54, -49, 1.6, 49.4, 52.6, 'x', 'wood', 'fence'), box(-49, -42, -2, 1.6, 52.4, 57, 'gallery'), ramp(-42, -34.6, -2, 1.6, 53, 56.4, -1),
+  isle(-100, -34, -2, 38, 62), hut(-84, -72, 42, 51, { y: -2, doors: [['n', -78, 3], ['e', 48, 3], ['w', 46, 3]] }), house(-66, -54, 47, 58, { y: -2, mat: 'house', doors: [['n', -60, 3], ['w', 53, 3], ['e', 52, 3]], win: 4, top: 'eaves', stairs: [{ x0: -64.4, x1: -55.8, z0: 54.8, z1: 57.2, up: 1 }], rail: [['e', 51, 4]] }),
+  hut(-48, -38, 40, 49, { y: -2, doors: [['w', 44, 3], ['e', 46, 3], ['s', -43, 3]] }), box(-84, -72, -2, 1.4, 56, 61, 'gallery'), ramp(-94, -84, -2, 1.4, 56.6, 60.4, 1), box(-84, -72, 1.4, 2.3, 56, 56.3, 'fence'), bridge(-54, -49, 1.6, 49.4, 52.6, 'x', 'wood', 'fence'), box(-49, -42, -2, 1.6, 52.4, 57, 'gallery'), ramp(-42, -34.6, -2, 1.6, 53, 56.4, -1),
   box(-68, -65.4, -2, -0.6, 41, 43.6, 'crate'), box(-90, -88.8, -2, 0.3, 44, 49, 'wall'), box(-52, -50.6, -2, -0.6, 40, 43, 'crate'), box(-61, -59.8, -2, -0.6, 41, 44.6, 'wall'), box(-96, -93.4, -2, -0.7, 52, 54.4, 'crate'), lantern(-70, 53.6, -2), lantern(-36.4, 45.6, -2),
   // ilha central: galerias altas, pilares do altar, muretas
   box(-9, 9, 0, 3.6, -25, -19.4, 'gallery'), ramp(-17, -9, 0, 3.6, -24.4, -20.4, 1), box(-3, 3, 3.6, 4.7, -20.2, -19.4, 'wall'), cyl(-7.8, -20.2, 0.35, 3.6, 7.4, 'gate'), cyl(7.8, -20.2, 0.35, 3.6, 7.4, 'gate'),
