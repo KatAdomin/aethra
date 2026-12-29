@@ -17,6 +17,7 @@
 .conn i{width:10px;height:10px;border-radius:50%;background:var(--mute)}.conn[data-state=online] i{background:#5fd98a}.conn[data-state=down] i{background:var(--enemy)}.conn[data-state=connecting] i{background:#ffd76a;animation:blink 1s infinite alternate}@keyframes blink{to{opacity:.3}}
 .chip{display:flex;align-items:center;gap:9px;height:44px;padding:0 12px 0 0;background:rgba(246,238,224,.08);font-weight:600;max-width:190px}.chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip .ava{--s:44px}.chip:has(i) .ava{--s:36px;margin:4px}
 .chip:hover,.gear:hover{background:rgba(246,238,224,.18)}.chip[aria-current],.gear[aria-current]{background:var(--red)}
+.fsb{padding:0;width:44px;height:44px;flex:none;display:grid;place-items:center;background:none;color:var(--cream)}.fsb svg{width:22px}.fsb:hover{background:rgba(246,238,224,.18)}.fsb svg+svg,.isfull .fsb svg:first-child{display:none}.isfull .fsb svg+svg{display:block}.bhead{display:flex;justify-content:space-between;align-items:center}.steps{margin:0;padding-left:1.3em;display:grid;gap:8px}
 .gear{padding:0;width:44px;height:44px;display:grid;place-items:center}.gear svg{width:24px}
 .cinfo{position:absolute;z-index:3;top:calc(var(--bar) + 6px);right:calc(16px + var(--sr));width:270px;background:var(--deep);border:1px solid var(--line);padding:14px 16px;display:grid;gap:12px}.cinfo dl,.facts{display:grid;gap:6px}.cinfo dl div,.facts div{display:flex;justify-content:space-between;align-items:center;gap:12px}.cinfo dt,.facts dt{color:var(--mute)}.cinfo dd,.facts dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 
@@ -113,7 +114,7 @@
   .foot{left:0;right:0;bottom:calc(var(--nav) + min(54vh,520px));padding:0 10px 10px}#lobby[data-section=heroes] .panel,#lobby[data-section=wardrobe] .panel{height:min(44vh,440px)}#lobby[data-section=heroes] .foot,#lobby[data-section=wardrobe] .foot{bottom:calc(var(--nav) + min(44vh,440px))}.foot .cards{gap:6px}
 }
 @media (min-aspect-ratio:1/1){body:has(#lobby:not([hidden]) .panel:not([hidden])) #toasts,body:has(.heroes) #toasts{left:29vw;max-width:54vw}}
-@media (max-width:400px){.conn span{display:none!important}.chip{max-width:150px}}
+@media (max-width:400px){.conn span{display:none!important}.chip{max-width:150px}.tools{gap:2px}.conn{padding:0 6px}}@media (max-width:359px){.chip .nm{display:none}.chip{padding:0}}
 @media (prefers-reduced-motion:reduce){#lobby *,.toast{animation:none!important;transition:none!important}}
 /* dez cartas: uma fila onde cabe, senão duas de cinco */
 .foot .cards{--cols:6}@media (min-width:1700px) and (min-height:521px){.foot .cards{--cols:12}}@media (max-width:1700px){.heroes .card small{display:none}}@media (max-width:1000px) and (min-aspect-ratio:1/1){.heroes .cards{gap:5px}.heroes .card span{font-size:13px;padding:0 1px}}

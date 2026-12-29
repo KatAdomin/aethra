@@ -26,6 +26,9 @@ A porta muda com `PORT=80 npm start`. O mesmo processo serve o jogo e as partida
 | Trocar personagem | H | menu de pausa |
 | Gesto | G | botão com a mão, no alto à esquerda |
 | Placar / pausa | Tab / Esc | botões no canto |
+| Tela cheia | botão ao lado das configurações, na pausa ou em Gráficos | o mesmo |
+
+Em tela cheia, Esc abre a pausa e segurar Esc sai dela no Chrome e no Edge; nos outros navegadores Esc faz as duas coisas. No iPhone o navegador não oferece tela cheia para jogos: o botão ensina a criar o ícone na Tela de Início, que abre o jogo assim. Dentro de outra página, como o artefato, depende de ela permitir. O código está em `client/src/fullscreen.js`.
 
 No toque, a mira trava no inimigo visível que passar perto dela, a câmera o acompanha e o ataque básico dispara sozinho quando ele está ao alcance. Arrastar o dedo solta a trava, com um pouco de resistência. A trava, a força dela e o disparo mudam nas configurações. Os ajustes finos ficam em `TUNE`, em `client/src/aimlock.js`. Teclado e mouse não têm trava.
 

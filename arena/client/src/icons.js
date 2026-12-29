@@ -79,6 +79,8 @@ const P = {
   wardrobe: '<path d="M22 8 6 18l6 14 7-3v27h26V29l7 3 6-14L42 8q-10 9-20 0z" fill="currentColor"/>',
   friends: '<circle cx="24" cy="22" r="10" fill="currentColor"/><path d="M6 54q1-18 18-18t18 18z" fill="currentColor"/><path d="M50 14v18M41 23h18" stroke="currentColor" stroke-width="5"/>',
   team: '<circle cx="32" cy="18" r="9" fill="currentColor"/><circle cx="12" cy="25" r="7" fill="currentColor"/><circle cx="52" cy="25" r="7" fill="currentColor"/><path d="M16 56q0-24 16-24t16 24z" fill="currentColor"/><path d="M1 52q0-17 11-17l3 1q-4 6-4 16zM63 52q0-17-11-17l-3 1q4 6 4 16z" fill="currentColor"/>',
+  full: '<path d="M8 24V8h16M40 8h16v16M56 40v16H40M24 56H8V40" fill="none" stroke="currentColor" stroke-width="7"/>',
+  unfull: '<path d="M24 8v16H8M56 24H40V8M40 56V40h16M8 40h16v16" fill="none" stroke="currentColor" stroke-width="7"/>',
   gear: '<path d="M27 4h10l2 8 6 3 8-3 5 9-6 6v8l6 6-5 9-8-3-6 3-2 8H27l-2-8-6-3-8 3-5-9 6-6v-8l-6-6 5-9 8 3 6-3z" fill="currentColor"/><circle cx="32" cy="31" r="9" fill="#171330"/>',
   prev: '<path d="M42 10 20 32l22 22" fill="none" stroke="currentColor" stroke-width="7"/>',
   next: '<path d="M22 10l22 22-22 22" fill="none" stroke="currentColor" stroke-width="7"/>',

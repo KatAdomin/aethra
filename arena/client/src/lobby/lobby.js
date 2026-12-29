@@ -4,6 +4,7 @@
 // quando ela sai da tela, e `badge(social)`, o número que aparece no botão dela.
 import { $, el, esc, portrait, measure } from '../dom.js';
 import { icon } from '../icons.js';
+import { fullButton, syncFull } from '../fullscreen.js';
 import { ui as snd } from '../audio.js';
 import { toast, clearToasts } from '../toast.js';
 import { RIGS } from '../showroom.js';
@@ -33,12 +34,12 @@ export class Lobby {
     this.app = app; this.cur = null; this.code = ''; this.shown = false;
     const n = this.node = el(`<div id="lobby" hidden><header class="topbar" data-pad="t"><button class="brand" data-go="" aria-label="Início">Arena</button>
       <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
-      <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button><button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
+      <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button>${fullButton()}<button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
       <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
         <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span></span><i>Trocar</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
       <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><footer class="foot" data-pad="b" hidden></footer></div>`);
-    root.append(n);
+    root.append(n); syncFull(n);
     n.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) { this.info(false); return; } const d = b.dataset; if (b.type !== 'submit' && !d.h) snd('click');
       if (!b.classList.contains('conn') && !b.closest('.cinfo')) this.info(false);
