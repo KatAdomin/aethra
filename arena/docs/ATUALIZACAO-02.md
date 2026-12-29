@@ -292,7 +292,7 @@ Pedidos entre as fases A e B. Cada um tem modelo feito a partir da folha de refe
 | Kirara Casual | `character10.casual` |
 
 - Cada uma é um modelo próprio, feito e pintado a partir da folha de quatro vistas enviada, por `tools/build_skins.py`. O esqueleto é o mesmo, então animações, armas na mão e efeitos não mudaram.
-- São gratuitas, ficam na conta e só servem no próprio personagem. Não mudam vida, dano, velocidade nem a área que recebe tiros.
+- Eram gratuitas quando saíram; hoje custam diamantes, e quem já tinha não paga (`docs/SKINS-RARIDADES-E-CONJUNTOS.md`). Ficam na conta e só servem no próprio personagem. Não mudam vida, dano, velocidade nem a área que recebe tiros.
 - Aparecem na Loja, na Personalização, no lobby, na equipe, na partida para todos os jogadores e nos retratos do placar e dos avisos de eliminação.
 - Cada skin só é baixada quando alguém a usa ou a abre na Loja (de 0,9 a 1,8 MB). Enquanto baixa na partida, o personagem aparece com o visual original. Se não chegar, continua com ele.
 - `PROTOCOL` continua em 7. Página aberta antes da atualização mostra o visual original.

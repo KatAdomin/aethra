@@ -33,22 +33,59 @@ export const SLOTS = {
 };
 export const SLOT_IDS = Object.keys(SLOTS);
 
-/** Como se consegue: `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega,
+/** Raridade das skins, da mais simples à mais rara, com o preço em diamantes. Só muda o preço e o destaque: nenhuma dá vantagem.
+ *  Diamante só se ganha jogando (shared/honor.js e shared/pass.js); não existe compra com dinheiro. O Caminho da honra inteiro
+ *  paga todas as skins juntas, e tests/cosmetics.test.mjs confere isso quando entra skin nova. */
+export const RARITIES = {
+  common: { name: 'Comum', price: 10 },
+  rare: { name: 'Rara', price: 20 },
+  epic: { name: 'Épica', price: 30 },
+  legendary: { name: 'Lendária', price: 50 },
+};
+export const RARITY_IDS = Object.keys(RARITIES);
+/** Conjuntos: skins com o mesmo tema, uma linha por conjunto, na ordem em que a Loja mostra. */
+export const SETS = [
+  { id: 'stage', name: 'Palco', desc: 'Para quem gosta de plateia.' },
+  { id: 'gala', name: 'Noite de Gala', desc: 'Roupa de festa, luta de verdade.' },
+  { id: 'tradition', name: 'Tradição', desc: 'Quimonos de tecido pesado.' },
+  { id: 'winter', name: 'Inverno', desc: 'Lã, pelo e cachecol.' },
+  { id: 'fighter', name: 'Combate', desc: 'Roupa leve, de treino.' },
+  { id: 'casual', name: 'Dia de Folga', desc: 'O que cada um veste longe da arena.' },
+];
+/** Tipo da skin (o fim do id): o nome dela e o conjunto. */
+const KINDS = { casual: ['Casual', 'casual'], fighter: ['Combatente', 'fighter'], winter: ['Inverno', 'winter'], gala: ['Gala', 'gala'], kimono: ['Quimono', 'tradition'], punk: ['Punk', 'stage'], stage: ['Estrela Virtual', 'stage'] };
+
+/** Como se consegue: `gems` custa diamantes na Loja (skins, pelo preço da raridade); `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega,
  *  quando a meta é cumprida: `how` é o texto e `goal` é [o que conta em shared/record.js, quanto].
  *  `pass` só existe no passe de batalha (shared/pass.js) e fica escondido enquanto ele estiver fechado. */
 const item = (id, name, desc, more) => { const slot = id.split('.')[0]; return { id, slot, category: SLOTS[slot].category, name, desc, by: 'free', ...more }; };
 const prize = (id, name, desc, how, ...goal) => item(id, name, desc, { by: 'reward', how, goal });
 const season = (id, name, desc) => item(id, name, desc, { by: 'pass', how: 'Recompensa exclusiva do passe de batalha.' });
-const skin = (hero, kind, name, desc) => item(`skin.${hero}.${kind}`, name, desc, { character: hero });
+const skin = (hero, kind, rarity, desc) => item(`skin.${hero}.${kind}`, KINDS[kind][0], desc, { character: hero, by: 'gems', rarity, set: KINDS[kind][1] });
 export const ITEMS = [
-  skin('character01', 'casual', 'Casual', 'Blusão claro e largo, calça escura justa e tênis cinza. A venda continua no lugar.'),
-  skin('character01', 'fighter', 'Combatente', 'Camiseta preta justa, calça larga presa no tornozelo, faixa na cintura e o rosto à mostra.'),
-  skin('character02', 'casual', 'Casual', 'Moletom amarelo de zíper, jeans com a barra dobrada e botas vermelhas.'),
-  skin('character03', 'casual', 'Casual', 'Suéter preto, calça cargo verde-oliva e coturnos.'),
-  skin('character04', 'casual', 'Casual', 'Moletom amarelo com capuz, meia-calça escura e tênis azul-marinho.'),
-  skin('character09', 'casual', 'Casual', 'Sobretudo escuro com gola de pelo, camiseta branca e calça verde-oliva.'),
-  skin('character09', 'fighter', 'Combatente', 'Sem camisa, calça marrom com cinto de fivela dourada e botas de treino.'),
-  skin('character10', 'casual', 'Casual', 'Blusa listrada de um ombro só, dois cintos com estrela, calça larga e tênis de plataforma.'),
+  skin('character01', 'casual', 'common', 'Blusão claro e largo, calça escura justa e tênis cinza. A venda continua no lugar.'),
+  skin('character02', 'casual', 'common', 'Moletom amarelo de zíper, jeans com a barra dobrada e botas vermelhas.'),
+  skin('character03', 'casual', 'common', 'Suéter preto, calça cargo verde-oliva e coturnos.'),
+  skin('character04', 'casual', 'common', 'Moletom amarelo com capuz, meia-calça escura e tênis azul-marinho.'),
+  skin('character06', 'casual', 'common', 'Blusa preta de gola alta, jeans com cinto e sapatilhas verdes. Os óculos ficam.'),
+  skin('character10', 'casual', 'common', 'Blusa listrada de um ombro só, dois cintos com estrela, calça larga e tênis de plataforma.'),
+  skin('character15', 'casual', 'common', 'Camiseta branca larga, calça cinza franzida na barra e chinelos roxos.'),
+  skin('character35', 'casual', 'common', 'Malha cinza de manga arregaçada, calça preta, relógio e óculos escuros.'),
+  skin('character09', 'casual', 'rare', 'Sobretudo escuro com gola de pelo, camiseta branca e calça verde-oliva.'),
+  skin('character01', 'fighter', 'rare', 'Camiseta preta justa, calça larga presa no tornozelo, faixa na cintura e o rosto à mostra.'),
+  skin('character09', 'fighter', 'rare', 'Sem camisa, calça marrom com cinto de fivela dourada e botas de treino.'),
+  skin('character21', 'fighter', 'rare', 'Camiseta preta justa, calça branca bem larga com laço na cintura e sapatilhas.'),
+  skin('character04', 'winter', 'epic', 'Vestido de tricô com cordão e pompons, meia com babado e sapato de plataforma.'),
+  skin('character19', 'winter', 'epic', 'Capa vinho com barra e gola de pelo, tricô claro, meias de lã e botas.'),
+  skin('character27', 'winter', 'epic', 'Suéter trançado, cachecol e saia xadrez, fones no pescoço, polainas e botas.'),
+  skin('character34', 'winter', 'rare', 'Casaco claro com punhos de pelo, vestido e cachecol vinho e meia-calça branca.'),
+  skin('character13', 'gala', 'legendary', 'Vestido longo azul-noite, estola de pelo, colar de pérolas e fitas cruzadas na perna.'),
+  skin('character26', 'gala', 'legendary', 'Vermelho de ponta a ponta: rosa no ombro, saia com cauda e flores na sandália.'),
+  skin('character33', 'gala', 'epic', 'Vestido longo rosado de manga bufante, com flores e ondas na barra, e salto.'),
+  skin('character20', 'kimono', 'legendary', 'Quimono claro de manga larga, faixa estampada, cachecol azul-marinho e sandálias.'),
+  skin('character28', 'kimono', 'epic', 'Quimono branco de manga larga, preso por uma faixa azul estampada, e sandálias.'),
+  skin('character10', 'punk', 'epic', 'Jaqueta curta de oncinha com pelo, saia jeans, meia-calça rasgada, laço e botas.'),
+  skin('character10', 'stage', 'legendary', 'Pronta para o show: gravata, mangas soltas, saia pregueada, meias altas e fones.'),
   ...CHARACTER_IDS.map(id => item(`skin.${id}`, 'Aparência original', 'O visual com que o personagem foi criado.', { character: id, by: 'starter' })),
   item('trail.sole', 'Solado', 'A marca escura do calçado, bem de leve.'),
   item('trail.light', 'Passo claro', 'A marca do calçado num tom claro da cor do personagem.'),
@@ -113,6 +150,10 @@ export const ITEMS = [
 ];
 const BY_ID = new Map(ITEMS.map(i => [i.id, i]));
 export const getItem = id => BY_ID.get(id);
+/** Preço em diamantes; 0 para o que não se compra. */
+export const priceOf = i => i?.by === 'gems' ? RARITIES[i.rarity].price : 0;
+/** As skins de um conjunto. */
+export const inSet = id => ITEMS.filter(i => i.set === id);
 /** Aparece nas listas? Item do passe fechado só para quem já o tem. */
 export const listed = (i, bag) => i.by !== 'pass' || SEASON.open || owns(bag, i);
 /** Nome completo: as skins levam o nome do personagem junto. */
@@ -130,7 +171,12 @@ export function grant(bag, id, now = Date.now()) { const i = getItem(id); if (!i
 /** Pegar um item gratuito na Loja. Devolve o motivo quando não dá. */
 export function claim(bag, id, now) {
   const i = getItem(id); if (!i) return 'Esse item não existe mais.'; if (owns(bag, i)) return null;
-  if (i.by !== 'free') return 'Esse item não fica na Loja: ele é uma recompensa.'; grant(bag, id, now); return null;
+  if (i.by === 'gems') return `${titleOf(i)} custa ${priceOf(i)} diamantes.`; if (i.by !== 'free') return 'Esse item não fica na Loja: ele é uma recompensa.'; grant(bag, id, now); return null;
+}
+/** Comprar um item com diamantes. a: a conta, { items, honor }. Quem já tem não paga de novo. Devolve o motivo quando não dá. */
+export function purchase(a, id, now) {
+  const i = getItem(id); if (!i) return 'Esse item não existe mais.'; if (owns(a, i)) return 'Você já tem esse item.'; if (i.by !== 'gems') return 'Esse item não é vendido por diamantes.';
+  const short = priceOf(i) - a.honor.gems; if (short > 0) return `Faltam ${short} ${short === 1 ? 'diamante' : 'diamantes'}.`; a.honor.gems -= priceOf(i); grant(a, id, now); return null;
 }
 /** Usar um item (ou, com id nulo, voltar ao padrão). Devolve o motivo quando não dá. */
 export function wear(bag, hero, slot, id) {

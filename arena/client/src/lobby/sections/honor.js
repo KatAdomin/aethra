@@ -17,9 +17,14 @@ export function lockBox(app) {
     ${can ? '' : `<u class="meter" style="--k:${h.coins / PRICE}"></u><small>Você tem ${num(h.coins)} moedas. Faltam ${num(PRICE - h.coins)}.</small>`}
     <button class="btn wide" data-try data-f="try">Testar no treino</button><button class="link" data-road>A cada ${ROAD.big} de honra você escolhe um personagem</button></div>`;
 }
+/** Compra em dois toques: o primeiro troca o texto do botão pelo de data-sure, o segundo devolve true. */
+export function sure(b) {
+  if (b.classList.contains('sure')) { b.classList.remove('sure'); return true; } const was = b.innerHTML; b.classList.add('sure'); b.textContent = b.dataset.sure;
+  setTimeout(() => { if (b.isConnected && b.classList.contains('sure')) { b.classList.remove('sure'); b.innerHTML = was; } }, 4000); return false;
+}
 /** Botões do lockBox. Devolve se o clique era de um deles. */
 export function lockClick(app, lobby, b) {
-  const d = b.dataset; if ('buy' in d) { if (!b.classList.contains('sure')) { const was = b.innerHTML; b.classList.add('sure'); b.textContent = d.sure; setTimeout(() => { if (b.isConnected && b.classList.contains('sure')) { b.classList.remove('sure'); b.innerHTML = was; } }, 4000); } else { b.classList.remove('sure'); app.closet.buy(app.hero); } }
+  const d = b.dataset; if ('buy' in d) { if (sure(b)) app.closet.buy(app.hero); }
   else if ('gift' in d) app.closet.collect(+d.gift, app.hero); else if ('try' in d) app.train(); else if ('road' in d) lobby.go('honor'); else return false; return true;
 }
 
@@ -37,7 +42,7 @@ export default {
           const st = stageState(h, s), hero = s.kind === 'hero', gem = s.kind === 'gems', from = i ? STAGES[i - 1].at : 0, k = s.at === from ? +(h.top >= s.at) : Math.max(0, Math.min(1, (h.top - from) / (s.at - from))), full = hero && !LOCKED.some(id => !hasHero(h, id));
           return `<li data-st="${st}" class="${hero ? 'big' : gem ? 'gem' : ''} ${s === next ? 'next' : ''}" style="--k:${k}"><i></i><b>${num(s.at)}</b><span>${icon(hero ? 'heroes' : gem ? 'gem' : 'coin')}<em>${hero ? 'Personagem à sua escolha' : gem ? `${s.gems} diamantes` : `${num(s.coins)} moedas`}</em></span>${st === 'got' ? '<small>Recebida</small>' : st === 'ready' ? full ? '<small>Guardada para o próximo personagem</small>' : `<button class="btn yes sm" data-get="${s.id}" data-f="g${s.id}" ${off(app)}>${hero ? 'Escolher' : 'Receber'}</button>` : s === next ? `<small>Faltam ${num(s.at - h.top)}</small>` : ''}</li>`;
         }).join('')}</ol>
-        <details class="how"><summary>Como funciona</summary><p>Vitória vale ${HONOR.win} de honra, mais ${HONOR.streak} por vitória seguida. Empate não muda nada. Sair antes do fim conta como derrota.</p><p>${app.offline ? 'Aqui contam as partidas contra bots.' : 'Contam as partidas online abertas, do botão Jogar. Salas com código, treino e bots neste aparelho são amistosos.'} Vale a partida em que você jogou pelo menos 30 segundos.</p><p>${ALL_FREE ? 'Nesta versão todos os personagens já estão liberados. As moedas e as recompensas ficam guardadas na sua conta.' : `As moedas vêm das partidas e do caminho, e compram personagens por ${num(PRICE)} cada.`}</p><p>Diamantes são a moeda rara: ${GEMS.amount} a cada ${GEMS.every} de honra. Ainda não há onde gastar; eles ficam guardados na conta para o passe de batalha.</p></details>`;
+        <details class="how"><summary>Como funciona</summary><p>Vitória vale ${HONOR.win} de honra, mais ${HONOR.streak} por vitória seguida. Empate não muda nada. Sair antes do fim conta como derrota.</p><p>${app.offline ? 'Aqui contam as partidas contra bots.' : 'Contam as partidas online abertas, do botão Jogar. Salas com código, treino e bots neste aparelho são amistosos.'} Vale a partida em que você jogou pelo menos 30 segundos.</p><p>${ALL_FREE ? 'Nesta versão todos os personagens já estão liberados. As moedas e as recompensas ficam guardadas na sua conta.' : `As moedas vêm das partidas e do caminho, e compram personagens por ${num(PRICE)} cada.`}</p><p>Diamantes são a moeda rara: ${GEMS.amount} a cada ${GEMS.every} de honra. Eles compram skins na Loja e nunca são vendidos.</p></details>`;
     };
     const choose = () => {
       const L = LOCKED.filter(id => !C.can(id)), id = app.hero;

@@ -1,6 +1,6 @@
 # Arena
 
-Hero shooter 3D multiplayer, 4 contra 4, no navegador. Projeto de fã independente e gratuito: não há loja, pagamento nem anúncio.
+Hero shooter 3D multiplayer, 4 contra 4, no navegador. Projeto de fã independente e gratuito: não há pagamento nem anúncio. A Loja usa só diamantes ganhos jogando.
 
 ## Rodar
 
@@ -141,7 +141,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Adicionar uma recompensa**: um item com `prize(...)` em `ITEMS`, com o texto da meta e o que ela conta (`n` partidas, `w` vitórias, `k` eliminações, `a` assistências, `heal`, `obj` em segundos, ou uma das contas em `METERS`, em `shared/record.js`). Ícones, molduras e cartões se desenham em `client/src/cosmetics/badges.js`; título é só texto.
 
-**Adicionar uma skin**: ponha a folha com as quatro vistas em `tools/reference/skins/characterNN.tipo.png`, escreva a função dela em `tools/build_skins.py` e rode `python3 tools/build_skins.py characterNN.tipo`. Saem o modelo e o retrato em `client/assets/skins/`. Depois, uma linha `skin(...)` em `ITEMS`, em `shared/cosmetics.js`. Também serve um `.glb` próprio com os 17 ossos descritos acima. A loja, a personalização, o lobby e as partidas pegam a skin nova sozinhos.
+**Adicionar uma skin**: ponha a folha com as quatro vistas em `tools/reference/skins/characterNN.tipo.png`, escreva a construção dela em `tools/outfits/characterNN_tipo.py` (as peças prontas estão em `common.py`) e rode `python3 tools/build_skins.py characterNN.tipo`. Saem o modelo e o retrato em `client/assets/skins/`. Depois, uma linha `skin(...)` com a raridade em `ITEMS`, em `shared/cosmetics.js`; tipo novo pede também uma linha em `KINDS`, com o nome e o conjunto. Raridades, preços em diamantes e conjuntos estão em `docs/SKINS-RARIDADES-E-CONJUNTOS.md`. Também serve um `.glb` próprio com os 17 ossos descritos acima. A loja, a personalização, o lobby e as partidas pegam a skin nova sozinhos.
 
 **Adicionar um modo**: crie o arquivo em `shared/modes/` (o contrato está no topo de `index.js`), registre em `MODES`, ponha os dados dele em `layouts` de cada mapa e os mapas em `FOR`, em `shared/maps/index.js`, crie a vista em `client/src/modes/` e um ícone com o mesmo nome em `icons.js`. `npm test` acusa o que faltar.
 

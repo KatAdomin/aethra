@@ -145,7 +145,7 @@ class Mesh:
             w = sorted(((k, x) for k, x in weight(v).items() if x > .004), key=lambda q: -q[1])[:4]
             tot = sum(x for _, x in w)
             w += [('hips', 0)] * (4 - len(w))
-            q = self.move; self.P.append(((v[0] + q[0]) * SCALE, (GROUND - v[1] - q[1]) * SCALE, (v[2] + q[2]) * SCALE)); self.N.append(self.normal_fn(v) if self.normal_fn else n)
+            q = self.move(v) if callable(self.move) else self.move; self.P.append(((v[0] + q[0]) * SCALE, (GROUND - v[1] - q[1]) * SCALE, (v[2] + q[2]) * SCALE)); self.N.append(self.normal_fn(v) if self.normal_fn else n)
             self.UV.append(t); self.J.append([JI[k] for k, _ in w]); self.W.append([x / tot for _, x in w])
     def quad(self, a, b, c, d, weight, paint, out=None):
         self.tri(a, b, c, weight, paint, out); self.tri(a, c, d, weight, paint, out)
@@ -711,6 +711,10 @@ def character06(m, sh):
     white = (228, 224, 240)
     collar(m, [(214, 39, -40, 31, 5), (204, 37, -37, 30, 5), (191, 37, -38, 33, 5), (180, 38.5, -40, 35, 5)], P('all', front_bias=1.8, ymin={0: 183, 1: (-40, 181, 35, 192), 3: (-40, 186, 35, 197), 2: 184}), white, white, thick=.88)
     button(m, 44, 223, 27, 8.2, 8)
+    head06(m)
+
+def head06(m, erase=None):
+    P = project
     head(m, [(62, 38, 45, -36, 2), (104, 42, 51, -40, 3), (126, 41, 51, -40, 3), (138, 40, 50, -38, 3), (147, 38, 53, -36, 8.5), (154, 35, 53, -33, 4), (163, 29, 51, -30, 4), (171, 21, 49, -28, 4), (180, 11, 44, -24, 4)], (240, 204, 190), (184, 146, 136), ymax={0: 175}, bias=7, xmax=lambda y: np.interp(y, [146, 156, 163, 169, 176], [35, 30, 20, 12, 4]))
     ears(m, 40, 116, 147, -23, -6, 12)
     # óculos: aros, ponte e hastes, por cima da pintura do rosto
@@ -726,7 +730,7 @@ def character06(m, sh):
         for i in range(4): bar(q[i], q[(i + 1) % 4], 1.7 if i % 2 else 1.5)
         bar((s * 41.5, 120, 40), (s * 45, 123, 20), 1.7); bar((s * 45, 123, 20), (s * 45, 126, -4), 1.6)
     bar((-9, 125, 55.5), (9, 125, 55.5), 1.7)
-    m.erase = ((184, 108, 264, 160), [[(180, 119), (217, 122)], [(183, 119), (187, 135), (213, 135), (216, 122)], [(214, 125), (235, 125)], [(233, 122), (264, 117), (262, 134), (234, 135), (232, 122)], [(262, 119), (270, 122)]], 5)
+    m.erase = erase or ((184, 108, 264, 160), [[(180, 119), (217, 122)], [(183, 119), (187, 135), (213, 135), (216, 122)], [(214, 125), (235, 125)], [(233, 122), (264, 117), (262, 134), (234, 135), (232, 122)], [(262, 119), (270, 122)]], 5)
     # cabelo preso: casca lisa, franja, duas mechas longas e rabo alto
     m.hair_layer = lambda r, g, b: (g > r + 6) & (b > r + 6) & (g > 24) & (b < g + 16)
     p = P(head=True, front_bias=.9, hair=True); dk = solid((17, 27, 31), (21, 33, 37)); Y = [34, 38, 50, 66, 90, 112, 140, 165, 180]; RX = [8, 30, 48, 58, 62, 61, 60, 57, 54]; RF = [6, 24, 48, 65, 73, 72, 70, 66, 64]

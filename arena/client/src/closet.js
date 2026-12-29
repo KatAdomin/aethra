@@ -1,6 +1,6 @@
 // Inventário e aparência do jogador. No jogo hospedado quem manda é o servidor: aqui só se pede e se guarda a resposta.
 // Na versão sem servidor as mesmas regras (shared/cosmetics.js) rodam neste aparelho e ficam salvas nele.
-import { claim, emptyBag, getItem, lookOf, owns, titleOf, wear } from '../../shared/cosmetics.js';
+import { claim, emptyBag, getItem, lookOf, owns, purchase, titleOf, wear } from '../../shared/cosmetics.js';
 import { emptyRecord, record, reap } from '../../shared/record.js';
 import { buy, collect, fixHonor, hasHero, ready, settle } from '../../shared/honor.js';
 import { fixElo, settleElo } from '../../shared/rank.js';
@@ -36,6 +36,8 @@ export class Closet {
   get count() { return Object.keys(this.bag.items).filter(id => getItem(id) && getItem(id).by !== 'pass').length; }
 
   take(id) { this.ask({ do: 'claim', id }, () => claim(this.bag, id), `${titleOf(getItem(id))} está no seu inventário.`, () => this.has(id)); }
+  /** Compra com diamantes. */
+  spend(id) { this.ask({ do: 'gems', id }, () => purchase(this.local, id), `${titleOf(getItem(id))} é sua.`, () => this.has(id)); }
   /** id nulo volta ao padrão do espaço. */
   use(hero, slot, id) { this.ask({ do: 'wear', hero, slot, id }, () => wear(this.bag, hero, slot, id), '', () => (this.look(hero)[slot] || null) === id); }
   buy(hero) { this.unlock({ do: 'buy', hero }, () => buy(this.honor, hero)); }

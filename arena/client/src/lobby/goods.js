@@ -3,14 +3,21 @@ import { esc, portrait } from '../dom.js';
 import { crosshair } from '../cosmetics/index.js';
 import { avatar, cardArt } from '../cosmetics/badges.js';
 import { progress } from '../../../shared/record.js';
-import { ITEMS, SLOTS } from '../../../shared/cosmetics.js';
+import { icon } from '../icons.js';
+import { ITEMS, RARITIES, SETS, SLOTS, inSet, priceOf } from '../../../shared/cosmetics.js';
 
 /** Itens de perfil e a mira não têm demonstração no personagem. */
 export const still = slot => !!SLOTS[slot].shared;
 /** Imagem do item: retrato, a própria peça, ou uma captura do efeito dentro do jogo (tools/capturas.mjs). me: { hero, l }, para as peças que dependem do personagem. */
 export const picture = (i, me = { hero: 'character01' }) => i.slot === 'icon' || i.slot === 'frame' ? `<span class="sample">${avatar({ ...me, b: { [i.slot]: i.id } }, '')}</span>` : i.slot === 'card' ? `<span class="sample">${cardArt(i.id, me.hero)}</span>` : i.slot === 'title' ? `<span class="sample word"><b>${esc(i.id ? i.name : '…')}</b></span>`
   : i.slot === 'skin' ? `<img src="${portrait(i.character, i.id)}" alt="">` : i.slot === 'aim' ? `<span class="sample">${crosshair(i.id)}</span>` : `<img src="${new URL(`../../assets/cosmetics/${i.id}.webp`, import.meta.url).href}" alt="" loading="lazy">`;
-/** Total de itens que se pegam na Loja. */
+/** Selo da raridade: sempre com o nome, para não depender só da cor. */
+export const rarity = i => i.rarity ? `<span class="rare" data-r="${i.rarity}">${RARITIES[i.rarity].name}</span>` : '';
+/** Preço em diamantes. */
+export const cost = i => `<span class="cost">${icon('gem')}${priceOf(i)}</span>`;
+/** O conjunto de um item e quantas peças dele estão no inventário: { set, all, mine }. */
+export function setOf(id, closet) { const set = SETS.find(s => s.id === id), all = inSet(id); return { set, all, mine: all.filter(i => closet.has(i.id)).length }; }
+/** Total de itens que se consegue jogando. */
 export const TOTAL = ITEMS.filter(i => i.by !== 'starter' && i.by !== 'pass').length;
 export const offlineNote = app => app.closet.open ? app.offline ? '<p class="note">Versão de teste: o inventário fica salvo só neste aparelho.</p>' : '' : '<p class="note warn">Sem conexão com o servidor. Dá para ver tudo, mas pegar e trocar itens só quando ela voltar.</p>';
 export const wearer = (i, name) => SLOTS[i.slot].profile ? 'Usar no perfil' : SLOTS[i.slot].shared ? 'Usar esta mira' : `Usar em ${esc(name)}`;

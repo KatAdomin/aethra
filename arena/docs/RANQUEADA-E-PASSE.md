@@ -31,7 +31,7 @@ Para mudar os números ou somar um grau, edite `RANKS` e `WIN` em `shared/rank.j
 
 ## Diamantes
 
-A cada 150 de honra, o Caminho da honra dá 5 diamantes (`GEMS`, em `shared/honor.js`). Contas antigas podem receber os que já alcançaram. **Ainda não há onde gastar**: eles ficam guardados para o passe. Não existe venda por dinheiro.
+A cada 150 de honra, o Caminho da honra dá 5 diamantes (`GEMS`, em `shared/honor.js`). Contas antigas podem receber os que já alcançaram. Eles compram skins na Loja (`docs/SKINS-RARIDADES-E-CONJUNTOS.md`) e servirão para a trilha extra do passe. Não existe venda por dinheiro.
 
 ## Passe de batalha: pronto e fechado
 

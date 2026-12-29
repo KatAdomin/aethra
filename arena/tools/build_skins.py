@@ -4,9 +4,11 @@
 Usa as mesmas peças de build_characters.py. O esqueleto tem os mesmos ossos do personagem original,
 então animações, armas na mão e efeitos funcionam sem nenhuma mudança.
 
+As oito primeiras estão neste arquivo; as seguintes têm o próprio arquivo em tools/outfits/.
+
 Uso:  python3 tools/build_skins.py [character01.casual …]
 """
-import math, sys
+import importlib, math, sys
 import numpy as np
 from PIL import Image, ImageFilter
 import build_characters as B
@@ -361,8 +363,13 @@ def portrait(sh, name):
     x = int(B.HEAD_AT[0][0] if B.HEAD_AT else B.CX) - 98; a = np.asarray(sh.img.crop((x, 8, x + 200, 208))); m = np.asarray(Image.fromarray(((a.max(2) > 13) * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.8)))
     Image.fromarray(np.dstack([255 * (a / 255) ** .82, m]).astype('uint8'), 'RGBA').resize((320, 320), Image.LANCZOS).save(OUT / f'{name}.webp', quality=90)
 
+def outfits():
+    """Skins com arquivo próprio: {nome: módulo}. Fora do topo porque elas usam as peças daqui."""
+    return {p.stem.replace('_', '.'): importlib.import_module(f'outfits.{p.stem}') for p in sorted((B.ROOT / 'tools' / 'outfits').glob('character*.py'))}
+def all_axes(): return AXES | {k: v.AXES for k, v in outfits().items()}
+
 if __name__ == '__main__':
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[1:] or AXES:
-        B.__dict__.update(B.DEFAULT_AXES | AXES[name]); sh = Sheet(f'skins/{name}.png'); m = Mesh(); globals()[name.replace('.', '_')](m, sh)
-        B.write_glb(OUT / f'{name}.glb', name.capitalize(), m, B.atlas(sh, m)); portrait(sh, name)
+    OUT.mkdir(parents=True, exist_ok=True); own = outfits(); axes = AXES | {k: v.AXES for k, v in own.items()}
+    for name in sys.argv[1:] or axes:
+        B.__dict__.update(B.DEFAULT_AXES | axes[name]); sh = Sheet(f'skins/{name}.png'); m = Mesh(); (own[name].build if name in own else globals()[name.replace('.', '_')])(m, sh)
+        B.write_glb(OUT / f'{name}.glb', name.capitalize(), m, B.atlas(sh, m), **({'compact': True} if name in own else {})); portrait(sh, name)

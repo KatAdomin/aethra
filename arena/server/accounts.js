@@ -2,7 +2,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { FileStore } from './store.js';
 import { CHARACTERS } from '../shared/characters/index.js';
-import { claim, wear, publicLook, badgeOf } from '../shared/cosmetics.js';
+import { claim, purchase, wear, publicLook, badgeOf } from '../shared/cosmetics.js';
 import { record, reap, emptyRecord, fixRecord, totals } from '../shared/record.js';
 import { STARTERS, buy, collect, fixHonor, hasHero, settle } from '../shared/honor.js';
 import { fixElo, settleElo } from '../shared/rank.js';
@@ -39,8 +39,8 @@ export class Accounts {
   }
   update(a, { name, hero, open, show }) { if (name !== undefined) { const old = fold(a.name); a.name = cleanName(name); this.index(a, old); } if (typeof open === 'boolean') a.open = open; if (VIEWERS.includes(show)) a.show = show; if (this.can(a, hero)) a.hero = hero; this.store.touch(); }
   // ---- cosméticos: `items` e `looks` ficam na própria conta (contas antigas não tinham)
-  /** Pedido do jogador: pegar na Loja, usar, comprar personagem ou receber do Caminho da honra. Devolve o motivo quando não dá. */
-  bag(a, m) { const why = m.do === 'claim' ? claim(a, m.id) : m.do === 'wear' ? wear(a, m.hero, m.slot, m.id) : m.do === 'buy' ? buy(a.honor, m.hero) : m.do === 'collect' ? collect(a.honor, m.at, m.hero) : m.do === 'pass' ? collectPass(a, m.n, m.track) : m.do === 'plus' ? openPlus(a) : 'Não entendi o pedido.'; if (!why) this.store.touch(); return why; }
+  /** Pedido do jogador: pegar ou comprar na Loja, usar, comprar personagem ou receber do Caminho da honra. Devolve o motivo quando não dá. */
+  bag(a, m) { const why = m.do === 'claim' ? claim(a, m.id) : m.do === 'gems' ? purchase(a, m.id) : m.do === 'wear' ? wear(a, m.hero, m.slot, m.id) : m.do === 'buy' ? buy(a.honor, m.hero) : m.do === 'collect' ? collect(a.honor, m.at, m.hero) : m.do === 'pass' ? collectPass(a, m.n, m.track) : m.do === 'plus' ? openPlus(a) : 'Não entendi o pedido.'; if (!why) this.store.touch(); return why; }
   /** Uma partida acabou para esta conta (Match.report). Soma no registro, entrega as recompensas cumpridas e, se a
    *  partida vale honra (open), acerta honra, moedas e o passe. ranked: vale Elo, mesmo saindo antes de a luta começar.
    *  Devolve { won, gain }, ou null se nada contou. */
