@@ -13,7 +13,7 @@ test('todo ataque básico de longe tem pente e recarga; os de perto não têm', 
 test('golpe de perto demora quase meio segundo ou mais e pesa mais que um tiro comum', () => {
   for (const c of melee) { assert.ok(c.primary.interval >= 0.45, `${c.id} ${c.primary.interval}`); assert.ok(Math.min(...c.primary.combo) >= 40, c.id); assert.ok(c.primary.hitDelay < c.primary.interval, c.id); }
 });
-test('vida bem maior: ninguém começa com menos de 750', () => { for (const c of Object.values(CHARACTERS)) assert.ok(c.health >= 750 && c.health % 5 === 0, `${c.id} ${c.health}`); assert.ok(PACE.harm > 1 && PACE.harm < 1.25); });
+test('vida bem maior: ninguém começa com menos de 750', () => { for (const c of Object.values(CHARACTERS)) assert.ok(c.health >= 750 && c.health % 5 === 0, `${c.id} ${c.health}`); for (const v of Object.values(PACE.harm)) assert.ok(v >= 1 && v < 1.25); assert.ok(PACE.harm.duelist > PACE.harm.vanguard, 'quem derruba é o duelista'); assert.ok(PACE.care.strategist > PACE.care.vanguard, 'quem cura é o estrategista'); });
 
 for (const { id, primary } of ranged) test(`${id}: esvazia o pente, recarrega sozinho e volta a atirar`, () => {
   const k = start(id); assert.equal(k.p.ammo, primary.clip); const a = k.run(primary.clip * primary.interval + 0.5, BTN.PRIMARY), shots = a.filter(e => e[0] === 'cast' && e[2] === 0).length;

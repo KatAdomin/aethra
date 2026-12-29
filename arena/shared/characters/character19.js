@@ -1,7 +1,7 @@
 // Escolhe o alvo, põe um preço nele e cobra com o machado.
 export default {
   id: 'character19', model: 'character19', role: 'duelist', tag: 'Machado e corvos',
-  health: 830, speed: 6.9, jump: 9,
+  health: 790, speed: 6.9, jump: 9,
   colors: { main: '#8fb8ff', alt: '#e6e9ff', deep: '#3c2a66' },
   difficulty: 2,
   ai: { range: [0, 3.6] },

@@ -2,7 +2,7 @@
 
 ## Modos novos
 
-- **Captura do Estandarte** (`shared/modes/capture.js`): pegue o estandarte inimigo e leve até o lugar do seu. Quem carrega anda mais devagar e aparece para todos. Caiu, larga; um aliado encosta e devolve, ou ele volta sozinho em 14 segundos. Vence quem capturar 3 vezes ou estiver na frente aos 7 minutos. No empate, a próxima captura decide.
+- **Captura do Estandarte** (`shared/modes/capture.js`): pegue o estandarte inimigo e leve até o lugar do seu. Quem carrega anda mais devagar e aparece para todos. Caiu, larga; um aliado encosta e devolve, ou ele volta sozinho em 14 segundos. Vence quem capturar 3 vezes ou estiver na frente aos 8 minutos. No empate, a próxima captura decide; se ninguém marcar na prorrogação, ganha quem carregou o estandarte por mais tempo.
 - **Última Equipe** (`shared/modes/rounds.js`): ninguém volta durante a rodada. Uma barreira fecha em volta do centro e fere quem fica fora, até na base. Quem caiu assiste aos aliados. Vence quem fizer 4 rodadas, em no máximo 9.
 
 ## Ranqueada
@@ -17,15 +17,17 @@
 
 ### Elo e graus
 
-| Grau | Começa em | Vitória | Derrota |
-|---|---|---|---|
-| Grau 5 (o primeiro) | 0 | +10 | −5 |
-| Grau 4 | 150 | +10 | −7 |
-| Grau 3 (o maior, por enquanto) | 300 | +10 | −8 |
+| Grau | Começa em | Vitória | Derrota | Prêmio |
+|---|---|---|---|---|
+| Grau 5 (o primeiro) | 0 | +10 | −5 | |
+| Grau 4 | 150 | +10 | −7 | |
+| Grau 3 (o maior, por enquanto) | 300 | +10 | −8 | personagem 41, Hana |
 
 O Elo nunca fica abaixo de 0. Empate não muda nada. Sair depois do cara ou coroa conta como derrota; quem cai tem um minuto para voltar ao lugar. Vencer parado a partida toda não dá Elo. As partidas também contam para honra, moedas e perfil.
 
-Para mudar os números ou somar um grau, edite `RANKS` e `WIN` em `shared/rank.js`. O desenho do emblema fica em `client/src/emblem.js`. Tempos, banimentos e ordem ficam em `shared/draft.js`.
+O prêmio vale pelo maior Elo que a conta já teve: quem chega ao grau recebe na hora e não perde se cair depois. Quem já tinha chegado recebe quando o servidor reiniciar. Ele não se compra nem sai no Caminho da honra, mas dá para testar no treino.
+
+Para dar outro personagem como prêmio, ponha `hero: 'characterNN'` na linha do grau. Para mudar os números ou somar um grau, edite `RANKS` e `WIN` em `shared/rank.js`. O desenho do emblema fica em `client/src/emblem.js`. Tempos, banimentos e ordem ficam em `shared/draft.js`.
 
 **Contra bots neste aparelho**: no jogo hospedado é treino do draft e não vale Elo. Na versão de teste, sem servidor, o Elo fica salvo só no aparelho.
 

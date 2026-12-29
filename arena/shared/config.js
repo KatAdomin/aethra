@@ -15,7 +15,8 @@ export const CONFIG = {
   regenRate: 54,          // vida por segundo
   pack: { small: 310, big: 680 },                                  // cruzes de cura do mapa
   phase: { select: 20, ended: 12 },
-  ultimate: { passive: 0.7, perDamage: 0.08, perHeal: 0.075 },   // % por segundo e por ponto de dano/cura
+  daze: { rest: 3, mult: 0.45 },                                   // quem acabou de ser atordoado resiste ao próximo atordoamento por um tempo
+  ultimate: { passive: 0.6, perDamage: 0.045, perHeal: 0.06 },   // % por segundo e por ponto de dano/cura
   camera: { dist: 4.3, side: 0.85, height: 1.72 },
 };
 export const DT = 1 / CONFIG.tick;

@@ -14,10 +14,10 @@ export function stepPoint(m, a, i, captureTime, dt) {
 }
 /** Trava do começo: devolve true enquanto as áreas estiverem fechadas. */
 export function locked(m, dt) { const o = m.obj; if (!(o.lock > 0)) return false; o.lock -= dt; if (o.lock <= 0) m.emit('unlock'); return true; }
-/** Relógio com prorrogação: acabou o tempo e há empate, segue até alguém passar à frente ou a prorrogação vencer. */
-export function clock(m, dt, extra) {
+/** Relógio com prorrogação: acabou o tempo e há empate, segue até alguém passar à frente ou a prorrogação vencer. edge: desempate, devolve a equipe ou -1. */
+export function clock(m, dt, extra, edge) {
   const o = m.obj; o.t -= dt; if (o.t > 0) return; const [a, b] = o.score;
-  if (a !== b) return m.finish(a > b ? 0 : 1); if (!o.over) { o.over = 1; m.emit('overtime'); } if (o.t < -extra) m.finish(-1);
+  if (a !== b) return m.finish(a > b ? 0 : 1); if (!o.over) { o.over = 1; m.emit('overtime'); } if (o.t < -extra) m.finish(edge ? edge(m) : -1);
 }
 export const pointState = a => [a.owner, r3(a.cap), a.capTeam, a.contested];
 export const base = o => ({ s: o.score.map(r2), lk: r2(Math.max(0, o.lock || 0)), ...o.t === undefined ? {} : { t: r2(Math.max(0, o.t)), ov: o.over || 0 } });

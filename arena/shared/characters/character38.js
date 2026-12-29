@@ -1,7 +1,7 @@
 // Todo gasto vira recibo, e todo recibo pode voltar a ser a coisa comprada. De preferência, em cima do inimigo.
 export default {
   id: 'character38', model: 'character38', role: 'strategist', tag: 'Recibos e surpresas',
-  health: 720, speed: 6.5, jump: 9,
+  health: 600, speed: 6.5, jump: 9,
   colors: { main: '#ffcf8a', alt: '#8fe0ff', deep: '#5a4a3a' },
   difficulty: 3,
   ai: { range: [6, 14] },

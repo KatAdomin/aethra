@@ -7,8 +7,9 @@ Tudo sai de `shared/characters/pace.js`. A ficha de cada personagem continua com
 | O quê | Mudança |
 |---|---|
 | Vida | × 1,3, mais 110 (vanguarda), 190 (duelista) ou 150 (estrategista). A média foi de 709 para 1081 |
-| Dano de tudo | × 1,12 |
-| Curas e escudos | × 1,35 |
+| Dano de tudo | × 1 (vanguarda), × 1,22 (duelista) ou × 1,04 (estrategista) |
+| Curas e escudos | × 1,35, ou × 1,6 para estrategistas |
+| Acerto individual | `TRIM`: alguns % a mais ou a menos em vida, dano e cura, medidos em partidas (`docs/PERSONAGEM-41-E-BALANCEAMENTO.md`) |
 | Vida de invocações e barreiras | × 1,5 |
 | Golpe básico de perto | intervalo × 1,65, com mais peso por golpe (× 1,3 a 1,5, conforme a função) |
 | Básico de média e longa distância | pente de 6 a 14 tiros e recarga de 1,25 a 1,8 s |

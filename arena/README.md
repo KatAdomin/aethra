@@ -54,7 +54,7 @@ As telas de carregamento duram 3 segundos além do necessário, de propósito (`
 
 ## Lobby
 
-O jogo abre no lobby, com as seções Jogar, Personagens, Loja, Personalização, Passe, Amigos, Equipe, Perfil e Configurações. O que cada uma já faz está em `docs/ATUALIZACAO-02.md`. Os personagens 13 a 28 estão em `docs/PERSONAGENS-13-A-28.md`, os 29 a 39 em `docs/PERSONAGENS-29-A-39.md`, e o 40, com o passe dele, em `docs/PERSONAGEM-40-E-PASSE.md`.
+O jogo abre no lobby, com as seções Jogar, Personagens, Loja, Personalização, Passe, Amigos, Equipe, Perfil e Configurações. O que cada uma já faz está em `docs/ATUALIZACAO-02.md`. Os personagens 13 a 28 estão em `docs/PERSONAGENS-13-A-28.md`, os 29 a 39 em `docs/PERSONAGENS-29-A-39.md`, o 40, com o passe dele, em `docs/PERSONAGEM-40-E-PASSE.md`, e o 41, com o balanceamento geral, em `docs/PERSONAGEM-41-E-BALANCEAMENTO.md`.
 
 Na primeira visita o servidor cria uma conta com identificador único, sem senha. Ela fica ligada ao navegador: limpar os dados do site ou trocar de aparelho cria outra.
 
@@ -67,10 +67,10 @@ Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `i
 | Modo | Como se vence |
 |---|---|
 | Conquista do Altar (o modo original, antes chamado "Domínio") | controlar o altar no centro até 100 pontos |
-| Dominação | somar 150 pontos com três áreas, ou estar na frente aos 7 minutos |
+| Dominação | somar 150 pontos com três áreas, ou estar na frente aos 8 minutos |
 | Escolta | levar o relicário mais longe que o adversário; as equipes trocam de papel na metade |
-| Combate em Equipe | 40 eliminações, ou estar na frente aos 7 minutos |
-| Captura do Estandarte | levar o estandarte inimigo até o lugar do seu 3 vezes, ou estar na frente aos 7 minutos |
+| Combate em Equipe | 30 eliminações, ou estar na frente aos 8 minutos |
+| Captura do Estandarte | levar o estandarte inimigo até o lugar do seu 3 vezes, ou estar na frente aos 8 minutos |
 | Última Equipe | rodadas sem renascer, com uma barreira que fecha; a primeira equipe com 4 rodadas |
 | Ranqueada | um dos seis modos acima, sorteado, com banimentos, escolha em ordem e Elo |
 | Treinamento | sozinho, sem fim: lições, alvos e opções na pausa |
@@ -132,9 +132,11 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Elo, draft e passe**: `shared/rank.js` (graus, ganhos e perdas), `shared/draft.js` (tempos, banimentos e ordem), `shared/season.js` e `shared/pass.js` (passe). Detalhes em `docs/RANQUEADA-E-PASSE.md`.
 
-**Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). **Hoje todos os personagens saem liberados**: é a linha `const FREE = true`. Com `false`, voltam o bloqueio, os preços e o personagem no nível 1 do passe; personagem novo entra bloqueado e o caminho cresce 500 sozinho.
+**Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). **Hoje todos os personagens saem liberados, menos os que são prêmio da Ranqueada** (`hero`, em `RANKS`, de `shared/rank.js`; hoje, a Hana no Grau 3): é a linha `const FREE = true`. Com `false`, voltam o bloqueio, os preços e o personagem no nível 1 do passe; personagem novo entra bloqueado e o caminho cresce 500 sozinho.
 
 **Ritmo da luta**: vida, dano, curas, golpes de perto, pentes e recargas saem de `shared/characters/pace.js`, que multiplica as fichas de todos de uma vez. Explicação em `docs/RITMO-E-EFEITOS-DE-SKIN.md`.
+
+**Equilíbrio**: `node tools/balance.mjs run medida.jsonl 300` joga centenas de partidas de bots em todos os modos e mapas, e `node tools/balance.mjs show medida.jsonl` mostra vitórias, dano e cura de cada personagem. O acerto individual fica em `TRIM`, em `shared/characters/pace.js`.
 
 **Somar uma tela de carregamento**: `client/assets/loading/screen04.webp`, `ARTS` em `client/src/loading.js`, o número no sorteio de `client/index.html` e uma linha `.a4{object-position:...}` em `client/style.css`.
 
@@ -150,7 +152,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Adicionar um mapa**: descreva a metade da equipe 0 em `shared/maps/map0X.js` com as peças de `kit.js`, registre em `CATALOG` e `FOR`, desenhe em `client/src/maps/map0X.js`, registre em `LOOKS`, em `client/src/world.js`, e ponha uma imagem de 288 x 186 em `client/assets/maps/`. `npm test` confere simetria, chão, paredes, caminhos e arquivos.
 
-**Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`; os personagens 11 a 28, com `python3 tools/build_cast.py`; as skins, com `python3 tools/build_skins.py`. As imagens estão em `tools/reference/`. Para comparar com a folha: `node tools/compare.mjs pasta character01.casual flat`.
+**Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`; os personagens 11 a 41, com `python3 tools/build_cast.py`; as skins, com `python3 tools/build_skins.py`. As imagens estão em `tools/reference/`. Para comparar com a folha: `node tools/compare.mjs pasta character01.casual flat`.
 
 ## Hospedar na Square Cloud
 
@@ -161,10 +163,10 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 ## Limites conhecidos
 
 - As passarelas de grade da usina não têm parapeito, de propósito: dá para saltar delas. Telhados muito altos e o lado de fora das arenas são fechados por barreiras invisíveis.
-- Os 40 modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
+- Os 41 modelos foram reconstruídos a partir das imagens de referência, porque não havia arquivos 3D. As mãos são simples e o rosto não tem animação.
 - O corpo a corpo, a Lança Perfurante e a Palma Trocada valem contra o que está na tela, até 250 ms no passado. Os projéteis não: com ping alto é preciso mirar à frente do alvo.
 - As salas ficam na memória do servidor; reiniciar encerra as partidas e desfaz as equipes. As amizades ficam.
-- Os bots eliminam menos com os personagens 05, 06 e 07 do que com os outros.
+- O equilíbrio foi medido com bots. Personagens que dependem de mira ou combinação difícil podem render mais nas mãos de gente.
 - A camuflagem do personagem 07 é feita na tela: o servidor continua enviando a posição dele a todos.
 - Na Forma Colossal, o personagem 08 cresce só na aparência; a área que recebe tiros continua a mesma.
 

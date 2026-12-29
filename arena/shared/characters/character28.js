@@ -1,7 +1,7 @@
 // Sem truques: chega sem ser visto, tira a proteção e termina.
 export default {
   id: 'character28', model: 'character28', role: 'duelist', tag: 'Emboscada e arsenal',
-  health: 880, speed: 7.2, jump: 9.4,
+  health: 800, speed: 7.2, jump: 9.4,
   colors: { main: '#a98be0', alt: '#eaf2ea', deep: '#2a2436' },
   difficulty: 3,
   ai: { range: [0, 3.4] },

@@ -48,7 +48,7 @@ test('21: três arrancadas; o ritmo cresce a cada golpe; os quadros saltam de um
   k = duel('character21', 'character02', 30); k.p.ult = 100; k.run(0.2, BTN.A4); assert.ok(k.p.ult >= 100, 'sem alvo, não gasta');
 });
 test('22: cinco estilhaços congelam; a flor cura; o jardim quebra no fim', () => {
-  let k = duel('character22', 'character02', 6); let s = 0; for (let i = 0; i < 180; i++) { k.run(1 / 60, BTN.PRIMARY); s = Math.max(s, k.q.stun); } assert.ok(s > 0.7); assert.ok(k.events.some(e => e[0] === 'hit' && e[2] === 7));
+  let k = duel('character22', 'character02', 6); let s = 0; for (let i = 0; i < 180; i++) { k.run(1 / 60, BTN.PRIMARY); s = Math.max(s, k.q.stun); } assert.ok(s > 0.55); assert.ok(k.events.some(e => e[0] === 'hit' && e[2] === 7));
   k = duel('character22', 'character02', 8, 'character01'); k.f.hp = 100; k.at = k.f; k.run(0.3); k.run(0.1, BTN.A2); k.run(0.8); assert.ok(k.f.hp > 180);
   k = duel('character22', 'character02', 10); k.p.ult = 100; k.run(0.1, BTN.A4); k.run(3.8); const h = k.q.hp; k.run(1.2); assert.ok(h - k.q.hp > 90, 'fim ' + (h - k.q.hp));
 });

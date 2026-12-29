@@ -10,10 +10,12 @@ const atHome = f => !f.by && !(f.t > 0);
 const send = (m, f, i, why, id = 0) => { Object.assign(f, { pos: { ...f.home }, by: 0, t: 0 }); m.emit('flag', why, i, id); };
 /** Cai no chão, onde a pessoa estava. No vazio, volta direto. */
 function drop(m, f, i) { const y = groundAt(m.map, f.pos.x, f.pos.z, f.pos.y + 0.6); if (!(y > -3)) return send(m, f, i, 'home'); Object.assign(f, { pos: { x: f.pos.x, y, z: f.pos.z }, by: 0, t: RULES.back }); m.emit('flag', 'drop', i, 0); }
+/** Desempate: a equipe que passou mais tempo carregando o estandarte do adversário. */
+const carried = m => { const [a, b] = [0, 1].map(t => m.team(t).reduce((s, p) => s + p.stats.objective, 0)); return Math.abs(a - b) < 0.5 ? -1 : a > b ? 0 : 1; };
 export default {
   id: 'capture', name: 'Captura do Estandarte', short: 'Captura', online: true, target: RULES.target, config: { respawnTime: 6 }, reach: RULES.score,
   desc: `Pegue o estandarte do adversário e leve até o seu. Vence quem fizer ${RULES.target} capturas ou estiver na frente aos ${RULES.time / 60} minutos.`,
-  help: `Cada equipe tem um estandarte na frente da base. Encoste no do adversário para pegá-lo e leve até o lugar do seu para marcar. Quem carrega anda um pouco mais devagar e aparece para todo mundo. Se cair, o estandarte fica no chão: um aliado do dono devolve ao encostar, e ele volta sozinho depois de ${RULES.back} segundos. Vence quem fizer ${RULES.target} capturas ou estiver na frente quando o tempo acabar.`,
+  help: `Cada equipe tem um estandarte na frente da base. Encoste no do adversário para pegá-lo e leve até o lugar do seu para marcar. Quem carrega anda um pouco mais devagar e aparece para todo mundo. Se cair, o estandarte fica no chão: um aliado do dono devolve ao encostar, e ele volta sozinho depois de ${RULES.back} segundos. Vence quem fizer ${RULES.target} capturas ou estiver na frente quando o tempo acabar. Se nem a prorrogação desempatar, ganha quem carregou o estandarte por mais tempo.`,
   init: m => { const h = m.layout.home; return { score: [0, 0], t: RULES.time, flags: [planted(h), planted({ x: 0 - h.x, y: h.y, z: 0 - h.z })] }; },
   step(m, dt) {
     const o = m.obj;
@@ -26,7 +28,7 @@ export default {
       if (f.t > 0 && (f.t -= dt) <= 0) return send(m, f, i, 'home');
       for (const p of m.players.values()) if (!(p.dead > 0) && dist2(p.st, f.pos) < RULES.grab && Math.abs(p.st.y - f.pos.y) < 2.2) { if (p.team === i) { if (f.t > 0) return send(m, f, i, 'save', p.id); } else { f.by = p.id; f.t = 0; m.emit('flag', 'take', i, p.id); return; } }
     });
-    if (m.phase === 'play') clock(m, dt, RULES.extra);
+    if (m.phase === 'play') clock(m, dt, RULES.extra, carried);
   },
   onKill(m, p) { m.obj.flags.forEach((f, i) => { if (f.by === p.id) { f.pos = { x: p.st.x, y: p.st.y, z: p.st.z }; drop(m, f, i); } }); },
   /** Quem carrega volta correndo; dois vão atrás de quem levou o nosso; um guarda a casa; o resto ataca ou acompanha quem carrega. */

@@ -107,7 +107,7 @@ export class Match {
     if (p.nextHero) this.applyHero(p, p.nextHero);
     const list = this.map.spawns[p.team], s = this.mode.spawnAt?.(this, p) || list[this.team(p.team).indexOf(p) % list.length] || list[0];
     const ms = p.st.mobSeq; Object.assign(p.st, newMoveState(), { x: s.x, y: s.y, z: s.z, yaw: s.yaw, mobSeq: ms, ground: 1 });
-    p.cmd = { ...IDLE, yaw: s.yaw }; p.hp = p.def.health; p.shield = 0; p.dead = 0; p.stun = p.mute = p.dragT = 0; this.calm(p); p.vault = false; p.marks.clear(); p.hurtBy.clear(); p.combo = p.fortune = 0; this.fill(p); p.dashHits = null; p.raised = false; p.mobSeen = ms;
+    p.cmd = { ...IDLE, yaw: s.yaw }; p.hp = p.def.health; p.shield = 0; p.dead = 0; p.stun = p.mute = p.dragT = p.tough = 0; this.calm(p); p.vault = false; p.marks.clear(); p.hurtBy.clear(); p.combo = p.fortune = 0; this.fill(p); p.dashHits = null; p.raised = false; p.mobSeen = ms;
     this.emit('spawn', p.id, r2(s.x), r2(s.y), r2(s.z), r2(s.yaw));
   }
 
@@ -242,12 +242,12 @@ export class Match {
     src.stats.damage += real; src.ult = Math.min(100, src.ult + real * this.cfg.ultimate.perDamage);
     dst.hurtBy.set(src.id, this.time); this.mode.onDamage?.(this, src, dst, real);
     if (knock) { const [x, z, f, lift = 0] = knock, L = Math.hypot(x, z) || 1; dst.st.vx += x / L * f; dst.st.vz += z / L * f; if (lift) { dst.st.vy = Math.max(dst.st.vy, lift); dst.st.ground = 0; dst.st.y += 0.03; } }
-    if (stun) { dst.stun = Math.max(dst.stun, stun); dst.cast = null; }
+    if (stun) this.daze(dst, stun);
     if (mute) { dst.mute = Math.max(dst.mute, mute); dst.cast = null; }
     if (root) dst.st.root = Math.max(dst.st.root, root);
     if (mark) { const m = dst.marks.get(src.id) || { n: 0 }; m.n = Math.min(src.def.maxMarks || 5, m.n + mark); m.t = src.def.markTime || 8; if (src.def.bleed && !m.bleed) { m.bleed = 1; m.next = src.def.bleed.every; } dst.marks.set(src.id, m); }
     if (frail) dst.frail = { ...frail, by: src.id }; if (weak) dst.weak = { ...weak }; if (poison) dst.poison = { ...poison, next: dst.poison ? Math.min(dst.poison.next, poison.every) : poison.every, by: src.id };
-    const F = src.def.freeze; if (F && mark && dst.marks.get(src.id).n >= F.at) { dst.marks.delete(src.id); dst.stun = Math.max(dst.stun, F.stun); dst.cast = null; this.emit('hit', src.id, 7, r2(dst.st.x), r2(dst.st.y + 1), r2(dst.st.z)); }   // 7: congelou
+    const F = src.def.freeze; if (F && mark && dst.marks.get(src.id).n >= F.at) { dst.marks.delete(src.id); this.daze(dst, F.stun); this.emit('hit', src.id, 7, r2(dst.st.x), r2(dst.st.y + 1), r2(dst.st.z)); }   // 7: congelou
     const R = src.empower?.ramp; if (R && !dot && (src.empower.n || 0) < R.max) { src.empower.n = (src.empower.n || 0) + 1; src.empower.speed += R.speed; src.empower.haste += R.haste; }
     if (dst.empower?.thorns && !dot && real && Math.hypot(src.st.x - dst.st.x, src.st.z - dst.st.z) < 6) { const T = dst.empower.thorns; dst.empower.thorns = 0; this.damage(dst, src, real * T, { dot: true }); if (dst.empower) dst.empower.thorns = T; }
     if (src.empower?.lifesteal) this.heal(src, src, real * src.empower.lifesteal, true);
@@ -255,6 +255,8 @@ export class Match {
     if (dst.hp <= 0) this.kill(dst, src);
     return real;
   }
+  /** Atordoa. Um atrás do outro dura bem menos, para ninguém ficar preso do começo ao fim. */
+  daze(p, t) { const D = this.cfg.daze; if (this.time < (p.tough || 0)) t *= D.mult; p.stun = Math.max(p.stun, t); p.tough = this.time + t + D.rest; p.cast = null; }
   /** Sangramento: um tanto por marca, de tempos em tempos. Na suprema de quem causou, fere mais e vira vida. */
   bleed(p, m, src) {
     if (!src?.def.bleed) { m.bleed = 0; return; } const { every, damage } = src.def.bleed, E = src.empower; m.next += every;
