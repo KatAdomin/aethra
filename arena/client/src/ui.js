@@ -27,7 +27,7 @@ export class Screens {
   }
   /** iPhone: o Safari não deixa páginas ligarem a tela cheia; pelo ícone o jogo já abre assim. */
   shortcut(back) {
-    const n = el('<section class="screen modal"><div class="box"><h2>Tela cheia no iPhone</h2><p>No iPhone, o navegador não deixa um jogo ligar a tela cheia. Abrindo pelo ícone, ele ocupa a tela toda:</p><ol class="steps"><li>No Safari, toque em <b>Compartilhar</b>, o quadrado com a seta para cima.</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Abra o Arena pelo ícone novo.</li></ol><p>O ícone pode começar com uma conta nova. Se for o caso, a conta de agora continua aqui no navegador.</p><button class="btn main">Entendi</button></div></section>'); $('.btn', n).onclick = back; this.open('shortcut', n);
+    const n = el('<section class="screen modal"><div class="box"><h2>Tela cheia no iPhone</h2><p>No iPhone, o navegador não deixa um jogo ligar a tela cheia. Abrindo pelo ícone, ele ocupa a tela toda:</p><ol class="steps"><li>No Safari, toque em <b>Compartilhar</b>, o quadrado com a seta para cima.</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Abra o Kaisen X pelo ícone novo.</li></ol><p>O ícone pode começar com uma conta nova. Se for o caso, a conta de agora continua aqui no navegador.</p><button class="btn main">Entendi</button></div></section>'); $('.btn', n).onclick = back; this.open('shortcut', n);
   }
   /** mode: explica só o modo da partida; sem ele, apresenta todos. */
   help(back, mode) {

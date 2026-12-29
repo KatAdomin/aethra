@@ -1,4 +1,4 @@
-# Arena
+# Kaisen X
 
 Hero shooter 3D multiplayer, 4 contra 4, no navegador. Projeto de fã independente e gratuito: não há pagamento nem anúncio. A Loja usa só diamantes ganhos jogando.
 

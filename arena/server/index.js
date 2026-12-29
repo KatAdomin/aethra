@@ -1,4 +1,4 @@
-// Servidor da arena: entrega o jogo (HTTP) e roda as partidas (WebSocket) no mesmo endereço.
+// Servidor do Kaisen X: entrega o jogo (HTTP) e roda as partidas (WebSocket) no mesmo endereço.
 //   npm start            -> porta da variável PORT; sem ela, 80, ou 8090 se a 80 não puder ser usada
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws';
@@ -47,6 +47,6 @@ wss.on('connection', ws => lobby.connect(ws)); wss.on('error', () => {});   // e
 const beat = setInterval(() => { for (const ws of wss.clients) { if (ws.dead) { ws.terminate(); continue; } ws.dead = true; ws.ping(); } }, 15000);
 server.on('error', e => { if (!process.env.PORT && server.listening === false && ['EACCES', 'EADDRINUSE'].includes(e.code) && !server.retried) { server.retried = true; return server.listen(8090, HOST); } console.error(`Não consegui abrir a porta: ${e.message}`); process.exit(1); });
 server.listen(PORT, HOST);
-server.on('listening', () => { console.log(`Arena no ar: http://localhost:${server.address().port}`); assets.fill(); });
+server.on('listening', () => { console.log(`Kaisen X no ar: http://localhost:${server.address().port}`); assets.fill(); });
 const stop = () => { clearInterval(beat); lobby.close(); for (const ws of wss.clients) ws.close(1001, 'reinício'); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
 process.on('SIGTERM', stop); process.on('SIGINT', stop);

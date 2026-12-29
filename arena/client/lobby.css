@@ -6,7 +6,7 @@
 
 /* barra */
 .topbar{position:absolute;inset:0 0 auto;height:var(--bar);padding:var(--st) calc(16px + var(--sr)) 0 calc(20px + var(--sl));display:flex;align-items:stretch;gap:22px;background:var(--ink);z-index:1}
-.brand{font:italic 700 34px/1 "Barlow C","Arial Narrow",sans-serif;letter-spacing:-.01em;padding:0 4px}
+.brand{white-space:nowrap;font:italic 700 34px/1 "Barlow C","Arial Narrow",sans-serif;letter-spacing:-.01em;padding:0 4px}
 .topbar nav{display:flex;flex:1;min-width:0}
 .topbar nav button{position:relative;padding:0 13px;font-weight:600;font-size:20px;color:var(--mute);white-space:nowrap;transition:color .15s}
 .topbar nav svg,.topbar nav .short{display:none}
