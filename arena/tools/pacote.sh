@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf dist/artefato dist/copia dist/arena-squarecloud*.zip; mkdir -p dist/artefato
-zip -qr dist/arena-squarecloud.zip squarecloud.app package.json package-lock.json README.md server shared client
 mkdir dist/copia; cp -r squarecloud.app package.json package-lock.json README.md server shared client dist/copia/
+python3 tools/leve.py dist/copia; (cd dist/copia && zip -qr ../arena-squarecloud.zip .)
 python3 tools/leve.py dist/copia dist/arena-squarecloud-leve.zip; rm -rf dist/copia
 cp -r client shared dist/artefato/; rm dist/artefato/client/index.html dist/artefato/client/app.webmanifest
 python3 - <<'P'

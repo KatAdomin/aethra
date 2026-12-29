@@ -4,12 +4,16 @@ import { CHARACTERS } from '../../shared/characters/index.js'; import { modelOf 
 
 const loader = new GLTFLoader(), cache = new Map(), ready = new Set(), url = at => new URL(`../assets/${at}.glb`, import.meta.url).href;
 const ROOM = 12;   // modelos prontos ao mesmo tempo. Uma partida cabe inteira; os que ninguém está usando saem, do mais antigo para o mais novo
+const STANDIN = ['character01', 'character02', 'character04'];   // quem aparece no lugar de um modelo que não chegou
 let turn = 0;
 /** Baixa o modelo (o da skin, se houver) uma vez só. progress recebe de 0 a 1 quando o tamanho é conhecido. */
-export function loadCharacter(id, skin, progress) {
+export function loadCharacter(id, skin, progress, tries = 0) {
   const at = modelOf(id, skin), old = cache.get(at); if (old) { old.last = ++turn; return old.p; }
   const e = { at, last: ++turn, used: 0, gltf: null, p: null }; cache.set(at, e);
-  e.p = loader.loadAsync(url(at), x => { if (x.lengthComputable) progress?.(Math.min(1, x.loaded / x.total)); }).then(g => { ready.add(at); g.entry = e; e.gltf = prepare(g, () => loader.loadAsync(url(at)).then(q => { let img; q.scene.traverse(o => { if (o.isMesh) img = o.material.map.image; }); return img; })); tidy(); return g; }).catch(err => { cache.delete(at); if (at !== modelOf(id)) return loadCharacter(id); throw err; });   // skin que não chegou: joga com o original
+  e.p = loader.loadAsync(url(at), x => { if (x.lengthComputable) progress?.(Math.min(1, x.loaded / x.total)); }).then(g => { ready.add(at); g.entry = e; e.gltf = prepare(g, () => loader.loadAsync(url(at)).then(q => { let img; q.scene.traverse(o => { if (o.isMesh) img = o.material.map.image; }); return img; })); tidy(); return g; }).catch(async err => {   // skin que não chegou: joga com o original; original que não chegou: tenta de novo e, por fim, entra com o modelo de outro
+    cache.delete(at); if (at !== modelOf(id)) return loadCharacter(id); if (tries < 2) { await new Promise(r => setTimeout(r, 900 * (tries + 1))); return loadCharacter(id, skin, progress, tries + 1); }
+    const other = STANDIN.find(x => x !== id && ready.has(x)) || STANDIN[STANDIN.indexOf(id) + 1]; if (!other) throw err; return loadCharacter(other, null, progress, 1);
+  });
   return e.p;
 }
 /** O modelo já está pronto para aparecer? */
