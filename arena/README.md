@@ -160,7 +160,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Refazer os modelos**: `pip install numpy pillow scipy` e `python3 tools/build_characters.py`; os personagens 11 a 41, com `python3 tools/build_cast.py`; as skins, com `python3 tools/build_skins.py`. As imagens estão em `tools/reference/`. Para comparar com a folha: `node tools/compare.mjs pasta character01.casual flat`.
 
-**Modelos com encaixe fino** (personagens 1 a 15 e 41): `python3 tools/refit.py 1 2 …`. `fit.py` alinha as vistas da folha, leva a malha até o contorno nas quatro vistas e refaz a pintura peça por peça; `pieces.py` tem mão, calçado, rosto e mechas tirados do desenho; `sheets.py` prepara as folhas finas de `tools/reference/fine/`. A ficha de cada personagem é uma linha de `SPEC`, em `refit.py`. `build_characters.py` e `build_cast.py` já chamam o encaixe para quem tem ficha. Para conferir: `node tools/compare.mjs <pasta> 1,2,…`.
+**Modelos com encaixe fino** (personagens 1 a 31 e 41): `python3 tools/refit.py 1 2 …`. `fit.py` alinha as vistas da folha, leva a malha até o contorno nas quatro vistas e refaz a pintura peça por peça; `pieces.py` tem mão, calçado, rosto e mechas tirados do desenho; `sheets.py` prepara as folhas finas de `tools/reference/fine/`. A ficha de cada personagem é uma linha de `SPEC`, em `refit.py`. `build_characters.py` e `build_cast.py` já chamam o encaixe para quem tem ficha. Para conferir: `node tools/compare.mjs <pasta> 1,2,…`.
 
 ## Hospedar na Square Cloud
 

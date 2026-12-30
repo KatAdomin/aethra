@@ -29,6 +29,8 @@ def build(m, sh):
     H = P(head=True, front_bias=1.0, hair=True)
     fringe(m, V, [(0, 60, -2, 142, 9), (-10, 60, -14, 122, 9), (12, 60, 14, 128, 9), (-22, 60, -26, 112, 9), (24, 60, 28, 114, 9), (-36, 62, -42, 122, 9), (36, 62, 42, 124, 9), (54, 70, 60, 182, 10), (-54, 70, -60, 182, 10)], H, out=1.04)
     crown(m, 64, -34, 74, (0, 92, -4), (44, 46, 46), lambda el, az: 66 + 18 * smooth(100, 165, abs(az)) - max(0, el - 30) * .1, 14, 7, h4, 31, lift=4, var=.13, skip=lambda el, az: abs(az) < 84 or el < -12 and abs(az) < 118 or el > 58 and abs(az) < 120)
+    m.tag = 'hair'
     for k in (1, -1):
         cap(m, (k * 36, 32, 17), (16, 15, 16), h4, rows=6, n=10, low=1.3); torus(m, (k * 32, 44, 16), 9, 3, W_HEAD, solid(*hair[:2]), n=10, k=5, tilt=(k * 3, 0))
         for j in range(3): strand(m, [(k * 36 + 15.5 * math.sin(t) * math.cos(j * 1.05), 32 - 14.5 * math.cos(t), 17 + 15.5 * math.sin(t) * math.sin(j * 1.05)) for t in np.linspace(-1.4, 1.4, 6)], [1.2] * 6, [1.2] * 6, solid(hair[0]), W_HEAD)
+    m.tag = None

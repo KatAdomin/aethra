@@ -16,13 +16,13 @@ def build(m, sh):
             rx, zf, zb = lerp(y, [222, 250, 300, 356], [94, 90, 86, 88]), lerp(y, [222, 260, 356], [70, 76, 62]), lerp(y, [222, 300, 356], [-74, -74, -66]); q = (abs(s) ** 2.5 + abs(c) ** 2.5) ** (-1 / 2.5); col.append((rx * s * q * 1.02, y, (zf if c > 0 else -zb) * c * q * 1.03 + (0 if c > 0 else 0)))
         G.append(col)
     jacket(m, G, P('fb', squeeze=lim([222, 356], [84, 78]), ymax={0: 338, 2: 345}), solid(cloth[0]))
-    fur(m, [np.array(c[-1]) + (0, -2, 0) for c in G], 17, 8, solid(*white[:3]), w_torso, 5, lambda p, i: (p[0] * .003, 1, p[2] * .003))
-    for k in (1, -1): strand(m, [(k * 38, 222, 72), (k * 52, 290, 66), (k * 68, 354, 52)], [2.4] * 3, [2.4] * 3, solid((196, 198, 204), (226, 228, 232)), w_torso)
+    m.tag = 'fur'; fur(m, [np.array(c[-1]) + (0, -6, 0) for c in G], 11, 9, solid(*white[:3]), w_torso, 5, lambda p, i: (p[0] * .003, 1, p[2] * .003)); m.tag = None
     # gola de pelo
-    ring = [(s * lerp(c, [-1, 0, .9], [74, 98, 40]), lerp(c, [-1, -.3, .4, .94], [122, 128, 150, 192]), lerp(c, [-1, 0, .94], [-74, -24, 58])) for s, c in ((math.sin(t), math.cos(t)) for t in np.radians(np.linspace(20, 340, 27)))]
-    rope(m, ring, [15 + 9 * math.sin(math.pi * i / 26) for i in range(27)], solid(*white), W_CHEST, n=7)
+    m.tag = 'fur'; ring = [(s * lerp(c, [-1, 0, .9], [74, 98, 40]), lerp(c, [-1, -.3, .4, .94], [136, 134, 152, 192]), lerp(c, [-1, 0, .94], [-74, -24, 58])) for s, c in ((math.sin(t), math.cos(t)) for t in np.radians(np.linspace(20, 340, 27)))]
+    rope(m, ring, [14 + 16 * math.sin(math.pi * i / 26) for i in range(27)], solid(*white), W_CHEST, n=7)
     C0 = np.array([0, 150, -14]); 
-    for j, (dy, ln, th) in enumerate(((-9, 40, 12), (6, 42, 13), (-20, 30, 11), (-2, 40, 14), (-14, 36, 13))): fur(m, [np.array(p) + (0, dy, 0) for p in ring], ln, th, solid(*white), W_CHEST, 7 + j, lambda p, i, up=(-.75, .3, -1.3, -.2, -.45)[j]: np.array([p[0], 0, p[2] + 14]) / 90 + (0, up, 0), th=6)
+    for j, (dy, ln, th) in enumerate(((-9, 31, 12), (6, 32, 13), (-20, 24, 11), (-2, 31, 14), (-14, 28, 13))): fur(m, [np.array(p) + (0, dy, 0) for p in ring], ln, th, solid(*white), W_CHEST, 7 + j, lambda p, i, up=(-.75, .3, -1.3, -.2, -.45)[j]: np.array([p[0], 0, p[2] + 14]) / 90 + (0, up, 0), th=6)
+    m.tag = None
     # cinto, fivela, plaqueta
     body(m, [(386, 72, 584, 694), (391, 74, 580, 697), (411, 77, 578, 699), (416, 76, 580, 698)], lambda p: {'spine': .4, 'hips': .6}, P('fb', ymin={0: 395, 2: 396}, ymax={0: 408, 2: 412}, squeeze=side_in(60, .8)), k=4)
     flat(m, [(-22, 390, 91), (22, 390, 91), (22, 416, 92), (-22, 416, 92)], 8, W_HIPS, P('fb'), (0, 0, 1)); star(m, 0, 403, 95, 13, 11, W_HIPS, solid((150, 128, 60), (206, 184, 96)), 3)
@@ -38,8 +38,9 @@ def build(m, sh):
     tubes(m, [(446, 97, 142, 656, 706), (484, 96, 134, 652, 704)], w_arm, k=2, paint=solid(*m.skin))
     for s in 'RL':
         k = -1 if s == 'R' else 1; c = np.array([k * 141, 456, B.ZL - 688]); pts = [c + (math.sin(t) * 24, 0, math.cos(t) * 28) for t in np.linspace(0, 2 * math.pi, 13)[:-1]]
-        rope(m, [c + (0, -13, 0), c, c + (0, 13, 0)], [24, 29, 23], solid(*white), rigid('lowerArm' + s), n=9)
+        m.tag = 'fur'; rope(m, [c + (0, -13, 0), c, c + (0, 13, 0)], [24, 29, 23], solid(*white), rigid('lowerArm' + s), n=9)
         for j, (dy, up) in enumerate(((-6, -.9), (4, .1), (8, .9))): fur(m, [p + (0, dy, 0) for p in pts], 23, 9, solid(*white), rigid('lowerArm' + s), 30 + j, lambda p, i, up=up, c=c: np.array([p[0] - c[0], 0, p[2] - c[2]]) / 28 + (0, up, 0), th=5)
+    m.tag = None
     # cabeça
     face(m, sh, 90, 145, 37, -13, m.skin, fringe=70)
     ears(m, 37, 74, 104, -8, 10, 8)
@@ -47,10 +48,11 @@ def build(m, sh):
     d, h4 = solid(*hair[:2]), solid(*hair)
     V = [(14, 15, 622, 668), (20, 32, 604, 682), (32, 42, 592, 690), (46, 46, 587, 693), (60, 45, 589, 692), (80, 39, 600, 690), (104, 35, 622, 682)]
     wig(m, sh, [(0, 66), (12, 70), (24, 66), (34, 74), (44, 70), (52, 80), (58, 96), (63, 100), (68, 78), (84, 74), (98, 80), (112, 98), (140, 104), (180, 106)], V, d, tuck=lambda a: lerp(abs(a), [0, 45, 60, 90, 180], [2, 6, 8, 6, 0]))
-    rnd = np.random.RandomState(4)
+    rnd = np.random.RandomState(4); m.tag = 'hair'
     for el, az in golden(30, 2, 88):                             # cachos do topete
         if el < 22 and abs(az) > 95: continue
         e, a = math.radians(el), math.radians(az); dd = np.array([math.cos(e) * math.sin(a), -math.sin(e), math.cos(e) * math.cos(a)]); K0 = np.array([43., 42, 50]); p = np.array([0, 57, 28]) + dd * K0; t = np.cross(dd, (0, 1, .3)); t /= np.linalg.norm(t); t = t * rnd.choice([-1, 1]); spike(m, p - t * 14 - dd * 6, p + t * 15 - dd * 3, 12, 6, dd, h4, bend=dd * 6, mid=.5, mid_w=1.1)
+    m.tag = None
 
 from .parts import cloth as _cloth
 def jacket(m, G, paint, inner): _cloth(m, G, w_torso, paint, inner, lambda p: (p[0], 0, p[2] + 2), 5)

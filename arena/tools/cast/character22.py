@@ -9,11 +9,13 @@ def build(m, sh):
     nape(m, [(130, 20, 616, 660), (155, 23, 614, 664), (170, 26, 612, 666)])
     body(m, [(150, 28, 612, 668), (160, 40, 603, 676), (174, 58, 594, 686), (190, 74, 584, 694), (206, 82, 575, 699), (245, 86, 564, 705), (290, 83, 557, 707), (330, 80, 555, 707)], k=11, paint=P('fb', ymin={2: 150}, squeeze=lim([150, 180, 220, 330], [30, 56, 74, 70])))
     # manto preto, saia pregueada e barra clara
+    def w_skirt(p):                                            # passo curto: a saia vai junto com a perna, que não atravessa o pano
+        y = p[1]; leg = .97 * smooth(400, 640, y); l = smooth(-13, 13, p[0]); b = smooth(360, 410, y); q = .75 * smooth(700, 840, y); return {'spine': 1 - b, 'hips': b * (1 - leg)} | {f'{o}Leg{s}': b * leg * j * h for s, j in (('L', l), ('R', 1 - l)) for o, h in (('upper', 1 - q), ('lower', q))}
     W = lambda p: w_torso(p) if p[1] < 400 else w_skirt(p)
     R = wide(m, [(272, 188, 350, 560, 709), (320, 186, 352, 553, 710), (400, 182, 356, 550, 711), (500, 162, 374, 545, 713), (600, 146, 392, 536, 713), (680, 139, 402, 528, 714), (722, 135, 405, 526, 716)], W, zone(lambda x, y, z, n: y < 300 + (6 if x > 0 else 0) and False, solid(*black), hip(black[:2], P('all', front_bias=1.1, side_from=600, ymin={0: 310, 2: 310}, squeeze=lim([272, 400, 520, 620], [70, 74, 92, 200], .96)), 602)), n=24, k=12, topfn=lambda x, z: lerp(x, [-72, 38], [34, -8]), cap0=False, cap1=False,
              hemfn=lambda x, z: lerp(x, [-130, 0, 130], [20, 12, -24]) + lerp(z, [-78, 20, 110], [16, -14, 0])); lining(m, R[-1], w_skirt, (black[0], black[0]), depth=40, k=.95)
-    R = wide(m, [(620, 164, 384, 550, 700), (740, 145, 398, 538, 708), (800, 136, 406, 531, 712), (864, 129, 412, 527, 716)], n=30, k=6, folds=1, depth=.06, cap1=False, cap0=False, paint=P('all', front_bias=1.1, squeeze=lambda p: p[0] * .95, ymin={k: 762 for k in range(4)}), hemfn=lambda x, z: lerp(abs(x), [50, 138], [13, -4])); lining(m, R[-1], w_skirt, plum[:2], depth=60, k=.94)
-    R = wide(m, [(780, 190, 352, 560, 690), (860, 187, 357, 557, 696), (902, 186, 358, 557, 696)], n=20, k=4, cap0=False, cap1=False, paint=P('all', front_bias=1.1, ymin={k: 884 for k in range(4)}, squeeze=lambda p: p[0] * .94)); lining(m, R[-1], w_skirt, white[:2], depth=60, k=.94)
+    R = wide(m, [(620, 164, 384, 550, 700), (740, 145, 398, 538, 708), (800, 136, 406, 531, 712), (864, 129, 412, 527, 716)], w_skirt, n=30, k=6, folds=1, depth=.06, cap1=False, cap0=False, paint=P('all', front_bias=1.1, squeeze=lambda p: p[0] * .95, ymin={k: 762 for k in range(4)}), hemfn=lambda x, z: lerp(abs(x), [50, 138], [13, -4])); lining(m, R[-1], w_skirt, plum[:2], depth=60, k=.94)
+    R = wide(m, [(780, 190, 352, 560, 690), (860, 187, 357, 557, 696), (902, 186, 358, 557, 696)], w_skirt, n=20, k=4, cap0=False, cap1=False, paint=P('all', front_bias=1.1, ymin={k: 884 for k in range(4)}, squeeze=lambda p: p[0] * .94)); lining(m, R[-1], w_skirt, white[:2], depth=60, k=.94)
     tubes(m, [(740, 200, 258, 615, 680), (880, 217, 256, 632, 667), (930, 218, 256, 631, 668), (950, 214, 257, 622, 672)], w_leg, k=4, side_from=0, ymin={k: 908 for k in range(4)}, keep=.85)
     shoes(m, 990, (191, 262, 554, 681), [(990, 558, .93), (976, 564, .9), (962, 590, .86), (950, 612, .83)], (938, 214, 257, 622, 671, 0), 1003, split=988)
     # manga clara (direita) e preta (esquerda), mãos
@@ -28,4 +30,6 @@ def build(m, sh):
     m.hair_layer = lambda r, g, b: (b > r) & (r > 150) & (abs(r - g) < 26)
     V = [(16, 14, 614, 650), (22, 32, 597, 667), (34, 45, 584, 680), (50, 52, 576, 688), (72, 55, 573, 691), (110, 56, 573, 692), (143, 56, 574, 692)]
     wig(m, sh, [(0, 84), (9, 86), (18, 84), (28, 86), (37, 88), (40, 104), (42, 139), (55, 142), (72, 141), (90, 142), (112, 141), (135, 142), (158, 141), (180, 142)], V, solid(*hair[:2]), zone(lambda x, y, z, n: y > 74 and (abs(x) > 24 or n[2] < 0), solid(*hair), P(head=True, hair=True)), dz=5, inset=60)
-    for k in (1, -1): flat(m, [(k * 55, 54, 8), (k * 55, 58, 20), (k * 55, 68, 21), (k * 55, 77, 11), (k * 55, 72, -1), (k * 55, 62, -3)], 7, W_HEAD, solid(*red), (k, 0, 0))
+    m.tag = 'pin'
+    for k, d in ((1, 0), (-1, 16)): flat(m, [(k * 56, 54, 8 + d), (k * 56, 58, 20 + d), (k * 56, 68, 21 + d), (k * 56, 77, 11 + d), (k * 56, 72, -1 + d), (k * 56, 62, -3 + d)], 8, W_HEAD, solid(*red), (k, 0, 0))
+    m.tag = None

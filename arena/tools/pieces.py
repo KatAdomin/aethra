@@ -20,20 +20,27 @@ def hand(m, s, mir, R):
     X = lambda x: x + dx - B.CX; D = zf - zb; Z = lambda t: zb + D * t
     # linha de fora e de dentro da mão vista de frente; a palma vai até os nós dos dedos
     def ring(y, a, b, z0, z1, n=10, e=3.4): return mir(B.oval(y + y0, X(a), X(b), Z(z0), Z(z1), n, e))
-    m.loft([ring(497, 72, 106, .02, .84), ring(512, 71, 106, .0, .9), ring(524, 70, 104, -.01, .95), ring(533, 69.2, 95, -.01, .97), ring(543, 69.6, 89, .0, .97)], w, p)
+    A, C_ = [72, 106, .02, .84], [71, 106, .0, .9]
+    if not NOTCH['both']: R = {**R, 'wrist': None}            # primeira leva: punho como estava
+    if R.get('wrist') is not None:                             # braço à mostra: a mão começa na largura do punho
+        (xa, za), (xb, zb_) = R['wrist']; q = [xa + B.CX - dx, xb + B.CX - dx, (za - zb) / D, (zb_ - zb) / D]; q = [max(q[0], 70), min(q[1], 107), max(q[2], -.04), min(q[3], .95)]
+        if q[1] - q[0] > 14 and q[3] - q[2] > .3: A, C_ = q, [(s_ + 2 * t_) / 3 for s_, t_ in zip(q, C_)]
+    m.loft([ring(497, *A), ring(512, *C_), ring(524, 70, 104, -.01, .95), ring(533, 69.2, 95, -.01, .97), ring(543, 69.6, 89, .0, .97)], w, p)
     # dedos: seções ao longo da dobra; cada dedo é uma tira, encostada na vizinha
     P = [((69.6, 541), (89, 540)), ((71.2, 549), (89.6, 547)), ((74.5, 556.5), (91.2, 552.5)), ((85.5, 567), (96.5, 560)), ((96.5, 576), (101.5, 568))]
+    if NOTCH['fist']: P = [((69.6, 531), (89, 530)), ((69.8, 543), (88, 538)), ((74, 552), (89, 543)), ((85, 556.5), (92, 544)), ((96, 551), (94, 540)), ((99, 541), (94, 534))]
     for i, (a, b, drop) in enumerate(((.03, .27, -14), (.262, .508, -9), (.497, .748, -6), (.735, .97, -5))):
         S = []
         for k, (o, q) in enumerate(P):
-            t = k / 4; sh = drop * t; za, zb_ = Z(a + .012 * t + (.05 * t if i == 0 else 0)), Z(b - .012 * t); zm = (za + zb_) / 2; o, q = np.array(o, float) + (sh * .5, sh), np.array(q, float) + (sh * .5, sh); c = (o + q) / 2
+            t = k / 4; sh = 0 if NOTCH['fist'] else drop * t; za, zb_ = Z(a + .012 * t + (.05 * t if i == 0 else 0)), Z(b - .012 * t); zm = (za + zb_) / 2; o, q = np.array(o, float) + (sh * .5, sh), np.array(q, float) + (sh * .5, sh); c = (o + q) / 2
             pt = lambda v, z: (X(v[0]), v[1] + y0, z); S.append(mir([pt(o, za + 1.4), pt(o + (c - o) * -.10, zm), pt(o, zb_ - 1.4), pt(c, zb_), pt(q, zb_ - 1.2), pt(q, za + 1.2), pt(c, za)]))
         m.loft(S, w, p)
-    T = [ring(508, 91, 106.5, .55, .97, 8, 2.8), ring(522, 92, 107.5, .62, 1.03, 8, 2.8), ring(535, 94, 107.8, .68, 1.05, 8, 2.8), ring(546, 96, 107, .72, 1.0, 8, 2.8)]
+    T = [ring(508, 91, 106.5, .55, .97, 8, 2.8) if R.get('wrist') is None else ring(513, 90, min(104, A[1]), max(.45, A[2] + .1), min(.9, A[3]), 8, 2.8), ring(522, 92, 107.5, .62, 1.03, 8, 2.8), ring(535, 94, 107.8, .68, 1.05, 8, 2.8), ring(546, 96, 107, .72, 1.0, 8, 2.8)]
+    if NOTCH['fist']: T = T[:3] + [ring(541, 92, 103, .6, 1.02, 8, 2.8)]
     m.loft(T, w, p)
     if 'nail' in R: m.loft([ring(k, 96.2, 107.4, .71, 1.02, 8, 2.8) for k in (539.5, 547)], w, B.solid(R['nail']))
 
-NOTCH = {'notch': 6.5, 'splay': 0, 'plug': True}
+NOTCH = {'notch': 6.5, 'splay': 0, 'plug': True, 'both': False, 'fist': False}
 SOLE = ((0, .28), (.05, .41), (.25, .46), (.45, .43), (.65, .5), (.82, .49), (.93, .37), (1, .16))
 def shoe(m, sole_paint, upper_paint, sole_y, foot, levels, top_ring, bottom=997.5):
     """Calçado em fatias do calcanhar ao bico: a altura de cada fatia sai do perfil de lado, a largura sai do contorno da sola."""
@@ -70,7 +77,14 @@ def slices(m, R, w, paint):
         for i in range(n): m.tri(r.mean(0), r[i], r[(i + 1) % n], w, paint, o)
 
 def face_line(sh, y):
+    q = side_line(sh, y)
+    return side_line(sh, y, True) if q is None and NOTCH['both'] else q
+def side_line(sh, y, other=False):
     """Frente do rosto (z) na segunda vista, só onde o que aparece é pele."""
+    if other:                                                  # cabelo na frente do perfil: tenta a vista do outro lado
+        r = sh.mask[int(round(y))]; z = int(B.HEAD_C[3] if B.HEAD_C else B.ZR); c = np.where(r[z - 110:z + 110])[0]
+        if not len(c): return None
+        x = z - 110 + (c.max() if B.SIDE1 < 0 else c.min()); p = sh.a[int(round(y)), x + 4 * B.SIDE1].astype(int); return (x + (1 if B.SIDE1 < 0 else 0) - B.ZR) * -B.SIDE1 if p[0] > 130 and p[0] - p[2] > 14 and p[1] > .68 * p[0] else None
     r = sh.mask[int(round(y))]; z = B.ZL if not B.HEAD_C else B.HEAD_C[1]; lo, hi = int(z - 110), int(z + 110); c = np.where(r[lo:hi])[0]
     if not len(c): return None
     x = lo + (c.min() if B.SIDE1 < 0 else c.max()); p = sh.a[int(round(y)), x - 4 * B.SIDE1].astype(int)
@@ -89,6 +103,10 @@ def head(m, H, skin, skin_d, ymax=None, bias=2.4, neck=((25, -30, 22), (27, -30,
     for y in ys:
         q = face_line(sh, y) if y > T[0, 0] + (T[-1, 0] - T[0, 0]) * .28 else None; zf = float(f(y)[1])
         if q is not None and abs(q - zf) < 24: line[y] = q
+    if NOTCH['both']:                                          # linha solta (mecha ou dente lido como perfil) não vira espinho
+        for y in list(line):
+            q = [line[t] for t in line if abs(t - y) < 13]
+            if abs(line[y] - np.median(q)) > 4.5: line[y] = float(np.median(q))
     if line:                                                   # onde o cabelo tapa o perfil, o rosto acompanha o deslocamento das linhas vizinhas
         ky = sorted(line); kd = [line[y] - float(f(y)[1]) for y in ky]; lo = T[0, 0] + (T[-1, 0] - T[0, 0]) * .1; d0 = float(np.median(kd[:4]))
         for y in ys:

@@ -185,6 +185,24 @@ class Fit:
             if len(v) < 12: continue
             d = self.V[v] - V0[v]; _, j = cKDTree(V0[v]).query(V0[v], min(24, len(v)), distance_upper_bound=r); D = np.concatenate([d, np.full((1, 3), np.nan)])[j]; med = np.nanmedian(D, 1); self.V[v] = V0[v] + med + np.clip(d - med, -lim, lim)
         return self
+    def seat(self, lim=26):
+        """O braço de cada lado vai para onde a folha o desenha: a mão manda (de frente dá x e altura, de lado dá a profundidade) e o deslocamento cresce do ombro ao punho."""
+        self.label(reach=34, pull=1.2); JI = B.JI; log = {}
+        for s in 'LR':
+            w = sum(self.S[:, JI[b + s]] for b in ('upperArm', 'lowerArm', 'hand')); g = 'hand' + s
+            if g not in self.names: continue
+            k = self.names.index(g); v0 = np.unique(self.F[self.group == g]); y0, y1 = self.V[v0, 1].min(), self.V[v0, 1].max(); top = self.V[w > .6, 1].min(); d = np.zeros(3); n = np.zeros(3)
+            for v in (0, 2, 1 if s == 'L' else 3):
+                I = self.raster(v)[0]; A = (I >= 0) & (self.group[np.maximum(I, 0)] == g); M = self.L[v] == k; c = int(y0 + (y1 - y0) * .35); A[:c] = False; M = ndimage.binary_opening(M); M[:c] = False; l, q = ndimage.label(M)
+                if q > 1: z = ndimage.sum(M, l, range(1, q + 1)); M = l == 1 + int(z.argmax())
+                if A.sum() < 60 or M.sum() < 60: continue
+                mid = lambda m: np.array([np.mean(np.percentile(np.where(m)[1], (6, 94))), np.percentile(np.where(m)[0], 97)]); e = mid(M) - mid(A); a = AXIS[v][0]; d[a] += e[0] * sign(v); n[a] += 1; d[1] += e[1]; n[1] += 1
+            d = np.clip(d / np.maximum(n, 1), -lim, lim); d[1] = np.clip(d[1], -8, 8); u = np.clip((self.V[:, 1] - top - 40) / (y0 - top - 40), 0, 1); self.V += (w * u)[:, None] * d; log[s] = d.round(1).tolist(); J = self.m.joints
+            for b, t in (('hand', 1.), ('lowerArm', .45)):
+                p = J.get(b + s) or (lambda q: (-q[0], q[1], q[2]))(J[b + 'R'])
+                if b + 'L' not in J: J[b + 'L'] = (-J[b + 'R'][0], *J[b + 'R'][1:])
+                J[b + s] = tuple(float(q) for q in np.array(p) + d * t)
+        return log
     # ---- que peça é cada pixel da folha
     def label(self, reach=14, pull=2.2, merge=lambda g: g[:-1] if g.startswith(('hand', 'shoe', 'ear')) else g):
         """Para cada vista, a peça de cada pixel: perto de onde a malha a mostra e com a cor dela. Devolve índices em self.names (-1: fundo)."""
@@ -206,7 +224,7 @@ class Fit:
             for g in names:
                 m = L == ix[g]
                 if m.sum() < 12: continue
-                ys, xs = np.where(m); y0, y1, x0, x1 = max(ys.min() - reach - 2, 0), ys.max() + reach + 3, max(xs.min() - reach - 2, 0), xs.max() + reach + 3; w = m[y0:y1, x0:x1]; d = ndimage.distance_transform_edt(~w); din = ndimage.distance_transform_edt(w); sc = prob[merge(g)][code[y0:y1, x0:x1]] - pull * np.maximum(d - 1, 0) / 4 + .5 * np.minimum(din, 5) / 4; sc = sc + (0 if skin is None else np.where(skin[y0:y1, x0:x1], -14, 0) if g == 'hair' else np.where(skin[y0:y1, x0:x1], 5, -2.5) if g in ('face', 'earL', 'earR', 'neck') else 0); sc = ndimage.uniform_filter(sc, 3); far = g in ('face', 'earL', 'earR') and skin is not None; sc[d > (30 if far else reach)] = -99
+                ys, xs = np.where(m); y0, y1, x0, x1 = max(ys.min() - reach - 2, 0), ys.max() + reach + 3, max(xs.min() - reach - 2, 0), xs.max() + reach + 3; w = m[y0:y1, x0:x1]; d = ndimage.distance_transform_edt(~w); din = ndimage.distance_transform_edt(w); sc = prob[merge(g)][code[y0:y1, x0:x1]] - pull * np.maximum(d - 1, 0) / 4 + .5 * np.minimum(din, 5) / 4; sc = sc + (0 if skin is None else np.where(skin[y0:y1, x0:x1], -14, 0) if g == 'hair' else np.where(skin[y0:y1, x0:x1], 5, -2.5) if g in ('face', 'earL', 'earR', 'neck', 'nape') else 0); sc = ndimage.uniform_filter(sc, 3); far = g in ('face', 'earL', 'earR') and skin is not None; sc[d > (30 if far else reach)] = -99
                 if g == 'hair' and skin is not None: sc[skin[y0:y1, x0:x1]] = -99
                 b = best[y0:y1, x0:x1]; t = sc > b; b[t] = sc[t]; lab[y0:y1, x0:x1][t] = ix[g]
             lab[~M | (best < -60) | getattr(self.sh, 'hole', np.zeros_like(M))] = -1
@@ -282,7 +300,7 @@ class Fit:
             if reject and (rj := next((reject[q] for q in reject if g.startswith(q)), None)): mine &= ~rj(self, a.astype(int), v)
             x0, y0, x1, y1 = max(lo[0], 0), max(lo[1], 0), min(hi[0], Ws), min(hi[1], Hs); pad = 30; X0, Y0, X1, Y1 = max(x0 - pad, 0), max(y0 - pad, 0), min(x1 + pad, Ws), min(y1 + pad, Hs); c, ok = a[Y0:Y1, X0:X1], mine[Y0:Y1, X0:X1]
             if ok.sum() < 12:                                  # a folha não mostra a peça por este lado: usa a cor média dela nas outras vistas
-                col = [a[fig & (self.L[u] == self.names.index(g) if hasattr(self, 'L') else (R[u] >= 0) & (self.group[np.maximum(R[u], 0)] == g))] for u in range(4)]; col = np.concatenate(col); col = np.median(col, 0) if len(col) > 20 else np.median(a[self.sh.mask], 0); c = np.broadcast_to(col, c.shape).astype(float)
+                col = [a[fig & (self.L[u] == self.names.index(g) if hasattr(self, 'L') else (R[u] >= 0) & (self.group[np.maximum(R[u], 0)] == g))] for u in range(4)]; col = np.concatenate(col); col = np.median(col, 0) if len(col) > 20 else self.m.skin[-1] if g.startswith(('hand', 'nape', 'face', 'neck')) and hasattr(self.m, 'skin') else np.median(a[self.sh.mask], 0); c = np.broadcast_to(col, c.shape).astype(float)
             else: c = self.fill(c, ok, ok & base(c.astype(int)) if (base := next(((bases or {})[q] for q in bases or {} if g.startswith(q)), None)) else None)
             im = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)); full = Image.new('RGB', tuple(int(t) for t in hi - lo)); full.paste(im, (int(X0 - lo[0]), int(Y0 - lo[1])))
             im = full.resize((int(w), int(h)), Image.LANCZOS)

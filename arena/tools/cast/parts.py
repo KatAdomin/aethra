@@ -58,6 +58,7 @@ def tube(m, s, T, w, paint=None, n=10, e=2.7, k=9, keep=.86, kz=.88, right=False
     if hemfn: R[-1] = [(x, y + hemfn(abs(x), z), z) for x, y, z in R[-1]]
     f = paint or P(squeeze=squeeze_to(R, keep, kz), **({'front_bias': .95} | kw)); g = 1 if s == 'L' else -1
     if w is w_arm:
+        WRIST[s] = R
         side = lambda q, t, n: inner(q, t, n) if inner and _inside(R, t, g) else f(q, t, np.array([abs(n[0]) * g, n[1], n[2]]))
     m.loft(R, w(s), side if w is w_arm else f, cap0=cap0, cap1=cap1)   # a face de dentro usa a vista do próprio lado
     if inside: lining(m, R[-1], w(s), inside, k=.86, depth=16)
@@ -75,13 +76,16 @@ def tubes(m, T, w, **kw):
 def _inside(R, t, g):
     """A face está no lado do braço voltado para o corpo?"""
     c = (t[0] + t[1] + t[2]) / 3; r = R[int(np.argmin([abs(np.mean([p[1] for p in o]) - c[1]) for o in R]))]; xs = [p[0] * g for p in r]; return (c[0] * g - min(xs)) / (max(xs) - min(xs)) < .34
+WRIST = {}
 def pair(m, y, x, pf, pb, k=1.0, sides='RL', skin=None, lean=0, **kw):
     """Mão relaxada: y do punho, x do centro na folha (metade esquerda), pf/pb na segunda vista."""
     old = m.skin; m.skin = skin or old
     for s in sides:
         mir = (lambda r: r) if s == 'R' else mirror; c = np.array([x - B.CX, y, B.ZL - (pf + pb) / 2]); d = np.array([0, 0, 0.])
         f = lambda r: mir([tuple(c + (np.array(v) - c) * k + np.array([0, 0, lean * max(0, v[1] - y)])) for v in r])
-        hand(m, s, f, dict(cuff_end=y, hand_z=(pf, pb), hand_dx=x - 88, **kw))
+        q = min(WRIST[s], key=lambda r: abs(np.mean([v[1] for v in r]) - y + 8 * k)) if s in WRIST else None
+        if q is not None: q = np.array(mir(list(q))); q = ((q - c) / k + c)[:, [0, 2]]; q = (q.min(0), q.max(0))   # o punho nasce da largura do braço
+        hand(m, s, f, dict(cuff_end=y, hand_z=(pf, pb), hand_dx=x - 88, wrist=q, **kw))
     m.skin = old
 def arm(m, sides, T, y, x, pf, pb, k=1.0, paint=None, skinny=True, **kw):
     """Braço à mostra com a mão. T como em tube. skinny: por dentro, onde a folha mostra a roupa, a pele é lisa."""

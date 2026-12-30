@@ -19,16 +19,19 @@ def build(m, sh):
     # cabeça entalhada
     H = [(15, 12, 596, 640, 0), (20, 24, 583, 646, 0), (30, 33, 574, 653, 1), (44, 37.5, 570, 658, 2), (62, 38.5, 569, 659, 2), (76, 37.5, 570, 656, 2), (88, 34.5, 568, 653, 3), (98, 30, 571, 648, 4), (112, 26.5, 576, 640, 4), (124, 22, 577, 632, 4), (133, 16, 581, 626, 3), (139, 8, 586, 620, 2)]
     head(m, [(y, w, B.ZL - a, B.ZL - b, k) for y, w, a, b, k in H], wood[-1], wood[0], ymax={0: 137, 1: 128, 3: 128, 2: 100}, bias=3.0, neck=None, xmax=lambda y: lerp(y, [q[0] for q in H], [q[1] * .9 for q in H]))
-    eye = solid((96, 214, 140), (170, 250, 196))
+    eye = solid((52, 132, 84), (110, 200, 146))
+    m.tag = 'glow'
     for k in (1, -1):
         cap(m, (k * 16, 79, B.ZL - 574), (4.8, 4.8, 3.4), eye, rows=3, n=8, low=1.2)
-        rope(m, [(k * 33, 72, B.ZL - 617), (k * 40, 72, B.ZL - 617)], [9, 7.5], solid(*wood), W_HEAD, n=8)
+        m.tag = 'bolt'; rope(m, [(k * 33, 72, B.ZL - 617), (k * 40, 72, B.ZL - 617)], [9, 7.5], solid(*wood), W_HEAD, n=8); m.tag = 'glow'
     # corda em duas voltas, cada uma com dois fios torcidos
     w = solid(*white, (238, 238, 240))
+    m.tag = 'cord'
     for hw, zf, zb, yf, yb, tw in ((58, 62, -52, 163, 138, 5), (47, 46, -44, 137, 110, 4)):
         for ph in (0, math.pi):
             pts = []
             for i in range(49):
                 a = 2 * math.pi * i / 48; s, c = math.sin(a), math.cos(a); q = tw * a + ph; o = np.array([s, 0, c]); pts.append(np.array([hw * s, lerp(c, [-1, 1], [yb, yf]), (zf + zb) / 2 + (zf - zb) / 2 * c]) + o * 6 * math.cos(q) + np.array([0, 6 * math.sin(q), 0]))
             rope(m, pts, 9.4, w, W_CHEST, n=8, caps=False)
-    cap(m, (62, 197, B.ZL - 588), (6, 6, 5), solid((132, 104, 40), (196, 164, 84)), rows=3, n=8, low=1.2)
+    m.tag = 'button'; cap(m, (62, 197, B.ZL - 588), (6, 6, 5), solid((132, 104, 40), (196, 164, 84)), rows=3, n=8, low=1.2)
+    m.tag = None

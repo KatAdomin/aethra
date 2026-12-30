@@ -19,16 +19,18 @@ def build(m, sh):
     pair(m, 492, 98, 640, 714, k=1.45)
     for s in 'RL':
         k = -1 if s == 'R' else 1
-        spike(m, (k * 196, 300, -66), (k * 238, 262, -112), 20, 6, (0, 0, 1), solid(*dark), bend=(0, 6, -4), mid=.45, w=rigid('upperArm' + s)); spike(m, (k * 190, 312, -70), (k * 205, 268, -122), 15, 5, (k, 0, 0), solid(*dark), w=rigid('upperArm' + s))
+        m.tag = 'claw'; spike(m, (k * 196, 300, -66), (k * 238, 262, -112), 20, 6, (0, 0, 1), solid(*dark), bend=(0, 6, -4), mid=.45, w=rigid('upperArm' + s)); spike(m, (k * 190, 312, -70), (k * 205, 268, -122), 15, 5, (k, 0, 0), solid(*dark), w=rigid('upperArm' + s))
         # barbatana: osso curvo, membrana e garra
         Q = [(68, 388, -46), (118, 352, -72), (164, 338, -90), (206, 364, -114), (234, 418, -128), (242, 470, -126), (228, 528, -108), (200, 576, -86), (172, 602, -72)]; Q = [(k * x, y, z) for x, y, z in Q]
-        rope(m, Q, [9, 11, 13, 14, 14, 13, 12, 11, 9], solid(*red), W_HIPS, n=7); spike(m, Q[-1], (k * 122, 634, -60), 10, 9, (0, -1, 0), solid(*dark), bend=(k * 12, 12, 0), mid=.5, w=W_HIPS)
+        m.tag = 'fin'; rope(m, Q, [9, 11, 13, 14, 14, 13, 12, 11, 9], solid(*red), W_HIPS, n=7); m.tag = 'claw'; spike(m, Q[-1], (k * 122, 634, -60), 10, 9, (0, -1, 0), solid(*dark), bend=(k * 12, 12, 0), mid=.5, w=W_HIPS)
         A = [(66, 396, -44), (70, 420, -42), (74, 445, -40), (80, 465, -40), (92, 476, -46), (108, 482, -56), (128, 500, -66), (146, 530, -72), (160, 566, -72)]
-        cloth(m, [[tuple(np.array(q) * (1 - t) + np.array((k * a[0], a[1], a[2])) * t + (0, 0, -8 * math.sin(t * 3.14))) for t in (0, .33, .66, 1)] for q, a in zip(Q, A)], W_HIPS, solid(*dark), solid(*dark), lambda p: (0, 0, -1), 3)
+        m.tag = 'web'; cloth(m, [[tuple(np.array(q) * (1 - t) + np.array((k * a[0], a[1], a[2])) * t + (0, 0, -8 * math.sin(t * 3.14))) for t in (0, .33, .66, 1)] for q, a in zip(Q, A)], W_HIPS, solid(*dark), solid(*dark), lambda p: (0, 0, -1), 3); m.tag = None
     # cabeça
     H = [(16, 13, 630, 660), (22, 27, 616, 672), (34, 36, 606, 683), (50, 40, 600, 691), (70, 42, 597, 698), (88, 43, 596, 702), (104, 42, 599, 706), (120, 39, 606, 706), (136, 28, 616, 700)]
     head(m, [(y, a, B.ZL - b, B.ZL - c, 6 if y > 60 else 2) for y, a, b, c in H], red[-1], red[0], bias=1.7, neck=None, ymax={0: 122, 2: 112}, xmax=lambda y: lerp(y, [16, 34, 60, 120], [11, 32, 38, 36]))
     r = solid(*red)
+    m.tag = 'tent'
     for i, (x, y1, x1, r0, pz) in enumerate(((-8, 256, -13, 12, 0), (9, 262, 16, 12, 3), (0, 214, 2, 10, 8), (-22, 228, -20, 11, -4), (23, 222, 22, 11, -5), (-32, 190, -34, 9, -12), (33, 194, 35, 9, -12))):
         L = y1 - 98; rope(m, [(x * .9, 98, 62 + pz * .5), (x * 1.08, 98 + L * .2, 76 + pz), (x * 1.1, 98 + L * .42, 86 + pz), ((x + x1) / 2, 98 + L * .66, 99 + pz), (x1, 98 + L * .86, 112 + pz), (x1 * 1.05, y1, 119 + pz)], [r0 * .9, r0, r0 * .95, r0 * .8, r0 * .55, 1.2], r, W_HEAD, n=7)
     for k in (1, -1): spike(m, (k * 41, 70, 34), (k * 14, 84, 73), 8, 7, (0, -1, .4), r, bend=(0, -3, 6), mid=.5)
+    m.tag = None

@@ -6,7 +6,7 @@ def build(m, sh):
     m.skin = tones(sh, (240, 104, 288, 132)); hair = tones(sh, (970, 30, 1045, 90), 4); suit = tones(sh, (190, 270, 240, 380)); shirt = tones(sh, (234, 170, 250, 225)); trousers = tones(sh, (180, 620, 230, 800)); m.dark = suit[0]
     m.joints = {'chest': (0, 330, -4), 'neck': (0, 160, -4), 'head': (0, 132, 6), 'upperArmR': (-98, 214, -24), 'lowerArmR': (-118, 360, -30), 'handR': (-138, 490, -4), 'upperLegR': (-48, 500, 10), 'lowerLegR': (-60, 715, -4), 'footR': (-78, 925, -36)}
     nape(m, [(118, 25, 656, 702), (145, 28, 652, 706)], split(P('fb', squeeze=lambda p: p[0] * .88, ymin={0: 150}, ymax={0: 151}), solid(*m.skin[:2])))
-    body(m, [(138, 32, 652, 710), (150, 36, 648, 713), (164, 44, 644, 716)], W_NECK, zone(lambda x, y, z, n: n[2] < .45, solid(*shirt), P('fb', squeeze=lambda p: p[0] * .8, ymin={0: 152})), k=3, tilt=8, cap0=False, cap1=False)
+    m.tag = 'shirt'; body(m, [(138, 32, 652, 710), (149, 33, 654, 710), (164, 34, 660, 706)], W_NECK, zone(lambda x, y, z, n: n[2] < .45, solid(*shirt), P('fb', squeeze=lambda p: p[0] * .8, ymin={0: 152})), k=3, tilt=8, cap0=False, cap1=False); m.tag = None
     R = body(m, [(150, 38, 654, 716), (160, 48, 646, 721), (172, 66, 638, 728), (186, 88, 630, 738), (202, 98, 624, 744), (240, 92, 610, 747), (300, 81, 601, 744), (350, 77, 599, 740), (400, 84, 597, 738), (450, 95, 592, 740), (500, 101, 588, 742)], w_torso, k=15, n=22, cap1=False, paint=P('fb', ymin={0: 160, 2: 152}, squeeze=lim([150, 180, 205, 260, 340, 400, 500], [36, 60, 88, 80, 72, 78, 96])))
     lining(m, R[-1], w_torso, (suit[0], suit[0]), depth=50, k=.94)
     # gravata e broche em relevo

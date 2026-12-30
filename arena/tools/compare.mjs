@@ -9,6 +9,6 @@ await new Promise(r=>srv.once('listening',r));
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:1536,height:1024}});p.on('console',m=>m.type()=='error'&&console.log(m.text()));p.on('pageerror',e=>console.log(e.message));
 const list=(process.argv[3]||Array.from({length:41},(_,i)=>i+1).join()).split(','),py=c=>JSON.parse(execFileSync('python3',['-c','import json,importlib;'+c],{cwd:import.meta.dirname}));
-const axes={...(list.some(isNaN)?py('import build_skins as s;print(json.dumps(s.all_axes()))'):{}),...(list.some(c=>c>12)?py(`print(json.dumps({i:importlib.import_module(f"cast.character{i}").AXES for i in [${list.filter(c=>c>12)}]}))`):{})};
-for(const c of list){const x=axes[c],at=x?`&cx=${[x.CX,x.ZL,x.CB,x.ZR]}&g=${x.GROUND}&s=${x.SCALE||.00192}`:'';await p.goto(`http://localhost:${srv.address().port}/tools/compare.html?c=${c}${at}&${process.argv[4]||''}`);await p.waitForFunction('window.ready');await p.screenshot({path:`${out}/model${c}.png`,...(process.argv[5]?{clip:JSON.parse(process.argv[5])}:{})});}
+const axes={...(list.some(isNaN)?py('import build_skins as s;print(json.dumps(s.all_axes()))'):{}),...(list.some(c=>c>12)?py(`import refit;print(json.dumps({i:refit.cuts(i) for i in [${list.filter(c=>c>12)}]}))`):{})};
+for(const c of list){const x=axes[c],at=x?`&cx=${[x.CX,x.ZL,x.CB,x.ZR]}&g=${x.GROUND}&s=${x.SCALE||.00192}${x.CUT?`&cut=${x.CUT}`:''}`:'';await p.goto(`http://localhost:${srv.address().port}/tools/compare.html?c=${c}${at}&${process.argv[4]||''}`);await p.waitForFunction('window.ready');await p.screenshot({path:`${out}/model${c}.png`,...(process.argv[5]?{clip:JSON.parse(process.argv[5])}:{})});}
 await b.close();srv.close();

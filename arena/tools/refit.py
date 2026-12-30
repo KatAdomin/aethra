@@ -12,9 +12,16 @@ import build_characters as B, build_skins, build_cast as K, fit, pieces as Q
 
 def around(M, v, w=125):
     M = M.copy(); o = int(fit.origin(v)); M[:, :max(o - w, 0)] = False; M[:, o + w:] = False; return M
+BROWN = lambda a: (a[..., 0] > a[..., 2] + 14) & (a[..., 1] < .82 * a[..., 0])
+RED = lambda a: (a[..., 0] > a[..., 1] + 45) & (a[..., 0] > a[..., 2] + 30)
+PURPLE = lambda a: (a[..., 0] > a[..., 1] + 12) & (a[..., 2] > a[..., 1] + 6)
+def X(a, v): return ((np.arange(a.shape[1]) + .5 - fit.origin(v)) if v == 0 else np.full(a.shape[1], 99.))[None]      # lado a lado na vista de frente
+def Z(a, v): return ((np.arange(a.shape[1]) + .5 - fit.origin(v)) * fit.sign(v))[None]       # frente-trás de cada coluna nas vistas de lado
+def NECK(w, y0=138, y1=172): return lambda x, y, z: 6 if abs(x) > w and y0 < y < y1 else 1.45                      # gola aberta: o ombro é pintado pela frente ou pelas costas
 def isskin(a, top=.93): return (a[..., 0] > 128) & (a[..., 0] - a[..., 2] > 14) & (a[..., 1] > .70 * a[..., 0]) & (a[..., 1] < top * a[..., 0])
 from cast import parts
 Q.OLD |= {k: getattr(parts, k) for k in ('wig', 'mane', 'lock', 'fringe', 'rope')}; Q.NEW |= {k: Q.tagged('hair', Q.OLD[k]) for k in ('wig', 'mane', 'lock', 'fringe', 'rope')}
+for k in ('nape', 'crown'): Q.OLD[k] = Q.NEW[k] = getattr(parts, k)
 OLD_SHOE = Q.tagged('shoe', Q.OLD['shoe'])
 def hair(m, sh, S):
     """Mechas do contorno: a máscara do cabelo sai do mapa de peças; as mechas antigas encolhem para dentro dele e cada ponta do desenho ganha a sua."""
@@ -35,7 +42,7 @@ def hair(m, sh, S):
         for k in (1, -1): Q.blades(m, sh, 0, H[0], (k * bx, by, bz), p, box=(min(o + k * 34, o + k * 200), 0, max(o + k * 34, o + k * 200), y1), sink=.75, cover={1: big[1]}, spread=24); Q.blades(m, sh, 1, H[1], (k * bx, by, bz), p, box=(fit.origin(1) + 6, 0, 1536, y1), sink=.75, seed=3 + k, cover={0: big[0], 2: big[2]}, spread=24)
     return H
 
-COLD = (1, 3, 5, 6, 10, 13, 15)                                 # cabelo frio (azul, preto, cinza): nada avermelhado entra na pintura dele
+COLD = (1, 3, 5, 6, 10, 13, 15, 19, 22, 24, 28, 29, 31)                                 # cabelo frio (azul, preto, cinza): nada avermelhado entra na pintura dele
 HAIR = lambda i: B.solid(*B.HAIR[i])
 # tips: até que linha as pontas do contorno viram mechas; shell: calota que tampa os vãos (centro, raios, linha final, ângulo de abertura);
 # eyes: linhas dos olhos; nose: linha em que a frente do rosto deixa de mandar na bochecha
@@ -47,6 +54,22 @@ SPEC = {
     13: dict(blob=lambda a: (a[..., 0] < 125) & (a[..., 2] > a[..., 0] + 8), legs=lambda a: ndimage.binary_dilation((a[..., 0] > 110) & (a[..., 1] < .42 * a[..., 0]), iterations=2), tips=0, swap=dict(lock=Q.skip_lock(Q.NEW['lock'], 195)), veil=160, locks=200, cap=9, splay=12, clean=lambda a, y: (y > 322) & (a[..., 0] - a[..., 2] < 45) | (y < 215) & (a[..., 0] < 88) & (a[..., 2] > a[..., 0] + 14), nohand=True, eyes=(84, 118, 36, 16), notch=0),
     14: dict(chin=False, ears=lambda s, a, v: (a[..., 0] < 120) | (a[..., 0] - a[..., 2] < 12) | (a[..., 2] < .55 * a[..., 0]), plug=False, tips=0, splay=35, reach=30, steps=4, targets=('body',), clean=lambda a, y: (y > 392) & (y < 800) & (a[..., 1] > 78), nohand=True, clamp=False, eyes=(60, 105, 38, 76), notch=0, skin=lambda a: (a[..., 0] > 110) & (a[..., 0] - a[..., 2] > 20) & (a[..., 1] > .6 * a[..., 0])),
     15: dict(blob=lambda a: (a[..., 0] < 165) & (a[..., 2] > a[..., 0] + 4) & (a[..., 1] > 85), tips=0, cap=10, hair_bias=lambda x, y, z: 3 if z > -20 else 1, clip=['scalp'], swap=dict(mane=lambda m, T, *a, **k: Q.NEW['mane'](m, [(50, 226, 302, 634, 680), *T], *a, **k), lock=Q.skip_lock(Q.NEW['lock'])), veil=150, splay=34, clamp=False, notch=0, eyes=(70, 105, 36, 20), skin=lambda a: (a[..., 0] > 150) & (a[..., 0] - a[..., 2] > 5)),
+    16: dict(chin=False, clamp=False, skin=None, hold=('neck', 'face'), notch=3, splay=28, noeye=False, eyes=(104, 132, 30, 38), targets=('fur',), rej=dict(cork=lambda a, y, v: ~BROWN(a), beam=lambda a, y, v: ~BROWN(a), fur=lambda a, y, v: a.min(2) < 120, hand=lambda a, y, v: a.min(2) < 90, arm=lambda a, y, v: a.min(2) < 90)),
+    17: dict(chin=False, clamp=False, skin=None, tips=0, splay=28, notch=0, bare=True, noeye=False, eyes=(70, 130, 22, 30), targets=('rose',), rej=dict(rose=lambda a, y, v: ~RED(a), leafy=lambda a, y, v: a.max(2) > 90, horn=lambda a, y, v: RED(a), hand=lambda a, y, v: RED(a), arm=lambda a, y, v: RED(a), body=lambda a, y, v: RED(a) | (y < 380) & (a.max(2) < 62) & (v == 2))),
+    18: dict(grow=3, chin=False, clamp=False, skin=None, tips=0, splay=28, notch=0, bare=True, noeye=False, eyes=(70, 100, 30, 40), targets=('fin', 'web', 'tent'), rej=dict(fin=lambda a, y, v: ~RED(a), web=lambda a, y, v: a.max(2) > 85, claw=lambda a, y, v: a.max(2) > 85, tent=lambda a, y, v: ~RED(a), hand=lambda a, y, v: ~RED(a), leg=lambda a, y, v: RED(a) & (y < 592) & (v != 2) | (a.max(2) < 85), arm=lambda a, y, v: a.max(2) < 85, body=lambda a, y, v: (y > 380) & RED(a))),
+    19: dict(locks=106, clamp=False, tips=0, veil=146, clip=['scalp'], splay=28, notch=0, eyes=(66, 90, 30, 24)),
+    20: dict(marks=True, skin=lambda a: isskin(a) & (a[..., 1] > a[..., 2] + 5), bare=True, ink=True, tips=120, eyes=(84, 112, 34, 40), splay=28, notch=0, rej=dict(arm=lambda a, y, v: (a[..., 2] > a[..., 0] + 2) & (a[..., 0] > 105))),
+    21: dict(body=NECK(30), rej=dict(shirt=lambda a, y, v: a.max(2) < 140), tips=126, dim=100, eyes=(84, 108, 36, 35), splay=28, notch=0),
+    22: dict(mix=True, tips=0, veil=122, locks=140, eyes=(84, 108, 39, 30), splay=0, notch=0, rej=dict(body=lambda a, y, v: (v == 1) & (a.max(2) > 105), pin=lambda a, y, v: ~RED(a), hair=lambda a, y, v: RED(a), armR=lambda a, y, v: a.max(2) < 120, armL=lambda a, y, v: a.max(2) > 110)),
+    23: dict(mouth=True, marks=False, skin=lambda a: isskin(a, .885) & (a[..., 0] - a[..., 2] < 60), bare=True, dim=130, tips=0, eyes=(78, 124, 33, 38), splay=28, notch=0, rej=dict(face=lambda a, y, v: ndimage.binary_dilation((y > 60) & (a[..., 0] > 195) & (a[..., 0] - a[..., 2] > 57) & (a[..., 1] > .84 * a[..., 0]) & (abs(X(a, v)) > 20), iterations=4), arm=lambda a, y, v: a[..., 0] < 110, body=lambda a, y, v: (y < 300) & (a[..., 0] - a[..., 2] > 60) | (v == 1) & (y < 235) & isskin(a, 1))),
+    24: dict(tips=90, eyes=(72, 98, 34, 31), splay=28, targets=('fur',), rej=dict(hair=lambda a, y, v: a.max(2) > 85, fur=lambda a, y, v: (a.min(2) < 120) | (a[..., 0] - a[..., 2] > 26), arm=lambda a, y, v: a.max(2) > 100)),
+    25: dict(body=NECK(30), rej=dict(shirt=lambda a, y, v: a.max(2) < 140), tips=122, eyes=(76, 102, 32, 33), splay=28),
+    26: dict(locks=122, skin=lambda a: isskin(a, .9), bare=True, dim=130, tips=0, veil=160, eyes=(74, 98, 31, 25), splay=28, grow=1, rej=dict(arm=lambda a, y, v: ~isskin(a, .9) | (a.max(2) < 120), hair=lambda a, y, v: a[..., 2] > a[..., 1] - 12, body=lambda a, y, v: (v != 0) & (y > 165) & isskin(a, .95) | (v != 0) & (y > 232) & (a[..., 0] - a[..., 2] > 30) & (a[..., 1] > .9 * a[..., 0]))),
+    27: dict(grow=2, bare=True, dim=130, tips=0, veil=160, eyes=(74, 104, 35, 30), splay=28, rej=dict(arm=lambda a, y, v: (y < 466) & (~isskin(a) | (a[..., 2] > a[..., 1])))),
+    28: dict(bare=True, tips=122, eyes=(70, 94, 33, 42), splay=28, notch=0, targets=('worm',), rej=dict(worm=lambda a, y, v: ~PURPLE(a), body=lambda a, y, v: PURPLE(a) | (y > 205) & isskin(a), arm=lambda a, y, v: (y > 300) & ~isskin(a) | PURPLE(a))),
+    29: dict(locks=104, blob=lambda a: a.max(2) < 80, tips=140, veil=150, eyes=(74, 94, 31, 25), splay=28),
+    30: dict(body=lambda x, y, z: .7 if 352 < y < 428 and abs(x) > 44 else 1.45, chin=False, clamp=False, skin=None, splay=28, notch=0, fist=True, noeye=False, eyes=(60, 135, 28, 30), flat=('glow', 'bolt'), targets=('cord',), rej=dict(cord=lambda a, y, v: (a.min(2) < 55) | (a[..., 2] - a[..., 0] > 25) | (a[..., 0] - a[..., 2] > 25), hand=lambda a, y, v: a[..., 0] < a[..., 2] + 12, face=lambda a, y, v: (y > 100) & (a.min(2) > 150) & (v != 0), body=lambda a, y, v: (y < 180) & (a.min(2) > 110), arm=lambda a, y, v: a.min(2) > 110)),
+    31: dict(tips=160, veil=184, fist=True, seat=True, eyes=(100, 126, 34, 38), splay=28, notch=0, rej=dict(body=lambda a, y, v: (y < 235) & (a.max(2) < 165), hair=lambda a, y, v: a.max(2) < 112, arm=lambda a, y, v: isskin(a) & (y < 505))),
     41: dict(ears=lambda s, a, v: (a[..., 0] < 150) | (a[..., 0] - a[..., 2] < 12) | (a[..., 2] < .66 * a[..., 0]), swap=dict(fringe=lambda *a, **k: None), dim=120, tips=0, veil=150, clamp=False, notch=0, eyes=(86, 122, 38, 21), skin=lambda a: isskin(a) & (a[..., 2] > .735 * a[..., 0])),
 }
 def sheet(i):
@@ -70,7 +93,9 @@ def make(i, out=B.OUT, look=None):
     else: mod = importlib.import_module(f'cast.character{i}'); ax, fn = mod.AXES, mod.build
     B.JOINTS = K.BASE + getattr(mod, 'BONES', []); B.JI = {n: k for k, (n, _, _) in enumerate(B.JOINTS)}
     B.__dict__.update(B.DEFAULT_AXES | {k: v for k, v in ax.items() if k != 'FACE'}); sh = sheet(i); print(i, 'eixos', fit.align(sh)); plug(sh); m = fit.Raw(); m.sheet = sh; m.eyes = S.get('eyes')
-    Q.NOTCH.update(notch=S.get('notch', 6.5), splay=S.get('splay', 0), plug=S.get('plug', True))
+    new = 15 < i < 32
+    if new: S['swap'] = {k: Q.OLD[k] for k in ('rope', 'spike', 'strand')} | dict(nape=Q.tagged('nape', Q.OLD['nape']), crown=Q.tagged('hair', Q.OLD['crown'])) | S.get('swap', {})
+    Q.NOTCH.update(both=new, fist=S.get('fist', False), notch=S.get('notch', 6.5), splay=S.get('splay', 0), plug=S.get('plug', True))
     with Q.using(**S.get('swap', {})): fn(m, sh)
     m.more = len(getattr(mod, 'BONES', [])); ink(sh, int(m.rings[-1][0][1]) + 12 if hasattr(m, 'rings') else 200)
     if 'paint' not in S: S['paint'] = B.solid(*(B.HAIR[i] if i in B.HAIR else S.get('tone', (90, 80, 90))))
@@ -80,11 +105,12 @@ def make(i, out=B.OUT, look=None):
         for g in set(f.group):
             if g.startswith(('hand', 'arm')) and (f.kind[f.group == g] == 'solid').all(): out_ |= f.group == g
     if out_.any(): f.aside(out_)
+    if new: print(i, 'braços', f.seat())
     f.split(30, 1)
     if H and S.get('trim', True): cut = ['scalp', *S.get('cut', ())]; f.split(S.get('fine', 8), 3, only=cut); f.trim(cut, {v: ndimage.binary_dilation(h) for v, h in H.items()})
     W = S.get('weight', (1, .8, .5, .8)); U = [(v, f.vis(v), None, W[v]) for v in range(4)]; still = S.get('hold', ('hair', 'face', 'neck', 'ear')) + S.get('still', ()); hold = [g for g in set(f.group) if g.startswith(still)]
     parts = lambda *P: [(v, f.part(v, p), [g for g in f.names if g.startswith(p)], .7) for v in range(4) for p in P if f.part(v, p).sum() > 30]
-    V0 = f.V.copy(); f.conform(U, steps=S.get('steps', 3), reach=S.get('reach', 16), fixed=hold); f.label(); f.conform(U + parts('hand', 'shoe', 'collar', 'gear', *S.get('targets', ())), steps=3, reach=14, fixed=hold)
+    V0 = f.V.copy(); f.conform(U, steps=S.get('steps', 3), reach=S.get('reach', 16), fixed=hold); f.label(); f.conform(U + parts('hand', 'shoe', 'collar', 'gear', *S.get('targets', ()), *(('armL', 'armR') if S.get('bare') or S.get('seat') else ())), steps=3, reach=14, fixed=hold)
     f.calm(V0, lim=S.get('lim', 4.5))
     # cabeça: cabelo e orelhas, com o resto parado
     f.label(); top = [g for g in set(f.group) if g.startswith(('hair', 'ear', 'collar')) and not g.startswith(S.get('still', ('?',)))]
@@ -98,13 +124,18 @@ def make(i, out=B.OUT, look=None):
         return .5 if abs(x) > e[2] else 6 if e[0] <= y <= e[1] else 2.2
     def noeye(s, a, v):
         M = np.zeros(a.shape[:2], bool); q = a[np.isin(f.L[0], [k for k, g in enumerate(f.names) if g.startswith('face')])]; tone = np.median(q, 0) if len(q) else np.zeros(3)   # nas vistas de lado o olho não é pintado de novo: quem pinta é a frente
+        if S.get('noeye') is False: return M
         if e and v % 2: e0 = e[0] - S.get('brow', 0); r = a[e0:e[1]]; dark = (r[..., 0] < 150) | (r[..., 0] - r[..., 2] < 14) | (r[..., 1] < .62 * r[..., 0]) | (np.abs(r - tone).max(2) > 26); x = np.arange(a.shape[1]) + .5; z = (x - fit.origin(v)) * fit.sign(v); M[e0:e[1]] = ndimage.binary_dilation(dark & (z > e[3] - 4)[None], iterations=4)
         yc = int(m.rings[-1][0][1]) - 10 if S.get('chin', True) else a.shape[0]; r = a[yc:yc + 30]; M[yc:yc + 30] |= ndimage.binary_dilation(np.abs(r - tone).max(2) > 24, iterations=2) if len(r) else False      # contorno do queixo não vira risco
+        if new and e and not S.get('marks'):                     # traço da mandíbula e da orelha não vira risco na bochecha
+            y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]; F_ = np.isin(f.L[v], [k for k, g in enumerate(f.names) if g.startswith('face')]); hr = np.isin(f.L[v], [k for k, g in enumerate(f.names) if g.startswith('hair')]); rim = F_ & ndimage.binary_dilation(~F_ & ~hr, iterations=8) & ~((abs(x + .5 - fit.origin(0)) < 20) & S.get('mouth', False) & (y < m.rings[-1][0][1] - 15)); d = (a.max(2) < .78 * tone.max()) & (y > e[1])
+            M |= ndimage.binary_dilation(d & (((x + .5 - fit.origin(v)) * fit.sign(v) < e[3] + 6) if v % 2 else rim | (abs(x + .5 - fit.origin(0)) > .68 * e[2])), iterations=3)
         if (S.get('veil') or 'blob' in S) and e:                              # mecha ao lado do rosto tem malha própria: não fica pintada na bochecha
             x = abs(np.arange(a.shape[1]) - fit.origin(0))[None]; M |= blob(a, e[0] if v else e[1] - 4, 215) | (blob(a, e[0], e[1]) & (x > e[2] * .78) if v == 0 else False)
             if 'veil' not in S: return M
             h = ndimage.binary_dilation(np.isin(f.L[v], [k for k, g in enumerate(f.names) if g.startswith('hair')]), iterations=2); y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]; M |= h & (y > e[0] - 6) & ((abs(x - fit.origin(0)) > e[2] * .74) if v == 0 else True)
         return M
+    rej = S.get('rej', {}); extra = lambda k, fn: (lambda s, a, v: (fn(s, a, v) if fn else False) | (ndimage.binary_dilation(q, iterations=S['grow']) if (q := np.broadcast_to(rej[k](a, np.arange(a.shape[0])[:, None], v), a.shape[:2])).any() and 'grow' in S else q)) if k in rej else fn
     noskin = lambda s, a, v: (a[..., 0] < 105) | (a[..., 0] - a[..., 2] < 12)
     sk = S.get('skin', isskin)
     def noskinhair(s, a, v):
@@ -118,12 +149,18 @@ def make(i, out=B.OUT, look=None):
     def dirt(s, a, v):                                       # cores que não são da roupa naquela altura (S['clean'])
         q = S.get('clean'); return ndimage.binary_dilation(q(a, np.arange(a.shape[0])[:, None]), iterations=2) if q else np.zeros(a.shape[:2], bool)
     def nohand(s, a, v):                                     # pele da mão não respinga na coxa nem no casaco
-        i = [k for k, g in enumerate(f.names) if g.startswith('hand')]; return ndimage.binary_dilation(np.isin(f.L[v], i), iterations=7) & ((a[..., 0] > 120) & (a[..., 0] - a[..., 2] > 12)) if sk else np.zeros(a.shape[:2], bool)
+        i = [k for k, g in enumerate(f.names) if g.startswith('hand')]; H_ = np.isin(f.L[v], i); M = ndimage.binary_dilation(H_, iterations=7) & ((a[..., 0] > 120) & (a[..., 0] - a[..., 2] > 12)) if sk else ndimage.binary_dilation(H_, iterations=3)
+        if new and sk and H_.any(): y = np.where(H_.any(1))[0]; r = slice(max(y.min() - 90, 0), y.max() + 25); M[r] |= ndimage.binary_dilation(ndimage.binary_opening(sk(a[r])), iterations=3)
+        return M
     tone = np.median(np.concatenate([sh.a[np.isin(f.L[v], [k for k, g in enumerate(f.names) if g.startswith('face')])] for v in (0, 1, 3)]), 0)
-    f.bake(bases={'face': lambda c: np.abs(c - tone).max(2) < 30}, reject={'face': noeye, 'hair': noskinhair} | ({'hand': S.get('glove') or noskin, 'leg': lambda s, a, v: nohand(s, a, v) | dirt(s, a, v) | (S['legs'](a) if 'legs' in S else False), 'body': lambda s, a, v: nohand(s, a, v) | dirt(s, a, v) | nearhair(v) | blob(a, 100, 215), 'arm': lambda s, a, v: nearhair(v)} if sk else {}) | {'ear': S.get('ears', noskin)}, bias={'face': face, 'shoe': lambda x, y, z: 1.6, 'hair': S.get('hair_bias') or (lambda x, y, z: 2.4 if e and z > e[3] + 6 and abs(x) < e[2] + 4 else 1.0)}, flat=('neck',) + S.get('flat', ()), share={'face': ('face', 'hair', 'gear'), 'body': ('body',), 'collar': ('collar', 'body', 'torus', 'gear'), 'torus': ('torus', 'gear', 'button', 'collar')}); out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    f.bake(bases={'face': lambda c: np.abs(c - tone).max(2) < 30}, reject=(lambda R: {k: extra(k, R.get(k)) for k in {**{k: 0 for k in rej}, **R}})({'face': noeye, 'hair': noskinhair} | ({'hand': S.get('glove') or noskin, 'leg': lambda s, a, v: nohand(s, a, v) | dirt(s, a, v) | (S['legs'](a) if 'legs' in S else False), 'body': lambda s, a, v: nohand(s, a, v) | dirt(s, a, v) | nearhair(v) | (blob(a, 100, 215) if not new else False), 'arm': lambda s, a, v: nearhair(v)} if sk else {}) | {'ear': S.get('ears', noskin)} | ({'nape': noskin} if new and sk and not S.get('ink') else {})), bias={'face': face, 'shoe': lambda x, y, z: 1.6, 'hair': S.get('hair_bias') or (lambda x, y, z: 2.4 if e and z > e[3] + 6 and abs(x) < e[2] + 4 else 1.0)} | ({'body': S.get('body', 1.45), 'nape': 1.45} if new else {}), flat=('neck',) + S.get('flat', ()), share={'face': ('face', 'hair', 'gear'), 'body': ('body',), 'collar': ('collar', 'body', 'torus', 'gear'), 'torus': ('torus', 'gear', 'button', 'collar')} | ({'hand': ('hand', 'arm')} if new else {}) | ({'arm': ('arm', 'hand')} if S.get('bare') else {}) | ({'body': ('body', 'arm'), 'arm': ('arm', 'body')} if S.get('mix') else {})); out = Path(out); out.mkdir(parents=True, exist_ok=True)
     if look:
         f.atlas.save(Path(look) / f'atlas{i}.png'); rng = np.random.RandomState(1).randint(60, 255, (len(f.names) + 1, 3)); L = sum((l >= 0) * (l + 1) for l in f.L); Image.fromarray(np.where((L > 0)[..., None], rng[L], 0).astype('uint8')).save(Path(look) / f'label{i}.png')
     f.write(out / f'character{i:02d}.glb', f'Character{i:02d}'); print(i, 'silhueta', before, '→', f.score(), f'atlas ×{f.fit_scale:.2f}', f'{time.time() - t0:.0f}s'); return f
+
+def cuts(i):
+    """Eixos do personagem e onde uma vista acaba e a outra começa (compare.mjs)."""
+    ax = B.DEFAULT_AXES | importlib.import_module(f'cast.character{i}').AXES; B.__dict__.update({k: v for k, v in ax.items() if k != 'FACE'}); sh = sheet(i); f = fit.Fit.__new__(fit.Fit); f.sh = sh; c = [B.CX, B.ZL, B.CB, B.ZR]; return ax | {'CUT': [0, *(f.gap(a, b) for a, b in zip(c, c[1:])), 1536]}
 
 if __name__ == '__main__':
     a = sys.argv[1:]; out = B.OUT; look = None
