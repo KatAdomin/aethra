@@ -39,7 +39,7 @@ export class Lobby {
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
       <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
         <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span></span><i>Trocar</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
-      <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><footer class="foot" data-pad="b" hidden></footer></div>`);
+      <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><aside class="foot" data-pad="s" hidden></aside></div>`);
     root.append(n); syncFull(n);
     n.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) { this.info(false); return; } const d = b.dataset; if (b.type !== 'submit' && !d.h) snd('click');
@@ -60,7 +60,7 @@ export class Lobby {
   go(id, arg) {
     const s = SECTIONS.find(x => x.id === id) || null, n = this.node, p = $('.panel', n), f = $('.foot', n), same = this.cur === s && !!s; if (!BROWSE.includes(s?.id)) this.app.home(); if (this.cur && !same) { this.cur.refresh = null; this.cur.leave?.(this.app); } this.cur = s;
     n.dataset.section = s?.id || 'home'; $('.home', n).hidden = !!s; p.hidden = !s; n.querySelectorAll('[data-go]').forEach(b => b.dataset.go === (s?.id ?? '') && !b.classList.contains('close') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    const foot = s?.foot?.(this.app); f.hidden = !foot; f.innerHTML = foot || '';
+    const foot = s?.foot?.(this.app); f.hidden = !foot; f.innerHTML = foot || ''; p.dataset.pad = s?.split ? 'd' : 'r'; $('[aria-checked=true]', f)?.scrollIntoView({ block: 'center' });
     if (!s) return; const h = $('h2', p); h.textContent = s.title; h.hidden = !!s.bare; $('.body', p).replaceChildren(s.render(this.app, this, arg)); $('.body', p).scrollTop = 0; s.spot?.($('.body', p)); if (!same) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
   }
   /** Na tela inicial giram só os liberados; em Personagens e na Loja, todos. */

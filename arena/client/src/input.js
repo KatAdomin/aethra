@@ -21,8 +21,8 @@ export class Input {
   swipe(dx, dy) { const k = 0.0062; this.drag += Math.hypot(dx, dy) * k * this.set.sens; this.dragAt = performance.now(); this.turn(dx, dy, k * this.grip); }
   get dragging() { return performance.now() - this.dragAt < 220; }
   /** Algumas páginas incorporadas proíbem capturar o mouse: depois de duas recusas, a mira segue o cursor solto e continua girando nas bordas. */
-  refused() { const t = performance.now(); if (t - (this.failT || -1e3) < 200) return; this.failT = t; this.fails = (this.fails || 0) + 1; if (this.fails >= 2) this.free = true; }
-  lock() { if (!this.touch) { try { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => this.refused()); } catch { this.refused(); } } }
+  refused() { const t = performance.now(); if (!this.asked || t - (this.failT || -1e3) < 200) return; this.failT = t; this.fails = (this.fails || 0) + 1; if (this.fails >= 2) this.free = true; }
+  lock() { if (!this.touch) { this.asked = navigator.userActivation?.isActive ?? true; try { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => this.refused()); } catch { this.refused(); } } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
   release() { this.b = 0; this.keys = {}; this.tb = 0; this.mx = this.mz = 0; }
   /** Liga os controles de toque aos elementos da interface. */

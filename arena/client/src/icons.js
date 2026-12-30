@@ -95,6 +95,8 @@ const P = {
   team: '<circle cx="32" cy="18" r="9" fill="currentColor"/><circle cx="12" cy="25" r="7" fill="currentColor"/><circle cx="52" cy="25" r="7" fill="currentColor"/><path d="M16 56q0-24 16-24t16 24z" fill="currentColor"/><path d="M1 52q0-17 11-17l3 1q-4 6-4 16zM63 52q0-17-11-17l-3 1q4 6 4 16z" fill="currentColor"/>',
   full: '<path d="M8 24V8h16M40 8h16v16M56 40v16H40M24 56H8V40" fill="none" stroke="currentColor" stroke-width="7"/>',
   unfull: '<path d="M24 8v16H8M56 24H40V8M40 56V40h16M8 40h16v16" fill="none" stroke="currentColor" stroke-width="7"/>',
+  health: '<path d="M23 6h18v17h17v18H41v17H23V41H6V23h17z" fill="currentColor"/>',
+  aim: '<path d="M32 10a22 22 0 1 0 .01 0zm0 7a15 15 0 1 1-.01 0zM29 2h6v14h-6zM29 48h6v14h-6zM2 29h14v6H2zM48 29h14v6H48z" fill="currentColor"/><circle cx="32" cy="32" r="5" fill="currentColor"/>',
   gear: '<path d="M27 4h10l2 8 6 3 8-3 5 9-6 6v8l6 6-5 9-8-3-6 3-2 8H27l-2-8-6-3-8 3-5-9 6-6v-8l-6-6 5-9 8 3 6-3z" fill="currentColor"/><circle cx="32" cy="31" r="9" fill="#171330"/>',
   prev: '<path d="M42 10 20 32l22 22" fill="none" stroke="currentColor" stroke-width="7"/>',
   next: '<path d="M22 10l22 22-22 22" fill="none" stroke="currentColor" stroke-width="7"/>',

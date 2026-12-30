@@ -27,6 +27,8 @@ export const RIGS = {
 const SPOTS = [[-1.12, -0.95, 0.2], [1.12, -0.95, -0.5], [-2.05, -1.9, 0.3]];
 // onde fica o alvo na demonstração de eliminação, e quantos metros de largura cada demonstração precisa
 const FOE = [0.72, 0, 0.6], SIDE = -0.5, AIM = Math.atan2(FOE[0] - SIDE, FOE[2]), WIDE = { trail: 3.6, finish: 3.2, arrival: 2.6 };
+// escolha da batalha: metros de altura à mostra quando sobra largura, menor largura por pessoa e onde fica o topo da tela
+const TALL = 1.4, SLOT = 0.62, TOP = 2.16, DIM = '#151032';
 const v = new THREE.Vector3();
 
 export class Showroom {
@@ -60,7 +62,7 @@ export class Showroom {
   get skin() { const T = this.trial; return T?.slot === 'skin' && T.hero === this.id ? T.item : this.worn(this.id).skin; }
   /** Troca o modelo se a skin mudou. Pode ser chamado à vontade. fresh: personagem novo na vitrine, com chegada. */
   async dress(fresh) {
-    const id = this.id, skin = id && this.skin, model = id && modelOf(id, skin); if (fresh) this.fresh = true; if (this.model === model) return; this.model = model;
+    if (this.line) return; const id = this.id, skin = id && this.skin, model = id && modelOf(id, skin); if (fresh) this.fresh = true; if (this.model === model) return; this.model = model;
     let c; try { c = await makeCharacter(id, { skin, outline: PEN, width: 0.0085 }); } catch (e) { if (this.model === model) this.model = null; if (fresh) throw e; return; } if (this.model !== model) return c.dispose();
     const again = this.trial, first = this.fresh, turn = this.turn; this.fresh = false; this.endTrial(); this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.prop = holdProp(c);
     const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.env.tint.value.set(col.main); c.u.fadeColor.value.set(col.main); this.enter = 0; this.turn = first ? 0 : turn; this.spin = 0; if (again) return this.preview(again.slot, again.item); this.pose(); if (!first) return this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5); const a = this.worn(id).arrival; if (a) arrive(this.fx, a, { x: 0, y: 0, z: 0 }, id); else this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
@@ -71,6 +73,33 @@ export class Showroom {
     for (const p of list) if (!this.mates.some(m => m.id === p.id)) { const m = { id: p.id, name: p.name, hero: p.hero, look: p.l, ch: null, k: 0, t: 3 + Math.random() * 8 }; this.mates.push(m); makeCharacter(p.hero, { skin: p.l?.skin, outline: PEN, width: 0.0085 }).then(c => { if (m.gone) return c.dispose(); m.ch = c; c.u.fadeColor.value.set(CHARACTERS[p.hero].colors.main); this.scene.add(c.root); }, () => { m.gone = true; this.mates = this.mates.filter(x => x !== m); }); }
     this.mates.sort((a, b) => list.findIndex(x => x.id === a.id) - list.findIndex(x => x.id === b.id));
   }
+  // ---- escolha da batalha: a equipe em cena, um ao lado do outro
+  /** list: [{ id, hero, l, done, me }] da esquerda para a direita; quem ainda não tem hero guarda o lugar vazio. size: lugares. null desfaz. */
+  setLine(list, size = 4) {
+    const old = this.line || []; if (!list) { old.forEach(m => this.drop(m)); this.line = this.cam = null; this.ring.visible = true; if (this.ch) { this.ch.root.visible = true; const c = this.ring.material.color; this.back.color.copy(c); this.env.tint.value.copy(c); } return; }
+    if (!this.line) { this.cam = null; this.stopTrial(); this.ring.visible = false; this.turn = this.spin = 0; if (this.ch) this.ch.root.visible = false; } this.size = size;
+    this.line = list.flatMap((p, i) => { if (!p.hero) return []; const m = old.find(o => o.id === p.id) || { id: p.id, x: null, ch: null, model: null, k: 0, t: 9 }, up = p.done && !m.done; Object.assign(m, { at: i, look: p.l || {}, me: !!p.me, done: !!p.done }); this.fit(m, p.hero); if (up && m.ch) this.enterLine(m); return [m]; });
+    for (const m of old) if (!this.line.includes(m)) this.drop(m);
+  }
+  drop(m) { m.gone = true; m.ch?.dispose(); m.ch = null; }
+  /** Troca o modelo de um lugar, se mudou. O antigo só sai quando o novo chega. */
+  fit(m, hero) {
+    const model = modelOf(hero, m.look.skin); m.hero = hero; if (m.model === model) return; m.model = model;
+    makeCharacter(hero, { skin: m.look.skin, outline: PEN, width: 0.0085 }).then(c => { if (m.gone || m.model !== model) return c.dispose(); m.ch?.dispose(); m.ch = c; m.prop = holdProp(c); m.k = 0; this.scene.add(c.root); if (m.me) { this.turn = this.spin = 0; const q = CHARACTERS[hero].colors.main; this.back.color.set(q); this.env.tint.value.set(q); } if (m.done) this.enterLine(m); else this.present(c, m.look.intro, m.prop); }, () => { if (m.model === model) m.model = null; });
+  }
+  /** Confirmou: surge no lugar dele com o que escolheu usar. */
+  enterLine(m) { const p = { x: m.x ?? this.spotOf(m), y: 0, z: 0 }; m.k = 0; m.t = 9 + Math.random() * 7; this.present(m.ch, m.look.intro, m.prop); if (m.look.arrival) arrive(this.fx, m.look.arrival, p, m.hero, m.ch); else this.fx.ring(p, CHARACTERS[m.hero].colors.main, 0.2, 1.1, 0.5); }
+  spotOf(m) { return (m.at - (this.size - 1) / 2) * (this.gap || 1); }
+  /** Enquadramento da fila: cada pessoa fica no meio da coluna dela na tela. fw e fh: área livre, em pixels. */
+  aimLine(w, h, fh, P) { const px = Math.min(fh / TALL, this.size > 1 ? w / this.size / SLOT : Infinity); this.gap = w / this.size / px; return { d: h / (TAN * px), look: Math.max(TOP - fh / px / 2, 0.8), x: 0, y: (P.b - P.t) / 2 / h, yaw: 0 }; }
+  stepLine(dt, quiet) {
+    for (const m of this.line) {
+      if (!m.ch) continue; const x = this.spotOf(m), c = m.ch; m.x = m.x === null ? x : m.x + (x - m.x) * (1 - Math.exp(-(quiet ? 60 : 9) * dt)); m.k = Math.min(1, m.k + dt / 0.45); const e = (1 - m.k) ** 3; c.u.fadeColor.value.set(m.done ? CHARACTERS[m.hero].colors.main : DIM); c.u.fade.value = m.done ? e * 0.9 : 0.42 + e * 0.5;
+      c.root.position.x = m.x; c.root.rotation.y = -Math.atan2(m.x, this.cam.d) * 0.8 + (m.me ? this.turn : 0) + (quiet ? 0 : Math.sin(this.t * 0.35 + m.at) * 0.07); if ((m.t -= dt) <= 0) { m.t = 11 + Math.random() * 8; this.present(c, m.look.intro, m.prop); } c.update(dt, { ground: true }); m.prop?.update(dt);
+    }
+  }
+  /** Quem responde às demonstrações: você na fila da batalha, ou o personagem da vitrine. */
+  get star() { const m = this.line?.find(x => x.me); return m ? { ch: m.ch, prop: m.prop, hero: m.hero, skin: m.look.skin } : { ch: this.ch, prop: this.prop, hero: this.id, skin: this.skin }; }
   /** Nomes acima da equipe, em HTML. */
   label(box, w, h) {
     const list = this.company ? this.mates.filter(m => m.ch) : []; while (box.children.length > list.length) box.lastChild.remove(); while (box.children.length < list.length) box.append(document.createElement('span'));
@@ -100,16 +129,20 @@ export class Showroom {
     return still;
   }
   /** Demonstra a animação e o preparo de uma habilidade (0 = ataque básico). */
-  demo(slot) { if (!this.ch) return; const a = this.ch.anim, combo = slot ? 0 : this.combo = ((this.combo ?? -1) + 1) % (a.set.clips.primary3 ? 4 : 3), clip = slot ? `a${slot}` : a.set.clips[`primary${combo}`] ? `primary${combo}` : 'primary0'; a.play(clip); this.prop?.use(clip); this.poseT = 12; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0], combo); const t = !slot && themeOf(this.skin); if (t) this.fx.later(0.22, () => { const a = this.ch.root.rotation.y; extra.hit(this.fx, t, new THREE.Vector3(Math.sin(a) * 0.9, 1.15, Math.cos(a) * 0.9), combo === 2); }); }
+  demo(slot) {
+    const { ch, prop, hero, skin } = this.star; if (!ch) return; const a = ch.anim, combo = slot ? 0 : this.combo = ((this.combo ?? -1) + 1) % (a.set.clips.primary3 ? 4 : 3), clip = slot ? `a${slot}` : a.set.clips[`primary${combo}`] ? `primary${combo}` : 'primary0'; a.play(clip); prop?.use(clip); this.poseT = 12; sfx(hero, slot); this.fx.cast(hero, slot, ch, [0, 0, 0], combo);
+    const t = !slot && themeOf(skin); if (t) this.fx.later(0.22, () => { const a = ch.root.rotation.y; extra.hit(this.fx, t, new THREE.Vector3(ch.root.position.x + Math.sin(a) * 0.9, 1.15, Math.cos(a) * 0.9), combo === 2); });
+  }
   update(dt, w, h) {
     this.t += dt; const quiet = calm(), k = this.cam ? 1 - Math.exp(-(quiet ? 60 : 5.5) * dt) : 1, P = this.company && this.mates.length ? { ...this.pad, t: this.pad.t + (this.mates.length > 2 ? 44 : 22) } : this.pad, fw = Math.max(120, w - P.l - P.r), fh = Math.max(120, h - P.t - P.b), R = this.rig, group = this.company ? this.mates.length : 0;
     // distância em que 1,95 m de personagem ocupa a fração pedida da área livre, sem cortar na largura
-    const want = { d: Math.max(1.95 * h / (TAN * fh * R.fill), (R.fill > 1 ? 0.8 : this.trial?.life && WIDE[this.trial.slot] || (group ? group > 2 ? 4.7 : 2.7 : 1.35)) * h / (TAN * fw)), look: R.look, x: -(P.l - P.r) / 2 / w + (group && R === RIGS.home && w > h ? 0.05 : 0), y: (P.b - P.t) / 2 / h, yaw: R.yaw };
+    const want = this.line ? this.aimLine(w, h, fh, P) : { d: Math.max(1.95 * h / (TAN * fh * R.fill), (R.fill > 1 ? 0.8 : this.trial?.life && WIDE[this.trial.slot] || (group ? group > 2 ? 4.7 : 2.7 : 1.35)) * h / (TAN * fw)), look: R.look, x: -(P.l - P.r) / 2 / w + (group && R === RIGS.home && w > h ? 0.05 : 0), y: (P.b - P.t) / 2 / h, yaw: R.yaw };
     const c = this.cam ||= { ...want }; for (const q in want) c[q] += (want[q] - c[q]) * k;
     this.look.x += ((quiet ? 0 : this.mouse.x * 0.5 + Math.sin(this.t * 0.23) * 0.16) - this.look.x) * Math.min(1, dt * 3); this.look.y += ((quiet ? 0 : -this.mouse.y * 0.2 + Math.sin(this.t * 0.31) * 0.05) - this.look.y) * Math.min(1, dt * 3);
     this.camera.aspect = w / h; this.camera.position.set(this.look.x, c.look + 0.28 + this.look.y, c.d); this.camera.lookAt(0, c.look, 0); this.camera.setViewOffset(w, h, w * c.x, h * c.y, w, h); this.camera.updateProjectionMatrix();
     this.turn += this.spin * dt; this.spin *= Math.exp(-4 * dt); this.enter = Math.min(1, this.enter + dt / 0.4);
-    if (this.ch) {
+    if (this.line) this.stepLine(dt, quiet);
+    else if (this.ch) {
       const e = 1 - (1 - this.enter) ** 3; this.ch.u.fade.value = (1 - e) * 0.9; this.ch.root.scale.set(1, 0.9 + e * 0.1, 1); this.ch.root.rotation.y = c.yaw + this.turn + (quiet ? 0 : Math.sin(this.t * 0.35) * 0.1); if ((this.poseT -= dt) <= 0) this.pose();
       this.ch.update(dt, this.act(dt)); this.prop?.update(dt);
     }

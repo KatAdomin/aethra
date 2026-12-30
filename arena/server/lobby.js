@@ -40,7 +40,7 @@ class Room {
     const m = this.match; if (m.phase !== 'select' || m.draft || !this.clients.size) return; this.free(0); const late = m.time - this.came >= this.calm, full = m.players.size >= m.cfg.teamSize * 2;
     if (late && m.time >= this.botAt) { const kept = [0, 0]; for (const h of this.holds.values()) kept[h.team]++; if (m.addBot(kept)) this.botAt = m.time + EACH; }
     if (this.ranked) { m.phaseT = Math.max(m.phaseT, 5); if (full && !this.holds.size && ([...this.clients.values()].every(ws => ws.ok) || m.time - this.came >= LOADING)) m.beginDraft(); return; }
-    if ((late || full) && !this.holds.size && [...this.clients.values()].every(ws => ws.ok)) m.phaseT = Math.min(m.phaseT, GO);
+    if ((late || full) && !this.holds.size && [...this.clients.values()].every(ws => ws.ok)) m.hurry(GO);
   }
   broadcast() {
     const m = this.match, ev = m.takeEvents(), msg = { ...m.sharedSnapshot(), ev }; if (this.open && m.phase === 'select' && !m.draft) msg.q = [this.expected(), Math.max(0, Math.ceil(this.calm - m.time + this.came))];   // pessoas e segundos até os bots
@@ -172,7 +172,7 @@ export class Lobby {
     else if (m.t === 'ping') { const p = r.match.players.get(ws.pid); if (p) p.ping = num(m.rtt, 0, 999) | 0; ws.send(JSON.stringify({ t: 'pong', ts: num(m.ts, 0, 1e15) })); }
     else if (m.t === 'net') { ws.every = ws.pace.every = m.every === 2 ? 2 : 1; }
     else if (m.t === 'gesture') r.match.gesture(ws.pid);
-    else if (m.t === 'ready' && r.open) ws.ok = r.match.phase === 'select';   // o começo é decidido em gather()
-    else if (m.t === 'ready' && r.match.phase === 'select' && r.expected() === 1) r.match.phaseT = Math.min(r.match.phaseT, 1);
+    else if (m.t === 'ready' && r.open) { ws.ok = r.match.phase === 'select'; if (!r.ranked) r.match.choose(ws.pid); }   // o começo é decidido em gather()
+    else if (m.t === 'ready' && r.match.choose(ws.pid) && r.expected() === 1) r.match.hurry();
   }
 }

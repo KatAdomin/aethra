@@ -26,9 +26,9 @@ export class Match {
     this.resetRound();
   }
   resetRound() {
-    this.phase = 'select'; this.phaseT = this.cfg.phase.select; this.waited = 0; this.draft = null;
+    this.phase = 'select'; this.phaseT = this.cfg.phase.select; this.waited = 0; this.draft = null; this.chosen = 0;
     this.obj = this.mode.init(this); this.winner = -1; this.mvp = 0; this.clearField();
-    for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; p.use = {}; this.spawn(p); }
+    for (const p of this.players.values()) { Object.assign(p.stats, { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }); p.ult = 0; p.use = {}; p.turn = 0; p.think = Infinity; this.spawn(p); } for (const p of this.players.values()) this.ponder(p);
     this.rosterDirty = true;
   }
 
@@ -44,10 +44,10 @@ export class Match {
     const p = {
       id, name, bot, team, look, can, rank, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
       hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, ammo: 0, reload: 0, cast: null, stun: 0, mute: 0, dragT: 0, empower: null, brace: null, boost: null, parry: null, charge: null, frail: null, weak: null, poison: null, shelter: null, perk: fresh(), vault: false, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
-      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, lag: 0, hist: new Float32Array((PAST + 1) * 3), mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9, use: {},
+      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, lag: 0, hist: new Float32Array((PAST + 1) * 3), mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9, use: {}, turn: 0, think: Infinity,
     };
     if (bot) p.brain = new BotBrain(this, p);
-    this.players.set(id, p); this.spawn(p); this.rosterDirty = true; this.draft?.adopt(p); if (this.phase === 'play') this.mode.onJoin?.(this, p); return p;
+    this.players.set(id, p); this.ponder(p); this.spawn(p); this.rosterDirty = true; this.draft?.adopt(p); if (this.phase === 'play') this.mode.onJoin?.(this, p); return p;
   }
   /** Gesto: só animação, não muda nada na luta. Não sai durante uma habilidade, atordoado ou fora do jogo. */
   gesture(id) { const p = this.players.get(id); if (!p || this.phase === 'select' || p.dead > 0 || p.stun > 0 || p.cast || this.time - p.gestureAt < 1.5) return false; p.gestureAt = this.time; this.emit('gesture', id); return true; }
@@ -74,6 +74,17 @@ export class Match {
     if (!this.cfg.fillWithBots) return false; const n = [0, 1].map(t => this.team(t).length + kept[t]), t = n[0] <= n[1] ? 0 : 1; if (n[t] >= this.cfg.teamSize) return false;
     this.addPlayer({ name: botName(this), bot: true, team: t }); return true;
   }
+  // ---- escolha fora da Ranqueada: cada um confirma quando quiser. turn guarda quem confirmou primeiro, e a tela mostra a equipe assim. Vez de escolher só existe no Draft.
+  /** Quanto um bot demora para confirmar, sem esperar por ninguém. */
+  ponder(p) { if (p.bot && this.phase === 'select') p.think = 0.7 + p.id * 0.61 % 1 * 3.6; }
+  /** Confirma o personagem. Se um bot da equipe estava com ele, o bot pega outro. Devolve se valeu. */
+  choose(id) { const p = this.players.get(id); if (!p || p.turn || this.draft || this.phase !== 'select') return false; p.turn = ++this.chosen; this.yieldTo(p); this.rosterDirty = true; return true; }
+  yieldTo(p) { if (!p.bot) for (const b of this.team(p.team)) if (b.bot && b.hero === p.hero) { this.applyHero(b, this.freeHero(p.team)); this.spawn(b); } }
+  /** Todos prontos: entram os bots que faltam, confirmam logo e a luta começa. least: segundos que ainda faltam, pelo menos. Pode ser chamado à vontade. */
+  hurry(least = 2.4) {
+    if (this.phase !== 'select' || this.draft) return; this.fillBots(); this.phaseT = Math.min(this.phaseT, least);
+    for (const p of this.players.values()) if (p.bot && !p.turn) p.think = Math.min(p.think, 0.15 + p.id * 0.61 % 1);
+  }
   /** Completa as equipes e começa o draft. Daí em diante ninguém troca de personagem até a partida acabar. */
   beginDraft() { if (this.draft || this.phase !== 'select') return; this.fillBots(); this.draft = new Draft(this); }
   freeHero(team, can) {
@@ -84,7 +95,7 @@ export class Match {
     const p = this.players.get(id); if (!p || this.draft || !CHARACTERS[hero] || p.can && !p.can(hero)) return false;
     if (!this.cfg.allowDuplicateHeroes && this.team(p.team).some(o => o !== p && !o.bot && o.hero === hero)) return false;
     if (hero === p.hero) { p.nextHero = null; return true; }
-    if (this.phase === 'select' || p.dead > 0 || this.inSpawn(p)) { this.applyHero(p, hero); if (!(p.dead > 0)) this.spawn(p); }
+    if (this.phase === 'select' || p.dead > 0 || this.inSpawn(p)) { this.applyHero(p, hero); if (p.turn && this.phase === 'select') this.yieldTo(p); if (!(p.dead > 0)) this.spawn(p); }
     else if (this.mode.freeSwap) { this.applyHero(p, hero); p.hp = p.def.health; this.calm(p); this.fill(p); p.st.mobCd = p.st.rT = p.st.surgeT = 0; }
     else p.nextHero = hero;                                          // troca no próximo renascimento
     return true;
@@ -129,8 +140,8 @@ export class Match {
   // ---------------------------------------------------------------- passo
   step() {
     this.tick++; this.time += DT;
-    this.phaseT -= DT; if (this.phase === 'select') this.draft?.step(DT);
-    if (this.phase === 'select' && this.phaseT <= 0) { this.phase = 'play'; this.phaseT = 0; this.fillBots(); this.mode.start?.(this); this.emit('phase', 'play'); this.rosterDirty = true; }
+    this.phaseT -= DT; if (this.phase === 'select') { if (this.draft) this.draft.step(DT); else { for (const p of this.players.values()) if (p.bot && !p.turn && (p.think -= DT) <= 0) this.choose(p.id); if (this.phaseT <= 4 && this.phaseT > 0) this.hurry(4); } }
+    if (this.phase === 'select' && this.phaseT <= 0) { this.phase = 'play'; this.phaseT = 0; this.fillBots(); if (!this.draft) for (const p of this.players.values()) this.yieldTo(p); this.mode.start?.(this); this.emit('phase', 'play'); this.rosterDirty = true; }
     if (this.phase === 'ended' && this.phaseT <= 0) { this.resetRound(); this.emit('phase', 'select'); }
     for (const p of this.players.values()) this.stepPlayer(p);
     if (this.phase !== 'ended') {
@@ -337,7 +348,7 @@ export class Match {
       | (p.brace ? FLAG.BRACE : 0) | (p.boost ? FLAG.BOOST : 0) | (p.mute > 0 ? FLAG.MUTE : 0) | (p.bot ? FLAG.BOT : 0) | (p.charge ? FLAG.CHARGED : 0)
       | (p.frail ? FLAG.FRAIL : 0) | (p.weak ? FLAG.WEAK : 0) | (p.shelter ? FLAG.SHELTER : 0) | (p.parry?.back ? FLAG.MIRROR : 0) | (flying(s, p.def) ? FLAG.SOAR : 0) | (p.poison ? FLAG.POISON : 0) | (p.reload > 0 ? FLAG.RELOAD : 0);
   }
-  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, ...(p.off ? { off: 1 } : {}), ...(p.id === this.mvp ? { m: 1 } : {}), ...(p.rank ? { g: p.rank } : {}), s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])), ...(p.look ? { l: p.look(p.hero) } : {}) })); }
+  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, bot: p.bot, ping: p.ping, ...(p.off ? { off: 1 } : {}), ...(p.turn ? { c: p.turn } : {}), ...(p.id === this.mvp ? { m: 1 } : {}), ...(p.rank ? { g: p.rank } : {}), s: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v)])), ...(p.look ? { l: p.look(p.hero) } : {}) })); }
   /** Parte igual para todos (serializada uma vez só). */
   sharedSnapshot() {
     return {

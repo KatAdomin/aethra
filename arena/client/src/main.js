@@ -28,7 +28,7 @@ class App {
   loop(t) {
     requestAnimationFrame(q => this.loop(q)); const cap = this.settings.gfx.cap; if (cap) { if (t < this.due - 2) return; this.due = Math.max(this.due + 1000 / cap, t); } const real = Math.max(0, (t - this.last) / 1000), dt = Math.min(0.1, real); this.last = t; if (this.screens.name === 'loading') return void this.game?.update(dt); this.screen.tick(real); if (!this.mvp.stage) this.weak(real); const show = !this.game || ['heroes', 'draft'].includes(this.screens.name);
     if (this.game) this.game.update(dt); if (this.mvp.frame(dt, innerWidth, innerHeight)) return;
-    if (show) { const w = innerWidth, h = innerHeight; if ((this.framed = (this.framed || 0) - dt) <= 0) { this.framed = 0.12; if (this.game) { this.showroom.rig = RIGS.heroes; this.showroom.company = false; this.showroom.pad = measure(this.screens.cur, w, h); } else this.lobby.frame(this.showroom, w, h); } this.showroom.update(dt, w, h); this.showroom.render(); } else this.game.render();
+    if (show) { const w = innerWidth, h = innerHeight; if ((this.framed = (this.framed || 0) - dt) <= 0) { this.framed = 0.12; if (this.game) { this.showroom.company = false; this.showroom.pad = measure(this.screens.cur, w, h); } else this.lobby.frame(this.showroom, w, h); } this.showroom.update(dt, w, h); this.showroom.render(); } else this.game.render();
   }
 
   /** Aparelho sofrendo mesmo com a resolução no mínimo: avisa uma vez, com a saída. */
@@ -60,7 +60,7 @@ class App {
   rename(name) { this.settings.name = name.replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim(); this.lobby.changed('name'); this.push(); toast(this.link.up ? 'Nome salvo.' : this.offline ? 'Nome salvo neste aparelho.' : 'Nome guardado. Vai para o servidor quando a conexão voltar.', { kind: 'good' }); }
   /** Endereço de convite (?sala=123456): abre Jogar com o código preenchido. */
   invited() { const u = new URL(location.href), c = u.searchParams.get('sala'); if (c === null) return; u.searchParams.delete('sala'); try { history.replaceState(null, '', u); } catch { /* página incorporada */ } if (this.offline || !/^\d{6}$/.test(c)) return; this.lobby.code = c; this.lobby.cur = { id: 'play' }; toast(`Você recebeu um convite para a sala ${c}.`, { time: 9000, action: { label: 'Entrar', run: () => this.online('code', c) } }); }
-  toLobby(msg = '') { this.screens.close(); this.lobby.enter(); this.showroom.show(this.hero).catch(() => {}); if (msg) toast(msg, { kind: 'bad', time: 7000 }); }
+  toLobby(msg = '') { this.screens.close(); this.framed = 0; this.lobby.enter(); this.showroom.show(this.hero).catch(() => {}); if (msg) toast(msg, { kind: 'bad', time: 7000 }); }
 
   // ---- começar
   playerName() { return this.settings.name || 'Jogador'; }
@@ -98,7 +98,7 @@ class App {
   // ---- telas durante a partida
   setPlaying(v) { this.input.enabled = v; if (!v) { this.input.release(); if (this.input.locked) { this.noPause = true; this.input.unlock(); } } if (this.game?.session.local) this.game.session.paused = !v && this.screens.name !== 'heroes' && this.screens.name !== ''; }
   pickHero(cur, starting) {
-    const s = this.game.session, all = this.game.mode.id === 'training', choose = id => { if (this.closet.can(id)) { this.settings.hero = id; this.push(); } if (all) this.trying = this.closet.can(id) ? null : id; s.setHero(id); }; this.screens.heroes(cur, { all, code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting) s.ready(); this.resume(); } }); this.setPlaying(false); if (s.local) s.paused = false;
+    const s = this.game.session, all = this.game.mode.id === 'training', choose = id => { if (this.closet.can(id)) { this.settings.hero = id; this.push(); } if (all) this.trying = this.closet.can(id) ? null : id; s.setHero(id); }; this.screens.heroes(cur, { all, solo: all, starting, code: this.hud.code, onPick: starting ? choose : null, onDone: id => { choose(id); if (starting) s.ready(); if (!starting || all) this.resume(); }, onLeave: () => this.leave(), onBack: () => this.resume() }); this.setPlaying(false); if (s.local) s.paused = false;
   }
   /** Ranqueada: espera, cara ou coroa, banimentos e escolhas. */
   draftScreen() {
