@@ -32,7 +32,7 @@ function xis(d, e, cx, cy, hh, a = 1, b = 1) { const put = (i, im, k, dx) => { i
 function name(k0, tag = true, letters = true) { X.fillStyle = INK; if (letters) WORD.forEach((c, i) => { const k = k0 - (12 + i * 2.5); if (k < 0) return; const z = 1 + 0.7 * (1 - expo((k + 1) / 5)); X.save(); X.translate(LX + LW[i] + GLYPH[c].w * LS / 2, LY + LH / 2); X.scale(z, z); X.rotate((1 - expo((k + 1) / 5)) * (i % 2 ? 0.12 : -0.12)); glyph(X, c, -GLYPH[c].w * LS / 2, -LH / 2, LS); X.fill(); X.restore(); }); }
 const spec = {
   async preto() { X.fillStyle = '#000'; X.fillRect(0, 0, W, H); },
-  async preto2(k) { X.fillStyle = '#000'; X.fillRect(0, 0, W, H); whisper('ninguém sai.', 176, 760, 74, k - 3, BONE, { step: 1.1, end: 27 }); },
+  async preto2(k) { X.fillStyle = '#000'; X.fillRect(0, 0, W, H); whisper('ninguém sai.', 176, 590, 128, k - 3, BONE, { step: 1.1, end: 27 }); },
   async mosaico(k, c, f) {
     X.fillStyle = INK; X.fillRect(0, 0, W, H); const z = 1.0 + 0.035 * io(k / 120), sl = 64, cw = (W + sl) / 14; X.save(); X.translate(W / 2, H / 2); X.scale(z, z); X.translate(-W / 2, -H / 2);
     for (let i = 0; i < 42; i++) { const at = (i < 41 ? MZ[i] * 24 : MZ[40] * 24 + 3) - c.at, q = k - at; if (q < 0) continue; const r = Math.floor(i / 14), col = i % 14, x0 = col * cw - sl, y0 = r * 360, sh = (1 - expo((q + 1) / 6)) * 360 * (col % 2 ? 1 : -1), b = i < 41 ? await img('elenco.c' + String(i + 1).padStart(2, '0'), Math.min(39, Math.floor(q * 0.6))) : null;
@@ -55,11 +55,11 @@ globalThis.total = tot; globalThis.frame_ = async f => {
   const s = LAM[c.id];
   if (s !== undefined && k < 6 && p && !spec[p.id]) { const a = s ? -0.42 : 0.42, t = io((k + 0.6) / 6.5), d = t * t * 1500, q = await src(p, p.n - 1); for (const g of [-1, 1]) clip(() => { X.translate(Math.cos(a) * d * g * 0.75 - Math.sin(a) * d * g * 0.5, Math.sin(a) * d * g * 0.75 + Math.cos(a) * d * g * 0.5); clip(() => { X.fillStyle = '#000'; X.fillRect(-200, 0, W + 400, H); plate(q); bars(); }, half(W / 2, H / 2, a, g)); }, [[-9, -9], [W + 9, -9], [W + 9, H + 9], [-9, H + 9]]); if (k < 4) blade(W / 2, H / 2, a, cl((k + 1) / 2), 1 - k / 5, 14); }
   else if (s !== undefined && k < 4) blade(W / 2, H / 2, s ? -0.42 : 0.42, cl((k + 1) / 2), 1 - k / 4, 12);
-  if (FX.has(c.id) && k < 5 && p) { const q = await src(p, p.n - 1), a = c.at % 2 ? 1.25 : -1.25, n = 6; for (let j = 0; j < n; j++) { const t = expo((k + 1 - (j % 3) * 0.7) / 4), dir = j % 2 ? 1 : -1; if (t >= 0.985) continue; const x0 = -300 + j * 420, sk = 340 * Math.sign(a); clip(() => { X.fillStyle = '#000'; X.fillRect(-500, 0, W + 1000, H); X.translate(-sk / PH * t * PH * dir * 0.9, t * H * 1.05 * dir); plate(q); }, [[x0 + sk / 2, BAR], [x0 + 420 + sk / 2, BAR], [x0 + 420 - sk / 2, H - BAR], [x0 - sk / 2, H - BAR]].map(([u, v]) => [u, v])); } bars(); }
+  if (FX.has(c.id) && k < 5 && p) { const q = await src(p, p.n - 1), a = c.at % 2 ? 1.25 : -1.25, n = 6; for (let j = 0; j < n; j++) { const t = expo((k + 1 - (j % 3) * 0.7) / 4), dir = j % 2 ? 1 : -1; if (t >= 0.985) continue; const x0 = -300 + j * 420, sk = 340 * Math.sign(a); clip(() => { X.translate(-sk / PH * t * PH * dir * 0.9, t * H * 1.05 * dir); plate(q); }, [[x0 + sk / 2, BAR], [x0 + 420 + sk / 2, BAR], [x0 + 420 - sk / 2, H - BAR], [x0 - sk / 2, H - BAR]].map(([u, v]) => [u, v])); } bars(); }
   // palma: o mundo troca de lado por um instante
   if (c.id.startsWith('mundos.palma') && k === 14) { const q = await src(E[i + 1], 0); clip(() => plate(q, 1.06), half(W / 2, H / 2, 1.2, -1)); bars(); }
   if (c.id === 'gelo.a' && k < 20) { X.fillStyle = `rgba(0,0,0,${1 - io(k / 20)})`; X.fillRect(0, 0, W, H); }
-  if (c.id === 'antes.a') whisper('Quando a cortina desce,', 176, 760, 74, k - 26, BONE, { step: 1.5, end: 88, shadow: 'rgba(6,20,24,.75)' });
+  if (c.id === 'antes.a') whisper('Quando a cortina desce,', 176, 1032, 72, k - 22, BONE, { step: 1.4, end: 92 });
   if (c.id === 'mundos.maki') shout('CADA UM', 120, 905, 230, k - 3, 27); if (c.id === 'mundos.yuuta') shout('TEM SEU MUNDO', 1800, 905, 170, k - 3, 27, { al: 'right', from: -1 });
   if (c.id === 'fim.b') shout('O INFINITO', 110, 900, 150, k - 14, 40, { col: '#eaf6ff', ang: -0.03, stroke: 'rgba(8,8,40,.9)' }); if (c.id === 'fim.c') shout('ALTAR CORTANTE', 1810, 900, 150, k - 14, 40, { al: 'right', from: -1, ang: 0.03, stroke: 'rgba(30,4,4,.9)' });
   grain(f); return cv.toDataURL('image/jpeg', 0.97);
