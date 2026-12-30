@@ -56,7 +56,7 @@ As telas de carregamento duram 3 segundos além do necessário, de propósito (`
 
 O jogo abre no lobby, com as seções Jogar, Personagens, Loja, Personalização, Passe, Amigos, Equipe, Perfil e Configurações. O que cada uma já faz está em `docs/ATUALIZACAO-02.md`. Os personagens 13 a 28 estão em `docs/PERSONAGENS-13-A-28.md`, os 29 a 39 em `docs/PERSONAGENS-29-A-39.md`, o 40, com o passe dele, em `docs/PERSONAGEM-40-E-PASSE.md`, e o 41, com o balanceamento geral, em `docs/PERSONAGEM-41-E-BALANCEAMENTO.md`.
 
-Na primeira visita o servidor cria uma conta com identificador único, sem senha. Ela fica ligada ao navegador: limpar os dados do site ou trocar de aparelho cria outra.
+Antes do lobby a pessoa cria uma conta com nome e senha, ou entra na que já tem, e o aparelho continua com ela aberta. Contas de antes das senhas, ligadas só ao navegador, ganham nome e senha sem perder nada. Trocar a senha e sair ficam em Perfil, Conta. Sem e-mail, não há como recuperar uma senha esquecida. O artefato, que não tem servidor, abre direto no lobby. Detalhes em `docs/CONTAS.md`.
 
 Para incluir uma seção, crie um arquivo em `client/src/lobby/sections/` com `id`, `label`, `icon`, `title`, `rig` e `render(app, lobby)` e registre em `SECTIONS`, em `client/src/lobby/lobby.js`.
 
@@ -143,6 +143,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 **Megumi e as invocações grandes**: a ave e o colosso estão em `shared/sim/beasts.js`; uma habilidade com `vow: true` só é interrompida pela morte de quem a prepara. Detalhes em `docs/PERSONAGEM-03-REFEITO.md`.
 
 **Cena de MVP**: quem ganha sai de `shared/mvp.js`; cada personagem tem a sua cena em `client/src/mvp/scenes/`. Um personagem novo precisa de uma. Tabela das cenas e como fazer: `docs/MVP.md`.
+
+**Contas**: regras de nome e senha em `shared/login.js`, senhas e freio de tentativas em `server/secret.js`, contas em `server/accounts.js`, tela em `client/src/door.js`.
 
 **Ranking global**: `Accounts.standings()` e `Accounts.ranking()` em `server/accounts.js` põem todas as contas em ordem de honra; a tela é `client/src/lobby/sections/ranking.js`. Empates dividem a posição, a lista vem de 50 em 50 e se atualiza a cada 20 s com a tela aberta. Só vão os dados públicos (nome, personagem, cartão, grau e honra).
 

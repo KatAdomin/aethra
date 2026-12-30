@@ -1,6 +1,9 @@
-// Contas: identidade do jogador. Não há senha: o navegador guarda um segredo (token) e o servidor só o resumo dele.
+// Contas: identidade do jogador. Entra-se com nome e senha (secret.js); cada aparelho em que a pessoa entrou guarda um segredo
+// próprio (token) e o servidor só o resumo dele. Contas de antes das senhas têm só o token, até a pessoa criar nome e senha.
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { FileStore } from './store.js';
+import { Brake, check, seal } from './secret.js';
+import { fold as plain, nameProblem, passProblem, tidy } from '../shared/login.js';
 import { CHARACTERS } from '../shared/characters/index.js';
 import { claim, purchase, wear, publicLook, badgeOf } from '../shared/cosmetics.js';
 import { record, reap, emptyRecord, fixRecord, totals } from '../shared/record.js';
@@ -10,7 +13,7 @@ import { collectForm, formOf, shareOut } from '../shared/formation.js';
 import { SEASON } from '../shared/season.js';
 import { collectPass, earnXp, fixPass, openPlus, owed } from '../shared/pass.js';
 
-const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', DAY = 86400e3, MAX = 50000, IDLE_DAYS = 90, PER_MINUTE = 120, FRESH = 3000, PAGE = 50;
+const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', DAY = 86400e3, MAX = 50000, IDLE_DAYS = 90, PER_MINUTE = 120, FRESH = 3000, PAGE = 50, DEVICES = 8, FULL = 'Muita gente entrando agora. Tente de novo em um minuto.', WRONG = 'Nome ou senha errados.';
 const digest = t => createHash('sha256').update(t).digest('hex');
 export const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || 'Jogador';
 /** Nome sem acento nem maiúscula, para procurar. */
@@ -21,9 +24,9 @@ export const validHero = id => typeof id === 'string' && Object.hasOwn(CHARACTER
 
 export class Accounts {
   constructor(store = new FileStore('accounts')) {
-    this.store = store; this.byToken = new Map(); this.byName = new Map(); this.made = []; this.board = null; const old = Date.now() - IDLE_DAYS * DAY;
+    this.store = store; this.byToken = new Map(); this.byName = new Map(); this.byLogin = new Map(); this.brake = new Brake(); this.made = []; this.board = null; const old = Date.now() - IDLE_DAYS * DAY;
     // conta criada só por abrir a página, que nunca jogou nem voltou, sai depois de 90 dias
-    for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && !a.items && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); a.honor = fixHonor(a.honor); shareOut(a.honor, a.rec); a.elo = fixElo(a.elo); claimRank(a.honor, a.elo); if (a.pass || SEASON.open) a.pass = fixPass(a.pass); owed(a); if (!this.can(a, a.hero)) a.hero = STARTERS[0]; }   // contas de antes da honra
+    for (const a of [...store.values()]) if (!a.login && !a.joins && !a.friends?.length && !a.items && a.seen < old) store.delete(a.id); else { for (const k of this.keys(a)) this.byToken.set(k, a); if (a.login) this.byLogin.set(a.login, a); this.index(a); a.honor = fixHonor(a.honor); shareOut(a.honor, a.rec); a.elo = fixElo(a.elo); claimRank(a.honor, a.elo); if (a.pass || SEASON.open) a.pass = fixPass(a.pass); owed(a); if (!this.can(a, a.hero)) a.hero = STARTERS[0]; }   // contas de antes da honra
   }
   get(id) { return typeof id === 'string' ? this.store.get(id) : undefined; }
   index(a, old) { if (old !== undefined) this.byName.get(old)?.delete(a); const k = fold(a.name); this.byName.has(k) ? this.byName.get(k).add(a) : this.byName.set(k, new Set([a])); if (old !== undefined && !this.byName.get(old)?.size) this.byName.delete(old); }
@@ -38,6 +41,34 @@ export class Accounts {
     const token = randomBytes(24).toString('base64url'), a = { id, key: digest(token), name: cleanName(name), hero: this.can(null, hero) ? hero : STARTERS[0], created: now, seen: now, joins: 0, honor: fixHonor(), elo: fixElo(), ...SEASON.open ? { pass: fixPass() } : {} };
     this.store.set(id, a); this.byToken.set(a.key, a); this.index(a); this.board = null; return { account: a, token };
   }
+  // ---- nome e senha
+  /** Resumos dos tokens de todos os aparelhos em que a conta está aberta. `key` é o único das contas antigas. */
+  keys(a) { return [a.key, ...a.keys || []].filter(Boolean); }
+  /** Um token novo para mais um aparelho. O mais antigo sai quando passam de oito. */
+  grant(a) { const token = randomBytes(24).toString('base64url'), k = digest(token); if (!a.key) a.key = k; else { a.keys = [...a.keys || [], k]; while (a.keys.length >= DEVICES) this.byToken.delete(a.keys.shift()); } this.byToken.set(k, a); this.store.touch(); return token; }
+  /** Encerra a sessão deste token. */
+  revoke(a, token) { const k = digest(String(token)); if (this.byToken.get(k) !== a) return; this.byToken.delete(k); if (a.key === k) a.key = ''; a.keys = (a.keys || []).filter(x => x !== k); this.store.touch(); }
+  /** Cria uma conta com nome e senha. Com `from` (conta antiga, sem senha), é ela que ganha nome e senha, com todo o progresso. Devolve { error } ou { account, token }. */
+  async signup({ name, pass, hero }, from) {
+    if (from?.login) from = null;
+    const no = nameProblem(name) || passProblem(pass, name), login = plain(name), taken = { error: 'Esse nome já tem dono. Escolha outro ou entre com a senha dele.', at: 'name' }; if (no) return { error: no, at: nameProblem(name) ? 'name' : 'pass' }; if (this.byLogin.has(login)) return taken;
+    const lock = await seal(pass); if (!lock) return { error: FULL }; if (this.byLogin.has(login)) return taken; if (from?.login) return { error: 'Essa conta já tem nome e senha.' };
+    let token, a = from; if (a && this.store.get(a.id) === a) this.update(a, { name: tidy(name) }); else { const made = this.create({ name: tidy(name), hero }); if (!made) return { error: FULL }; a = made.account; token = made.token; }
+    a.login = login; a.user = tidy(name); a.lock = lock; this.byLogin.set(login, a); this.store.touch(); return { account: a, token };
+  }
+  /** Entra com nome e senha. O erro não diz qual dos dois está errado. */
+  async login({ name, pass }) {
+    const login = plain(name), a = this.byLogin.get(login), id = 'l:' + login.slice(0, 40), wait = this.brake.wait(id); if (typeof pass !== 'string' || !login || !pass || pass.length > 200) return { error: WRONG }; if (wait) return { error: `Muitas tentativas com esse nome. Tente de novo em ${wait < 60 ? `${wait} segundos` : `${Math.ceil(wait / 60)} min`}.` };
+    this.brake.miss(id); const ok = await check(pass, a?.lock); if (ok === null) { this.brake.clear(id); return { error: FULL }; } if (!ok) return { error: WRONG }; this.brake.clear(id); return { account: a, token: this.grant(a) };   // o erro conta antes da conferência: pedidos ao mesmo tempo não furam o freio
+  }
+  /** Troca a senha e encerra os outros aparelhos. Devolve o motivo quando não dá, ou { token } novo. */
+  async repass(a, { old, pass }) {
+    const id = 'p:' + a.id, wait = this.brake.wait(id); if (!a.login) return { error: 'Crie nome e senha primeiro.' }; if (wait) return { error: `Muitas tentativas. Tente de novo em ${wait < 60 ? `${wait} segundos` : `${Math.ceil(wait / 60)} min`}.` }; const no = passProblem(pass, a.user); if (no) return { error: no };
+    if (typeof old !== 'string' || !old || old.length > 200) return { error: 'A senha atual está errada.' }; this.brake.miss(id); const ok = await check(old, a.lock); if (ok === null) { this.brake.clear(id); return { error: FULL }; } if (!ok) return { error: 'A senha atual está errada.' }; this.brake.clear(id);
+    const lock = await seal(pass); if (!lock) return { error: FULL }; a.lock = lock; for (const k of this.keys(a)) this.byToken.delete(k); a.key = ''; a.keys = []; return { token: this.grant(a) };
+  }
+  /** Conta antiga que nunca foi usada e que a pessoa trocou por outra: sai, para não encher o Ranking. */
+  drop(a) { if (a.login || a.joins || a.friends?.length || a.items || a.honor.top) return false; for (const k of this.keys(a)) this.byToken.delete(k); const k = fold(a.name), s = this.byName.get(k); s?.delete(a); if (!s?.size) this.byName.delete(k); this.board = null; this.store.delete(a.id); return true; }
   update(a, { name, hero, open, show }) { if (name !== undefined) { const old = fold(a.name); a.name = cleanName(name); this.index(a, old); } if (typeof open === 'boolean') a.open = open; if (VIEWERS.includes(show)) a.show = show; if (this.can(a, hero)) a.hero = hero; this.store.touch(); }
   // ---- cosméticos: `items` e `looks` ficam na própria conta (contas antigas não tinham)
   /** Pedido do jogador: pegar ou comprar na Loja, usar, comprar personagem ou receber do Caminho da honra. Devolve o motivo quando não dá. */
@@ -75,7 +106,7 @@ export class Accounts {
   seen(a) { a.seen = Date.now(); this.store.touch(); }
   save() { this.store.touch(); }
   played(a) { a.joins++; this.store.touch(); }
-  /** O que o próprio jogador recebe. Nunca inclui `key`. */
-  own(a) { return { id: a.id, name: a.name, hero: a.hero, created: a.created, open: !!a.open, items: a.items || {}, looks: a.looks || {}, honor: a.honor, elo: a.elo, ...a.pass && SEASON.open ? { pass: a.pass } : {}, rec: totals(fixRecord(a.rec)), show: a.show || 'all', saved: this.store.durable }; }
+  /** O que o próprio jogador recebe. Nunca inclui os resumos de token e de senha. `login` é o nome para entrar; null na conta antiga, sem senha. */
+  own(a) { return { id: a.id, login: a.login ? a.user : null, name: a.name, hero: a.hero, created: a.created, open: !!a.open, items: a.items || {}, looks: a.looks || {}, honor: a.honor, elo: a.elo, ...a.pass && SEASON.open ? { pass: a.pass } : {}, rec: totals(fixRecord(a.rec)), show: a.show || 'all', saved: this.store.durable }; }
   flush() { this.store.flush(); }
 }

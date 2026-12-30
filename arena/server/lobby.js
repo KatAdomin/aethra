@@ -108,18 +108,35 @@ export class Lobby {
   /** Sem modo, sorteia um que caiba no mapa pedido; sem mapa, vale o recomendado para o modo. */
   newRoom(open, mode, map, ranked, foe) { if (this.rooms.size >= MAX_ROOMS) return null; if (ranked) { ({ mode, map } = drawMatch(() => randomInt(2 ** 32) / 2 ** 32, this.drawn)); this.drawn = mode; } let c; do c = String(randomInt(100000, 1000000)); while (this.rooms.has(c)); const ids = MODE_IDS.filter(id => !map || FOR[id].includes(map)); mode ||= ids[randomInt(ids.length)]; const r = new Room(this, c, open, mode, map || FOR[mode][0], ranked, foe); this.rooms.set(c, r); this.clock ??= setInterval(() => this.tick(), 1000 / CONFIG.tick); return r; }   // um relógio só para todas as salas, parado quando não há nenhuma
   connect(ws) {
-    ws.budget = 120; ws.tries = 0; ws.refill = performance.now();
+    ws.budget = 120; ws.tries = 0; ws.knocks = 0; ws.refill = performance.now();
     ws.on('pong', () => { ws.dead = false; }); ws.on('error', () => {}); ws.on('close', code => { this.links.delete(ws); ws.room?.leave(ws, code); this.gone(ws); });
     ws.on('message', (d, bin) => {
       const now = performance.now(); ws.budget = Math.min(120, ws.budget + (now - ws.refill) * 0.095); ws.refill = now; if (--ws.budget < 0) return ws.close(1008, 'excesso de mensagens');
       if (bin) return; let m; try { m = JSON.parse(d); } catch { return; } if (m && typeof m === 'object') this.handle(ws, m);
     });
   }
-  /** Entrada no lobby: reconhece a conta pelo token ou cria uma. O token só viaja na criação. */
+  /** Chegada: reconhece a conta pelo token deste aparelho. Sem ele, a página pede nome e senha (`door`). */
   hello(ws, m) {
-    let token, a = this.accounts.find(m.token);
-    if (a) this.accounts.seen(a); else { const made = this.accounts.create(m); if (!made) return ws.send(JSON.stringify({ t: 'error', msg: 'Muita gente entrando agora. Tente de novo em um minuto.' })); a = made.account; token = made.token; }
-    this.bind(ws, a); this.links.add(ws); ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, b: this.build, token, me: this.accounts.own(a), ...this.waiting(a.id) ? { back: 1 } : {}, ...this.presence() })); this.social.changed(a.id);
+    const a = this.accounts.find(m.token); if (a) return this.welcome(ws, a); if (!(m.v >= 17)) return ws.send(JSON.stringify({ t: 'error', msg: 'O jogo foi atualizado. Recarregue a página para entrar na sua conta.' })); ws.send(JSON.stringify({ t: 'door' }));
+  }
+  /** Criar conta ou entrar. Quem está em uma conta antiga, sem senha, dá nome e senha a ela ou passa para outra. */
+  async door(ws, m) {
+    if (ws.knock) return; if (++ws.knocks > 30) return ws.close(1008, 'muitas tentativas'); ws.knock = true;
+    try {
+      const old = ws.account, r = await (m.t === 'login' ? this.accounts.login(m) : this.accounts.signup(m, old || this.accounts.find(m.token))); if (r.error) return ws.readyState === 1 && ws.send(JSON.stringify({ t: 'denied', msg: r.error, at: r.at }));
+      if (this.closing || ws.readyState !== 1 || ws.room || ws.account !== old) return; if (old && old !== r.account) { this.links.delete(ws); this.gone(ws); ws.account = null; ws.saw = null; if (!this.people.has(old.id)) this.accounts.drop(old); }
+      this.welcome(ws, r.account, r.token, m.t);
+    } catch (e) { console.error('Erro ao entrar na conta:', e); if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'denied', msg: 'Não consegui entrar agora. Tente de novo.' })); } finally { ws.knock = false; }
+  }
+  /** Troca de senha: os outros aparelhos desta conta voltam para a tela de entrada; quem está em partida termina a partida. */
+  async repass(ws, m) {
+    if (ws.knock) return; ws.knock = true; const a = ws.account;
+    try { const r = await this.accounts.repass(a, m); if (!r.error) for (const o of [...this.people.get(a.id) || []]) if (o !== ws && !o.room) o.close(4003, 'a senha mudou'); if (ws.readyState === 1) ws.send(JSON.stringify(r.error ? { t: 'passed', error: r.error } : { t: 'passed', token: r.token })); }
+    catch (e) { console.error('Erro ao trocar a senha:', e); if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'passed', error: 'Não consegui trocar agora. Tente de novo.' })); } finally { ws.knock = false; }
+  }
+  /** Conta reconhecida: entra no lobby. O token só viaja quando é novo. how: 'signup' ou 'login', quando a pessoa acabou de digitar. */
+  welcome(ws, a, token, how) {
+    this.accounts.seen(a); if (ws.account !== a) this.bind(ws, a); this.links.add(ws); ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, b: this.build, token, how, me: this.accounts.own(a), ...this.waiting(a.id) ? { back: 1 } : {}, ...this.presence() })); this.social.changed(a.id);
   }
   /** Escolhe sala e lado. Quem lidera uma equipe leva junto quem estiver no lobby: os lugares ficam guardados.
    *  Devolve { error } ou { room, team, crew }. */
@@ -154,6 +171,9 @@ export class Lobby {
   handle(ws, m) {
     const fail = msg => ws.send(JSON.stringify({ t: 'error', msg })), r = ws.room;
     if (m.t === 'hello' && !r && !ws.account) return this.hello(ws, m);
+    if ((m.t === 'login' || m.t === 'signup') && !r && !ws.account?.login) return void this.door(ws, m);
+    if (m.t === 'pass' && ws.account && !r) return void this.repass(ws, m);
+    if (m.t === 'logout' && ws.account && !r) { if (ws.account.login) this.accounts.revoke(ws.account, m.token); return ws.close(1000, 'saiu da conta'); }
     if (m.t === 'me' && ws.account && !r) { this.accounts.update(ws.account, m); this.social.changed(ws.account.id); return ws.send(JSON.stringify({ t: 'me', me: this.accounts.own(ws.account) })); }
     if (m.t === 'bag' && ws.account && !r) { const why = this.accounts.bag(ws.account, m); if (why) return fail(why); this.social.changed(ws.account.id); return ws.send(JSON.stringify({ t: 'me', me: this.accounts.own(ws.account) })); }
     if (m.t === 'join' && !r) {

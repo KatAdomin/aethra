@@ -30,7 +30,7 @@ import { STAGES, stageState } from '../../../shared/honor.js';
 export const SECTIONS = [play, heroes, shop, wardrobe, pass, friends, team, profile, player, settings, honor, call, ranking];
 /** Seções em que dá para olhar um personagem bloqueado. */
 const BROWSE = ['heroes', 'shop', 'wardrobe', 'honor', 'call'];
-const STATE = { online: 'Online', connecting: 'Conectando', down: 'Sem conexão', disabled: 'Teste local' };
+const STATE = { online: 'Online', connecting: 'Conectando', door: 'Sem conta', down: 'Sem conexão', disabled: 'Teste local' };
 
 export class Lobby {
   constructor(root, app) {
@@ -52,7 +52,7 @@ export class Lobby {
       if (!this.shown || app.screens.name || e.target.matches?.('input,select')) return; if (e.key === 'Escape') { if (!$('.cinfo', n).hidden) this.info(false); else if (this.cur) this.go(''); }
       if (BROWSE.includes(this.cur?.id) && !e.target.closest?.('[role=radiogroup],[role=tablist]') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) this.turn(e.key === 'ArrowLeft' ? -1 : 1);
     });
-    const k = app.link; k.addEventListener('stats', () => this.status()); k.addEventListener('me', () => this.changed('name')); k.addEventListener('social', () => this.people('social')); k.addEventListener('found', e => this.cur?.refresh?.('found', e.detail)); k.addEventListener('profile', e => this.cur?.refresh?.('profile', e.detail)); k.addEventListener('hello', () => this.shown && this.askPlace()); k.addEventListener('ranking', e => { const p = e.detail.me?.place, b = $('.hallgo em', n); b.hidden = !p; b.textContent = p ? ordinal(p) : ''; this.cur?.refresh?.('ranking', e.detail); }); k.addEventListener('note', e => notify(app, e.detail));
+    const k = app.link; k.addEventListener('stats', () => this.status()); k.addEventListener('me', () => this.changed('name')); k.addEventListener('social', () => this.people('social')); k.addEventListener('found', e => this.cur?.refresh?.('found', e.detail)); k.addEventListener('profile', e => this.cur?.refresh?.('profile', e.detail)); k.addEventListener('hello', () => this.shown && this.askPlace()); k.addEventListener('ranking', e => { const p = e.detail.me?.place, b = $('.hallgo em', n); b.hidden = !p; b.textContent = p ? ordinal(p) : ''; this.cur?.refresh?.('ranking', e.detail); }); k.addEventListener('passed', e => this.cur?.refresh?.('passed', e.detail)); k.addEventListener('note', e => notify(app, e.detail));
     k.addEventListener('state', e => { const { state, was } = e.detail; this.status(); this.people('link'); if (this.shown && state === 'down' && was === 'online' && performance.now() - this.since > 1500) toast('A conexão com o servidor caiu. Tentando de novo.', { kind: 'bad' }); if (this.shown && state === 'online' && this.lost) toast('Conectado de novo.', { kind: 'good' }); this.lost = state === 'down' ? was === 'online' || this.lost : state === 'online' ? false : this.lost; });
   }
   /** Mostra o lobby; volta para a seção em que o jogador estava. */

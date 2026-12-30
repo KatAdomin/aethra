@@ -22,5 +22,7 @@ export async function hold(node, work, { ms = HOLD, limit = 9000, gone = () => f
   Promise.resolve().then(() => work(t => { if (h && !gone()) h.textContent = t; })).catch(() => {}).then(() => { done = true; });
   while (!gone()) { const t = performance.now() - t0, k = Math.min(1, t / ms); fill(node, from + (1 - from) * (done || k < 0.95 ? k : 0.95)); if (k === 1 && done || t > limit) break; await new Promise(r => setTimeout(r, 60)); } if (!gone()) fill(node, 1);
 }
+/** A arte que está na tela agora, para a tela de entrada continuar de onde a abertura parou. */
+export const art = () => `<img class="art a${last}" src="${url(last)}" alt="">`;
 /** Tela inteira. title: o que está acontecendo. */
 export function screen(title) { const n = next(); return el(`<section class="screen loadart" role="status"><img class="art a${n}" src="${url(n)}" alt=""><div class="lbox"><h2>${esc(title)}</h2>${bar}<p>${esc(TIPS[shown++ % TIPS.length])}</p></div></section>`); }
