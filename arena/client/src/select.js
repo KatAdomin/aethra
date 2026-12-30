@@ -16,7 +16,7 @@ export function tiles(sel, look, can, block) {
 /** Base da tela: fichas, logo e botões. */
 export const band = (cells, acts) => `<footer class="band" data-pad="b"><i class="crest"></i>${cells}<div class="acts">${acts}</div></footer>`;
 
-const plate = id => `<dl class="sheetlet">${stats(id).map(([k, i, v]) => `<div><dt>${icon(i)}${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const plate = id => `<dl class="sheetlet">${stats(id).map(([k, i, v]) => `<div data-i="${i}"><dt>${icon(i)}<span>${k}</span></dt><dd>${v}</dd></div>`).join('')}</dl>`;
 /** Uma coluna por lugar da equipe. L: [{ id, name, hero, done, me, now, rank, note }], com hero só para quem aparece em cena. */
 export const squad = (L, size = CONFIG.teamSize) => Array.from({ length: size }, (_, i) => {
   const p = L[i]; if (!p) return '<li class="open"><b>?</b><small>Esperando jogador</small></li>'; const cls = `${p.me ? 'me' : ''} ${p.done ? 'done' : ''} ${p.now ? 'now' : ''}`, who = `<small>${p.rank ? emblem(p.rank) : ''}<span>${esc(p.name)}</span>${p.note ? `<em>${p.note}</em>` : ''}</small>`;

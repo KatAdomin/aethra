@@ -38,3 +38,7 @@ test('telas de carregamento: o sorteio da abertura, os arquivos e o enquadrament
   const { readFileSync, readdirSync } = await import('node:fs'), at = f => new URL(`../client/${f}`, import.meta.url), n = +/ARTS = (\d+)/.exec(readFileSync(at('src/loading.js'), 'utf8'))[1], html = readFileSync(at('index.html'), 'utf8'), css = readFileSync(at('style.css'), 'utf8');
   assert.equal(readdirSync(at('assets/loading/')).filter(f => /^screen\d\d\.webp$/.test(f)).length, n); assert.equal(+/Math\.random\(\)\*(\d+)/.exec(html)[1], n); assert.equal(+/n=n%(\d+)\+1/.exec(html)[1], n); for (let i = 1; i <= n; i++) assert.ok(css.includes(`.a${i}{object-position`), `a${i}`);
 });
+test('cada número da plaqueta tem um símbolo próprio, que não some em tela pequena', async () => {
+  const { readFileSync } = await import('node:fs'), { icon } = await import('../client/src/icons.js'), L = stats('character01').map(s => s[1]); assert.equal(new Set(L).size, 4); for (const i of L) assert.match(icon(i), /<path/, i);
+  const css = readFileSync(new URL('../client/lobby.css', import.meta.url), 'utf8'), last = [...css.matchAll(/\.sheetlet dt(?: svg)?\{display:(\w+)/g)].map(m => m[1]); assert.deepEqual(last.slice(-2), ['block', 'block']);
+});

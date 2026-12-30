@@ -18,7 +18,7 @@ export const markCard = (node, id) => node.querySelectorAll('.card').forEach(c =
 /** Números da plaqueta: [rótulo, ícone, valor]. Dano por segundo e alcance são do ataque básico. */
 export function stats(id) {
   const d = CHARACTERS[id], p = d.primary, hit = p.combo ? p.combo.reduce((a, b) => a + b) / p.combo.length : p.damage * (p.count || 1) * (p.burst?.count || 1);
-  return [['Vida', 'health', d.health], ['Dano', 'fist', Math.round(hit / p.interval)], ['Alcance', 'aim', `${Math.round(p.range || p.speed * p.life)} m`], ['Vel.', 'wings', comma(d.speed.toFixed(1))]];
+  return [['Vida', 'heart', d.health], ['Dano', 'sword', Math.round(hit / p.interval)], ['Alcance', 'aim', `${Math.round(p.range || p.speed * p.life)} m`], ['Vel.', 'boot', comma(d.speed.toFixed(1))]];
 }
 /** Nome, papel e atributos. */
 export function facts(id) {

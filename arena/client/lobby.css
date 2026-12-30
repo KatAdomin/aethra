@@ -225,3 +225,8 @@
 @media (max-aspect-ratio:1/1){.home .corner{left:0;right:0;top:0;gap:0;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;background:rgba(23,19,48,.78)}.home .corner .purse{background:none;padding-right:14px;min-width:0}.home .hallgo{margin:0;padding:4px calc(16px + var(--sr)) 4px 14px;gap:7px;background:rgba(246,238,224,.08)}}
 @media (max-width:440px){.hall button{gap:9px;padding-right:10px}}
 @media (max-width:380px){.chip{max-width:98px}}
+/* Plaqueta da escolha: cada número com o símbolo dele. Em tela pequena, só o símbolo, ao lado do número. */
+.sheetlet dt svg{display:block;flex:none;width:15px;height:15px;color:var(--i,#fff)}.sheetlet [data-i=heart]{--i:#ff8e9b}.sheetlet [data-i=sword]{--i:#ffd35c}.sheetlet [data-i=aim]{--i:#fff}.sheetlet [data-i=boot]{--i:#86f0b4}
+@media (max-width:1100px),(max-height:520px),(max-aspect-ratio:1/1){.sheetlet div{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;padding:3px 5px}.sheetlet dt{display:block}.sheetlet dt svg{width:13px;height:13px}.sheetlet dt span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media (max-width:760px) and (min-aspect-ratio:1/1){.sheetlet{display:grid;grid-template-columns:1fr 1fr}.sheetlet div{padding:1px 6px}.sheetlet dd{font-size:15px}}
+@media (max-aspect-ratio:1/1) and (max-width:560px){.sheetlet div{padding:1px 2px;gap:2px}.sheetlet dt svg{width:10px;height:10px}.sheetlet dd{font-size:clamp(11px,3.5vw,15px)}}
