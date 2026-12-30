@@ -11,6 +11,7 @@ Uso:  python3 tools/build_skins.py [character01.casual …]
 import importlib, math, sys
 import numpy as np
 from PIL import Image, ImageFilter
+from scipy import ndimage
 import build_characters as B
 from build_characters import (Mesh, Sheet, both, button, cap, ears, golden, hand, head, head01, head02, head03, head04, head09, head10, mirror, oval,
                               project as P, rigid, smooth, solid, spike, squeeze_to, strand, torus, w_arm, w_leg, w_torso)
@@ -359,8 +360,11 @@ AXES = {
     'character10.casual': dict(CX=236.5, CB=982.5, ZL=620.0, ZR=1358.0, GROUND=1004, HEAD_AT=([233.5, 620, 979.5, 1357], 15)),
 }
 
-def portrait(sh, name):
-    x = int(B.HEAD_AT[0][0] if B.HEAD_AT else B.CX) - 98; a = np.asarray(sh.img.crop((x, 8, x + 200, 208))); m = np.asarray(Image.fromarray(((a.max(2) > 13) * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.8)))
+def portrait(sh, name, face=None):
+    """face: (x, y, lado) do recorte; um quarto número tira também o fundo escuro mais claro que preto, como o brilho em volta da auréola."""
+    x, y, w, *dark = face or (int(B.HEAD_AT[0][0] if B.HEAD_AT else B.CX) - 98, 8, 200); a = np.asarray(sh.img.crop((x, y, x + w, y + w))); on = a.max(2) > 13
+    if dark: l, _ = ndimage.label(a.max(2) < dark[0]); on &= ~np.isin(l, [k for k in np.unique(l)[1:] if (~on & (l == k)).sum() > 30])
+    m = np.asarray(Image.fromarray((on * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.8)))
     Image.fromarray(np.dstack([255 * (a / 255) ** .82, m]).astype('uint8'), 'RGBA').resize((320, 320), Image.LANCZOS).save(OUT / f'{name}.webp', quality=90)
 
 def outfits():
@@ -371,5 +375,6 @@ def all_axes(): return AXES | {k: v.AXES for k, v in outfits().items()}
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True); own = outfits(); axes = AXES | {k: v.AXES for k, v in own.items()}
     for name in sys.argv[1:] or axes:
+        if name in own and hasattr(own[name], 'FIT'): import refit; refit.make(name, OUT); portrait(refit.skin_sheet(name, {}), name, own[name].AXES.get('FACE')); continue   # com encaixe fino (refit.py)
         B.__dict__.update(B.DEFAULT_AXES | axes[name]); sh = Sheet(f'skins/{name}.png'); m = Mesh(); (own[name].build if name in own else globals()[name.replace('.', '_')])(m, sh)
         B.write_glb(OUT / f'{name}.glb', name.capitalize(), m, B.atlas(sh, m), **({'compact': True} if name in own else {})); portrait(sh, name)

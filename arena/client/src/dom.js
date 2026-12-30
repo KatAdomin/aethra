@@ -5,7 +5,7 @@ import { modelOf } from '../../shared/cosmetics.js'; import { icon } from './ico
 export const KEYS = ['Shift', 'E', 'F', 'Q'];
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-export const portrait = (id, skin) => new URL(`../assets/${modelOf(id, skin)}.webp`, import.meta.url).href;
+export const portrait = (id, skin) => { const m = modelOf(id, skin); return globalThis.ARENA_PICS?.[m] || new URL(`../assets/${m}.webp`, import.meta.url).href; };
 export function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 const comma = n => String(n).replace('.', ',');
 

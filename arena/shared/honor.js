@@ -26,7 +26,7 @@ export const CALL = { wins: 5 };
 export const ROAD = { small: 100, big: 500, coins: 300 };
 const END = LOCKED.length * ROAD.big;
 /** Diamantes, a moeda rara: `amount` a cada `every` de honra do Caminho. Também vêm do passe de batalha (shared/pass.js). */
-export const GEMS = { every: 150, amount: 5 };
+export const GEMS = { every: 150, amount: 10 };
 /** id: o que fica guardado em `got`. As de moedas e personagem usam o próprio número, como sempre foi; as de diamantes, 'g' e o número. */
 export const STAGES = [
   ...Array.from({ length: END / ROAD.small }, (_, i) => { const at = (i + 1) * ROAD.small; return at % ROAD.big ? { id: at, at, kind: 'coins', coins: ROAD.coins } : { id: at, at, kind: 'hero' }; }),
@@ -34,13 +34,15 @@ export const STAGES = [
 ].sort((a, b) => a.at - b.at);
 
 /** now honra atual, a soma da honra de todos os personagens; by a de cada um (shared/formation.js); old a de antes da Formação que não deu para dividir; shared a divisão já foi feita; top a maior já alcançada (vale para o Caminho); run vitórias seguidas; best a maior sequência;
+ *  paid quanto valia cada recompensa de diamantes quando as de `got` foram recebidas: se o valor sobe, a conta ganha a diferença.
  *  call vitórias guardadas para a Chamada; coins moedas; gems diamantes; got recompensas do Caminho já recebidas; heroes personagens liberados, com a data. */
-export const emptyHonor = () => ({ now: 0, top: 0, run: 0, best: 0, call: 0, coins: 0, gems: 0, got: [], heroes: {}, by: {}, old: 0, shared: 1 });
+export const emptyHonor = () => ({ now: 0, top: 0, run: 0, best: 0, call: 0, coins: 0, gems: 0, got: [], heroes: {}, by: {}, old: 0, shared: 1, paid: GEMS.amount });
 /** Conta antiga, sem honra, ou dado com defeito: completa e limpa. */
 export function fixHonor(h) {
   const o = emptyHonor(), int = v => Number.isSafeInteger(v) && v > 0 ? v : 0; if (!h || typeof h !== 'object') return o; o.by = fixForms(h.by); o.old = int(h.old); if (!h.shared) delete o.shared;
   for (const k of ['now', 'top', 'run', 'best', 'call', 'coins', 'gems']) o[k] = int(h[k]); if (o.shared) o.now = total(o); o.top = Math.max(o.top, o.now); o.best = Math.max(o.best, o.run);
-  if (Array.isArray(h.got)) o.got = STAGES.map(s => s.id).filter(id => h.got.includes(id)); for (const id of CHARACTER_IDS) if (!STARTERS.includes(id) && Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
+  if (Array.isArray(h.got)) o.got = STAGES.map(s => s.id).filter(id => h.got.includes(id)); o.gems += Math.max(0, GEMS.amount - (int(h.paid) || 5)) * o.got.filter(id => String(id)[0] === 'g').length;
+  for (const id of CHARACTER_IDS) if (!STARTERS.includes(id) && Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
 }
 export const hasHero = (h, id) => ALL_FREE && LOCKED.includes(id) || STARTERS.includes(id) || Object.hasOwn(h?.heroes || {}, id);
 /** Entrega os personagens dos graus já alcançados. Vale o maior Elo da conta: cair de grau depois não tira. Devolve os que acabaram de sair. */

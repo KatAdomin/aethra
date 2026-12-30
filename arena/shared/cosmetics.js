@@ -48,13 +48,15 @@ export const RARITY_IDS = Object.keys(RARITIES);
 export const SETS = [
   { id: 'stage', name: 'Palco', desc: 'Para quem gosta de plateia.' },
   { id: 'gala', name: 'Noite de Gala', desc: 'Roupa de festa, luta de verdade.' },
-  { id: 'tradition', name: 'Tradição', desc: 'Quimonos de tecido pesado.' },
+  { id: 'tradition', name: 'Tradição', desc: 'Quimonos e túnicas de tecido pesado.' },
   { id: 'winter', name: 'Inverno', desc: 'Lã, pelo e cachecol.' },
+  { id: 'wild', name: 'Outra Forma', desc: 'O corpo inteiro muda, não só a roupa.' },
   { id: 'fighter', name: 'Combate', desc: 'Roupa leve, de treino.' },
   { id: 'casual', name: 'Dia de Folga', desc: 'O que cada um veste longe da arena.' },
 ];
 /** Tipo da skin (o fim do id): o nome dela e o conjunto. */
-const KINDS = { casual: ['Casual', 'casual'], fighter: ['Combatente', 'fighter'], winter: ['Inverno', 'winter'], gala: ['Gala', 'gala'], kimono: ['Quimono', 'tradition'], punk: ['Punk', 'stage'], stage: ['Estrela Virtual', 'stage'], monk: ['Monge'] };
+const KINDS = { casual: ['Casual', 'casual'], fighter: ['Combatente', 'fighter'], winter: ['Inverno', 'winter'], gala: ['Gala', 'gala'], kimono: ['Quimono', 'tradition'], punk: ['Punk', 'stage'], stage: ['Estrela Virtual', 'stage'], monk: ['Monge'],
+  street: ['Rua', 'casual'], tang: ['Traje Tang', 'tradition'], xmas: ['Natal', 'winter'], cowboy: ['Velho Oeste', 'stage'], rock: ['Roqueiro', 'stage'], crimson: ['Carmesim', 'wild'], stone: ['Pedra', 'wild'] };
 
 /** Como se consegue: `gems` custa diamantes na Loja (skins, pelo preço da raridade); `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega,
  *  quando a meta é cumprida: `how` é o texto e `goal` é [o que conta em shared/record.js, quanto].
@@ -90,6 +92,22 @@ export const ITEMS = [
   skin('character28', 'kimono', 'epic', 'Quimono branco de manga larga, preso por uma faixa azul estampada, e sandálias.'),
   skin('character10', 'punk', 'epic', 'Jaqueta curta de oncinha com pelo, saia jeans, meia-calça rasgada, laço e botas.'),
   skin('character10', 'stage', 'legendary', 'Pronta para o show: gravata, mangas soltas, saia pregueada, meias altas e fones.'),
+  skin('character12', 'casual', 'common', 'Colete jeans aberto sobre camiseta magenta, calça jeans e tênis claro com roxo.'),
+  skin('character05', 'casual', 'rare', 'Jaqueta escura de gola alta, camiseta branca, calça cargo e tênis claros.'),
+  skin('character07', 'street', 'rare', 'Bomber preta fechada, calça reta na canela e tênis preto com detalhe verde. O rosto fica à mostra.'),
+  skin('character11', 'casual', 'rare', 'Blusão cru de manga puxada, calça preta e botas marrons.'),
+  skin('character41', 'casual', 'rare', 'Cardigã rosa de botões, gargantilha de renda, saia branca de babados e sapato de plataforma.'),
+  skin('character16', 'street', 'rare', 'Jaqueta acolchoada enorme, corrente dourada, fones, jeans rasgado e tênis branco.'),
+  skin('character12', 'fighter', 'rare', 'Sem camisa, cordão com pingente, faixa branca na cintura e calça larga presa no tornozelo.'),
+  skin('character14', 'rock', 'rare', 'Camiseta preta de banda, brincos de argola, pano claro amarrado na cintura e chinelos.'),
+  skin('character17', 'crimson', 'rare', 'Marcas de sangue pelo corpo, o braço da rosa em brasa e calça com chamas na barra.'),
+  skin('character18', 'stone', 'rare', 'Corpo de rocha rachada, tentáculos de pedra e asas presas na cintura.'),
+  skin('character05', 'winter', 'epic', 'Blusão branco, cachecol e luvas azul-royal, com o botão dourado no peito.'),
+  skin('character11', 'xmas', 'epic', 'Suéter vinho de rena, cachecol combinando, protetor de orelha felpudo e botas de laço.'),
+  skin('character07', 'tang', 'epic', 'Casaco amarelo de gola alta com alamares pretos, punho branco e sapatilhas.'),
+  skin('character12', 'kimono', 'epic', 'Quimono lilás xadrez, casaco roxo por cima, leque na faixa e sandálias.'),
+  skin('character41', 'punk', 'epic', 'Touca com estrela, suéter listrado, colar de cruz, saia longa de pregas e botas de fivela.'),
+  skin('character11', 'cowboy', 'legendary', 'Chapéu de aba larga, bandana vermelha, jaqueta escura, jeans surrado de boca larga e coldre.'),
   ...CHARACTER_IDS.map(id => item(`skin.${id}`, 'Aparência original', 'O visual com que o personagem foi criado.', { character: id, by: 'starter' })),
   ...Object.entries(FORMATION).flatMap(form),
   item('trail.sole', 'Solado', 'A marca escura do calçado, bem de leve.'),

@@ -82,9 +82,9 @@ def sleeve11(m, sh, s, mir, A):
     m.loft(R, w_arm(s), P(front_bias=1.1, ymin={0: 246, 1: 246, 2: 250, 3: 246}, ymax={0: 462, 1: 476, 2: 466, 3: 476}, squeeze=B.squeeze_to(R, .84, .8)), cap1=False); i = np.array(R[-1], float); c = i.mean(0); u = c + (i - c) * np.array([.93, 1, .93]); g = tones(sh, (70, 492, 125, 512), pick=lambda r, g, b: abs(r - b) < 26)
     m.loft([i, u, c + (u - c) * np.array([.62, .5, .62]) - np.array([0, 60, 0])], w_arm(s), solid(*g), cap0=False, inward=True)
 
-def head11(m, sh):
+def head11(m, sh, buns=True, neck=((25, -30, 14), (30, -36, 16))):
     head(m, [(56, 36, 40, -38, 2), (90, 39, 50, -42, 3), (112, 39.5, 53, -42, 3), (126, 39, 53, -40, 4), (138, 37.5, 57, -38, 7), (146.5, 36, 61, -36, 9), (153, 33, 53, -34, 4), (161, 28, 51, -31, 4), (169, 20, 49.5, -28, 4), (176, 12, 47.5, -25, 4), (181.5, 4, 43, -22, 4)], (236, 206, 194), (186, 148, 142),
-         ymax={0: 178, 1: (-25, 140, 47, 176), 3: (-25, 140, 47, 176), 2: 145}, bias=7, xmax=lambda y: np.interp(y, [60, 112, 126, 140, 150, 160, 170, 180], [35, 34, 33, 31, 27, 20, 11, 3]), neck=((25, -30, 14), (30, -36, 16)))
+         ymax={0: 178, 1: (-25, 140, 47, 176), 3: (-25, 140, 47, 176), 2: 145}, bias=7, xmax=lambda y: np.interp(y, [60, 112, 126, 140, 150, 160, 170, 180], [35, 34, 33, 31, 27, 20, 11, 3]), neck=neck)
     ears(m, 38.5, 111, 145, -17, 0, 12)
     m.hair_layer = lambda r, g, b: (r < 122) & (r > g + 9) & (r > b + 1) & (r > 40) & (r < 1.9 * g)
     T = tones(sh, (150, 40, 215, 85), 5); hair = solid(*T); half = [(0, 83), (10, 86), (20, 90), (32, 91), (44, 92), (53, 98), (60, 108), (66, 119), (71, 128), (75, 117), (80, 108), (86, 104), (95, 103), (103, 107), (109, 126), (118, 141), (132, 150), (150, 153), (166, 152)]
@@ -97,8 +97,8 @@ def head11(m, sh):
         for x, y, z, x2, y2, z2, wd in ((5, 47, 34, 34, 54, -30, 9), (14, 56, 52, 40, 58, -26, 9), (26, 68, 56, 46, 64, -24, 9), (38, 78, 46, 50, 74, -26, 9), (46, 86, 30, 50, 84, -32, 9), (6, 47, 0, 30, 54, -46, 9), (6, 52, -34, 30, 66, -58, 9), (12, 76, -56, 34, 76, -58, 9), (18, 100, -57, 40, 84, -50, 9)):
             a, b = np.array([x * k, y, z], float), np.array([x2 * k, y2, z2], float); c = (a + b) / 2; o = c - np.array([0, 92, 0]); spike(m, a, b, wd, 4, o, hair, bend=o / np.linalg.norm(o) * 7, mid=.45, mid_w=1.1)
         # coque: bola de base e pontas em todas as direções
-        C = np.array([41. * k, 62, -50]); cap(m, C, (21, 21, 21), hair, rows=6, n=10, low=1.1)
-        for el, az in golden(23, -58, 86):
+        C = np.array([41. * k, 62, -50]); buns and cap(m, C, (21, 21, 21), hair, rows=6, n=10, low=1.1)
+        for el, az in golden(23, -58, 86) if buns else ():
             e, a = math.radians(el), math.radians(az); d = np.array([math.cos(e) * math.sin(a), -math.sin(e), math.cos(e) * math.cos(a)])
             if d[0] * k < -.45 and d[1] > -.5 or d[2] > .72 and d[1] > -.3: continue
             L = rnd.uniform(52, 63) * (.86 if d[1] > .2 else 1); spike(m, C + d * 9, C + d * L, 11.5, 8, (0, -1, .2) if abs(d[1]) < .8 else (1, 0, 0), hair, bend=(0, -2, 0), mid=.4, mid_w=1.0)
@@ -130,7 +130,7 @@ def character12(m, sh):
     shoe(m, P(ymin={0: 1000, 1: 1001, 2: 1000, 3: 1001}), P(ymin={0: 970, 1: 976, 2: 970, 3: 976}, ymax={0: 990, 1: 992, 2: 990, 3: 992}), 995, foot(44, 149, 542, 689), [(995, 545, .985), (984, 551, .965), (973, 572, .94)], (961, 82, 148, 600, 687, 3), 1007.5)
     head12(m, sh)
 
-def head12(m, sh):
+def head12(m, sh, loops=True):
     head(m, [(50, 30, 46, -26, 2), (78, 38, 60, -32, 3), (100, 40, 63.5, -33, 3), (113, 39.5, 63, -32, 4), (122, 38.5, 66, -31, 7), (131.5, 37, 69, -29, 9), (138, 35, 61, -28, 4), (146, 31, 60, -26, 4), (154, 23, 58.5, -24, 4), (160, 14, 57, -21, 4), (165.5, 5, 53, -18, 4)], (238, 200, 174), (176, 126, 108),
          ymax={0: 162, 1: (-10, 126, 52, 160), 3: (-10, 126, 52, 160), 2: 126}, bias=7, neck=None, xmax=lambda y: np.interp(y, [60, 88, 100, 115, 125, 135, 143, 150, 158, 164], [36, 34, 32.5, 31.5, 30.5, 29, 26, 20, 11, 3]))
     ears(m, 39, 96, 129, -8, 8, 11)
@@ -143,7 +143,7 @@ def head12(m, sh):
             a, b = np.array([a[0] * k, *a[1:]], float), np.array([b[0] * k, *b[1:]], float); c = (a + b) / 2; o = c - np.array([0, 88, 12]); spike(m, a, b, wd, 2.6, o, hair, bend=o / np.linalg.norm(o) * 7.5, mid=.5, mid_w=1.1)
     # coque: argolas soltas em volta de um nó
     C = np.array([1., 41, -26]); cap(m, C, (17, 13, 15), hair, rows=5, n=10, low=1.0); torus(m, (0, 48, -23), 15, 3.2, rigid('head'), solid(T[0], (22, 20, 28)), n=12, tilt=(0, -7))
-    for i, (el, az, R, W) in enumerate(((72, 20, 32, 9), (58, -90, 34, 9), (56, 95, 34, 9), (18, -78, 34, 8), (18, 80, 34, 8), (50, 178, 36, 9), (14, 150, 34, 8), (12, -146, 34, 8), (-24, 176, 34, 8), (44, 30, 28, 8), (40, -34, 28, 8))):
+    for i, (el, az, R, W) in enumerate(() if not loops else ((72, 20, 32, 9), (58, -90, 34, 9), (56, 95, 34, 9), (18, -78, 34, 8), (18, 80, 34, 8), (50, 178, 36, 9), (14, 150, 34, 8), (12, -146, 34, 8), (-24, 176, 34, 8), (44, 30, 28, 8), (40, -34, 28, 8))):
         e, a = math.radians(el), math.radians(az); d = np.array([math.cos(e) * math.sin(a), -math.sin(e), math.cos(e) * math.cos(a)]); s = np.cross(d, (0.3 * (-1) ** i, 1, .4)); s /= np.linalg.norm(s); u = np.cross(d, s)
         path = [C + d * (6 + R * (.5 - .5 * math.cos(t))) + s * W * math.sin(t) * (1.15 - .3 * math.cos(t)) + u * 3 * math.sin(2 * t) for t in np.linspace(.15, 2 * math.pi - .15, 11)]
         ribbon(m, path, 4.4, 2.6, hair, C + d * R * .55)

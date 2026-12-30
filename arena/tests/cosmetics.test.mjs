@@ -16,7 +16,7 @@ test('catálogo: cada item tem espaço, texto, desenho e imagem; nenhum mexe em 
 });
 test('skins: cada uma tem modelo e retrato, com os mesmos ossos do original, e só serve no próprio personagem', () => {
   const file = (at, ext) => new URL(`../client/assets/${at}.${ext}`, import.meta.url), bones = at => { const b = readFileSync(file(at, 'glb')); assert.equal(b.toString('latin1', 0, 4), 'glTF'); const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); return j.skins[0].joints.map(n => j.nodes[n].name); };
-  const L = ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter'); assert.equal(L.length, 24);
+  const L = ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter'); assert.equal(L.length, 40);
   for (const i of L) {
     const at = modelOf(i.character, i.id), other = CHARACTER_IDS.find(c => c !== i.character); assert.equal(at, `skins/${i.id.slice(5)}`); assert.ok(existsSync(file(at, 'webp')), `sem retrato: ${i.id}`); assert.deepEqual(bones(at), bones(modelOf(i.character)));
     assert.equal(titleOf(i), `${displayName(i.character)} ${i.name}`); assert.equal(modelOf(other, i.id), modelOf(other)); const b = emptyBag(); assert.match(wear(b, i.character, 'skin', i.id), /inventário/); assert.match(claim(b, i.id), i.by === 'pass' ? /recompensa/ : /diamantes/); assert.ok(grant(b, i.id)); assert.equal(typeof wear(b, other, 'skin', i.id), 'string'); assert.equal(wear(b, i.character, 'skin', i.id), null); assert.deepEqual(publicLook(b, i.character), { skin: i.id }); assert.deepEqual(publicLook(b, other), {});
@@ -71,4 +71,13 @@ test('servidor: confere, grava, mostra para os outros e sobrevive ao reinício',
   g.send({ t: 'ready' }); o.send({ t: 'gesture' }); await new Promise(r => setTimeout(r, 200)); assert.ok(!g.ev.some(e => e[0] === 'gesture'), 'sem gesto durante a escolha'); g.ws.close(); o.ws.close(); a.ws.close();
   await s.stop(); assert.ok(readFileSync(path.join(DIR, 'accounts.json'), 'utf8').includes('trail.flower')); const db = path.join(DIR, 'accounts.json'); writeFileSync(db, readFileSync(db, 'utf8').replace('"gems":0', '"gems":14')); s = await server(); const b = await hello({ token }); assert.deepEqual(b.got.hello.me.looks, { character02: { trail: 'trail.flower' } });
   const paid = await ask(b, { do: 'gems', id: 'skin.character02.casual' }); assert.equal(paid.honor.gems, 4); assert.ok(paid.items['skin.character02.casual'] > 0); assert.match(await ask(b, { do: 'gems', id: 'skin.character02.casual' }), /já tem/); assert.deepEqual((await ask(b, { do: 'wear', hero: 'character02', slot: 'skin', id: 'skin.character02.casual' })).looks.character02, { trail: 'trail.flower', skin: 'skin.character02.casual' }); b.ws.close();
+});
+test('modelos: tudo o que encosta no chão está preso à perna do mesmo lado', () => {
+  for (const at of [...CHARACTER_IDS.map(id => modelOf(id)), ...ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter').map(i => modelOf(i.character, i.id))]) {
+    const b = readFileSync(new URL(`../client/assets/${at}.glb`, import.meta.url)), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)), names = j.skins[0].joints.map(k => j.nodes[k].name);
+    const read = i => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], k = a.type === 'VEC3' ? 3 : 4, [z, f] = { 5121: [1, 'readUInt8'], 5123: [2, 'readUInt16LE'], 5126: [4, 'readFloatLE'] }[a.componentType], s = v.byteStride || z * k, o = 28 + n + (v.byteOffset || 0) + (a.byteOffset || 0); return q => Array.from({ length: k }, (_, c) => b[f](o + q * s + c * z)); };
+    let bad = 0, all = 0; for (const { attributes: A } of j.meshes.flatMap(m => m.primitives)) {
+      const P = read(A.POSITION), J = read(A.JOINTS_0), W = read(A.WEIGHTS_0), N = j.accessors[A.POSITION].count; for (let q = 0; q < N; q++) { const p = P(q); if (p[1] > 0.05 || Math.abs(p[0]) < 0.06) continue; const w = W(q), bone = names[J(q)[w.indexOf(Math.max(...w))]]; all++; if (/^(foot|lowerLeg)[LR]$/.test(bone) && (bone.at(-1) === 'L') !== p[0] > 0) bad++; }
+    } assert.ok(all > 20 && bad / all < 0.02, `${at}: ${bad} de ${all} pontos presos ao pé errado`);
+  }
 });

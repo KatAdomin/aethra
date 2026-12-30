@@ -4,7 +4,7 @@ import { rand, col } from '../effects/parts.js';
 
 const shape = pts => new THREE.ShapeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p)))), ring = (n, r) => shape(Array.from({ length: n }, (_, i) => [Math.sin(i / n * 6.283) * r(i), Math.cos(i / n * 6.283) * r(i)])), ball = () => new THREE.IcosahedronGeometry(0.5, 1);
 const bend = (g, k) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, (p.getX(i) ** 2 + p.getY(i) ** 2 * 0.6) * k); return g; };
-const LIT = ['shard', 'coin', 'pearl', 'pom', 'bead', 'crane'];
+const LIT = ['shard', 'coin', 'pearl', 'pom', 'bead', 'crane', 'stone', 'gift', 'lantern'];
 const GEO = {
   petal() { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.bezierCurveTo(-0.35, 0.42, 0.2, 0.42, 0.5, 0.08); s.lineTo(0.4, 0); s.lineTo(0.5, -0.08); s.bezierCurveTo(0.2, -0.42, -0.35, -0.42, -0.5, 0); const g = new THREE.ShapeGeometry(s, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, (p.getX(i) ** 2 + p.getY(i) ** 2 * 1.6) * 0.6); g.computeVertexNormals(); return g; },
   // formas das skins (effects/skins.js)
@@ -14,6 +14,8 @@ const GEO = {
   crane() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.12, 0, 0, -0.12, 0.62, 0.34, 0, 0, 0, -0.12, 0, 0, 0.12, -0.62, 0.34, 0, 0, -0.06, 0.1, 0, 0.12, 0.08, 0, 0.26, 0.5, 0, -0.06, -0.1, 0, 0.12, -0.08, 0, 0.2, -0.55], 3)); g.computeVertexNormals(); return g; },
   heart() { const s = new THREE.Shape(); s.moveTo(0, -0.45); s.bezierCurveTo(-0.72, 0.06, -0.4, 0.58, 0, 0.22); s.bezierCurveTo(0.4, 0.58, 0.72, 0.06, 0, -0.45); return new THREE.ShapeGeometry(s, 4); }, sakura() { const s = new THREE.Shape(); s.moveTo(0, -0.5); s.bezierCurveTo(0.5, -0.1, 0.42, 0.42, 0.14, 0.5); s.lineTo(0, 0.34); s.lineTo(-0.14, 0.5); s.bezierCurveTo(-0.42, 0.42, -0.5, -0.1, 0, -0.5); return bend(new THREE.ShapeGeometry(s, 4), 0.5); },
   rose() { const s = new THREE.Shape(); s.moveTo(0, -0.5); s.bezierCurveTo(0.62, -0.3, 0.6, 0.5, 0, 0.46); s.bezierCurveTo(-0.6, 0.5, -0.62, -0.3, 0, -0.5); return bend(new THREE.ShapeGeometry(s, 4), 0.9); }, pearl: ball, pom: ball, bead: ball, bubble() { return new THREE.TorusGeometry(0.45, 0.07, 5, 16); },
+  shoe() { const o = Array.from({ length: 13 }, (_, i) => -2.5 + i / 12 * 5); return shape([...o.map(a => [Math.sin(a) * 0.5, Math.cos(a) * 0.55]), ...o.reverse().map(a => [Math.sin(a) * 0.29, Math.cos(a) * 0.34])]); }, cross() { return shape([[-0.09, 0.5], [0.09, 0.5], [0.09, 0.24], [0.32, 0.24], [0.32, 0.08], [0.09, 0.08], [0.09, -0.5], [-0.09, -0.5], [-0.09, 0.08], [-0.32, 0.08], [-0.32, 0.24], [-0.09, 0.24]]); },
+  feather() { const s = new THREE.Shape(); s.moveTo(0, -0.6); s.bezierCurveTo(0.26, -0.2, 0.22, 0.3, 0.05, 0.6); s.bezierCurveTo(-0.2, 0.3, -0.2, -0.2, 0, -0.6); return bend(new THREE.ShapeGeometry(s, 4), 0.7); }, stone() { return new THREE.DodecahedronGeometry(0.5, 0).scale(1, 0.75, 0.85); }, lantern() { return new THREE.CylinderGeometry(0.3, 0.3, 0.7, 10, 3).toNonIndexed(); }, gift() { return new THREE.BoxGeometry(0.75, 0.75, 0.75); },
   shard() { return new THREE.TetrahedronGeometry(0.6, 0).scale(1, 0.32, 0.7); },
 };
 const WHITE = new THREE.Color('#fff'), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();

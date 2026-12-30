@@ -185,6 +185,22 @@ class Fit:
             if len(v) < 12: continue
             d = self.V[v] - V0[v]; _, j = cKDTree(V0[v]).query(V0[v], min(24, len(v)), distance_upper_bound=r); D = np.concatenate([d, np.full((1, 3), np.nan)])[j]; med = np.nanmedian(D, 1); self.V[v] = V0[v] + med + np.clip(d - med, -lim, lim)
         return self
+    def under(self, low, top, d=6.):
+        """Roupa de baixo: onde a de cima passa na frente (em qualquer vista), os vértices dela ficam d px atrás. low/top: começos de nome de peça."""
+        lo = np.array([g.startswith(tuple(low)) for g in self.group]); hi = np.array([g.startswith(tuple(top)) for g in self.group])
+        if not lo.any() or not hi.any(): return self
+        u = np.unique(self.F[lo])
+        for v in range(4):
+            I, bw = self.raster(v, hi); ok = I >= 0; dep = np.zeros(I.shape); dep[ok] = ((self.V @ FACE[v])[self.F[I[ok]]] * bw[ok]).sum(1); near = ndimage.distance_transform_edt(~ok, return_indices=True); q = self.view(v)[u]; x, y = np.clip(q[:, 0], 0, I.shape[1] - 1).astype(int), np.clip(q[:, 1], 0, I.shape[0] - 1).astype(int)
+            D = dep[near[1][0], near[1][1]][y, x]; t = self.V[u] @ FACE[v]; hit = (near[0][y, x] < 7) & (t > D - d) & (t < D + 40); self.V[u[hit]] += (D - d - t)[hit][:, None] * FACE[v]
+        return self
+    def level(self, y0):
+        """Sola reta no chão: o desenho mostra o pé um pouco de cima, com o bico mais baixo que o calcanhar."""
+        for s in 'LR':
+            v = np.unique(self.F[self.group == 'shoe' + s])
+            if not len(v): continue
+            c = self.V[v]; yb = c[:, 1].max(); z = c[:, 2]; b = np.array([c[abs(z - t) < 14, 1].max() if (abs(z - t) < 14).any() else yb for t in z]); k = np.clip((c[:, 1] - (b - 34)) / 34, 0, 1); self.V[v, 1] += (y0 - b) * k * (b > yb - 26)
+        return self
     def seat(self, lim=26):
         """O braço de cada lado vai para onde a folha o desenha: a mão manda (de frente dá x e altura, de lado dá a profundidade) e o deslocamento cresce do ombro ao punho."""
         self.label(reach=34, pull=1.2); JI = B.JI; log = {}
@@ -296,7 +312,7 @@ class Fit:
             m *= .97
         self.fit_scale = m; A = np.zeros((H, W, 3), np.uint8); A[:] = (30, 26, 34); UV = np.zeros((nt, 3, 2)); Hs, Ws = a.shape[:2]
         for i, (g, v, f, lo, hi, ks) in enumerate(jobs):
-            x, y, w, h = pos[i]; mine = np.zeros((Hs, Ws), bool); o = R[v] >= 0; mine[o] = self.group[R[v][o]] == g; mine = np.isin(self.L[v], [i for i, q in enumerate(self.names) if q == g or g.startswith(tuple(share or ())) and q.startswith(next(share[k] for k in share if g.startswith(k)))]) if hasattr(self, 'L') else mine; mine = ndimage.binary_closing(mine, iterations=seal) if seal else mine; mine = ndimage.binary_erosion(mine, iterations=1 if mine.sum() < 260 else erode + (mine.sum() > 3000 and not g.startswith(('face', 'hair')))) & fig
+            self.now = g; x, y, w, h = pos[i]; mine = np.zeros((Hs, Ws), bool); o = R[v] >= 0; mine[o] = self.group[R[v][o]] == g; mine = np.isin(self.L[v], [i for i, q in enumerate(self.names) if q == g or g.startswith(tuple(share or ())) and q.startswith(next(share[k] for k in share if g.startswith(k)))]) if hasattr(self, 'L') else mine; mine = ndimage.binary_closing(mine, iterations=seal) if seal else mine; mine = ndimage.binary_erosion(mine, iterations=1 if mine.sum() < 260 else erode + (mine.sum() > 3000 and not g.startswith(('face', 'hair')))) & fig
             if reject and (rj := next((reject[q] for q in reject if g.startswith(q)), None)): mine &= ~rj(self, a.astype(int), v)
             x0, y0, x1, y1 = max(lo[0], 0), max(lo[1], 0), min(hi[0], Ws), min(hi[1], Hs); pad = 30; X0, Y0, X1, Y1 = max(x0 - pad, 0), max(y0 - pad, 0), min(x1 + pad, Ws), min(y1 + pad, Hs); c, ok = a[Y0:Y1, X0:X1], mine[Y0:Y1, X0:X1]
             if ok.sum() < 12:                                  # a folha não mostra a peça por este lado: usa a cor média dela nas outras vistas
