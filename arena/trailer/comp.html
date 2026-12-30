@@ -23,7 +23,9 @@ const grain = (f, a = 0.085) => { X.save(); X.globalCompositeOperation = 'overla
 const bars = (k = 1) => { X.fillStyle = '#000'; X.fillRect(0, 0, W, BAR * k); X.fillRect(0, H - BAR * k, W, BAR * k); };
 // cortes: como cada plano entra
 const LAM = { 'antes.d': 0, 'duelo.a': 1, 'duelo.i': 1, 'duelo.j': 0, 'duelo.k': 1, 'duelo.l': 0, 'mundos.geto': 1, 'mundos.maki': 0 }, FX = new Set(['mundos.yuuta', 'mundos.kashimo', 'mundos.inumaki', 'mundos.nanami', 'mundos.higuruma', 'mundos.ishigori', 'mundos.dagon', 'mundos.toji', 'mundos.gakuganji', 'mundos.hakari', 'mundos.junpei']);
-const src = (c, k) => img(c.id, c.off + Math.min(k, c.n - 1));
+// quadros de impacto que inverteriam as cores a cada quadro ficam parados num só: [de, até, qual]
+const HOLD = { 'mundos.kashimo': [22, 27, 22], 'mundos.geto': [21, 25, 22], 'mundos.yuki': [4, 7, 7], 'mundos.mai': [8, 11, 11] };
+const src = (c, k) => { let q = c.off + Math.min(k, c.n - 1); const h = HOLD[c.id]; if (h && q >= h[0] && q <= h[1]) q = h[2]; return img(c.id, q); };
 let FIELD = '#d11f10';
 const field = async () => { const b = await img('fim.t', 0); if (b && !field.ok) { const c = new OffscreenCanvas(4, 4), x = c.getContext('2d'); x.drawImage(b, 4, 4, 4, 4, 0, 0, 4, 4); const d = x.getImageData(1, 1, 1, 1).data; FIELD = `rgb(${d[0]},${d[1]},${d[2]})`; field.ok = 1; } };
 const LS = 2.55, LW = widths(LS), LH = 100 * LS, LX = 200, LY = 380, XH = 400, XC = [LX + LW[6] + 200, LY + LH / 2 + 4];
