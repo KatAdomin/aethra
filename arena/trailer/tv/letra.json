@@ -27,5 +27,6 @@
     { "id": "coro1", "de": "coroF", "bar": 54, "s": "k w a:69:2 r em:69:2 t a y:72:2 um:72:2 k a:76:2 n a y s:76:6 | n im:74:2 g em:77:4 v a y:76:2 p a:74:2 r a r2:74:6 | k a y:67:4 z em:71:4 x i s:74:6 -:2 | k a y:67:4 z em:72:4 x i s:76:6 -:2", "t": "Quarenta e um canais, ninguém vai parar! Kaisen X, Kaisen X!", "coro": 1 },
     { "id": "coro2", "de": "coroF", "bar": 58, "s": "i s2:69:2 k o:72:2 lh u:72:2 t e w:74:2 l a:72:4 d u:69:4 | a:71:2 p ee r2:74:2 t a y:74:2 v em:74:2 j o:77:2 g a r2:74:6 | j a:76:2 n u:74:2 a r2:71:4 j a:74:2 n u:71:2 a r2:68:4 | j a:72:2 n u:71:2 a r2:69:12", "t": "Escolhe o teu lado, aperta e vem jogar! Já no ar! Já no ar! Já no ar!", "coro": 1 },
     { "id": "logo", "de": "coroF", "bar": 65, "s": "k a y:69:4 z em:73:4 x i s:76:8 | j a:74:4 n u:73:4 a r2:76:20", "t": "Kaisen X. Já no ar.", "coro": 1 },
+    { "id": "seguir", "de": "locutor", "bar": 68, "fala": "E a seguir: ranqueada, passe de batalha, formação dos quarenta e um, ranking global, e a chamada. Tudo no ar, agora.", "seg": 7.5, "pit": 128, "t": "" },
     { "id": "abre", "de": "gojou", "bar": 72.75, "fala": "Ô! Abre aí!", "seg": 0.95, "pit": 170, "t": "Ô! Abre aí!" }
   ] }

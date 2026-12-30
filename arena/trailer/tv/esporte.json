@@ -1,0 +1,6 @@
+[{"id":"capture","de":48.35,"jogo":{"hero":"character31","mode":"capture","map":"map03","seed":72}},
+{"id":"escort","de":43.1,"jogo":{"hero":"character02","mode":"escort","map":"map02","seed":70}},
+{"id":"altar","de":34.45,"jogo":{"hero":"character16","mode":"altar","map":"map04","seed":71}},
+{"id":"zones","de":73.8,"jogo":{"hero":"character12","mode":"zones","map":"map01","seed":81}},
+{"id":"elimination","de":71.2,"jogo":{"hero":"character06","mode":"elimination","map":"map01","seed":71}},
+{"id":"rounds","de":52.0,"jogo":{"hero":"character41","mode":"rounds","map":"map02","seed":70}}]

@@ -67,8 +67,9 @@ norm = lambda x, p=.8: x / (np.max(np.abs(x)) + 1e-9) * p
 def polish(x):
     x = sosfilt(butter(2, 95 / (SR / 2), 'high', output='sos'), x); hi = sosfilt(butter(2, [2600 / (SR / 2), 7000 / (SR / 2)], 'band', output='sos'), x); x = x + .55 * np.tanh(hi * 3) * .6   # presença
     e = np.sqrt(np.maximum(1e-8, sosfiltfilt(LP, x ** 2))); return norm(x * (e + .02) ** -.38)   # segura os picos e levanta o resto
-boca = {}
+ALVO = sys.argv[1:]; boca = json.load(open(H + '/boca.json')) if ALVO else {}   # cantor.py id1 id2: refaz só esses
 for v in J['versos']:
+    if ALVO and v['id'] not in ALVO: continue
     if 'fala' in v:
         V = J['vozes'][v['de']]; txt = subprocess.run(['espeak-ng', '-v', f"mb-{V['db']}", '-q', '--pho', v['fala']], capture_output=True, text=True).stdout; rows = [l.split() for l in txt.splitlines() if l.strip() and l[0] != ';']; rows = [r for r in rows if len(r) > 1]
         while rows and rows[-1][0] == '_': rows.pop()
@@ -88,4 +89,4 @@ for v in J['versos']:
     out = out / np.max(np.abs(out)) * .85; wavfile.write(f"{OUT}/{v['id']}.wav", SR, (out * 32767).astype(np.int16)); M = []
     for a, p in m: o, w = VOW.get(p, (SHUT.get(p, .2), .55)) if p != '_' else (0, .5); M.append([round(a + v['bar'] * BAR, 3), o, w])
     boca[v['id']] = {'de': v['de'], 'm': M}; print(f"{v['id']:10s} {len(out) / SR:5.2f}s compasso {v['bar']}")
-json.dump(boca, open(H + '/boca.json', 'w'), separators=(',', ':'))
+json.dump(boca, open(H + '/boca.tmp', 'w'), separators=(',', ':')); os.replace(H + '/boca.tmp', H + '/boca.json')
