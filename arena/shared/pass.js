@@ -30,6 +30,8 @@ export function fixPass(p, S = SEASON) {
   const o = emptyPass(S); if (!p || typeof p !== 'object' || p.id !== S.id) return o; if (Number.isSafeInteger(p.xp) && p.xp > 0) o.xp = p.xp; o.plus = p.plus === true;
   if (Array.isArray(p.got)) o.got = LEVELS.flatMap(l => TRACKS.map(t => t + l.n)).filter(k => p.got.includes(k)); return o;
 }
+/** Com tudo liberado, o nível do personagem dava diamantes. Quem já tinha recebido fica também com o personagem, que agora sai ali. a: conta, com { honor, pass }. */
+export function owed(a, now = Date.now()) { const id = heroLevel && LEVELS[heroLevel - 1].free.id; if (id && a.pass?.got.includes('free' + heroLevel) && !hasHero(a.honor, id)) a.honor.heroes[id] = now; }
 export const levelOf = (p, S = SEASON) => Math.min(S.levels, Math.floor(p.xp / S.xp.level));
 /** Quanto do próximo nível já foi feito, de 0 a 1. */
 export const towards = (p, S = SEASON) => levelOf(p, S) >= S.levels ? 1 : p.xp % S.xp.level / S.xp.level;

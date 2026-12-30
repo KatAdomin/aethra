@@ -3,7 +3,7 @@ import { $, el, esc, portrait } from '../../dom.js';
 import { ui as snd } from '../../audio.js';
 import { icon } from '../../icons.js';
 import { swap } from '../people.js';
-import { ALL_FREE, GEMS, HONOR, LOCKED, PASS_HERO, PRICE, ROAD, STAGES, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
+import { ALL_FREE, CALL, GEMS, HONOR, LOCKED, PASS_HERO, PRICE, ROAD, STAGES, callReady, hasHero, nextWin, ready, stageState } from '../../../../shared/honor.js';
 import { SEASON } from '../../../../shared/season.js';
 import { rankFor } from '../../../../shared/rank.js';
 import { heroLevel, levelOf } from '../../../../shared/pass.js';
@@ -22,7 +22,7 @@ export function lockBox(app) {
     ${pick ? `<button class="btn main wide" data-gift="${pick.at}" data-f="gift" ${off(app)}>Liberar com a recompensa da honra</button>` : ''}
     <button class="btn wide ${can && !pick ? 'main' : ''}" data-buy data-f="buy" data-sure="Confirmar a compra" ${can ? off(app) : 'disabled'}>${icon('coin')} Comprar por ${num(PRICE)}</button>
     ${can ? '' : `<u class="meter" style="--k:${h.coins / PRICE}"></u><small>Você tem ${num(h.coins)} moedas. Faltam ${num(PRICE - h.coins)}.</small>`}
-    <button class="btn wide" data-try data-f="try">Testar no treino</button><button class="link" data-road>A cada ${ROAD.big} de honra você escolhe um personagem</button></div>`;
+    <button class="btn wide" data-try data-f="try">Testar no treino</button><button class="link" data-road>A cada ${ROAD.big} de honra você escolhe um personagem</button><button class="link" data-call>${callReady(h) ? 'Sua Chamada está pronta: lute para libertar' : `Chamada: ${h.call} de ${CALL.wins} vitórias`}</button></div>`;
 }
 /** Compra em dois toques: o primeiro troca o texto do botão pelo de data-sure, o segundo devolve true. */
 export function sure(b) {
@@ -32,7 +32,7 @@ export function sure(b) {
 /** Botões do lockBox. Devolve se o clique era de um deles. */
 export function lockClick(app, lobby, b) {
   const d = b.dataset; if ('buy' in d) { if (sure(b)) app.closet.buy(app.hero); }
-  else if ('gift' in d) app.closet.collect(+d.gift, app.hero); else if ('try' in d) app.train(); else if ('road' in d) lobby.go('honor'); else if ('pass' in d) lobby.go('pass'); else if ('ranked' in d) { app.setMode('ranked'); lobby.go('play'); } else return false; return true;
+  else if ('gift' in d) app.closet.collect(+d.gift, app.hero); else if ('try' in d) app.train(); else if ('road' in d) lobby.go('honor'); else if ('call' in d) lobby.go('call'); else if ('pass' in d) lobby.go('pass'); else if ('ranked' in d) { app.setMode('ranked'); lobby.go('play'); } else return false; return true;
 }
 
 let pick = null;                                                        // recompensa de personagem sendo escolhida

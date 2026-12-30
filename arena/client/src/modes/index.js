@@ -14,6 +14,7 @@ import { Escort } from './escort.js';
 import { Elimination } from './elimination.js';
 import { Capture } from './capture.js';
 import { Rounds } from './rounds.js';
+import { Call } from './call.js';
 import { Training } from './training.js';
 
-export const VIEWS = { altar: Altar, zones: Zones, escort: Escort, elimination: Elimination, capture: Capture, rounds: Rounds, training: Training };
+export const VIEWS = { altar: Altar, zones: Zones, escort: Escort, elimination: Elimination, capture: Capture, rounds: Rounds, call: Call, training: Training };

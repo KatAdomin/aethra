@@ -53,7 +53,7 @@ export class Game {
   }
   predict(c, def) {
     let k = c; const ph = this.lastPhase; if (ph === 'ended' || this.me?.stun > 0) k = { ...c, b: 0, mx: 0, mz: 0 }; else if (ph === 'select') k = { ...c, b: c.b & BTN.JUMP };
-    stepMove(this.st, k, def, this.map, DT); clampRooms(this.st, this.team, ph, this.map);
+    stepMove(this.st, k, def, this.map, DT); clampRooms(this.st, this.team, ph === 'play' && this.mode.held?.({ lock: this.cur?.o.lk }) ? 'select' : ph, this.map);
   }
   pos(a) { return { x: lerp(this.prev.x, this.st.x, a) + this.err.x, y: lerp(this.prev.y, this.st.y, a) + this.err.y, z: lerp(this.prev.z, this.st.z, a) + this.err.z }; }
 

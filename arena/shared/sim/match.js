@@ -1,7 +1,7 @@
 // Partida autoritativa. Não conhece rede nem gráficos: recebe comandos, devolve estado e eventos.
 import { CONFIG, DT, PLAYER, BTN, ABILITY_BTN, FLAG, IDLE_RELOAD } from '../config.js';
 import { clamp, r2, r3, dist2, makeRng } from '../math.js';
-import { CHARACTERS, CHARACTER_IDS } from '../characters/index.js';
+import { CHARACTERS, CHARACTER_IDS, shortName } from '../characters/index.js';
 import { getMap, FOR } from '../maps/index.js';
 import { MODES } from '../modes/index.js';
 import { stepMove, newMoveState, flying, clampRooms, raycast, cameraRay, lineOfSight } from '../physics.js';
@@ -44,7 +44,7 @@ export class Match {
     const p = {
       id, name, bot, team, look, can, rank, hero, def: CHARACTERS[hero], nextHero: null, st: newMoveState(), cmds: [], cmd: { ...IDLE }, seq: 0,
       hp: 1, shield: 0, dead: 0, ult: 0, cds: [0, 0, 0, 0], attackT: 0, combo: 0, comboT: 0, ammo: 0, reload: 0, cast: null, stun: 0, mute: 0, dragT: 0, empower: null, brace: null, boost: null, parry: null, charge: null, frail: null, weak: null, poison: null, shelter: null, perk: fresh(), vault: false, lastHurt: -99, marks: new Map(), hurtBy: new Map(),
-      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, lag: 0, hist: new Float32Array((PAST + 1) * 3), mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9, use: {}, turn: 0, think: Infinity,
+      stats: { kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0, objective: 0 }, soft: 1, lag: 0, hist: new Float32Array((PAST + 1) * 3), mobSeen: 0, dashHits: null, ping: 0, gestureAt: -9, use: {}, turn: 0, think: Infinity,
     };
     if (bot) p.brain = new BotBrain(this, p);
     this.players.set(id, p); this.ponder(p); this.spawn(p); this.rosterDirty = true; this.draft?.adopt(p); if (this.phase === 'play') this.mode.onJoin?.(this, p); return p;
@@ -67,7 +67,7 @@ export class Match {
   isFull() { return this.humans() >= this.cfg.teamSize * 2; }
   fillBots() {
     if (!this.cfg.fillWithBots) return;
-    for (const t of [0, 1]) while (this.team(t).length < this.cfg.teamSize) this.addPlayer({ name: botName(this), bot: true, team: t });
+    for (const t of [0, 1]) while (this.team(t).length < this.cfg.teamSize) this.addPlayer(this.cfg.foe ? { name: shortName(this.cfg.foe), bot: true, team: t, hero: this.cfg.foe } : { name: botName(this), bot: true, team: t });
   }
   /** Um bot só, no lado com menos gente. kept: lugares guardados de cada lado. Devolve se havia lugar. */
   addBot(kept = [0, 0]) {
@@ -190,7 +190,7 @@ export class Match {
     if (cmd.b) this.useAbilities(p, cmd); else p.primaryHeld = 0;
   }
   keepInBounds(p) {
-    const s = p.st; clampRooms(s, p.team, this.phase, this.map);
+    const s = p.st; clampRooms(s, p.team, this.phase === 'play' && this.mode.held?.(this.obj) ? 'select' : this.phase, this.map);
     if (s.y < this.cfg.killY) { const by = this.lastAttacker(p); this.kill(p, by, 'fall'); }
   }
   useAbilities(p, cmd) {
@@ -250,7 +250,7 @@ export class Match {
     if (src.empower) amount *= src.empower.power; if (src.boost?.power) amount *= src.boost.power; if (src.weak) amount *= src.weak.mult; if (dst.frail) amount *= dst.frail.mult; if (dst.empower?.guard) amount *= 1 - dst.empower.guard; if (dst.shelter) amount *= 1 - dst.shelter.guard;
     const x = { amount, dot, basic, crit, perk: extra, real: 0 }; amount *= perk.mult(this, src, dst, x); crit = x.crit;
     if (dst.def.resist) amount *= 1 - dst.def.resist;
-    if (flying(dst.st, dst.def)) amount *= this.cfg.flight.frail;
+    amount *= dst.soft; if (flying(dst.st, dst.def)) amount *= this.cfg.flight.frail;
     if (dst.st.surgeT > 0 && dst.def.abilities[0].guard) amount *= 1 - dst.def.abilities[0].guard;
     if (dst.brace) { dst.brace.stored += amount * dst.brace.ab.store; amount *= 1 - dst.brace.ab.guard; }
     amount = Math.round(amount); const real = Math.min(amount, dst.hp + dst.shield);

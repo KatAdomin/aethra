@@ -9,7 +9,7 @@ import { ui as snd } from '../audio.js';
 import { toast, clearToasts } from '../toast.js';
 import { RIGS } from '../showroom.js';
 import { crew, leads, notify, isFull } from './people.js';
-import { CHARACTERS, CHARACTER_IDS, ROLES, displayName } from '../../../shared/characters/index.js';
+import { CHARACTERS, CHARACTER_IDS } from '../../../shared/characters/index.js';
 import play, { modeName, placeName } from './sections/play.js';
 import heroes from './sections/heroes.js';
 import shop from './sections/shop.js';
@@ -22,12 +22,13 @@ import { avatar } from '../cosmetics/badges.js';
 import { badgeOf } from '../../../shared/cosmetics.js';
 import settings from './sections/settings.js';
 import honor, { num } from './sections/honor.js';
+import call, { callBox } from './sections/call.js';
 import pass from './sections/pass.js';
 import { STAGES, stageState } from '../../../shared/honor.js';
 
-export const SECTIONS = [play, heroes, shop, wardrobe, pass, friends, team, profile, player, settings, honor];
+export const SECTIONS = [play, heroes, shop, wardrobe, pass, friends, team, profile, player, settings, honor, call];
 /** Seções em que dá para olhar um personagem bloqueado. */
-const BROWSE = ['heroes', 'shop', 'wardrobe', 'honor'];
+const BROWSE = ['heroes', 'shop', 'wardrobe', 'honor', 'call'];
 const STATE = { online: 'Online', connecting: 'Conectando', down: 'Sem conexão', disabled: 'Teste local' };
 
 export class Lobby {
@@ -37,7 +38,7 @@ export class Lobby {
       <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge || s.gifts ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
       <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button>${fullButton()}<button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
-      <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><div class="who" data-pad="p"><h2></h2><p></p></div>
+      <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><button class="callbox" data-pad="p" data-go="call"></button>
         <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span></span><i>Trocar</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
       <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><aside class="foot" data-pad="s" hidden></aside></div>`);
     root.append(n); syncFull(n);
@@ -72,7 +73,7 @@ export class Lobby {
   }
   changed(what) {
     const a = this.app, id = a.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip .face', n).innerHTML = avatar({ hero: a.settings.hero, l: a.closet.look(a.settings.hero), b: badgeOf(a.closet.bag) }, 'Perfil'); a.showroom.dress(); $('.chip .nm', n).textContent = a.playerName();
-    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; this.purse(); for (const x of SECTIONS) if (x.gifts && !x.hidden) { const b = $(`nav [data-go=${x.id}]`, n), c = x.gifts(a), i = $('.badge', b); i.hidden = !c; i.textContent = c; b.setAttribute('aria-label', c ? `${x.label}, ${c === 1 ? 'uma recompensa pronta' : `${c} recompensas prontas`}` : x.label); } if (this.shown) this.cur?.refresh?.(what);
+    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); { const c = callBox(a.closet.honor), b = $('.callbox', n); b.innerHTML = c.html; b.classList.toggle('hot', c.ok); } this.purse(); for (const x of SECTIONS) if (x.gifts && !x.hidden) { const b = $(`nav [data-go=${x.id}]`, n), c = x.gifts(a), i = $('.badge', b); i.hidden = !c; i.textContent = c; b.setAttribute('aria-label', c ? `${x.label}, ${c === 1 ? 'uma recompensa pronta' : `${c} recompensas prontas`}` : x.label); } if (this.shown) this.cur?.refresh?.(what);
   }
   /** Equipe na tela inicial, contadores da barra e texto do botão Jogar. */
   people(what) {

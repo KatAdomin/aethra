@@ -2,7 +2,7 @@
 
 O passe inteiro é dele. A roupa de monge sai no nível 30, o último, na trilha livre: ninguém precisa abrir a trilha extra para ter.
 
-**Hoje todos os personagens estão liberados**, então o Geto já é de todo mundo e o nível 1 dá 25 diamantes. O texto abaixo sobre ele sair no nível 1 vale com `const FREE = false`, em `shared/honor.js`.
+**Os personagens estão bloqueados de novo** (veja [CHAMADA.md](CHAMADA.md)), então o Geto sai no nível 1 do passe. Com `const FREE = true`, em `shared/honor.js`, todos ficam liberados e o nível 1 dá 25 diamantes no lugar dele.
 
 ## O personagem
 

@@ -136,7 +136,9 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Elo, draft e passe**: `shared/rank.js` (graus, ganhos e perdas), `shared/draft.js` (tempos, banimentos e ordem), `shared/season.js` e `shared/pass.js` (passe). Detalhes em `docs/RANQUEADA-E-PASSE.md`.
 
-**Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). **Hoje todos os personagens saem liberados, menos os que são prêmio da Ranqueada** (`hero`, em `RANKS`, de `shared/rank.js`; hoje, a Hana no Grau 3): é a linha `const FREE = true`. Com `false`, voltam o bloqueio, os preços e o personagem no nível 1 do passe; personagem novo entra bloqueado e o caminho cresce 500 sozinho.
+**Chamada**: cinco vitórias abrem uma luta para libertar um personagem. Regras e arquivos em `docs/CHAMADA.md`.
+
+**Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). Com `const FREE = true`, todos saem liberados, menos os que são prêmio da Ranqueada (`hero`, em `RANKS`, de `shared/rank.js`; hoje, a Hana no Grau 3), e o nível 1 do passe dá diamantes no lugar do personagem. Hoje é `false`: personagem novo entra bloqueado e o caminho cresce 500 sozinho.
 
 **Megumi e as invocações grandes**: a ave e o colosso estão em `shared/sim/beasts.js`; uma habilidade com `vow: true` só é interrompida pela morte de quem a prepara. Detalhes em `docs/PERSONAGEM-03-REFEITO.md`.
 

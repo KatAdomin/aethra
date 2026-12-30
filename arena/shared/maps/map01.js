@@ -70,6 +70,7 @@ export default build({
     elimination: { center: { x: 0, y: 0.7, z: 0, r: 7.5 } },
     capture: { home: { x: -65, y: 0, z: 0 } },                        // estandarte da equipe 0; o outro é o mesmo, girado
     rounds: { center: { x: 0, y: 0.7, z: 0, r: 7.5 } },
+    call: { center: { x: 0, y: 0.7, z: 0, r: 7.5 } },
   },
   extra: { isles: [[-101, 0, 34, 48], [-55.8, 0, 35.6, 52], [-67, -49, 66, 26], [0, -50, 48, 24], [-67, 50, 66, 24], [0, 0, 60, 52]] },
 });

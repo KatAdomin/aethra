@@ -57,6 +57,7 @@ export default build({
     elimination: { center: { x: 0, y: 0.45, z: 0, r: 7.5 } },
     capture: { home: { x: -80, y: 0, z: 0 } },                      // estandarte da equipe 0; o outro é o mesmo, girado
     rounds: { center: { x: 0, y: 0.45, z: 0, r: 7.5 } },
+    call: { center: { x: 0, y: 0.45, z: 0, r: 7.5 } },
     training: {
       spawn: { x: -14.4, y: 0, z: 0, yaw: Math.PI / 2 },
       targets: [{ x: -1, y: 0.45, z: 0, hero: 'character02', name: 'Alvo perto', shoots: true }, { x: 6.4, y: 0, z: -4.4, hero: 'character04', name: 'Alvo médio', phase: 1.4, shoots: true }, { x: 6.4, y: 0, z: 4.4, hero: 'character07', name: 'Alvo médio', phase: 3 }, { x: 14, y: 0, z: 0, hero: 'character08', name: 'Alvo longe', phase: 4.6 }],

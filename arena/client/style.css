@@ -98,3 +98,5 @@ input:not([type=range]):not([type=checkbox]),select{background:rgba(10,7,26,.55)
 #ban.end{font-size:clamp(56px,10vw,132px);top:32%}#ban.ally{--t:var(--ally)}#ban.enemy{--t:var(--enemy)}
 
 .earned.mine{margin-bottom:4px}.earned.mine img{width:44px;height:44px;object-fit:cover;object-position:50% 20%}.earned.mine b{color:#ff9d5c}.earned.mine b.down{color:var(--enemy)}.earned.mine strong{color:#ffcf5a}@media (max-height:520px){.earned.mine img{width:30px;height:30px}}
+.pips i.dot{width:19px;height:19px;margin:4px 0}.pips i.dot span{inset:3px;background:rgba(246,238,224,.16)}.pips i.dot:is(.ally,.enemy) span{background:var(--t)}.pips i.dot:nth-child(4){margin-left:20px}#ban.count{font-size:clamp(90px,15vw,180px);top:24%}#ban.count.on{animation-duration:.95s}
+@media (max-aspect-ratio:1/1){.pips:has(.dot){gap:5px}.pips i.dot{width:15px;height:15px}.pips i.dot:nth-child(4){margin-left:9px}}

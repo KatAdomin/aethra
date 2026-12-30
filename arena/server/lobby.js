@@ -8,6 +8,7 @@ import { Social } from './social.js';
 import { Pace } from './pace.js';
 import { packShared, packMe, pack } from '../shared/codec.js';
 import { RANKED, drawMatch, rankOf } from '../shared/rank.js';
+import { whyCall } from '../shared/honor.js';
 import { Accounts, cleanName, validHero } from './accounts.js';
 
 await loadAll(); for (const id of MAP_IDS) navOf(getMap(id));                                                      // o servidor guarda a forma de todos os mapas; o cliente baixa um por vez
@@ -21,19 +22,19 @@ const RANKED_CALM = 15, LOADING = 25;
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : 0;
 
 class Room {
-  constructor(lobby, code, open, mode, map, ranked = false) {
-    this.ranked = ranked; this.calm = ranked ? RANKED_CALM : CALM; this.lobby = lobby; this.code = code; this.open = open; this.match = new Match({ mode, map, ...ranked ? { config: { phase: { select: 30, ended: 24 } } } : {} }); this.clients = new Map(); this.holds = new Map(); this.away = new Map(); this.empty = 0; this.was = 'select'; this.came = this.botAt = 0;
+  constructor(lobby, code, open, mode, map, ranked = false, foe = null) {
+    this.foe = foe; this.ranked = ranked; this.calm = ranked ? RANKED_CALM : CALM; this.lobby = lobby; this.code = code; this.open = open; this.match = new Match({ mode, map, ...ranked ? { config: { phase: { select: 30, ended: 24 } } } : foe ? { config: { foe, phase: { select: 45, ended: 22 } } } : {} }); this.clients = new Map(); this.holds = new Map(); this.away = new Map(); this.empty = 0; this.was = 'select'; this.came = this.botAt = 0;
     this.last = performance.now(); this.acc = 0;
   }
-  /** Ranqueada com o draft começado: ninguém mais entra. */
-  get shut() { return this.ranked && !!(this.match.draft || this.match.phase !== 'select'); }
+  /** Ranqueada com o draft começado, ou uma Chamada: ninguém mais entra. */
+  get shut() { return !!this.foe || this.ranked && !!(this.match.draft || this.match.phase !== 'select'); }
   loop() {
     const now = performance.now(); this.acc = Math.min(this.acc + (now - this.last) / 1000, 0.25); this.last = now;
-    while (this.acc >= 1 / CONFIG.tick) { this.acc -= 1 / CONFIG.tick; this.match.step(); if (this.match.phase !== this.was) { this.was = this.match.phase; if (this.was === 'select' && this.ranked) return this.over(); if (this.was === 'select') { this.came = this.match.time; for (const ws of this.clients.values()) ws.ok = false; } if (this.was === 'ended') { for (const ws of this.clients.values()) this.log(ws.account, ws.pid); for (const [id, h] of this.away) this.log(this.lobby.accounts.get(id), h.pid); } } if (this.open) this.gather(); if (this.match.tick % CONFIG.snapshotEvery === 0) this.broadcast(); }
+    while (this.acc >= 1 / CONFIG.tick) { this.acc -= 1 / CONFIG.tick; this.match.step(); if (this.match.phase !== this.was) { this.was = this.match.phase; if (this.was === 'select' && (this.ranked || this.foe)) return this.over(); if (this.was === 'select') { this.came = this.match.time; for (const ws of this.clients.values()) ws.ok = false; } if (this.was === 'ended') { for (const ws of this.clients.values()) this.log(ws.account, ws.pid); for (const [id, h] of this.away) this.log(this.lobby.accounts.get(id), h.pid); } } if (this.open) this.gather(); if (this.match.tick % CONFIG.snapshotEvery === 0) this.broadcast(); }
     for (const [id, h] of this.away) if (h.until < now) this.forget(id);
     if (!this.clients.size && !this.away.size) { if (now - (this.empty ||= now) > 15000) this.lobby.closeRoom(this); } else this.empty = 0;
   }
-  /** A ranqueada acabou: todos voltam ao lobby, porque a próxima sorteia outro modo e outro mapa. */
+  /** A ranqueada ou a Chamada acabou: todos voltam ao lobby, porque a próxima é outra partida. */
   over() { for (const ws of this.clients.values()) { ws.room = null; if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'over' })); if (ws.account) this.lobby.social.changed(ws.account.id); } this.clients.clear(); this.away.clear(); this.lobby.closeRoom(this); }
   /** Partida rápida juntando gente: espera por pessoas e, quando para de chegar, completa com bots. Quem chegar depois entra no lugar de um. */
   gather() {
@@ -59,14 +60,14 @@ class Room {
   hold(account, team) { this.holds.set(account, { team, until: performance.now() + HOLD_MS }); }
   join(ws, name, team = null) {
     const id = ws.account?.id, kept = this.holds.get(id)?.team; this.holds.delete(id); this.match.greet(); this.came = this.match.time; team ??= kept ?? null; if (team === null || this.free(team) < 1) team = this.free(0) >= this.free(1) ? 0 : 1;
-    const a = ws.account, A = this.lobby.accounts, p = this.match.addPlayer({ name, team, hero: a?.hero, look: a && (hero => A.look(a, hero)), can: hero => A.can(a, hero), rank: a ? rankOf(a.elo.now).n : 0 }); this.seat(ws, p);
+    const a = ws.account, A = this.lobby.accounts, p = this.match.addPlayer({ name, team, hero: a?.hero, look: a && (hero => A.look(a, hero)), can: hero => A.can(a, hero), rank: a ? rankOf(a.elo.now).n : 0 }); if (this.foe) this.match.fillBots(); this.seat(ws, p);
   }
   seat(ws, p) {
     ws.room = this; ws.pid = p.id; ws.ok = false; ws.pace = Object.assign(new Pace(), { every: ws.every === 2 ? 2 : 1 }); ws.needRoster = true; this.clients.set(p.id, ws);
-    ws.send(JSON.stringify({ t: 'welcome', id: p.id, code: this.ranked ? null : this.code, open: this.open, ...this.ranked && { ranked: 1 }, hero: p.hero, team: p.team, mode: this.match.mode.id, map: this.match.map.id }));
+    ws.send(JSON.stringify({ t: 'welcome', id: p.id, code: this.shut || this.ranked ? null : this.code, open: this.open, ...this.ranked && { ranked: 1 }, hero: p.hero, team: p.team, mode: this.match.mode.id, map: this.match.map.id }));
   }
   /** Partida terminada, ou abandonada, vai para o registro da conta. Quem joga sem conta não tem onde guardar. */
-  log(account, pid, left) { const p = this.match.players.get(pid); if (account && p) this.lobby.finished(account, this.match.report(p, left), this.open, this.ranked); }
+  log(account, pid, left) { const p = this.match.players.get(pid); if (account && p) if (this.foe) this.lobby.called(account, this.foe, this.match.report(p, left)); else this.lobby.finished(account, this.match.report(p, left), this.open, this.ranked); }
   /** Saiu por vontade própria ou caiu. Quem caiu tem o lugar guardado por um minuto. */
   leave(ws, code) {
     if (this.clients.get(ws.pid) !== ws) return; this.clients.delete(ws.pid); ws.room = null; if (this.lobby.closing) return;
@@ -97,13 +98,15 @@ export class Lobby {
   push(id, m) { const s = JSON.stringify(m); for (const ws of this.people.get(id) || []) if (this.links.has(ws) && ws.readyState === 1) { if (m.t === 'social') { if (ws.saw === s) continue; ws.saw = s; } ws.send(s); } }
   /** Guarda a partida e avisa o lobby aberto por trás dela: conta atualizada e recompensas novas. */
   finished(a, report, open, ranked) { const f = this.accounts.finished(a, report, open, ranked); if (!f) return; const { won, gain } = f; if (gain) this.push(a.id, { t: 'gain', ...gain }); this.push(a.id, { t: 'me', me: this.accounts.own(a) }); if (won.length) this.push(a.id, { t: 'earned', ids: won }); }
+  /** O mesmo, para a Chamada. */
+  called(a, hero, report) { const gain = this.accounts.called(a, hero, report); if (gain) this.push(a.id, { t: 'gain', ...gain }); this.push(a.id, { t: 'me', me: this.accounts.own(a) }); }
   tell() { const s = JSON.stringify({ t: 'lobby', ...this.presence() }); if (s === this.told) return; this.told = s; for (const ws of this.links) if (ws.readyState === 1) ws.send(s); }
   close() { this.closing = true; clearInterval(this.news); clearInterval(this.clock); this.social.close(); this.accounts.flush(); }
   closeRoom(r) { this.rooms.delete(r.code); if (!this.rooms.size) { clearInterval(this.clock); this.clock = null; } }
   /** Um passo de todas as salas. Um erro em uma delas fecha só essa, sem tirar honra de ninguém. */
   tick() { for (const r of this.rooms.values()) try { r.loop(); } catch (e) { console.error(`Sala ${r.code} fechada por erro:`, e); for (const ws of r.clients.values()) { ws.room = null; ws.close(1011, 'erro na sala'); } this.closeRoom(r); } }
   /** Sem modo, sorteia um que caiba no mapa pedido; sem mapa, vale o recomendado para o modo. */
-  newRoom(open, mode, map, ranked) { if (this.rooms.size >= MAX_ROOMS) return null; if (ranked) { ({ mode, map } = drawMatch(() => randomInt(2 ** 32) / 2 ** 32, this.drawn)); this.drawn = mode; } let c; do c = String(randomInt(100000, 1000000)); while (this.rooms.has(c)); const ids = MODE_IDS.filter(id => !map || FOR[id].includes(map)); mode ||= ids[randomInt(ids.length)]; const r = new Room(this, c, open, mode, map || FOR[mode][0], ranked); this.rooms.set(c, r); this.clock ??= setInterval(() => this.tick(), 1000 / CONFIG.tick); return r; }   // um relógio só para todas as salas, parado quando não há nenhuma
+  newRoom(open, mode, map, ranked, foe) { if (this.rooms.size >= MAX_ROOMS) return null; if (ranked) { ({ mode, map } = drawMatch(() => randomInt(2 ** 32) / 2 ** 32, this.drawn)); this.drawn = mode; } let c; do c = String(randomInt(100000, 1000000)); while (this.rooms.has(c)); const ids = MODE_IDS.filter(id => !map || FOR[id].includes(map)); mode ||= ids[randomInt(ids.length)]; const r = new Room(this, c, open, mode, map || FOR[mode][0], ranked, foe); this.rooms.set(c, r); this.clock ??= setInterval(() => this.tick(), 1000 / CONFIG.tick); return r; }   // um relógio só para todas as salas, parado quando não há nenhuma
   connect(ws) {
     ws.budget = 120; ws.tries = 0; ws.refill = performance.now();
     ws.on('pong', () => { ws.dead = false; }); ws.on('error', () => {}); ws.on('close', code => { this.links.delete(ws); ws.room?.leave(ws, code); this.gone(ws); });
@@ -125,12 +128,15 @@ export class Lobby {
     const crew = group && lead ? group.members.filter(id => id !== a.id && this.link(id) && !this.playing(id)) : [], need = 1 + crew.length, fits = (r, n = need) => { const f = [0, 1].map(t => r.free(t, a?.id)); return f[0] >= f[1] ? f[0] >= n ? 0 : null : f[1] >= n ? 1 : null; };
     const ranked = m.game === RANKED && m.mode !== 'create', game = m.game === undefined ? 'altar' : validMode(m.game);   // null = qualquer modo; quem não informa joga o modo original
     const map = game ? validMap(game, m.map) : null;
+    if (m.mode === 'call') {                                          // uma pessoa só, mesmo com equipe; o mapa é sorteado
+      if (!a) return { error: 'Entre no lobby antes de fazer a Chamada.' }; const why = whyCall(a.honor, m.hero); if (why) return { error: why }; const room = this.newRoom(false, 'call', MAP_IDS[randomInt(MAP_IDS.length)], false, m.hero); return room ? { room, team: 0, crew: [] } : { error: busy };
+    }
     if (m.mode === 'code') {
-      const room = this.rooms.get(String(m.code)); if (!room) return { error: 'Não achei essa sala. Confira o código.' }; if (room.ranked && !room.holds.has(a?.id)) return { error: 'Essa partida é ranqueada. Entre pelo botão Jogar.' }; if (room.isFull(a?.id)) return { error: 'Essa sala está cheia.' };
+      const room = this.rooms.get(String(m.code)); if (!room || room.foe) return { error: 'Não achei essa sala. Confira o código.' }; if (room.ranked && !room.holds.has(a?.id)) return { error: 'Essa partida é ranqueada. Entre pelo botão Jogar.' }; if (room.isFull(a?.id)) return { error: 'Essa sala está cheia.' };
       const mate = group?.members.map(id => id !== a.id && this.playing(id)).find(x => x?.room === room), team = room.holds.get(a?.id)?.team ?? (mate && room.free(mate.team) >= need ? mate.team : fits(room)); if (crew.length && team === null) return { error: 'Essa sala não tem lugar para a equipe inteira do mesmo lado.' }; return { room, team, crew };
     }
     if (group && m.mode !== 'create') {
-      const mates = group.members.map(id => id !== a.id && this.playing(id)).filter(Boolean), mate = mates.find(x => !x.room.shut && x.room.free(x.team, a.id) > 0);
+      const mates = group.members.map(id => id !== a.id && this.playing(id)).filter(x => x && !x.room.foe), mate = mates.find(x => !x.room.shut && x.room.free(x.team, a.id) > 0);
       if (mate) return { ...mate, crew: mate.room.free(mate.team, a.id) >= need ? crew : [] }; if (mates.length && !lead) return { error: mates.some(x => x.room.shut) ? 'A ranqueada da sua equipe já começou. Espere ela acabar.' : 'A partida da sua equipe está cheia.' };
     }
     if (ranked && !a) return { error: 'Entre no lobby antes de jogar a ranqueada.' };

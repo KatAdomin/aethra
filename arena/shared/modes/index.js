@@ -4,6 +4,8 @@
 //   id, name, desc, help    textos
 //   online                  aparece nas partidas pela rede
 //   config                  o que muda em CONFIG
+//   duel                    um contra um, aberto por outro caminho: não entra nas listas nem no sorteio
+//   held(o)                 ninguém sai da base agora (opcional)
 //   init(m)                 estado do começo da rodada; fica em m.obj (score é obrigatório)
 //   start(m)                a disputa começou
 //   step(m, dt)             um passo; chama m.finish(equipe) para encerrar (-1 = empate)
@@ -17,8 +19,9 @@ import escort from './escort.js';
 import elimination from './elimination.js';
 import capture from './capture.js';
 import rounds from './rounds.js';
+import call from './call.js';
 import training from './training.js';
 
-export const MODES = { altar, zones, escort, elimination, capture, rounds, training };
-export const MODE_IDS = Object.keys(MODES).filter(id => MODES[id].online);
+export const MODES = { altar, zones, escort, elimination, capture, rounds, call, training };
+export const MODE_IDS = Object.keys(MODES).filter(id => MODES[id].online && !MODES[id].duel);
 export const validMode = id => typeof id === 'string' && MODE_IDS.includes(id) ? id : null;

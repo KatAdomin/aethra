@@ -2,7 +2,7 @@
 
 ## Hana
 
-Estrategista. **Só sai na Ranqueada, ao chegar ao Grau 3** (300 de Elo). Todos os outros continuam liberados.
+Estrategista. **Só sai na Ranqueada, ao chegar ao Grau 3** (300 de Elo).
 
 - A conta recebe na hora em que chega ao grau, com aviso na tela de resultado. Cair de grau depois não tira.
 - Quem já tinha chegado ao Grau 3 recebe quando o servidor reiniciar.
