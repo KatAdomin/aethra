@@ -15,7 +15,8 @@ O corpo de cada personagem passa por três camadas: o que ele está fazendo (par
 | Voo | Pose própria, deitando com a velocidade e inclinando na curva. |
 | Dano | O corpo dobra para onde foi empurrado. No corpo a corpo, quem bate e quem apanha param por um instante. |
 | Queda | Cai para trás, para a frente ou do jeito dele, conforme de onde veio o último golpe. |
-| Cabelo e pano | Balançam atrasados em relação ao corpo, na placa de vídeo (`motion/sway.js`). |
+| Cabelo e pano | Balançam atrasados em relação ao corpo, na placa de vídeo (`motion/sway.js`). Ao carregar, cada ponto ganha um peso: crânio e pescoço ficam firmes, a ponta do cabelo fica solta. |
+| Saia comprida | `drape` refaz os pesos da barra ao carregar: a passagem de uma perna para a outra é gradual e o pano pende do joelho, sem rasgar no passo largo. |
 
 As cenas de MVP usam a pose exata que foi desenhada, sem molas (`raw`).
 
@@ -23,7 +24,7 @@ As cenas de MVP usam a pose exata que foi desenhada, sem molas (`raw`).
 
 Todos os campos são opcionais. O padrão está em `GAIT` (`motion/legs.js`) e `TEMPER` (`animator.js`).
 
-- `gait`: jeito de correr. `duty` é o tempo com o pé no chão, `kick` e `lift` a altura do pé, `width` a distância entre os pés, `sway`, `roll`, `twist` e `coil` o balanço de quadril e peito, `crouch` a altura, `heel` a pisada, `head` a firmeza da cabeça, `armL` e `armR` o balanço dos braços.
+- `gait`: jeito de correr. `duty` é o tempo com o pé no chão, `kick` e `lift` a altura do pé, `width` a distância entre os pés, `sway`, `roll`, `twist` e `coil` o balanço de quadril e peito, `crouch` a altura, `heel` a pisada, `head` a firmeza da cabeça, `span` o maior passo (saia longa pede menos), `armL` e `armR` o balanço dos braços.
 - `temper`: jeito de se mexer. `quick` é a pressa, `loose` a folga das molas, `drag` o atraso das mãos, `look` quanto olha em volta, `shift` quanto troca o peso de perna, `hips` quanto o quadril entra no golpe, `brace` quanto arma a base, `sink` quanto sente o peso ao cair, `dive` quanto deita no voo.
 - `run`: braços e tronco enquanto corre. `fly`: pose de voo. `fall`: queda própria.
 - `reload`: recarga, esticada para o tempo real da munição.

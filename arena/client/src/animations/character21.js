@@ -8,7 +8,7 @@ export default finish({
   air: { tL: [-1.1, 0, 0], kL: [1.6, 0, 0], tR: [0.4, 0, 0], kR: [0.4, 0, 0], uL: [0.5, 0, 0.4], uR: [0.5, 0, -0.4], lL: [-0.4, 0, 0], lR: [-0.4, 0, 0], ch: [0.1, 0, 0] },
   dead: { pos: [0, -0.77, 0.08], hp: [1.47, 0.2, 0], uL: [-1.8, 0, 0.9], uR: [-0.4, 0, -0.5], tL: [0, 0, 0.1], tR: [0, 0, -0.1], kL: [0.5, 0, 0], hd: [-0.2, 0.6, 0] },
   // o mais rápido: tronco deitado, mãos nas mangas, só as pernas existem
-  gait: { duty: 0.24, kick: 0.16, lift: 0.08, width: 0.15, twist: 0.12, coil: 0.06, sway: 0.008, crouch: 0.1, heel: 0, head: 1, armL: 0.15, armR: 0.15 },
+  gait: { duty: 0.24, kick: 0.1, lift: 0.05, width: 0.15, twist: 0.12, coil: 0.06, sway: 0.008, crouch: 0.1, heel: 0, head: 1, armL: 0.15, armR: 0.15, span: 0.72 },
   temper: { quick: 1.7, loose: 0.75, drag: 0.35, look: 1.2, shift: 0.7, hips: 0.45, sink: 0.5 },
   run: { uL: [0.8, 0, 0.18], lL: [-0.2, 0, 0], uR: [0.8, 0, -0.18], lR: [-0.2, 0, 0], ch: [0.12, 0, 0], hd: [-0.22, 0, 0] },
   fidgets: [

@@ -31,6 +31,7 @@ export function reach(L, hip, hx, hy, hz, x, y, z, ty, out) {
 
 /** Jeito de correr. Tudo aqui pode ser trocado em `gait`, no arquivo do personagem. */
 export const GAIT = {
+  span: 1.18,     // maior passo no chão, em comprimentos de perna: saia longa pede menos
   duty: 0.32,     // parte do passo com o pé no chão: pouco = salta, muito = arrasta
   kick: 0.26,     // quanto o calcanhar sobe atrás
   lift: 0.13,     // quanto o pé sobe na frente

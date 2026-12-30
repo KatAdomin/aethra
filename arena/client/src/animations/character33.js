@@ -8,7 +8,7 @@ export default finish({
   air: { tL: [-0.7, 0, 0.03], kL: [1.1, 0, 0], tR: [0.05, 0, -0.03], kR: [0.9, 0, 0], uL: [-0.3, 0, 0.6], uR: [-0.8, 0, -0.3], lL: [-0.6, 0, 0], lR: [-0.7, 0, 0] },
   dead: { pos: [0, -0.77, 0.05], hp: [1.46, 0.15, 0], uL: [-0.3, 0, 0.6], uR: [-2.3, 0, -0.3], lR: [-0.3, 0, 0], tL: [0.05, 0, 0.06], tR: [-0.2, 0, -0.06], kR: [0.6, 0, 0], hd: [-0.1, -0.6, 0] },
   // corre de lado para o perigo, arma baixa, sem desperdiçar passo
-  gait: { duty: 0.31, kick: 0.24, lift: 0.1, width: 0.2, twist: 0.16, coil: 0.14, sway: 0.016, crouch: 0.06, heel: 0.15, head: 1, armR: 0.3 },
+  gait: { duty: 0.31, kick: 0.12, lift: 0.05, width: 0.2, twist: 0.16, coil: 0.14, sway: 0.016, crouch: 0.06, heel: 0.15, head: 1, armR: 0.3, span: 0.8 },
   temper: { brace: 0.8, quick: 1.15, loose: 0.88, drag: 0.8, look: 1.1, shift: 0.9, hips: 0.35, sink: 0.7 },
   run: { uL: [-0.1, 0, 0.16], lL: [-1.1, 0, 0], uR: [0.15, 0, -0.22], lR: [-0.35, 0, 0], ch: [0.04, 0, 0], hd: [-0.02, 0, 0] },
   // abre o tambor, gira, enfia as balas e fecha com o pulso

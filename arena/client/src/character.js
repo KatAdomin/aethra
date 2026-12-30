@@ -1,6 +1,6 @@
 // Modelo 3D do personagem: carrega o .glb, aplica o material do jogo e o contorno de equipe.
 import * as THREE from '../lib/three.module.min.js'; import { GLTFLoader } from '../lib/GLTFLoader.js'; import { clone } from '../lib/SkeletonUtils.js';
-import { CHARACTERS } from '../../shared/characters/index.js'; import { modelOf } from '../../shared/cosmetics.js'; import { Animator } from './animator.js'; import { track, untrack } from './graphics/textures.js'; import { LOOSE, SWAY, Sway, loosen } from './motion/sway.js';
+import { CHARACTERS } from '../../shared/characters/index.js'; import { modelOf } from '../../shared/cosmetics.js'; import { Animator } from './animator.js'; import { track, untrack } from './graphics/textures.js'; import { LOOSE, SWAY, Sway, drape, loosen } from './motion/sway.js';
 
 const loader = new GLTFLoader(), cache = new Map(), ready = new Set(), url = at => new URL(`../assets/${at}.glb`, import.meta.url).href;
 const ROOM = 12;   // modelos prontos ao mesmo tempo. Uma partida cabe inteira; os que ninguém está usando saem, do mais antigo para o mais novo
@@ -36,7 +36,7 @@ function prepare(gltf, retry) {
     const key = i => `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
     for (let i = 0; i < p.count; i++) { const k = key(i), v = map.get(k) || [0, 0, 0]; v[0] += n.getX(i); v[1] += n.getY(i); v[2] += n.getZ(i); map.set(k, v); }
     for (let i = 0; i < p.count; i++) { const v = map.get(key(i)), L = Math.hypot(...v) || 1; out[i * 3] = v[0] / L; out[i * 3 + 1] = v[1] / L; out[i * 3 + 2] = v[2] / L; }
-    g.setAttribute('onormal', new THREE.BufferAttribute(out, 3)); if (o.isSkinnedMesh) g.setAttribute('loose', new THREE.BufferAttribute(loosen(o), 2)); track(o.material.map, retry);
+    g.setAttribute('onormal', new THREE.BufferAttribute(out, 3)); if (o.isSkinnedMesh) { drape(o); g.setAttribute('loose', new THREE.BufferAttribute(loosen(o), 2)); } track(o.material.map, retry);
   });
   return gltf;
 }

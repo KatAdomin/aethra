@@ -1,7 +1,7 @@
 // O motor de movimento: molas, pés no chão, quedas, voo e a personalidade de cada um.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import * as THREE from '../client/lib/three.module.min.js'; import { ANIMATIONS } from '../client/src/animations/index.js'; import general from '../client/src/animations/general.js'; import { Animator } from '../client/src/animator.js';
-import { compileClip, N } from '../client/src/motion/clip.js'; import { fallOf } from '../client/src/motion/fall.js'; import { CHARACTERS } from '../shared/characters/index.js';
+import { compileClip, N } from '../client/src/motion/clip.js'; import { fallOf } from '../client/src/motion/fall.js'; import { drape, loosen } from '../client/src/motion/sway.js'; import { CHARACTERS } from '../shared/characters/index.js';
 const IDS = Object.keys(ANIMATIONS), DT = 1 / 60;
 /** O esqueleto de verdade, lido do .glb, sem a malha. */
 function body(id) {
@@ -34,3 +34,19 @@ test('o resultado quase não muda com a taxa de quadros', () => {
 });
 test('gesto de espera começa sozinho e some na hora em que algo acontece', () => { const ch = body('character04'), A = ch.anim; let seen = 0; for (let i = 0; i < 60 * 20 && !seen; i++) { A.update(DT, still); if (A.act?.soft) seen = 1; } assert.ok(seen); go(ch, 40, { vz: 6 }); assert.ok(!A.act); });
 test('barato: 8 personagens em luta cabem em bem menos de 1 ms por quadro', () => { const L = IDS.slice(0, 8).map(body), t = performance.now(); for (let i = 0; i < 600; i++) for (const ch of L) { if (i % 40 === 0) ch.anim.play('primary0'); ch.anim.update(DT, { ...still, vz: 6 }); } const ms = (performance.now() - t) / 600; assert.ok(ms < 1.5, `${ms.toFixed(2)} ms`); });
+/** Um boneco de pontos: cada item é [x, y, z, { osso: peso }]. Fica fora da origem, como um personagem em campo. */
+function cloud(points) {
+  const up = { hips: [0, 0.95, 0], chest: [0, 0.3, 0, 'hips'], head: [0, 0.35, 0, 'chest'], upperLegL: [0.1, 0, 0, 'hips'], upperLegR: [-0.1, 0, 0, 'hips'], lowerLegL: [0, -0.45, 0, 'upperLegL'], lowerLegR: [0, -0.45, 0, 'upperLegR'] }, B = {}, root = new THREE.Group();
+  for (const [k, [x, y, z, p]] of Object.entries(up)) { const b = B[k] = new THREE.Bone(); b.name = k; b.position.set(x, y, z); (p ? B[p] : root).add(b); } const L = Object.values(B), g = new THREE.BufferGeometry(), si = [], sw = [];
+  for (const [, , , w] of points) { const e = Object.entries(w); for (let j = 0; j < 4; j++) { si.push(e[j] ? L.findIndex(b => b.name === e[j][0]) : 0); sw.push(e[j]?.[1] ?? 0); } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap(p => p.slice(0, 3)), 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); const m = new THREE.SkinnedMesh(g); root.add(m); m.skeleton = new THREE.Skeleton(L); return m;
+}
+test('o cabelo comprido balança e o crânio e o pescoço ficam firmes, mesmo com o modelo recém-carregado', () => {
+  const skull = Array.from({ length: 50 }, (_, i) => [Math.sin(i) * 0.09, 1.6 + i % 5 * 0.04, Math.cos(i) * 0.09, { head: 1 }]), w = loosen(cloud([...skull, [0, 1.55, 0.06, { head: 0.5, chest: 0.5 }], [0, 1.15, -0.16, { head: 1 }]]));
+  for (let i = 0; i < 51; i++) assert.ok(w[i * 2] < 0.05, `ponto ${i}: ${w[i * 2]}`); assert.ok(w[51 * 2] > 0.8, `ponta do cabelo: ${w[51 * 2]}`);
+});
+test('a saia passa de uma perna para a outra sem rasgo; calça fica como está', () => {
+  const ring = []; for (let r = 0; r < 12; r++) for (let i = 0; i < 100; i++) { const a = i / 100 * Math.PI * 2, x = Math.sin(a) * 0.22; ring.push([x, 0.6 - r * 0.03, Math.cos(a) * 0.2, x > 0 ? { hips: 0.03, upperLegL: 0.5, lowerLegL: 0.47 } : { hips: 0.03, upperLegR: 0.5, lowerLegR: 0.47 }]); }
+  const m = cloud(ring), g = m.geometry; assert.equal(drape(m), 1200); const left = i => { let s = 0, t = 0; for (let j = 0; j < 4; j++) { const n = m.skeleton.bones[g.attributes.skinIndex.getComponent(i, j)].name, w = g.attributes.skinWeight.getComponent(i, j); t += w; if (/LegL/.test(n)) s += w; } assert.ok(Math.abs(t - 1) < 1e-5); return s; };
+  for (let r = 0; r < 12; r++) for (let i = 0; i < 100; i++) assert.ok(Math.abs(left(r * 100 + i) - left(r * 100 + (i + 1) % 100)) < 0.2, `emenda em ${r}:${i}`); assert.equal(drape(cloud(ring.map(([x, y, z]) => [x, y, z, x > 0 ? { upperLegL: 1 } : { upperLegR: 1 }]))), 0);
+});

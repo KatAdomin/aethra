@@ -8,7 +8,7 @@ export default finish({
   air: { tL: [-0.3, 0, 0], kL: [0.6, 0, 0], tR: [0.05, 0, 0], kR: [0.5, 0, 0], uL: [-0.3, 0, 0.5], uR: [-0.3, 0, -0.5], lL: [-0.8, 0, 0], lR: [-0.8, 0, 0] },
   dead: { pos: [0, -0.78, 0], hp: [-1.48, 0.15, 0], uL: [-0.6, 0, 0.3], lL: [-1.2, 0, -0.4], uR: [-0.2, 0, -0.7], tL: [0, 0, 0.03], tR: [-0.15, 0, -0.03], kR: [0.3, 0, 0], hd: [0.05, -0.5, 0] },
   // desliza: os pés mal saem do gelo e nada acima da cintura se mexe
-  gait: { duty: 0.44, kick: 0.09, lift: 0.04, width: 0.2, twist: 0.08, coil: 0.03, sway: 0.02, roll: 0.03, crouch: 0.03, heel: 0, head: 1, armL: 0.1, armR: 0.1 },
+  gait: { duty: 0.44, kick: 0.07, lift: 0.03, width: 0.2, twist: 0.08, coil: 0.03, sway: 0.02, roll: 0.03, crouch: 0.03, heel: 0, head: 1, armL: 0.1, armR: 0.1, span: 0.66 },
   temper: { brace: 0.2, quick: 0.85, loose: 0.9, drag: 1, look: 0.5, shift: 0.4, hips: 0.2, sink: 0.4 },
   run: { uL: [-0.5, 0, -0.18], lL: [-1.4, 0, -0.45], uR: [-0.5, 0, 0.18], lR: [-1.4, 0, 0.45], ch: [0.04, 0, 0], hd: [0.05, 0, 0] },
   reload: act(1.4, [0.3, { uL: [-1.05, -0.3, -0.1], lL: [-1.8, 0, 0], hL: [0.5, 0, 0], uR: [-1.05, 0.3, 0.1], lR: [-1.8, 0, 0], hR: [0.5, 0, 0], hd: [0.14, 0, 0], ch: [-0.04, 0, 0] }], [0.55, { ch: [-0.1, 0, 0] }], [0.85, { ch: [0.1, 0, 0], hd: [0.2, 0, 0], ease: 'out' }], [1.12, { hd: [0.05, 0, 0] }]),

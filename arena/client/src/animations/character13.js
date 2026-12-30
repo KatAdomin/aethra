@@ -8,7 +8,7 @@ export default finish({
   air: { tL: [-0.55, 0, 0], kL: [0.9, 0, 0], tR: [0.15, 0, 0], kR: [0.6, 0, 0], uL: [-0.2, 0, 0.9], uR: [-0.2, 0, -0.9], lL: [-0.3, 0, 0], lR: [-0.3, 0, 0] },
   dead: { pos: [0, -0.77, 0], hp: [-1.48, -0.2, 0], uL: [-0.3, 0, 0.9], uR: [-1.9, 0, -0.4], lR: [-0.6, 0, 0], tL: [-0.05, 0, 0.05], tR: [-0.3, 0, -0.05], kR: [0.6, 0, 0], hd: [0.05, 0.5, 0] },
   // passinhos de cerimônia, tronco parado e mangas que voam
-  gait: { duty: 0.36, kick: 0.17, lift: 0.08, width: 0.25, twist: 0.1, coil: 0.08, sway: 0.012, crouch: 0.03, heel: 0.08, head: 1 },
+  gait: { duty: 0.36, kick: 0.13, lift: 0.06, width: 0.25, twist: 0.1, coil: 0.08, sway: 0.012, crouch: 0.03, heel: 0.08, head: 1, span: 0.85 },
   temper: { brace: 0.6, quick: 0.95, loose: 1.08, drag: 1.35, look: 0.8, shift: 0.8, hips: 0.3, sink: 0.7 },
   run: { uL: [-0.25, 0, 0.32], lL: [-0.95, 0, -0.2], uR: [-0.25, 0, -0.32], lR: [-0.95, 0, 0.2], ch: [-0.04, 0, 0] },
   reload: act(1.5, [0.3, { ...P.pray, hd: [0.24, 0, 0], ch: [0.1, 0, 0] }], [0.75, { hd: [0.28, 0, 0], sp: [0.08, 0, 0] }], [1.0, { uL: [-1.3, 0, 0.5], lL: [-0.6, 0, 0], uR: [-1.3, 0, -0.5], lR: [-0.6, 0, 0], hd: [-0.06, 0, 0], ch: [-0.06, 0, 0], sp: [0, 0, 0], ease: 'out' }], [1.25, {}]),
