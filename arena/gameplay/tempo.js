@@ -12,7 +12,7 @@
     const L = V.rafs; V.rafs = []; for (const { f } of L) f(V.t);
     for (const a of document.getAnimations()) { if (a.playState === 'finished' || a.playState === 'idle') continue; if (a.vt === undefined) { a.pause(); a.vt = +a.currentTime || 0; } else { a.vt += ms; } const end = a.effect?.getComputedTiming().endTime ?? Infinity; if (a.vt >= end) { try { a.finish(); } catch { a.currentTime = end; } } else a.currentTime = a.vt; }
   };
-  // som: tudo é marcado em um contexto que grava em memória, na hora do vídeo
-  V.sound = secs => { const c = new OfflineAudioContext(2, Math.ceil(secs * 48000), 48000); Object.defineProperty(c, 'currentTime', { get: () => V.audio }); Object.defineProperty(c, 'state', { get: () => V.live ? 'running' : 'suspended' }); c.resume = async () => {}; V.ctx = c; return c; };
+  // som: tudo é marcado em um contexto que grava em memória, na hora do vídeo. Nada se desliga antes da hora: a memória só é preenchida no fim
+  V.sound = secs => { const c = new OfflineAudioContext(2, Math.ceil(secs * 48000), 48000); Object.defineProperty(c, 'currentTime', { get: () => V.audio }); Object.defineProperty(c, 'state', { get: () => V.live ? 'running' : 'suspended' }); c.resume = async () => {}; const G = c.createGain.bind(c); c.createGain = () => { const g = G(); g.disconnect = () => {}; return g; }; V.ctx = c; return c; };
   globalThis.AudioContext = globalThis.webkitAudioContext = function () { return V.ctx || V.sound(1); };
 })();

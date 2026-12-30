@@ -140,10 +140,11 @@ const UI = {
 };
 let active = 0;
 function play(fn, pos, gain = 1) {
-  if (!fn || !ctx || ctx.state !== 'running' || active > 26) return; const g = ctx.createGain(); let v = gain, pan = 0;
+  if (!fn || !ctx || ctx.state !== 'running') return; const g = ctx.createGain(); let v = gain, pan = 0;
   if (pos) { const dx = pos.x - listener.x, dz = pos.z - listener.z, d = Math.hypot(dx, dz, pos.y - listener.y); v *= Math.min(1, 7 / (d + 3)) * Math.max(0, 1 - d / 60); if (v < 0.02) return; pan = d > 0.5 ? (dx * listener.rx + dz * listener.rz) / d * 0.75 : 0; }
-  g.gain.value = v; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(master); } else g.connect(master);
-  active++; fn(g); setTimeout(() => { active--; g.disconnect(); }, 3000);
+  // na briga cheia, os sons fracos cedem a vez; os do próprio jogador e os de perto sempre tocam
+  if (active > (v > 0.5 ? 44 : 22)) return; g.gain.value = v; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(master); } else g.connect(master);
+  active++; fn(g); setTimeout(() => active--, 600); setTimeout(() => g.disconnect(), 3000);
 }
 export const sfx = (hero, key, pos, gain) => play(SFX[hero]?.[key], pos, gain);
 export const ui = (key, gain, pos) => play(UI[key], pos, gain);

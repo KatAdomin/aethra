@@ -21,7 +21,7 @@ trem.n(0, 4.7, ['D5', 'Eb5'], 84); low.n(0, 4.7, ['D2'], 104); cho.swell(0, 4.7,
 o = bt('logo'); cho.cc(o, 11, 122); bate(o, ['D2', 'A2', 'D3', 'F3'], 2.4, 118); cama(o, 3.6, 'D2', ['D3', 'A3', 'F4'], 112); tpt.n(o, 2.2, ['A4', 'D5'], 98); horn.n(o + 2, 1.9, ['D4', 'A3'], 100)
 for i, b in enumerate(np.arange(o + 2, o + 4, 1 / 3)): stac.n(b, .2, 'D3', 78 + i * 6); ens(b, .3 + i * .1, i % 3 == 0, 66)
 # 3. quatro partidas, quatro tons
-a = bt('gojo'); groove(a, 8, 0, False); beat(a, 8, .9); groove(a + 8, 8, 0, True); beat(a + 8, 8, 1.05)
+a = bt('gojo'); groove(a, 4, 0, False); beat(a, 4, .9); groove(a + 4, 8, 0, True, start=4); beat(a + 4, 8, 1.05)
 a = bt('itadori'); groove(a, 16, 3, True, start=4); beat(a, 16, 1.05)
 a = bt('kashimo'); groove(a, 4, 5, False, sh=True); beat(a, 4, .8); groove(a + 4, 10, 5, True, start=4); beat(a + 4, 10, 1.08)
 # 4. o monge: metade do passo, coro e flauta

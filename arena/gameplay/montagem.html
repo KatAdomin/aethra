@@ -34,8 +34,8 @@ const spec = {
   async logo(f) { const k = f * 0.4, [d, e] = await worlds(75 + k / 4); marca(); const t = expo((k + 1) / 11), hh = XH + (1 - t) * 3400, cx = XC[0] + (W / 2 - XC[0]) * (1 - t), cy = XC[1] + (H / 2 - XC[1]) * (1 - t); xis(d, e, cx, cy, hh); name(k); batida('Gameplay', f - 75); if (f < 5) { X.fillStyle = `rgba(255,246,235,${0.8 - f * 0.17})`; X.fillRect(0, 0, W, H); } },
   async marca(f, c) { const k = f * 0.4, [d, e] = await worlds(100 + k / 5); marca(); const t = expo((k + 1) / 11), hh = XH + (1 - t) * 3400, cx = XC[0] + (W / 2 - XC[0]) * (1 - t), cy = XC[1] + (H / 2 - XC[1]) * (1 - t); xis(d, e, cx, cy, hh); name(k); batida('Jogue no navegador', f - 75); if (f < 5) { X.fillStyle = `rgba(255,246,235,${0.8 - f * 0.17})`; X.fillRect(0, 0, W, H); } if (f >= c.n - 20) { X.fillStyle = `rgba(0,0,0,${(f - c.n + 21) / 20})`; X.fillRect(0, 0, W, H); } },
 };
-/** Texto pequeno com sombra, para ler por cima do jogo. */
-const linha = (t, x, y, s, k, n) => whisper(t, x, y, s, k * 0.4, BONE, { step: 0.45, end: n * 0.4, track: 1.5, shadow: 'rgba(8,4,12,.95)' });
+/** Texto pequeno numa tarja de tinta, para ler por cima do jogo em qualquer fundo. */
+const linha = (t, x, y, s, k, n) => { if (k < 0 || k >= n) return; X.save(); X.font = `${s}px ${TEG}`; const w = X.measureText(t).width + t.length * 1.5, u = expo((k + 1) / 16) * (1 - io((k - n + 12) / 12)); X.fillStyle = 'rgba(11,8,12,.86)'; X.beginPath(); X.moveTo(x - s * 0.5, y - s * 0.98); X.lineTo(x - s * 0.5 + (w + s * 1.15) * u, y - s * 1.06); X.lineTo(x - s * 0.5 + (w + s * 0.85) * u, y + s * 0.44); X.lineTo(x - s * 0.62, y + s * 0.4); X.closePath(); X.fill(); X.restore(); whisper(t, x, y, s, k * 0.4 - 1, BONE, { step: 0.3, end: n * 0.4 - 4, track: 1.5 }); };
 globalThis.total = tot; globalThis.frame_ = async f => {
   const i = E.findIndex(c => f >= c.at && f < c.at + c.n), c = E[i], k = f - c.at, p = E[i - 1]; X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.filter = 'none';
   if (spec[c.id]) { await spec[c.id](k, c); grain(Math.floor(f / 2.5), 0.06); return cv.toDataURL('image/jpeg', 0.96); }
@@ -43,11 +43,11 @@ globalThis.total = tot; globalThis.frame_ = async f => {
   // corte de lâmina: a cena anterior se parte em duas e escorre para fora
   if (p && k < N && c.id !== 'mvp') { const a = LADO[i % 4], cs = Math.cos(a), sn = Math.sin(a), u = io(k / N) ** 1.6 * 1500, prev = async () => spec[p.id] ? null : cena(p.id, p.n - 1 + k); let b = await prev(); if (!b && spec[p.id]) { const o = new OffscreenCanvas(W, H), ox = o.getContext('2d'); await plano(c.id, k); ox.drawImage(cv, 0, 0); await spec[p.id](p.n - 1, p); b = await createImageBitmap(cv); X.drawImage(o, 0, 0); } for (const s of [-1, 1]) { X.save(); X.translate(s * cs * u - s * sn * u * 0.55 * -1, s * sn * u); X.beginPath(); half(W / 2, H / 2, a, s).forEach(([x, y], j) => j ? X.lineTo(x, y) : X.moveTo(x, y)); X.closePath(); X.clip(); if (b) X.drawImage(b, 0, 0, W, H); X.restore(); } if (!curto) blade(W / 2, H / 2, a, cl((k + 2) / 5), 1 - cl((k - 6) / 6), 14); }
   if (c.id === 'mvp' && k < 6) { X.fillStyle = `rgba(0,0,0,${1 - k / 6})`; X.fillRect(0, 0, W, H); }
-  if (c.id === 'abre') { linha('Imagens do jogo. Partidas contra bots.', 700, 1046, 32, k - 12, c.n - 30); if (k < 8) { X.fillStyle = `rgba(0,0,0,${1 - k / 8})`; X.fillRect(0, 0, W, H); } }
-  const t = T[c.id]; if (t) { shout(t[0], 78, 566, 150, (k - 16) * 0.5, 62, { cut: 0.42 }); if (k > 26 && k < 142) linha(t[1], 92, 634, 50, k - 26, 112); }
+  if (c.id === 'abre') { linha('Imagens do jogo. Partidas contra bots.', 690, 1040, 32, k - 8, c.n - 30); if (k < 8) { X.fillStyle = `rgba(0,0,0,${1 - k / 8})`; X.fillRect(0, 0, W, H); } }
+  const t = T[c.id]; if (t) { shout(t[0], 78, 566, 150, (k - 16) * 0.5, 62, { cut: 0.42 }); linha(t[1], 100, 652, 50, k - 26, 118); }
   if (RAPIDO[c.id]) shout(RAPIDO[c.id], c.n > 50 ? 78 : W / 2, c.n > 50 ? 566 : 700, c.n > 50 ? 170 : 250, k * 0.5, (c.n + 14) * 0.5, { cut: 0.42, al: c.n > 50 ? 'left' : 'center' });
-  if (c.id === 'fim2') { if (k > 14 && k < 110) linha('Faltam três.', 92, 610, 72, k - 14, 92); const q = k - 527; if (q >= 0) { if (q < 5) { X.fillStyle = `rgba(255,246,235,${0.7 - q * 0.14})`; X.fillRect(0, 0, W, H); } shout('30 A 18', W / 2, 700, 300, q * 0.5, 500, { cut: 0.42, al: 'center' }); } }
-  if (c.id === 'mvp') shout('17 ABATES', W - 90, 610, 130, (k - 130) * 0.5, 104, { al: 'right', cut: 0.42 });
+  if (c.id === 'fim2') { linha('Faltam três.', 100, 610, 72, k - 14, 96); const q = k - 527; if (q >= 0) { if (q < 5) { X.fillStyle = `rgba(255,246,235,${0.7 - q * 0.14})`; X.fillRect(0, 0, W, H); } shout('30 A 18', W / 2, 700, 300, q * 0.5, 500, { cut: 0.42, al: 'center' }); } }
+  if (c.id === 'mvp') shout('17 ABATES', W - 90, 290, 130, (k - 75) * 0.5, 84, { al: 'right', cut: 0.42 });
   grain(Math.floor(f / 2.5), 0.045); return cv.toDataURL('image/jpeg', 0.96);
 };
 globalThis.ok = 1;
