@@ -165,7 +165,7 @@ export class Match {
     const st = p.st, frozen = this.phase === 'ended';
     if (p.stun > 0 || frozen) cmd = { ...cmd, b: 0, mx: 0, mz: 0 };
     if (this.phase === 'select') cmd = { ...cmd, b: cmd.b & BTN.JUMP };
-    st.busy = p.cast || p.stun > 0 ? 1 : 0; st.spd = (p.empower ? p.empower.speed : 1) * (p.boost ? p.boost.speed : 1) * perk.speed(p) * (p.cast ? 0.6 : 1) * (p.sprint > 0 ? this.cfg.sprint.speed : 1);
+    st.busy = p.cast || p.stun > 0 ? 1 : 0; st.spd = (p.empower ? p.empower.speed : 1) * (p.boost ? p.boost.speed : 1) * perk.speed(p) * (p.cast ? p.cast.ab.vow ? 0 : 0.6 : 1) * (p.sprint > 0 ? this.cfg.sprint.speed : 1);
     if (p.stun > 0) st.root = Math.max(st.root, DT * 1.5);
     stepMove(st, cmd, p.def, this.map, DT);
     this.keepInBounds(p);
@@ -248,7 +248,7 @@ export class Match {
     dst.hurtBy.set(src.id, this.time); this.mode.onDamage?.(this, src, dst, real);
     if (knock) { const [x, z, f, lift = 0] = knock, L = Math.hypot(x, z) || 1; dst.st.vx += x / L * f; dst.st.vz += z / L * f; if (lift) { dst.st.vy = Math.max(dst.st.vy, lift); dst.st.ground = 0; dst.st.y += 0.03; } }
     if (stun) this.daze(dst, stun);
-    if (mute) { dst.mute = Math.max(dst.mute, mute * perk.grit(dst)); dst.cast = null; }
+    if (mute) { dst.mute = Math.max(dst.mute, mute * perk.grit(dst)); this.lapse(dst); }
     if (root) dst.st.root = Math.max(dst.st.root, root * perk.grit(dst));
     if (mark) { const m = dst.marks.get(src.id) || { n: 0 }; m.n = Math.min(src.def.maxMarks || 5, m.n + mark); m.t = src.def.markTime || 8; if (src.def.bleed && !m.bleed) { m.bleed = 1; m.next = src.def.bleed.every; } dst.marks.set(src.id, m); }
     if (frail) dst.frail = { ...frail, by: src.id }; if (weak) dst.weak = { ...weak }; if (poison) dst.poison = { ...poison, next: dst.poison ? Math.min(dst.poison.next, poison.every) : poison.every, by: src.id };
@@ -261,7 +261,9 @@ export class Match {
     return real;
   }
   /** Atordoa. Um atrás do outro dura bem menos, para ninguém ficar preso do começo ao fim. */
-  daze(p, t) { const D = this.cfg.daze; t *= perk.grit(p); if (this.time < (p.tough || 0)) t *= D.mult; p.stun = Math.max(p.stun, t); p.tough = this.time + t + D.rest; p.cast = null; }
+  daze(p, t) { const D = this.cfg.daze; t *= perk.grit(p); if (this.time < (p.tough || 0)) t *= D.mult; p.stun = Math.max(p.stun, t); p.tough = this.time + t + D.rest; this.lapse(p); }
+  /** Desfaz a ação que estava sendo preparada. Um ritual (vow) só para com a morte. */
+  lapse(p) { if (!p.cast?.ab.vow) p.cast = null; }
   /** Sangramento: um tanto por marca, de tempos em tempos. Na suprema de quem causou, fere mais e vira vida. */
   bleed(p, m, src) {
     if (!src?.def.bleed) { m.bleed = 0; return; } const { every, damage } = src.def.bleed, E = src.empower; m.next += every;
@@ -285,6 +287,7 @@ export class Match {
     if (by?.def.abilities[0].reset) by.st.mobCd = 0; if (by?.empower?.extend) by.empower.t += by.empower.extend;
     if (p.frail?.bounty) { const o = this.players.get(p.frail.by); if (o) o.ult = Math.min(100, o.ult + p.frail.bounty); }
     const helpers = by && by !== p ? [by] : []; for (const [id, w] of p.hurtBy) if (w > this.time - 8 && id !== by?.id) { const a = this.players.get(id); if (a) { a.stats.assists++; helpers.push(a); } }
+    if (p.cast?.ab.vow) this.emit('fx', p.cast.i, p.id, r2(p.st.x), r2(p.st.y), r2(p.st.z), 9, by ? by.id : 0);   // 9: ritual interrompido
     this.calm(p); this.emit('kill', by ? by.id : 0, p.id, how); this.rosterDirty = true; this.mode.onKill?.(this, p, by); perk.death(this, p, helpers);
   }
 

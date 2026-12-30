@@ -48,7 +48,7 @@ Quem é da linha de frente (vanguarda) ganha 12% a mais, porque o dano que segur
 |---|---|---|
 | Gojou | O Infinito | Maldições saltam nele e param no ar. Ele levanta a venda, junta o azul e o vermelho, e o roxo apaga tudo. |
 | Yuuji | Faísca Negra | Corre na direção de uma maldição enorme, desvia por baixo e acerta o soco com a energia no mesmo instante. |
-| Megumi | Fundo das Sombras | Um sinal de mão diante da lua, a sombra engole o chão e as feras saem dela. |
+| Megumi | Fundo das Sombras | Um sinal de mão diante da lua, a sombra engole o chão, as feras saem dela e o colosso se levanta atrás. |
 | Nobara | Boneca de Palha | Quatro pregos para o alto, uma martelada só, e a maldição paga pela boneca. |
 | Yuuta | Rainha das Maldições | Ele ajoelha diante da lua, ela abre os braços atrás, e os dois cortam juntos. |
 | Maki | Mil Armas | No bambuzal, a lança gira uma vez e o bosque inteiro escorrega em diagonal. |

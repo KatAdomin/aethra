@@ -1,4 +1,4 @@
-// Efeitos visuais: partículas, ondas, esferas de energia, projéteis e criaturas invocadas.
+// Efeitos visuais: partículas, ondas, esferas de energia, projéteis e entidades.
 import * as THREE from '../lib/three.module.min.js'; import { mergeGeometries } from '../lib/BufferGeometryUtils.js'; import { CHARACTERS } from '../../shared/characters/index.js';
 import { rand, V, UP, col, SPH, energy, basic } from './effects/parts.js'; import { SIGNATURES } from './effects/index.js'; import { wear, worn, paint } from './effects/ink.js'; import { themeOf, extra } from './effects/skins.js'; import { Flakes } from './cosmetics/flakes.js'; import { Lamps } from './graphics/lamps.js'; import { DENSITY } from './graphics/levels.js';
 const tmp = new THREE.Vector3();
@@ -17,15 +17,6 @@ class Particles {
   }
 }
 const RING = new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2), DISC = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), NAIL = mergeGeometries([new THREE.CylinderGeometry(0.022, 0.008, 0.42, 6).rotateX(-Math.PI / 2), new THREE.CylinderGeometry(0.06, 0.06, 0.03, 8).rotateX(Math.PI / 2).translate(0, 0, -0.21)]), BLADE = new THREE.OctahedronGeometry(1).scale(0.045, 0.16, 0.55), CONE = new THREE.ConeGeometry(1, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
-/** Fera de sombra: corpo facetado com pernas articuladas. */
-function makeHound(color) {
-  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0x1c1a33, flatShading: true, emissive: 0x14122a }), e = new THREE.MeshBasicMaterial({ color }), add = (geo, x, y, z, p = g, mt = m) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
-  const body = add(new THREE.CylinderGeometry(0.2, 0.27, 1, 7).rotateX(Math.PI / 2), 0, 0.72, 0); add(new THREE.IcosahedronGeometry(0.3, 0), 0, 0.78, 0.42); const head = new THREE.Group(); head.position.set(0, 1.0, 0.68); g.add(head);
-  add(new THREE.BoxGeometry(0.28, 0.26, 0.32), 0, 0, 0, head); add(new THREE.CylinderGeometry(0.07, 0.13, 0.34, 5).rotateX(Math.PI / 2), 0, -0.05, 0.3, head); for (const s of [-1, 1]) { add(new THREE.ConeGeometry(0.08, 0.26, 4), 0.1 * s, 0.22, -0.05, head).rotation.z = -0.2 * s; add(new THREE.SphereGeometry(0.035, 6, 5), 0.09 * s, 0.04, 0.17, head, e); }
-  add(new THREE.OctahedronGeometry(0.055), 0, 0.14, 0.17, head, e); const tail = add(new THREE.ConeGeometry(0.09, 0.7, 5).rotateX(-Math.PI / 2 - 0.5), 0, 0.95, -0.72), legs = [];
-  for (const [x, z] of [[-0.17, 0.4], [0.17, 0.4], [-0.17, -0.4], [0.17, -0.4]]) { const l = new THREE.Group(); l.position.set(x, 0.65, z); g.add(l); add(new THREE.CylinderGeometry(0.085, 0.045, 0.66, 5), 0, -0.32, 0, l); legs.push(l); }
-  return { g, legs, head, tail, body };
-}
 /** Efeitos em andamento. Cada um guarda a tinta da skin que valia quando começou, para continuar com ela até acabar. */
 class Queue extends Array { push(e) { e.ink = worn(); return super.push(e); } }
 export class Effects {
@@ -82,16 +73,11 @@ export class Effects {
     const def = CHARACTERS[hero] || CHARACTERS.character03, p = V(x, y, z), e = { o: new THREE.Group(), def, t: 0 }; e.o.position.copy(p); this.scene.add(e.o); const X = SIGNATURES[hero]?.entities?.[kind]; if (X) { e.X = X; X.make(this, e, yaw); return e; }
     if (kind === 'pull') { const a = new THREE.Mesh(SPH, energy('#c8f0ff', '#0a49ff', 1.2)), c = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0x06104a })); a.scale.setScalar(0.9); c.scale.setScalar(0.42); e.o.add(a, c); e.a = a; }
     if (kind === 'nail') { const n = new THREE.Mesh(NAIL, new THREE.MeshBasicMaterial({ color: 0xc9ced8 })); n.scale.setScalar(1.4); const g = new THREE.Mesh(SPH, basic(def.colors.main, 0.35)); g.scale.setScalar(0.12); e.o.add(n, g); e.o.rotation.y = yaw; e.g = g; }
-    if (kind === 'hound') { const h = makeHound(def.colors.alt); e.h = h; e.o.add(h.g); e.o.rotation.y = yaw; this.burst(p, '#17142f', 30, 4, 0.5, 0.7, { dark: true, up: 2, alpha: 0.8 }); this.disc(p, '#100d26', 1.4, 0.9, { o: 0.8, dark: true }); }
-    if (kind === 'zone') {
-      const r = def.abilities[3].radius, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, k: { value: 0 }, c: { value: col(def.colors.main) } }, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 p;uniform float t,k;uniform vec3 c;void main(){float r=length(p),a=atan(p.y,p.x);float w=sin(r*16.-t*3.+sin(a*5.+t)*2.)*.5+.5;float e=smoothstep(.9,.985,r);vec3 q=mix(vec3(.035,.03,.10),c*.55,w*.22)+c*e*.9;gl_FragColor=vec4(q,(.86-e*.1)*k*step(r,1.));}' });
-      e.d = new THREE.Mesh(DISC, m); e.d.position.y = 0.1; e.d.scale.setScalar(r); e.d.renderOrder = 2; const w = e.w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 3.4, 48, 1, true).translate(0, 1.7, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: m.uniforms, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t,k;uniform vec3 c;void main(){float f=sin(u.x*90.+sin(u.y*6.-t*3.)*2.)*.5+.5;gl_FragColor=vec4(mix(vec3(.05,.04,.14),c,f*.35),pow(1.-u.y,1.6)*(.35+f*.4)*k);}' })); w.renderOrder = 3; e.o.add(e.d, w); e.r = r;
-    }
     return e;
   }
   endEntity(e) {
-    const p = e.o.position.clone(); e.X?.end?.(this, e, p); if (e.kind === 'pull' && !e.X) { this.ball(p, '#c8f0ff', '#1a5bff', 0.9, 2.4, 0.3); this.burst(p, '#8fd8ff', 26, 9, 0.2, 0.45); } if (e.kind === 'hound') this.burst(p.setY(p.y + 0.6), '#17142f', 34, 4, 0.5, 0.7, { dark: true, up: 1.5, alpha: 0.85 }); if (e.kind === 'zone') this.ring(p, e.def.colors.main, e.r, e.r * 0.2, 0.5, { y: 0.2 });
-    this.scene.remove(e.o); this.free(e.o); if (e.w) e.w.geometry.dispose();
+    const p = e.o.position.clone(); e.X?.end?.(this, e, p); if (e.kind === 'pull' && !e.X) { this.ball(p, '#c8f0ff', '#1a5bff', 0.9, 2.4, 0.3); this.burst(p, '#8fd8ff', 26, 9, 0.2, 0.45); }
+    this.scene.remove(e.o); this.free(e.o);
   }
 
   // ---- assinatura visual de cada personagem
@@ -104,7 +90,6 @@ export class Effects {
       character01: { 0: () => this.ball(hand('handR'), '#e4f8ff', '#3aa0ff', 0.05, 0.28, 0.14), 1: () => { const a = V(from[0], from[1] + 1, from[2]), b = p.clone().setY(p.y + 1); for (const q of [a, b]) { this.ball(q, '#cfe9ff', '#5a5bff', 0.3, 1.5, 0.28, 0.8); this.burst(q, C.main, 18, 5, 0.16, 0.4); } this.line(a, b, '#a9dcff', 0.12, 0.25); },
         2: () => this.follow(ch, 'handL', 0.24, '#bfeaff', '#1667ff', 0.1, 0.4), 3: () => this.follow(ch, 'handR', 0.2, '#ffd0d0', '#ff1f3a', 0.1, 0.45), 4: () => { this.follow(ch, 'handL', 1.05, '#bfeaff', '#1667ff', 0.15, 0.55); this.follow(ch, 'handR', 1.05, '#ffd0d0', '#ff1f3a', 0.15, 0.55); this.gather(p, 1, ['#6fd3ff', '#ff4d5e', '#b98aff']); this.ring(p, '#a77bff', 4, 0.6, 1); } },
       character02: { 1: () => { this.burst(p.setY(p.y + 0.3), '#d8cfc6', 14, 4, 0.35, 0.5, { dark: true, alpha: 0.5 }); this.aura(ch, 0.35, C.main); }, 2: () => this.gather(p, 0.35, [C.alt]), 3: () => this.follow(ch, 'handR', 0.62, '#bfe4ff', '#1f8dff', 0.16, 0.34), 4: () => { this.gather(p, 0.6, [C.main, C.alt]); } },
-      character03: { 0: () => this.burst(hand('handR'), '#1d1a3a', 3, 1, 0.22, 0.25, { dark: true, alpha: 0.7 }), 1: () => { this.disc(p, '#0c0a1f', 1.5, 1.35, { o: 0.92, dark: true }); this.burst(p, '#15122c', 30, 3.5, 0.5, 0.7, { dark: true, up: 1.5, alpha: 0.85 }); this.ring(p, C.main, 0.3, 2.2, 0.4); }, 2: () => { this.disc(p, '#0c0a1f', 1.2, 0.7, { o: 0.8, dark: true }); this.follow(ch, 'handR', 0.35, '#7ff0e0', '#1a1838', 0.08, 0.22); }, 3: () => this.disc(p, '#0c0a1f', 1, 0.6, { o: 0.8, dark: true }), 4: () => { this.disc(p, '#0c0a1f', 4, 1, { o: 0.75, dark: true, grow: 0.9 }); this.gather(p, 0.8, [C.main, C.alt], 5); } },
       character04: { 0: () => this.burst(hand('handR'), '#ffe2b0', 5, 4, 0.07, 0.16), 1: () => { this.burst(p, '#d8cfc6', 12, 3, 0.35, 0.45, { dark: true, alpha: 0.45, up: 1 }); this.aura(ch, 0.35, C.alt); }, 2: () => this.ball(hand('handL'), '#fff0d0', C.main, 0.05, 0.4, 0.2), 3: () => this.follow(ch, 'handR', 0.34, '#d7f6ff', C.alt, 0.08, 0.3), 4: () => { this.follow(ch, 'handR', 0.95, '#d7f6ff', C.alt, 0.08, 0.42); this.gather(p, 0.9, [C.alt, C.main]); } },
     }; F[hero]?.[slot]?.();
   }
@@ -163,8 +148,6 @@ export class Effects {
     e.t += dt; const p = e.o.position, k = 1 - Math.exp(-14 * dt); if (e.X) { e.X.step(this, e, dt, k); return; }
     if (e.kind === 'pull') { e.a.material.uniforms.t.value += dt * 3; e.a.scale.setScalar(0.9 + Math.sin(e.t * 18) * 0.08); for (let i = 0; i < 3; i++) { const a = rand(0, 6.28), r = rand(2.5, 6), q = V(Math.cos(a) * r, rand(1.5), Math.sin(a) * r); this.glow.add(p.x + q.x, p.y + q.y, p.z + q.z, -q.x * 2.4 - q.z * 0.8, -q.y * 2.4, -q.z * 2.4 + q.x * 0.8, col(i ? '#6fc6ff' : '#dff5ff'), 0.16, 0.38, 0, 0); } }
     if (e.kind === 'nail') e.g.scale.setScalar(0.1 + Math.sin(e.t * 6) * 0.03);
-    if (e.kind === 'zone') { const u = e.d.material.uniforms; u.t.value = e.t; u.k.value = Math.min(1, e.t * 2, e.life * 2); if (Math.random() < dt * 40) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * e.r; this.dark.add(p.x + Math.cos(a) * r, p.y + 0.1, p.z + Math.sin(a) * r, 0, rand(0.8, 2), 0, col('#17142f'), rand(0.3, 0.7), 1.1, 0, 0.4, 0.75); } if (Math.random() < dt * 14) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * e.r; this.glow.add(p.x + Math.cos(a) * r, p.y + 0.2, p.z + Math.sin(a) * r, 0, rand(1, 2), 0, col(e.def.colors.main), 0.12, 1); } }
-    if (e.kind === 'hound') { const ox = p.x, oz = p.z; p.x += (e.tx - p.x) * k; p.y += (e.ty - p.y) * k; p.z += (e.tz - p.z) * k; let d = e.tyaw - e.o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.o.rotation.y += d * k; const v = Math.min(1.4, Math.hypot(p.x - ox, p.z - oz) / Math.max(dt, 0.001) / 7), f = e.t * 15; e.h.legs.forEach((l, i) => { l.rotation.x = Math.sin(f + (i < 2 ? 0 : 2.4) + (i % 2) * 0.5) * 0.85 * v; }); e.h.g.position.y = Math.abs(Math.sin(f * 0.5)) * 0.14 * v; e.h.g.rotation.x = Math.sin(f) * 0.07 * v; e.h.tail.rotation.x = Math.sin(e.t * 5) * 0.2; e.h.head.rotation.x = Math.sin(e.t * 2) * 0.08; if (Math.random() < dt * 22) this.dark.add(p.x + rand(0.3), p.y + rand(0.4, 1.1), p.z + rand(0.4), 0, 0.6, 0, col('#17142f'), 0.35, 0.6, 0, 1, 0.7); }
   }
   /** Projétil brilhante mais perto da câmera, para a luz que acompanha tiros. */
   lit() { let best = null, D = 30; for (const s of this.shots.values()) { if (s.ab.fx === 'blade') continue; const d = this.camera ? this.camera.position.distanceTo(s.p) : 0; if (d < D) { D = d; best = s; } } return best && { p: best.p, color: wear(best.theme?.ink, () => paint(CHARACTERS[best.hero].colors.main)), power: best.slot ? 7 : 3 }; }

@@ -6,7 +6,7 @@ com as peças de build_skins.py.
 
 Do 13 em diante cada personagem tem o próprio arquivo em tools/cast/, com as peças comuns em tools/cast/parts.py.
 
-Uso:  python3 tools/build_cast.py [11 12 … 41]
+Uso:  python3 tools/build_cast.py [11 12 … 41 general]
 """
 import importlib, math, sys
 import numpy as np
@@ -159,6 +159,10 @@ def ribbon(m, path, wd, th, paint, c0):
 
 CAST = range(13, 42)
 BASE = B.JOINTS
+def creature(name):
+    """Invocação com esqueleto (tools/cast/<nome>.py): sai em client/assets/creatures, sem retrato."""
+    q = importlib.import_module(f'cast.{name}'); B.JOINTS = BASE + q.BONES; B.JI = {n: k for k, (n, _, _) in enumerate(B.JOINTS)}; B.__dict__.update(B.DEFAULT_AXES | q.AXES); sh = Sheet(f'{name}.png'); m = Mesh(); q.build(m, sh)
+    out = B.OUT.parent / 'creatures'; out.mkdir(exist_ok=True); B.write_glb(out / f'{name}.glb', name, m, B.atlas(sh, m), compact=True)
 def build(i):
     if i in AXES: ax, fn = AXES[i], globals()[f'character{i}']
     else: q = importlib.import_module(f'cast.character{i}'); ax, fn = q.AXES, q.build
@@ -169,4 +173,4 @@ def build(i):
     else: B.portrait(sh, i, ax.get('FACE'))
 
 if __name__ == '__main__':
-    for i in [int(a) for a in sys.argv[1:]] or [*AXES, *CAST]: build(i)
+    for a in sys.argv[1:] or [*AXES, *CAST, 'general']: build(int(a)) if str(a).isdigit() else creature(a)

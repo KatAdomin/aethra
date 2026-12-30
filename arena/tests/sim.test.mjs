@@ -27,7 +27,7 @@ for (const id of CHARACTER_IDS) test(`${id}: ataque básico e habilidades causam
   CHARACTERS[id].abilities.slice(1).forEach((ab, i) => {
     k = duel(id, 'character02', ab.behavior === 'whirl' ? 2.4 : d); k.p.ult = 100; if (['detonate', 'resonance', 'attract', 'thunder'].includes(ab.behavior)) k.run(1, BTN.PRIMARY);
     if (ab.behavior === 'constellation') { const a = k.m.addPlayer({ name: 'C', hero: 'character01', team: 0 }); Object.assign(a.st, { x: d, y: 0.7, z: 0 }); }
-    const h = k.q.hp; k.p.ult = 100; k.run(0.2, B[i]); k.run(2.6); if (['empower', 'colossus', 'fortune', 'overflow', 'encore', 'awaken'].includes(ab.behavior)) assert.ok(k.p.empower); else if (ab.behavior === 'load') assert.ok(k.p.charge); else if (ab.behavior === 'mirror') assert.ok(k.p.cds[i + 1] > 0); else if (ab.behavior === 'shelter') assert.ok(k.p.shelter); else if (ab.behavior === 'ward') assert.ok(k.p.shield > 0); else if (['rally', 'cheer', 'bless', 'aura'].includes(ab.behavior)) assert.ok(k.p.boost); else assert.ok(k.q.hp < h || k.q.dead > 0, ab.id);
+    const h = k.q.hp; k.p.ult = 100; k.run(0.2, B[i]); k.run(ab.vow ? 6.5 : 2.6); if (['empower', 'colossus', 'fortune', 'overflow', 'encore', 'awaken'].includes(ab.behavior)) assert.ok(k.p.empower); else if (ab.behavior === 'load') assert.ok(k.p.charge); else if (ab.behavior === 'mirror') assert.ok(k.p.cds[i + 1] > 0); else if (ab.behavior === 'shelter') assert.ok(k.p.shelter); else if (ab.behavior === 'ward') assert.ok(k.p.shield > 0); else if (['rally', 'cheer', 'bless', 'aura'].includes(ab.behavior)) assert.ok(k.p.boost); else assert.ok(k.q.hp < h || k.q.dead > 0, ab.id);
     assert.ok(ab.ultimate ? k.p.ult < 60 : k.p.cds[i + 1] > 0, 'recarga ' + ab.id);
   });
 });

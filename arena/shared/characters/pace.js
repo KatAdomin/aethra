@@ -12,7 +12,7 @@ export const PACE = {
 };
 /** Ataque básico de média e longa distância: [tiros no pente, segundos para recarregar]. Rajadas e leques gastam um só. */
 export const MAGS = {
-  character01: [9, 1.5], character03: [14, 1.5], character04: [10, 1.4], character07: [8, 1.5], character10: [10, 1.4], character11: [12, 1.5], character13: [9, 1.4], character14: [9, 1.5],
+  character01: [9, 1.5], character04: [10, 1.4], character07: [8, 1.5], character10: [10, 1.4], character11: [12, 1.5], character13: [9, 1.4], character14: [9, 1.5],
   character16: [9, 1.6], character18: [8, 1.5], character22: [12, 1.4], character23: [9, 1.4], character24: [6, 1.8], character27: [10, 1.4], character29: [8, 1.5], character30: [6, 1.6],
   character33: [6, 1.25], character37: [8, 1.5], character38: [7, 1.5], character39: [7, 1.6], character40: [10, 1.5], character41: [12, 1.4],
 };
@@ -20,7 +20,7 @@ export const MAGS = {
 export const TRIM = {
   character01: { life: 0.98, harm: 0.97 },
   character02: { life: 0.99, harm: 0.98 },
-  character03: { life: 1.01, harm: 0.99, care: 1.06 },
+  character03: { life: 1, harm: 1 },
   character04: { life: 0.95, harm: 0.92 },
   character05: { life: 0.96, harm: 0.96, care: 0.95 },
   character06: { life: 0.98, harm: 0.93 },
@@ -60,7 +60,7 @@ export const TRIM = {
   character40: { life: 0.93, harm: 0.85 },
   character41: { life: 1.01, harm: 1.03, care: 0.90 },
 };
-const HARM = ['damage', 'echoDamage', 'embedDamage', 'base', 'perMark', 'missing', 'last', 'slam', 'tick'], CARE = ['heal', 'mend', 'regen', 'shield', 'ward'], TOLL = ['toll', 'cost'];
+const HARM = ['damage', 'echoDamage', 'embedDamage', 'base', 'perMark', 'missing', 'last', 'slam', 'leap', 'tick'], CARE = ['heal', 'mend', 'regen', 'shield', 'ward'], TOLL = ['toll', 'cost'];
 const fit = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
 function scale(o, harm, care) {
   for (const [k, v] of Object.entries(o)) {

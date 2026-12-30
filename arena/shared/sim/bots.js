@@ -12,7 +12,7 @@ export class BotBrain {
     const { m, p } = this, st = p.st, r = m.rng, c = p.cmd = { b: 0, mx: 0, mz: 0, yaw: st.yaw, pitch: st.pitch };
     if (m.phase !== 'play') return;
     if ((this.look -= dt) <= 0) { this.look = 0.2 + r() * 0.15; this.pick(); }
-    let t = this.target; if (t && !m.alive(t)) t = this.target = null;
+    let t = this.target; if (t && !(t.tall ? t.life > 0 && t.hp > 0 : m.alive(t))) t = this.target = null;
     const seen = t && this.canSee, range = p.def.ai.range;
     // destino: cura se estiver ferido, senão o objetivo; corpo a corpo persegue o alvo
     if ((this.repath -= dt) <= 0) { this.repath = 1 + r(); this.goalJ = [(r() - 0.5) * 9, (r() - 0.5) * 9]; this.plan(seen ? t : null); }
@@ -62,14 +62,15 @@ export class BotBrain {
       if (ab.ai === 'marks') { let n = 0; for (const e of m.enemiesOf(p)) n += e.marks.get(p.id)?.n || 0; if (n >= (ab.ultimate ? 5 : 3)) c.b |= ABILITY_BTN[i]; return; }
       if (ab.ai.support) { if (m.alliesOf(p).filter(a => dist2(a.st, p.st) < ab.ai.support && a.hp < a.def.health * 0.7).length) c.b |= ABILITY_BTN[i]; return; }
       if (ab.ai.hurt && m.time - p.lastHurt > 0.8) return;
-      if (d < ab.ai.range[0] || d > ab.ai.range[1]) return;
+      if (d < ab.ai.range[0] || d > ab.ai.range[1] || p.hp < p.def.health * (ab.ai.safe || 0)) return;
       if (ab.ultimate) { const near = m.enemiesOf(p).filter(e => dist2(e.st, t.st) < 7).length; if (near < 2 && m.rng() > 0.05) return; }
       c.b |= ABILITY_BTN[i];
     });
   }
   pick() {
     const { m, p } = this; let b = null, bs = 1e9; this.canSee = false;
-    for (const e of m.enemiesOf(p)) { const d = dist2(p.st, e.st); if (d > 38 || m.invulnerable(e) || m.cloaked(e) && d > 4) continue; const v = lineOfSight(m.map, { x: p.st.x, y: p.st.y + PLAYER.eye, z: p.st.z }, { x: e.st.x, y: e.st.y + 1.2, z: e.st.z }); const s = d + (v ? 0 : 60) + e.hp / e.def.health * 6 - (e === this.target ? 4 : 0); if (s < bs) { bs = s; b = e; this.canSee = v; } }
+    for (const e of m.enemiesOf(p)) { const d = dist2(p.st, e.st); if (d > 38 || m.invulnerable(e) || m.cloaked(e) && d > 4) continue; const v = lineOfSight(m.map, { x: p.st.x, y: p.st.y + PLAYER.eye, z: p.st.z }, { x: e.st.x, y: e.st.y + 1.2, z: e.st.z }); const s = d + (v ? 0 : 60) + e.hp / e.def.health * 6 - (e === this.target ? 4 : 0) - (e.cast?.ab.vow ? 14 : 0); if (s < bs) { bs = s; b = e; this.canSee = v; } }   // quem está em pleno ritual vira prioridade
+    for (const e of m.entities) if (e.tall && e.hp > 0 && e.team !== p.team) { const d = dist2(p.st, e); if (d > 38) continue; const v = lineOfSight(m.map, { x: p.st.x, y: p.st.y + PLAYER.eye, z: p.st.z }, { x: e.x, y: e.y + 2, z: e.z }), s = d + (v ? 5 : 60) - (e === this.target ? 4 : 0); if (s < bs) { bs = s; b = e; this.canSee = v; } }
     if (b !== this.target) this.react = 0; this.target = b;
   }
   plan(t) {

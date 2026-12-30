@@ -5,12 +5,13 @@ import { PLAYER } from '../config.js';
 import { r2, clamp, aimDir } from '../math.js';
 import { raycast, groundAt, lineOfSight, pushOut, cameraRay } from '../physics.js';
 import { rayPlayer } from './match.js';
-import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, effects, strip, setback, quench } from './common.js';
+import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, effects, strip, setback, quench, bodyGap, bodyRay } from './common.js';
 import { ARTS, ART_STEPS } from './arts.js';
 import { FEATS, FEAT_STEPS } from './feats.js';
+import { BEASTS, BEAST_STEPS } from './beasts.js';
 
 export const BEHAVIORS = {
-  ...ARTS, ...FEATS,
+  ...ARTS, ...FEATS, ...BEASTS,
   projectile: {
     fire(m, p, ab, slot) {
       if (ab.burst) { const { count, every } = ab.burst, one = { ...ab, burst: null }, { def } = p; for (let i = 1; i < count; i++) m.after(i * every, () => { if (m.alive(p) && p.def === def && !(p.stun > 0)) this.fire(m, p, one, slot); }); }
@@ -112,8 +113,6 @@ export const BEHAVIORS = {
       });
     },
   },
-
-  zone: { fire(m, p, ab, slot) { m.entities.push({ id: m.nextId++, kind: 'zone', owner: p.id, team: p.team, ab, slot, x: p.st.x, y: Math.max(groundAt(m.map, p.st.x, p.st.z, p.st.y), p.st.y - 4), z: p.st.z, life: ab.duration, t: 0 }); } },
 
   detonate: {
     targets: (m, p, ab) => m.enemiesOf(p).filter(e => e.marks.has(p.id) && Math.hypot(e.st.x - p.st.x, e.st.z - p.st.z) < ab.range),
@@ -257,7 +256,7 @@ export const BEHAVIORS = {
       m.emit('fx', slot, p.id, r2(o.x + d.x * L), r2(o.y + d.y * L), r2(o.z + d.z * L), 0, 0); if (gate && gate.t <= L) hurtSummon(m, p, gate.door, ab.damage);
       for (const e of m.enemiesOf(p)) { const t = rayPlayer(o, d, m.seen(p, e), ab.radius); if (t === null || t > L + 0.1) continue; const n = e.marks.get(p.id)?.n || 0, low = ab.missing ? 1 - e.hp / e.def.health : 0; m.damage(p, e, ab.damage + (ab.perMark || 0) * n + (ab.missing || 0) * low, { knock: [d.x, d.z, ab.knock], crit: n >= 3 || low > 0.5 }); m.emit('hit', p.id, slot, r2(o.x + d.x * t), r2(o.y + d.y * t), r2(o.z + d.z * t)); }
       const near = (e, r) => { const x = e.x - o.x, y = e.y - o.y, z = e.z - o.z, t = clamp(x * d.x + y * d.y + z * d.z, 0, L); return Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < r; };
-      for (const e of m.entities) if (e.kind === 'orb' && e.owner === p.id && near(e, 0.9)) { e.big = true; e.t = 0; } else if (e.hp > 0 && e.team !== p.team && e.kind !== 'shutter' && near({ ...e, y: e.y + 0.5 }, 0.6 + ab.radius)) hurtSummon(m, p, e, ab.damage);
+      for (const e of m.entities) if (e.kind === 'orb' && e.owner === p.id && near(e, 0.9)) { e.big = true; e.t = 0; } else if (e.hp > 0 && e.team !== p.team && e.kind !== 'shutter' && bodyRay(e, o, d, L)[0] < 0.6 + ab.radius) hurtSummon(m, p, e, ab.damage);
     },
   },
 
@@ -394,8 +393,7 @@ export function stepProjectiles(m, dt) {
         const t = rayPlayer(o, d, e, radius); if (t !== null && t <= best) { best = t; target = e; }
       }
       for (const e of m.entities) if (e.hp > 0 && e.team !== q.team && e.kind !== 'shutter') {
-        const cx = e.x - o.x, cy = e.y + 0.55 - o.y, cz = e.z - o.z, t = clamp(cx * d.x + cy * d.y + cz * d.z, 0, best);
-        if (Math.hypot(cx - d.x * t, cy - d.y * t, cz - d.z * t) < 0.6 + radius) { if (ab.pierce) hurtSummon(m, q.owner, e, ab.damage); else { best = t; target = e; } }
+        const [gap, t] = bodyRay(e, o, d, best); if (gap < 0.6 + radius) { if (ab.pierce) { if (!e.tall || !q.hit.has('s' + e.id)) hurtSummon(m, q.owner, e, ab.damage); q.hit.add('s' + e.id); } else { best = t; target = e; } }
       }
       if (target) {
         end = { x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best };
@@ -426,20 +424,13 @@ export function stepProjectiles(m, dt) {
 
 // -------------------------------------------------------------------- zonas e invocações
 const STEP = {
-  ...ART_STEPS, ...FEAT_STEPS,
+  ...ART_STEPS, ...FEAT_STEPS, ...BEAST_STEPS,
   pull(m, e, dt, owner) {
     const ab = e.ab; if (e.follow) { if (owner.dead > 0) { e.life = 0; return; } Object.assign(e, { x: owner.st.x, y: owner.st.y + 1.7, z: owner.st.z }); } e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every;
     for (const t of inSphere(m, owner, e, ab.radius)) {
       if (m.invulnerable(t)) continue; const dx = e.x - t.st.x, dy = e.y - 0.9 - t.st.y, dz = e.z - t.st.z, L = Math.hypot(dx, dy, dz) || 1, k = ab.force * dt * Math.min(1, L / 1.5);
       t.st.vx += dx / L * k * 3; t.st.vz += dz / L * k * 3; if (dy > 0.3) { t.st.vy += dy / L * k * 1.6 + 23 * dt * 0.5; t.st.ground = 0; }
       if (tick) m.damage(owner, t, ab.damage);
-    }
-  },
-  zone(m, e, dt, owner) {
-    const ab = e.ab, inside = p => Math.hypot(p.st.x - e.x, p.st.z - e.z) < ab.radius && Math.abs(p.st.y - e.y) < 4; e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every;
-    for (const p of m.players.values()) if (!(p.dead > 0) && inside(p)) {
-      if (p.team !== e.team) { p.st.slow = Math.max(p.st.slow, ab.slow); if (tick) m.damage(owner, p, ab.damage); }
-      else if (tick) m.heal(owner, p, ab.heal);
     }
   },
   hound(m, e, dt, owner) {
@@ -472,7 +463,7 @@ const STEP = {
     else if ((e.gone += step) >= ab.range || raycast(m.map, e, d, step + 0.4) < step + 0.4) { e.back = true; e.hit.clear(); }
     e.x += d.x * step; e.y += d.y * step; e.z += d.z * step;
     for (const t of inSphere(m, owner, e, ab.radius)) if (!e.hit.has(t.id)) { e.hit.add(t.id); m.damage(owner, t, ab.damage, { knock: [d.x, d.z, 3] }); m.emit('hit', owner.id, e.slot, ...at(chest(t))); }
-    for (const t of m.entities) if (t.hp && t.team !== e.team && !e.hit.has('s' + t.id) && Math.hypot(t.x - e.x, t.y + 0.5 - e.y, t.z - e.z) < ab.radius + 0.6) { e.hit.add('s' + t.id); hurtSummon(m, owner, t, ab.damage); }
+    for (const t of m.entities) if (t.hp && t.team !== e.team && !e.hit.has('s' + t.id) && bodyGap(t, e) < ab.radius + 0.6) { e.hit.add('s' + t.id); hurtSummon(m, owner, t, ab.damage); }
   },
   barrage(m, e, dt, owner) {
     const ab = e.ab, inside = p => Math.hypot(p.st.x - e.x, p.st.z - e.z) < ab.radius && Math.abs(p.st.y - e.y) < 4; e.t -= dt; const tick = e.t <= 0; if (tick) e.t += ab.every; if (e.life > ab.duration) return;

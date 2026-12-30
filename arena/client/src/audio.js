@@ -30,14 +30,20 @@ const SFX = {
     4: o => { T(o, { f: 55, to: 160, d: 0.6, v: 0.5, type: 'sawtooth', a: 0.3 }); Z(o, { f: 200, to: 1800, d: 0.7, v: 0.35, a: 0.3 }); T(o, { f: 220, to: 110, d: 0.7, v: 0.25, at: 0.6, type: 'square' }); },
     hit: o => { T(o, { f: 190, to: 55, d: 0.13, v: 0.6 }); Z(o, { f: 1900, to: 500, d: 0.07, v: 0.4 }); },
   },
-  // Character03: sopros graves e sussurros de sombra
+  // Character03: aço curto na sombra, o trovão da ave e os passos do colosso
   character03: {
-    0: o => { Z(o, { f: 3800, to: 900, d: 0.12, v: 0.22, q: 3 }); T(o, { f: 300, to: 130, d: 0.1, v: 0.12, type: 'triangle' }); },
+    0: o => { Z(o, { f: 5200, to: 1500, d: 0.12, v: 0.24, q: 2.4 }); T(o, { f: 1980, to: 1320, d: 0.18, v: 0.07, type: 'triangle' }); T(o, { f: 240, to: 110, d: 0.1, v: 0.14, type: 'triangle' }); },
     1: o => { T(o, { f: 220, to: 50, d: 0.7, v: 0.35, fm: 25, fr: 7 }); Z(o, { f: 1200, to: 160, d: 0.7, v: 0.25, type: 'lowpass' }); },
     2: o => { T(o, { f: 160, to: 70, d: 0.5, v: 0.4, type: 'sawtooth', fm: 45, fr: 31, at: 0.3 }); Z(o, { f: 500, to: 180, d: 0.5, v: 0.3, at: 0.3 }); T(o, { f: 520, to: 260, d: 0.45, v: 0.14, at: 0.42, type: 'triangle' }); },
-    3: o => { Z(o, { f: 240, to: 1400, d: 0.5, v: 0.3, q: 2, a: 0.2 }); T(o, { f: 80, to: 170, d: 0.4, v: 0.3, a: 0.2 }); T(o, { f: 190, to: 60, d: 0.35, v: 0.45, at: 0.65, type: 'triangle' }); },
-    4: o => { T(o, { f: 52, to: 40, d: 2.2, v: 0.6, a: 0.7 }); T(o, { f: 156, to: 98, d: 2, v: 0.2, a: 0.7, type: 'sawtooth', fm: 8, fr: 3 }); Z(o, { f: 180, to: 700, d: 1.8, v: 0.3, a: 0.8 }); },
-    hit: o => { Z(o, { f: 2400, to: 700, d: 0.08, v: 0.32, q: 2 }); }, bite: o => { Z(o, { f: 900, to: 250, d: 0.12, v: 0.4 }); T(o, { f: 240, to: 100, d: 0.12, v: 0.25, type: 'sawtooth' }); },
+    3: o => { Z(o, { f: 300, to: 2600, d: 0.35, v: 0.26, q: 2, a: 0.15 }); T(o, { f: 90, to: 240, d: 0.3, v: 0.25, a: 0.12, type: 'sawtooth', fm: 60, fr: 47 }); },
+    4: o => { T(o, { f: 46, to: 62, d: 2.9, v: 0.6, a: 1 }); T(o, { f: 138, to: 185, d: 2.7, v: 0.16, a: 1.2, type: 'sawtooth', fm: 7, fr: 3 }); Z(o, { f: 160, to: 1100, d: 2.7, v: 0.28, a: 1.4 }); for (let i = 0; i < 5; i++) { T(o, { f: 74, to: 38, d: 0.3, v: 0.5, at: 0.5 + i * 0.46 - i * i * 0.02 }); T(o, { f: 1108 + i * 90, d: 0.5, v: 0.05, at: 0.5 + i * 0.46 - i * i * 0.02, type: 'triangle' }); } },
+    hit: o => { Z(o, { f: 3000, to: 900, d: 0.08, v: 0.32, q: 2 }); T(o, { f: 180, to: 70, d: 0.1, v: 0.3 }); }, bite: o => { Z(o, { f: 900, to: 250, d: 0.12, v: 0.4 }); T(o, { f: 240, to: 100, d: 0.12, v: 0.25, type: 'sawtooth' }); },
+    cry: o => { T(o, { f: 1250, to: 2100, d: 0.12, v: 0.13, type: 'sawtooth', fm: 160, fr: 58 }); T(o, { f: 2100, to: 820, d: 0.42, v: 0.14, at: 0.11, type: 'sawtooth', fm: 210, fr: 41 }); Z(o, { f: 700, to: 2400, d: 0.4, v: 0.24, q: 1.2 }); },
+    thunder: o => { Z(o, { f: 7000, to: 1800, d: 0.09, v: 0.5 }); Z(o, { f: 2400, to: 90, d: 0.8, v: 0.5, type: 'lowpass', at: 0.03 }); T(o, { f: 120, to: 36, d: 0.6, v: 0.6, at: 0.02 }); for (let i = 0; i < 4; i++) Z(o, { f: 5200, to: 3000, d: 0.04, v: 0.22, at: 0.14 + i * 0.09, q: 3 }); },
+    arrive: o => { T(o, { f: 92, to: 26, d: 1.4, v: 0.95 }); Z(o, { f: 1600, to: 70, d: 1.1, v: 0.6, type: 'lowpass' }); T(o, { f: 105, to: 72, d: 1.5, v: 0.34, at: 0.45, a: 0.12, type: 'sawtooth', fm: 38, fr: 27 }); T(o, { f: 554, d: 1.6, v: 0.12, at: 0.1, type: 'triangle' }); },
+    swing: o => { T(o, { f: 150, to: 88, d: 0.4, v: 0.22, type: 'sawtooth', fm: 26, fr: 23 }); }, roar: o => { T(o, { f: 120, to: 66, d: 0.7, v: 0.32, type: 'sawtooth', fm: 40, fr: 29 }); Z(o, { f: 300, to: 900, d: 0.5, v: 0.24 }); },
+    sweep: o => { Z(o, { f: 1700, to: 260, d: 0.26, v: 0.5, q: 1.3 }); T(o, { f: 130, to: 46, d: 0.24, v: 0.5 }); }, stomp: o => { T(o, { f: 105, to: 28, d: 0.7, v: 0.9 }); Z(o, { f: 1300, to: 80, d: 0.6, v: 0.55, type: 'lowpass' }); },
+    broken: o => { T(o, { f: 660, to: 110, d: 0.7, v: 0.2, type: 'triangle' }); Z(o, { f: 3600, to: 500, d: 0.35, v: 0.3, q: 1.6 }); T(o, { f: 130, to: 40, d: 0.5, v: 0.45 }); },
   },
   // Character04: metal, martelo e faíscas
   character04: {

@@ -68,7 +68,7 @@ export const FEATS = {
       const cut = new Map(); p.parry = { t: ab.duration, r: ab.radius / 0.75, slot }; m.emit('fx', slot, p.id, ...at(p.st), 0, 0);
       repeat(m, p, Math.round(ab.duration / 0.1), 0.1, () => {
         for (const e of around(m, p, ab.radius + PLAYER.radius)) { if (cut.get(e.id) > m.time) continue; const first = !cut.has(e.id); cut.set(e.id, m.time + ab.every); m.emit('fx', slot, p.id, ...at(chest(e)), 1, e.id); m.damage(p, e, first ? ab.damage : ab.damage * 0.6, { crit: first ? 1 : 0, knock: away(p.st, e, first ? ab.knock : 1), root: first ? ab.root : 0 }); }
-        for (const e of m.entities) if (e.hp > 0 && e.team !== p.team && flatDist(e, p.st) < ab.radius && !(cut.get('s' + e.id) > m.time)) { cut.set('s' + e.id, m.time + ab.every); hurtSummon(m, p, e, ab.damage); }
+        for (const e of m.entities) if (e.hp > 0 && e.team !== p.team && flatDist(e, p.st) < ab.radius + (e.girth || 0) && !(cut.get('s' + e.id) > m.time)) { cut.set('s' + e.id, m.time + ab.every); hurtSummon(m, p, e, ab.damage); }
       });
     },
   },
@@ -77,7 +77,7 @@ export const FEATS = {
     fire(m, p, ab, slot) {
       const d = aimDir(p.st.yaw, 0), o = chest(p), L = Math.max(0.6, raycast(m.map, o, d, ab.range) - 0.7), hits = m.enemiesOf(p).filter(e => { const t = rayPlayer(o, d, { st: { ...m.seen(p, e).st, y: e.st.y - 0.6 } }, ab.width); return t !== null && t < L + 1.2 && Math.abs(e.st.y - p.st.y) < 2.4; });
       p.shield = Math.max(p.shield, ab.shield); m.emit('fx', slot, p.id, ...at(o), r2(p.st.yaw), r2(L)); Object.assign(p.st, { dashT: L / 85, dvx: d.x * 85, dvz: d.z * 85, dvy: 0.5, surgeT: 0 }); p.dragT = 0; p.dashHits = new Set(m.enemiesOf(p).map(e => e.id));
-      for (const e of m.entities) if (e.hp > 0 && e.team !== p.team) { const x = e.x - o.x, z = e.z - o.z, t = clamp(x * d.x + z * d.z, 0, L); if (Math.hypot(x - d.x * t, z - d.z * t) < ab.width + 0.6 && Math.abs(e.y - p.st.y) < 2.4) hurtSummon(m, p, e, ab.damage); }
+      for (const e of m.entities) if (e.hp > 0 && e.team !== p.team) { const x = e.x - o.x, z = e.z - o.z, t = clamp(x * d.x + z * d.z, 0, L); if (Math.hypot(x - d.x * t, z - d.z * t) < ab.width + 0.6 + (e.girth || 0) && Math.abs(e.y - p.st.y) < 2.4) hurtSummon(m, p, e, ab.damage); }
       m.after(ab.delay, () => { for (const e of hits) if (m.alive(e)) { m.emit('fx', slot, p.id, ...at(chest(e)), 9, e.id); m.damage(p, e, ab.damage, { crit: 1, stun: ab.stun }); } });
     },
   },

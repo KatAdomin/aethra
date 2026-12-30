@@ -87,7 +87,7 @@ function makeArmblade() {
   const g = new THREE.Group(), steel = solid(0xe2e8f0, 0x2e3442), iron = solid(0x5a4a3a), glow = new THREE.MeshBasicMaterial({ color: 0xffb35c, transparent: true, opacity: 0.35, depthWrite: false });
   mesh(g, new THREE.BoxGeometry(0.1, 0.16, 0.12), iron, 0, -0.12, 0.02); mesh(g, bladeGeometry(1.0, 0.06, 0.05), steel, 0, -0.18, 0.05); mesh(g, bladeGeometry(1.04, 0.1, 0.05), glow, 0, -0.18, 0.05).castShadow = false; g.userData.bone = 'lowerArmR'; return g;
 }
-const HELD = { character04: makeHammer, character05: makeKatana, character06: makeSpear, character14: makeGuitar, character19: makeAxe, character25: makeGavel, character28: makeBlade,
+const HELD = { character03: () => makeKatana(0x37d6c4, 0x1a1838), character04: makeHammer, character05: makeKatana, character06: makeSpear, character14: makeGuitar, character19: makeAxe, character25: makeGavel, character28: makeBlade,
   character30: makeArmblade, character31: makeStaff, character33: makeRevolver, character34: () => makeKatana(0x7fb4ff, 0x22304e), character35: makeWrapped, character36: makeRope, character37: makeBroom };
 
 /** Prende a arma ao modelo (mão direita, ou o osso que ela pedir), se o personagem tiver uma. A arma cresce ao ser usada e some depois. */

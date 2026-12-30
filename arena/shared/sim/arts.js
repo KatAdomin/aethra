@@ -3,7 +3,7 @@
 import { r2, clamp, aimDir } from '../math.js';
 import { raycast, groundAt, pushOut, lineOfSight } from '../physics.js';
 import { rayPlayer } from './match.js';
-import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, underAim, effects, strip, setback, quench } from './common.js';
+import { chest, at, inCone, inSphere, near, away, hitSummons, hurtSummon, launch, groundTarget, dragTo, underAim, effects, strip, setback, quench, bodyRay } from './common.js';
 
 export const only = (m, p, kind) => { m.entities = m.entities.filter(e => !(e.owner === p.id && e.kind === kind)); };
 export const place = (m, p, kind, ab, slot, c, extra) => { const e = { id: m.nextId++, kind, owner: p.id, team: p.team, ab, slot, x: c.x, y: c.y, z: c.z, yaw: p.st.yaw, life: ab.duration, t: 0, ...extra }; m.entities.push(e); return e; };
@@ -55,7 +55,7 @@ export const ARTS = {
       repeat(m, p, ab.ticks, ab.every, i => {
         const o = m.muzzle(p, 0), d = m.aimFrom(p, o), L = raycast(m.map, o, d, ab.range); m.emit('fx', slot, p.id, r2(o.x + d.x * L), r2(o.y + d.y * L), r2(o.z + d.z * L), i, 0); p.st.slow = Math.max(p.st.slow, 0.4);
         for (const e of m.enemiesOf(p)) { const t = rayPlayer(o, d, m.seen(p, e), ab.radius); if (t !== null && t < L + 0.3) { const real = m.damage(p, e, ab.damage, { knock: [d.x, d.z, ab.knock] }); if (ab.leech) m.heal(p, p, real * ab.leech, true); m.emit('hit', p.id, slot, ...at(chest(e))); } }
-        for (const e of m.entities) if (e.hp > 0 && e.team !== p.team) { const x = e.x - o.x, y = e.y + 0.6 - o.y, z = e.z - o.z, t = clamp(x * d.x + y * d.y + z * d.z, 0, L + 0.5); if (Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < ab.radius + 0.8) hurtSummon(m, p, e, ab.damage); }
+        for (const e of m.entities) if (e.hp > 0 && e.team !== p.team) if (bodyRay(e, o, d, L + 0.5)[0] < ab.radius + 0.8) hurtSummon(m, p, e, ab.damage);
       });
     },
   },

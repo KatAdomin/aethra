@@ -134,6 +134,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Honra, moedas e preço dos personagens**: tudo em `shared/honor.js`: `HONOR` (vitória, sequência, derrota), `COINS`, `PRICE`, `ROAD` (recompensas do caminho) e `STARTERS` (quem já vem liberado). **Hoje todos os personagens saem liberados, menos os que são prêmio da Ranqueada** (`hero`, em `RANKS`, de `shared/rank.js`; hoje, a Hana no Grau 3): é a linha `const FREE = true`. Com `false`, voltam o bloqueio, os preços e o personagem no nível 1 do passe; personagem novo entra bloqueado e o caminho cresce 500 sozinho.
 
+**Megumi e as invocações grandes**: a ave e o colosso estão em `shared/sim/beasts.js`; uma habilidade com `vow: true` só é interrompida pela morte de quem a prepara. Detalhes em `docs/PERSONAGEM-03-REFEITO.md`.
+
 **Cena de MVP**: quem ganha sai de `shared/mvp.js`; cada personagem tem a sua cena em `client/src/mvp/scenes/`. Um personagem novo precisa de uma. Tabela das cenas e como fazer: `docs/MVP.md`.
 
 **Voo e passivas**: o dano extra no ar e a altura máxima ficam em `flight`, em `shared/config.js`; os números e textos das passivas, em `shared/characters/passives.js`, e as regras, em `shared/sim/passives.js`. Tabela completa em `docs/VOO-E-PASSIVAS.md`.

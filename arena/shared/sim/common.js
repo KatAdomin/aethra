@@ -18,8 +18,20 @@ export const inSphere = (m, p, c, r) => m.enemiesOf(p).filter(e => Math.hypot(e.
 /** Aliados em volta, contando quem usou. */
 export const near = (m, p, r) => m.alliesOf(p).filter(a => Math.hypot(a.st.x - p.st.x, a.st.y - p.st.y, a.st.z - p.st.z) < r);
 export const away = (c, e, f = 0, lift) => [e.st.x - c.x || 0.01, e.st.z - c.z, f, lift];
-export const hitSummons = (m, p, c, r, dmg) => { for (const e of m.entities) if (e.hp && e.team !== p.team && Math.hypot(e.x - c.x, e.y + 0.5 - c.y, e.z - c.z) < r + 0.6) hurtSummon(m, p, e, dmg); };
-export function hurtSummon(m, p, e, dmg) { e.hp -= dmg; m.emit('hit', p.id, 0, r2(e.x), r2(e.y + 0.6), r2(e.z)); if (e.hp <= 0) e.life = 0; }
+/** Altura do corpo de uma invocação na linha y: as pequenas têm um centro só (0,5 m), as altas podem ser acertadas dos pés à cabeça. */
+export const bodyY = (e, y) => e.y + (e.tall ? clamp(y - e.y, 0.5, e.tall - 0.5) : 0.5);
+/** Distância de um ponto até o corpo de uma invocação. */
+export const bodyGap = (e, c) => Math.hypot(e.x - c.x, bodyY(e, c.y) - c.y, e.z - c.z) - (e.girth || 0);
+/** Distância do corpo até uma linha que sai de o na direção d. L: até onde a linha vai. Devolve [distância, lugar na linha]. */
+export function bodyRay(e, o, d, L) {
+  const x = e.x - o.x, z = e.z - o.z, h = Math.hypot(d.x, d.z), k = h > 1e-4 ? clamp((x * d.x + z * d.z) / (h * h), 0, L) : 0, y = bodyY(e, o.y + d.y * k) - o.y, t = clamp(x * d.x + y * d.y + z * d.z, 0, L);
+  return [Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) - (e.girth || 0), t];
+}
+export const hitSummons = (m, p, c, r, dmg) => { for (const e of m.entities) if (e.hp && e.team !== p.team && bodyGap(e, c) < r + 0.6) hurtSummon(m, p, e, dmg); };
+export function hurtSummon(m, p, e, dmg) {
+  e.hp -= dmg; m.emit('hit', p.id, 0, r2(e.x), r2(e.y + (e.tall ? e.tall * 0.55 : 0.6)), r2(e.z)); if (e.hp <= 0) e.life = 0;
+  if (e.tall) { m.emit('sd', p.id, e.id, Math.round(dmg)); p.ult = Math.min(100, p.ult + dmg * m.cfg.ultimate.perDamage * 0.5); }   // bater em um colosso conta: mostra o número e enche um pouco a suprema
+}
 
 export function launch(m, p, ab, slot, dir, o) {
   const q = { id: m.nextId++, owner: p, team: p.team, ab, slot, x: o.x, y: o.y, z: o.z, dx: dir.x, dy: dir.y, dz: dir.z, life: ab.life, hit: ab.pierce ? new Set() : null };
