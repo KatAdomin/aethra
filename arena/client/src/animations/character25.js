@@ -1,4 +1,5 @@
 // Cansaço e precisão: ombros caídos, uma mão no bolso; quando bate o martelo, o corpo inteiro acompanha.
+import { P, act } from './gestures.js';
 import { back, chop, finish, jump, seq, swing, whole } from './build.js';
 export default finish({
   style: { cadence: 10.4, stride: 0.84, knee: 1.05, arms: 0.55, armBias: 0, elbow: 0.45, lean: 0.12, bounce: 0.8, breath: 1.2, keep: 0.6 },
@@ -6,6 +7,12 @@ export default finish({
   idleExtra(g, t, k) { g('hd', 0, Math.max(0, Math.sin(t * 0.7)) * 0.1 * k); g('hR', 2, Math.sin(t * 1.8) * 0.06 * k); },
   air: { tL: [-0.8, 0, 0], kL: [1.1, 0, 0], tR: [0.2, 0, 0], kR: [0.6, 0, 0], uL: [-0.3, 0, 0.7], uR: [-1.2, 0, -0.5], lL: [-0.6, 0, 0], lR: [-0.8, 0, 0] },
   dead: { pos: [0, -0.77, 0.08], hp: [1.47, -0.15, 0], uL: [-0.4, 0, 0.6], uR: [-2.4, 0, -0.5], tL: [0, 0, 0.08], tR: [0, 0, -0.1], kR: [0.4, 0, 0], hd: [-0.15, -0.6, 0] },
+  // corre porque o prazo acabou: ombros caídos, gravata voando, passo cansado
+  gait: { duty: 0.33, kick: 0.22, lift: 0.1, width: 0.55, twist: 0.15, coil: 0.18, sway: 0.03, roll: 0.09, crouch: 0.05, heel: 0.3, head: 0.35 },
+  temper: { brace: 0.7, quick: 0.86, loose: 1.08, drag: 1.2, look: 0.8, shift: 1.1, hips: 0.45, sink: 1.1 },
+  fidgets: [
+    act(3.6, [0.5, { uR: [-1.15, 0.85, -0.4], lR: [-2.05, 0, 0], hd: [0.24, 0, 0], ch: [0.1, 0, 0] }], [0.85, { uR: [-1.15, 0.95, -0.4], hd: [0.26, 0.05, 0] }], [1.2, { uR: [-1.15, 0.85, -0.4] }], [1.7, { ch: [-0.08, 0, 0], sp: [-0.04, 0, 0], hd: [-0.25, 0, 0], ...P.limp }], [2.3, { ch: [0.14, 0, 0], sp: [0.08, 0, 0], hd: [0.15, 0, 0.05] }], [3.1, {}]),
+    act(3, [0.4, { uR: [-0.65, 0.8, -0.08], lR: [-1.95, 0, 0], hd: [0.12, 0, 0] }], [0.65, { hR: [0, 0.4, 0], hd: [0.1, 0, 0.1] }], [0.9, { hR: [0, -0.4, 0], hd: [0.1, 0, -0.1] }], [1.15, { uR: [-0.5, 0.75, -0.03], lR: [-1.75, 0, 0], hR: [0, 0, 0], hd: [-0.1, 0, 0] }], [1.7, { ...P.watch }], [2.2, {}], [2.6, { uL: [0.12, 0, 0.18], lL: [-0.55, 0, -0.4], hd: [0.05, 0, 0.05] }])],
   clips: {
     primary0: swing({ t: 0.14, end: 0.5, twist: 0.8, prop: 'gavel' }), primary1: back({ t: 0.14, end: 0.5, twist: 0.8, prop: 'gavel' }), primary2: chop({ t: 0.06, hit: 0.09, end: 0.62, two: false, prop: 'gavel', sink: 0.18 }),
     a1: jump({ up: 0.18, land: 0.62, end: 1, arms: -2.9, prop: 'gavel' }),

@@ -6,7 +6,7 @@ const flip = p => Object.fromEntries(Object.entries(p).map(([k, v]) => k === 'ea
 export const mirror = c => ({ ...c, keys: c.keys.map(([t, p]) => [t, flip(p)]), ...(c.turn ? { turn: [c.turn[0], c.turn[1], -c.turn[2]] } : {}) });
 /** Fecha o conjunto: todo golpe com `end` volta ao repouso naquele tempo, sem precisar repetir a pose. */
 export function finish(set) {
-  for (const k in set.clips) { const c = set.clips[k]; if (!c.end) continue; const last = { }; for (const [, p] of c.keys) for (const b in p) if (b !== 'ease') last[b] = set.idle[b] || [0, 0, 0]; c.keys.push([c.end, last]); }
+  for (const k in set.clips) { const c = set.clips[k]; if (!c.end) continue; const last = { }; for (const [, p] of c.keys) for (const b in p) if (b !== 'ease') last[b] = set.idle[b] || [0, 0, 0]; c.keys.push([c.end, last]); c.closed = true; }
   return set;
 }
 const clip = (end, keys, more) => ({ end, keys, ...more });
@@ -68,7 +68,7 @@ export const skate = ({ time = 0.36, end = 0.7, wide = 1, lean = 0.3 } = {}) => 
 export const jump = ({ up = 0.2, land = 0.5, end = 0.95, arms = -2.6, turn = 0, roll = 0, prop } = {}) => clip(end, [
   [0, { pos: [0, -0.14, 0], hp: [0.2, 0, 0], ch: [0.25, 0, 0], uL: [0.6, 0, 0.3], lL: [-0.3, 0, 0], uR: [0.6, 0, -0.3], lR: [-0.3, 0, 0], tL: [-1, 0, 0], kL: [1.5, 0, 0], tR: [-0.5, 0, 0], kR: [1.2, 0, 0] }],
   [up, { pos: [0, 0.02, 0], hp: [-0.15, 0, 0], ch: [-0.15, 0, 0], uL: [arms, 0, 0.3], lL: [-0.5, 0, 0], uR: [arms, 0, -0.3], lR: [-0.5, 0, 0], tL: [-1.2, 0, 0.05], kL: [1.6, 0, 0], tR: [-0.2, 0, -0.05], kR: [1.2, 0, 0], ease: 'out' }],
-  [land, { pos: [0, -0.3, 0], hp: [0.25, 0, 0], ch: [0.35, 0, 0], hd: [-0.35, 0, 0], uL: [-0.7, 0, 0.35], lL: [-0.3, 0, 0], uR: [-0.9, 0, -0.1], lR: [-0.15, 0, 0], tL: [-1.35, 0, 0.12], kL: [1.7, 0, 0], tR: [-0.4, 0, -0.12], kR: [1.5, 0, 0], ease: 'in' }], [land + 0.14, {}]], { full: true, fade: 0.03, ...(turn ? { turn: [0.04, land, turn] } : {}), ...(roll ? { roll: [0.04, land, roll] } : {}), ...(prop ? { prop } : {}) });
+  [land, { pos: [0, -0.3, 0], hp: [0.25, 0, 0], ch: [0.35, 0, 0], hd: [-0.35, 0, 0], uL: [-0.7, 0, 0.35], lL: [-0.3, 0, 0], uR: [-0.9, 0, -0.1], lR: [-0.15, 0, 0], tL: [-1.35, 0, 0.12], kL: [1.7, 0, 0], tR: [-0.4, 0, -0.12], kR: [1.5, 0, 0], ease: 'in' }], [land + 0.14, {}]], { full: true, fade: 0.03, air: [0.05, land], ...(turn ? { turn: [0.04, land, turn] } : {}), ...(roll ? { roll: [0.04, land, roll] } : {}), ...(prop ? { prop } : {}) });
 /** Explosão de força: encolhe e abre o corpo todo. */
 export const unleash = ({ hold = 0.5, end = 1.4, wide = 1.1, fists = -0.4, prop } = {}) => clip(end, [
   [0, { pos: [0, -0.2, 0], ch: [0.45, 0, 0], sp: [0.1, 0, 0], hd: [0.3, 0, 0], uL: [-0.7, 0, -0.35], lL: [-2, 0, 0], uR: [-0.7, 0, 0.35], lR: [-2, 0, 0], tL: [-0.7, 0, 0.14], kL: [0.95, 0, 0], tR: [-0.5, 0, -0.14], kR: [0.9, 0, 0] }], [hold, { pos: [0, -0.24, 0] }],

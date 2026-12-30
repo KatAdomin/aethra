@@ -1,4 +1,5 @@
 // Calmo e um pouco teatral: uma mão guardada, a outra só aponta. Quem se esforça são as maldições.
+import { P, act, fling } from './gestures.js';
 import { finish, mirror, point, push, seq, whole } from './build.js';
 const send = point({ t: 0.08, end: 0.42, twist: 0.4, hand: -0.5 });
 export default finish({
@@ -8,7 +9,18 @@ export default finish({
   // também é a pose de quem está de pé na arraia: joelhos dobrados, corpo de lado, braços soltos
   air: { hp: [0.05, 0.35, 0], ch: [0.04, -0.2, 0], hd: [0, -0.15, 0], tL: [-0.55, 0, 0.16], kL: [0.8, 0, 0], tR: [0.05, 0, -0.18], kR: [0.75, 0, 0], fL: [-0.2, 0, 0], uL: [0.2, 0, 0.42], lL: [-0.45, 0, 0], uR: [-0.35, 0, -0.35], lR: [-0.8, 0, 0] },
   dead: { pos: [0, -0.68, 0], hp: [-1.45, 0, -0.08], uL: [-0.1, 0, 0.7], uR: [-0.5, 0, -0.35], lR: [-1.5, 0, 0.2], tL: [-0.15, 0, 0.12], tR: [-0.5, 0, -0.1], kR: [0.9, 0, 0], hd: [0.1, -0.35, 0] },
+  // passo de monge com pressa: mangas largas, tronco reto, sorriso no rosto
+  gait: { duty: 0.35, kick: 0.17, lift: 0.09, width: 0.35, twist: 0.12, coil: 0.1, sway: 0.02, roll: 0.05, crouch: 0.02, heel: 0.15, head: 1, armR: 0.5 },
+  temper: { dive: 0.22, brace: 0.4, quick: 0.86, loose: 1.05, drag: 1.4, look: 1, shift: 1, hips: 0.28, sink: 0.7 },
+  run: { uL: [-0.35, 0, -0.1], lL: [-1.15, 0, -0.4], uR: [0.12, 0, -0.2], lR: [-0.6, 0, 0], ch: [-0.03, 0, 0], hd: [0, 0, 0] },
+  fly: { hp: [0, 0.3, 0], ch: [-0.04, -0.2, 0], hd: [0.05, -0.1, 0.05], uL: [0.45, 0, 0.4], lL: [-0.7, 0, 0], uR: [-0.5, 0, -0.35], lR: [-1.0, 0, 0], hR: [-0.3, 0, 0], tL: [-0.6, 0, 0.2], kL: [0.95, 0, 0], tR: [0.02, 0, -0.18], kR: [0.75, 0, 0], fL: [-0.25, 0, 0], fR: [-0.2, 0, 0] },
+  // engole uma maldição, e o gosto é péssimo
+  reload: act(1.5, [0.25, { uR: [-0.9, 0.3, 0], lR: [-1.5, 0, 0], hR: [0.5, 0, 0], hd: [0.16, -0.05, 0] }], [0.48, { uR: [-1.0, 0.85, -0.3], lR: [-2.05, 0, 0], hd: [-0.05, 0, 0] }], [0.62, { hd: [-0.42, 0, 0], ch: [-0.12, 0, 0] }], [0.9, { hd: [-0.46, 0, 0] }], [1.05, { hd: [0.22, 0, 0], ch: [0.12, 0, 0], uR: [-0.6, 0.6, -0.1], lR: [-1.6, 0, 0] }], [1.2, { hd: [0.14, 0, 0.14] }], [1.32, {}]),
+  fidgets: [
+    act(3.4, [0.5, { ...P.chin, hd: [0.04, 0.1, 0.14], ch: [-0.04, 0, 0] }], [1.2, { hd: [0.06, -0.15, 0.08] }], [1.8, { uR: [-1.0, 0, -0.35], lR: [-1.2, 0, 0], hR: [0.4, 0, 0], hd: [0, 0.05, -0.08], ease: 'out' }], [2.8, {}]),
+    act(3.4, [0.5, { uL: [-0.55, 0, -0.2], lL: [-1.35, 0, -0.45], uR: [-0.55, 0, 0.2], lR: [-1.35, 0, 0.45], hR: [0, 0, 0], hd: [0.08, 0, 0] }], [1.1, { hd: [0.1, 0.3, 0.05] }], [1.7, { hd: [0.1, -0.3, 0.05], ch: [-0.04, -0.12, 0] }], [2.2, { hd: [0.2, 0, 0], sp: [0.06, 0, 0] }], [2.9, {}])],
   clips: {
+    primary2: fling('under', { end: 0.42 }), primary3: fling('palm', { left: true, end: 0.42 }),
     primary0: send, primary1: mirror(send),
     a1: whole(seq(0.8, [0, { pos: [0, -0.22, 0], ch: [0.3, 0, 0], uL: [0.5, 0, 0.4], uR: [-0.3, 0, -0.5], lR: [-0.4, 0, 0], hR: [0.8, 0, 0], tL: [-0.9, 0, 0.1], kL: [1.4, 0, 0], tR: [-0.4, 0, -0.1], kR: [1.2, 0, 0] }], [0.22, { pos: [0, 0, 0], ch: [-0.05, -0.2, 0], uL: [0.1, 0, 0.8], uR: [-0.5, 0, -0.8], lR: [-0.5, 0, 0], tL: [-0.55, 0, 0.16], kL: [0.8, 0, 0], tR: [0.05, 0, -0.18], kR: [0.75, 0, 0], ease: 'out' }], [0.5, {}])),
     // chama o dragão por cima do ombro e aponta o caminho

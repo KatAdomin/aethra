@@ -1,4 +1,5 @@
 // Contido e atento. A espada sai da sombra só para cortar; as mãos juntas formam um sinal antes de cada invocação.
+import { P, act } from './gestures.js';
 import { back, chop, finish, seq, swing, whole } from './build.js';
 const sign = { uL: [-0.95, 0, -0.42], uR: [-0.95, 0, 0.42], lL: [-1.35, 0, -0.35], lR: [-1.35, 0, 0.35], hL: [0, 0, -0.3], hR: [0, 0, 0.3] };
 export default finish({
@@ -7,6 +8,13 @@ export default finish({
   idleExtra(g, t, k) { g('hd', 1, Math.sin(t * 0.6) * 0.16 * k); g('lL', 0, Math.sin(t * 1.1) * 0.06 * k); },
   air: { tL: [-0.7, 0, 0], kL: [1.1, 0, 0], tR: [-0.15, 0, 0], kR: [0.9, 0, 0], uL: [0.6, 0, 0.35], uR: [0.6, 0, -0.35], lL: [-0.3, 0, 0], lR: [-0.3, 0, 0], ch: [0.2, 0, 0] },
   dead: { pos: [0, -0.77, -0.1], hp: [-1.45, 0.5, 0], uL: [-0.6, 0, 0.5], uR: [0, 0, -1.2], tL: [-0.7, 0, 0.1], kL: [1.1, 0, 0], tR: [0.05, 0, -0.1], hd: [0, -0.5, 0] },
+  // corre baixo e calado, braços atrás do corpo, sem balançar os ombros
+  gait: { duty: 0.33, kick: 0.24, lift: 0.1, width: 0.25, twist: 0.13, coil: 0.1, sway: 0.012, crouch: 0.09, heel: 0.05, head: 0.95 },
+  temper: { quick: 1.05, loose: 1.05, drag: 0.9, look: 1.3, shift: 0.7, hips: 0.38, sink: 0.8 },
+  run: { uL: [0.62, 0, 0.26], lL: [-0.35, 0, 0], uR: [0.62, 0, -0.26], lR: [-0.35, 0, 0], ch: [0.12, 0, 0], hd: [-0.1, 0, 0] },
+  fidgets: [
+    act(3.2, [0.45, { ...P.nape, hd: [0.14, -0.2, 0.1], ch: [0.02, 0.1, 0] }], [0.8, { uR: [-2.55, 0, -0.68] }], [1.1, { uR: [-2.4, 0, -0.78] }], [1.45, { hd: [0.05, 0.35, 0.04] }], [2.3, { ...P.pocket, hd: [0.08, 0.25, 0] }], [2.7, {}]),
+    act(3.6, [0.6, { pos: [0, -0.38, 0], hp: [0.18, 0, 0], ch: [0.3, 0.1, 0], hd: [0.05, -0.25, 0], tL: [-1.35, 0, 0.14], kL: [1.6, 0, 0], tR: [-0.2, 0, -0.1], kR: [1.5, 0, 0], uR: [-0.9, 0, -0.05], lR: [-0.35, 0, 0], hR: [-0.5, 0, 0], uL: [-0.9, 0, 0.1], lL: [-0.9, 0, 0] }], [1.1, { uR: [-1.0, 0, 0.12], hR: [-0.2, 0, 0] }], [1.5, { uR: [-0.9, 0, -0.1], hR: [-0.6, 0, 0] }], [1.9, { uR: [-1.0, 0, 0.12], hR: [-0.2, 0, 0], hd: [0.1, -0.15, 0.1] }], [2.5, { uR: [-0.9, 0, 0] }], [3.2, {}])],
   clips: {
     primary0: back({ t: 0.1, end: 0.42, twist: 0.75, prop: 'katana' }), primary1: swing({ t: 0.11, end: 0.44, twist: 0.8, prop: 'katana' }), primary2: chop({ t: 0.06, hit: 0.09, end: 0.6, prop: 'katana', sink: 0.16 }),
     a1: { full: true, fade: 0.05, keys: [[0, { ...sign, pos: [0, -0.1, 0], tL: [-0.5, 0, 0], kL: [0.8, 0, 0], tR: [0, 0, 0], kR: [0.6, 0, 0] }], [0.25, { pos: [0, -0.3, 0.05], hp: [0.35, 0, 0], tL: [-1.1, 0, 0], kL: [1.3, 0, 0], tR: [0.3, 0, 0], kR: [1.0, 0, 0] }], [1.15, { pos: [0, -0.32, 0.05] }], [1.35, { pos: [0, 0, 0], hp: [0, 0, 0], tL: [0, 0, 0], kL: [0.1, 0, 0], tR: [0, 0, 0], kR: [0.1, 0, 0] }]] },

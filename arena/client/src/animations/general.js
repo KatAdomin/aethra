@@ -3,6 +3,9 @@ const rest = { ch: [0.04, 0, 0], sp: [0, 0, 0], hp: [0, 0, 0], uL: [0.05, 0, 0.2
 const low = { tL: [-0.9, 0, 0.16], kL: [1.15, 0, 0], tR: [-0.2, 0, -0.16], kR: [1.2, 0, 0], fL: [-0.2, 0, 0], fR: [0.3, 0, 0] };
 export default {
   style: { cadence: 5.6, stride: 0.72, knee: 0.95, arms: 0.55, armBias: 0.05, elbow: 0.35, lean: 0.3, bounce: 0.9, breath: 1.1, keep: 0.75 },
+  gait: { duty: 0.38, kick: 0.2, lift: 0.14, width: 0.8, twist: 0.2, coil: 0.3, sway: 0.045, roll: 0.1, crouch: 0.06, heel: 0.25, head: 0.8 },
+  temper: { quick: 0.72, loose: 1.1, drag: 1.3, look: 0.8, shift: 1.4, hips: 0.5, sink: 1.3, brace: 1.3 },
+  size: 2.05,   // desenhado maior no jogo: a passada acompanha
   idle: rest,
   idleExtra(g, t, k) { g('hd', 1, Math.sin(t * 0.7) * 0.18 * k); g('hd', 2, Math.sin(t * 0.43) * 0.08 * k); g('ch', 0, Math.sin(t * 1.1) * 0.03 * k); },
   air: { tL: [-0.95, 0, 0.1], kL: [1.3, 0, 0], tR: [-0.35, 0, -0.1], kR: [1.1, 0, 0], uL: [-2.5, 0, 0.35], uR: [-2.5, 0, -0.35], lL: [-0.6, 0, 0], lR: [-0.6, 0, 0], ch: [-0.2, 0, 0] },

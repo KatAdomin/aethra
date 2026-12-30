@@ -36,7 +36,7 @@ export class Stage {
     const q = SHADOWS[screen.g.shadows]; if (q) { key.castShadow = true; key.shadow.mapSize.setScalar(Math.min(2048, q.size * 1.5 | 0)); key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 34 }); }
     if (S.floor) { const f = this.floor = new THREE.Mesh(new THREE.CircleGeometry(120, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: S.floor })); f.receiveShadow = true; this.set.add(f); }
     s.add(ch.root); ch.u.rim.value.set(L.back || C.main); ch.u.rimK.value = L.edge ?? 0.75; this.prop = holdProp(ch); this.prop?.keep(S.arm ?? false);
-    const B = Array.isArray(S.body) ? { keys: S.body } : S.body; this.clip = { full: true, fade: 1e-4, ...B, keys: B.keys.map(k => [...k]) }; ch.anim.play(this.clip, { hold: true }); ch.setAlpha(1);
+    const B = Array.isArray(S.body) ? { keys: S.body } : S.body; this.clip = { full: true, raw: true, fade: 1e-4, ...B, keys: B.keys.map(k => [...k]) }; ch.anim.play(this.clip, { hold: true }); ch.setAlpha(1);
     this.ink = inkPass(); const u = this.u = this.ink.uniforms; flatColor(u.dc.value, S.shade || C.deep); this.beats = [...S.beats || []].sort((a, b) => a[0] - b[0]); this.bone = V(); this.at = null; this.eye = V(); this.aim = V();
     S.build?.(this); this.place(0); ch.update(0.2, { ground: true }); this.camera.updateMatrixWorld(); this.frame(0);
   }

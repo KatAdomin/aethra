@@ -1,4 +1,5 @@
 // À vontade e sempre em movimento: peso de uma perna para a outra, guarda baixa, golpes largos de quem confia no próprio punho.
+import { P, act } from './gestures.js';
 import { finish, hook, jab, kick, mirror, rush, seq, whole } from './build.js';
 export default finish({
   style: { cadence: 11.4, stride: 1, knee: 1.3, arms: 1.05, armBias: 0, elbow: 1.1, lean: 0.2, bounce: 1.2, breath: 1.6, keep: 0.45 },
@@ -6,6 +7,12 @@ export default finish({
   idleExtra(g, t, k) { const b = Math.sin(t * 2.4); g('hp', 2, b * 0.03 * k); g('ch', 2, -b * 0.03 * k); g('uL', 0, b * 0.05 * k); g('hd', 2, Math.sin(t * 0.8) * 0.05 * k); },
   air: { tL: [-1, 0, 0.05], kL: [1.3, 0, 0], tR: [0.3, 0, 0], kR: [0.8, 0, 0], uL: [-0.8, 0, 0.5], uR: [0.3, 0, -0.7], lL: [-1.1, 0, 0], lR: [-1, 0, 0] },
   dead: { pos: [0, -0.76, 0], hp: [-1.5, 0.2, 0], uL: [-0.4, 0, 1], uR: [-2.5, 0, -0.7], tL: [-0.05, 0, 0.12], tR: [-0.4, 0, -0.1], kR: [0.9, 0, 0], hd: [0.05, 0.35, 0] },
+  // corre rindo: solta, larga, cada passo tem massa de sobra
+  gait: { duty: 0.29, kick: 0.27, lift: 0.17, width: 0.6, twist: 0.24, coil: 0.32, sway: 0.03, roll: 0.09, crouch: 0.04, heel: 0.2, head: 0.6 },
+  temper: { quick: 0.98, loose: 1.1, drag: 1.2, look: 1, shift: 1.6, hips: 0.55, sink: 1.1 },
+  fidgets: [
+    act(3.4, [0.45, { ...P.up, ch: [-0.16, 0, 0], sp: [-0.06, 0, 0], hd: [-0.2, 0, 0], pos: [0, 0.02, 0] }], [1.0, { ch: [-0.08, 0, 0.24], sp: [0, 0, 0.12], hd: [-0.08, 0, 0.1] }], [1.6, { ch: [-0.08, 0, -0.24], sp: [0, 0, -0.12], hd: [-0.08, 0, -0.1] }], [2.1, { ...P.hips, ch: [-0.08, 0, 0], sp: [0, 0, 0], hd: [-0.05, 0.1, 0.1], pos: [0, 0, 0] }], [2.9, {}]),
+    act(3, [0.35, { uR: [-0.4, 0, -0.35], lR: [-1.9, 0, 0], uL: [-1.1, 0, -0.35], lL: [-1.4, 0, 0], ch: [0, -0.2, 0], hd: [0.1, 0, 0] }], [0.55, { uR: [-1.1, 0, 0.42], lR: [-1.4, 0, 0], ch: [0.05, 0.1, 0], ease: 'in' }], [0.85, { uR: [-0.4, 0, -0.35], lR: [-1.9, 0, 0], ch: [0, -0.2, 0] }], [1.05, { uR: [-1.1, 0, 0.42], lR: [-1.4, 0, 0], ch: [0.05, 0.1, 0], ease: 'in' }], [1.5, { uR: [-1.5, 0, -0.6], lR: [-1.5, 0, 0], hd: [-0.1, -0.2, 0.14], ch: [-0.08, -0.1, 0], ease: 'out' }], [2.4, {}])],
   clips: {
     primary0: jab({ twist: 0.75, low: 0.06, t: 0.14, end: 0.52, step: 0.8 }), primary1: mirror(hook({ twist: 0.9, t: 0.14, end: 0.52 })), primary2: kick({ t: 0.16, end: 0.66, high: 1.7, spin: 1 }),
     a1: rush({ time: 0.32, end: 0.64, lean: 0.5, arms: 'shoulder' }),

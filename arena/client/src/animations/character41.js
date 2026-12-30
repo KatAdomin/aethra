@@ -1,4 +1,5 @@
 // Calma e aberta: os braços ficam soltos e quem fala são as asas. Elas têm ossos próprios (BONES em tools/cast/character41.py).
+import { P, act, fling } from './gestures.js';
 import { finish, mirror, point, seq, whole } from './build.js';
 const send = point({ t: 0.09, end: 0.42, twist: 0.35, hand: -0.4 }), D = (v, t, r, dt) => v + (t - v) * (1 - Math.exp(-r * dt));
 export default finish({
@@ -16,7 +17,17 @@ export default finish({
     b.halo.position.y = w.y + Math.sin(T * 1.7) * 0.012; b.halo.rotation.set(-b.head.rotation.x * 0.4 + Math.sin(T * 1.1) * 0.05, T * 0.6, -b.head.rotation.z * 0.4 + Math.cos(T * 0.9) * 0.05);
   },
   state: new WeakMap(),
+  // corre como quem está para decolar: ponta do pé, braços abertos para trás
+  gait: { duty: 0.27, kick: 0.23, lift: 0.13, width: 0.15, twist: 0.15, coil: 0.1, sway: 0.015, roll: 0.06, crouch: 0.005, heel: -0.1, head: 0.9 },
+  temper: { brace: 0.5, quick: 0.92, loose: 1.12, drag: 1.4, look: 1, shift: 0.9, hips: 0.3, sink: 0.5 },
+  run: { uL: [0.42, 0, 0.42], lL: [-0.25, 0, 0], hL: [-0.3, 0, 0], uR: [0.42, 0, -0.42], lR: [-0.25, 0, 0], hR: [-0.3, 0, 0], ch: [-0.06, 0, 0], hd: [-0.03, 0, 0] },
+  fly: { hp: [0.1, 0, 0], ch: [-0.08, 0, 0], hd: [-0.04, 0, 0], uL: [0.2, 0, 0.62], lL: [-0.25, 0, 0], hL: [-0.4, 0, 0], uR: [0.2, 0, -0.62], lR: [-0.25, 0, 0], hR: [-0.4, 0, 0], tL: [0.05, 0, 0.02], kL: [0.22, 0, 0], tR: [-0.3, 0, -0.03], kR: [0.85, 0, 0], fL: [0.7, 0, 0], fR: [0.7, 0, 0] },
+  reload: act(1.4, [0.3, { ...P.pray, hd: [0.22, 0, 0], ch: [0.08, 0, 0] }], [0.7, { hd: [0.24, 0, 0.04] }], [0.95, { uL: [-1.2, 0, 0.55], lL: [-0.7, 0, 0], hL: [0.4, 0, 0], uR: [-1.2, 0, -0.55], lR: [-0.7, 0, 0], hR: [0.4, 0, 0], hd: [-0.12, 0, 0], ch: [-0.08, 0, 0], ease: 'out' }], [1.18, {}]),
+  fidgets: [
+    act(3.6, [0.5, { uR: [-1.35, 0, -0.15], lR: [-1.0, 0, 0], hR: [0.6, 0, 0], hd: [-0.05, -0.2, 0.05] }], [1.1, { hR: [0.6, 0, 0.2], hd: [0.02, -0.18, 0.14] }], [1.8, { uR: [-0.75, 0.6, 0], lR: [-1.75, 0, 0], hR: [0, 0, 0], hd: [0.18, 0, 0.08] }], [2.5, { hd: [0.2, 0, 0.04] }], [3.1, {}]),
+    act(3.2, [0.5, { ...P.behind, ch: [-0.08, 0, 0.03], hd: [-0.06, 0.1, 0.14], tR: [-0.15, 0, -0.04], kR: [0.3, 0, 0], fR: [0.3, 0, 0] }], [1.1, { hd: [-0.1, -0.2, 0.05], ch: [-0.1, 0, -0.03] }], [1.8, { hd: [-0.25, 0.1, 0] }], [2.6, {}])],
   clips: {
+    primary2: fling('under', { end: 0.42 }), primary3: fling('cross', { left: true, end: 0.42 }),
     primary0: send, primary1: mirror(send),
     a1: { ...whole(seq(0.8, [0, { pos: [0, -0.2, 0], ch: [0.28, 0, 0], hd: [0.1, 0, 0], uL: [0.45, 0, 0.35], uR: [0.45, 0, -0.35], tL: [-0.8, 0, 0.05], kL: [1.3, 0, 0], tR: [-0.4, 0, -0.05], kR: [1.1, 0, 0] }], [0.2, { pos: [0, 0, 0], ch: [-0.12, 0, 0], hd: [-0.12, 0, 0], uL: [0.15, 0, 0.95], uR: [0.15, 0, -0.95], tL: [-0.35, 0, 0.05], kL: [0.75, 0, 0], tR: [0.12, 0, -0.05], kR: [0.55, 0, 0], ease: 'out' }], [0.5, {}])), fold: -0.3, up: 0.35 },
     // chama a luz do alto e a faz cair com a mão

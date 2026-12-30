@@ -3,7 +3,7 @@ import { THREE, rand, V, UP, col, SPH, energy, basic, heading, slash, part, bits
 import { cut } from './character34.js'; import { actor } from './curses.js'; import { makeBird } from './bird.js';
 import { makeCreature, loadCreature } from '../character.js'; import general from '../animations/general.js';
 const MAIN = '#6b78ff', TEAL = '#37d6c4', INK = '#0c0a1f', NIGHT = '#17142f', GOLD = '#ffd36b', AMBER = '#c98a2b', VOLT = '#bfeeff', SPARK = '#fff3a6', PALE = '#efeaf6';
-const SIZE = 2.05;
+const SIZE = general.size;
 
 // ---- o lobo
 function makeHound(color) {
@@ -100,7 +100,7 @@ export default {
         if (!e.side0) { e.side0 = 1; if (fx.friend && !fx.friend(e.owner)) for (const m of [e.bar.fill, e.mark]) m.material.color.set('#ff5a5f'); }
         e.bar.set(Math.max(0, Math.min(1, e.hp / e.max)), dt); if (fx.camera) { fx.camera.getWorldQuaternion(e.bar.g.quaternion); e.bar.g.quaternion.premultiply(e.o.getWorldQuaternion(TURN).invert()); }
         if (up > 0 && Math.random() < dt * 60) smoke(fx, p, 2, 1.2, 0.9, 2.5, 1.5);
-        if (!ch) return; ch.root.position.y = -3.8 * up * up; const cs = Math.cos(yaw), sn = Math.sin(yaw), f = v > 0.4 ? 0.8 : 0; ch.root.visible = Math.hypot(p.x, p.z) < 9999;
+        if (!ch) return; ch.root.position.y = -3.8 * up * up; const cs = Math.cos(yaw), sn = Math.sin(yaw), f = v > 0.4 ? 1 / SIZE : 0; ch.root.visible = Math.hypot(p.x, p.z) < 9999;
         if (ch.anim.act?.hold && !air && e.fly) ch.anim.stop(); e.fly = air; ch.update(dt, { vx: (vx * cs - vz * sn) * f, vz: (vx * sn + vz * cs) * f, vy, ground: !air });
         if (e.hp < (e.was ?? e.hp)) ch.flash('#ffb0a0', 0.22); e.was = e.hp; const w = Math.floor(ch.anim.phase / Math.PI); if (w !== e.foot && !air && v > 2) { fx.ring(p, '#b9b0c8', 0.4, 1.6, 0.3, { o: 0.4 }); fx.jolt(0.12, p, fx.camera?.position); fx.burst(p, '#8d8496', 5, 3, 0.35, 0.4, { dark: true, alpha: 0.45, up: 1 }); } e.foot = w;
         if (e.life < 1.2) ch.u.fade.value = Math.min(0.95, 1.2 - e.life); if (Math.random() < dt * 14) { const h = ch.boneWorld('wheel'); fx.glow.add(h.x + rand(0.8), h.y + rand(0.2), h.z + rand(0.8), 0, 0.5, 0, col(GOLD), 0.13, 0.7); }

@@ -1,0 +1,9 @@
+// Confere animações sem abrir o jogo: desenha uma tira de quadros por linha.
+//   node tools/reel.mjs saida.png "1:run 1:a2 2:primary0@front 3:jump"   (personagem:o quê@de onde olhar)
+// O quê: run left right back diag start stop turn jump idle dead hit stun reload fly hurt fidget0 fidget1 e qualquer golpe (primary0, a1..a4, show, gesture.*).
+import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path'; const { chromium } = createRequire(import.meta.url)('playwright');
+const [out, list, n = 12, w = 150, h = 190] = process.argv.slice(2), root = path.resolve(import.meta.dirname, '..'), mt = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary' };
+const rows = list.trim().split(/\s+/).map(x => { const [a, view] = x.split('@'), [c, what, more] = a.split(':'); return { c: isNaN(c) ? c : +c, do: what, view: view && !isNaN(view) ? +view : view, ...(more ? { move: more } : {}) }; });
+const srv = http.createServer((q, s) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': mt[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(0); await new Promise(r => srv.once('listening', r));
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: w * n, height: h * rows.length } }); p.on('console', m => m.type() === 'error' && console.log(m.text())); p.on('pageerror', e => console.log(e.stack));
+await p.goto(`http://localhost:${srv.address().port}/tools/reel.html?n=${n}&w=${w}&h=${h}&rows=${encodeURIComponent(JSON.stringify(rows))}`); await p.waitForFunction('window.ready', null, { timeout: 60000 }).catch(() => console.log('não terminou')); await p.screenshot({ path: out }); await b.close(); srv.close();

@@ -1,11 +1,19 @@
 // Mãos dentro das mangas até a hora de bater; depois, poses secas que trocam de repente, sem meio-termo.
+import { act } from './gestures.js';
 import { finish, jab, mirror, rush, seq, upper, whole } from './build.js';
 export default finish({
-  style: { cadence: 13.4, stride: 1, knee: 1.35, arms: 0.5, armBias: 0.5, elbow: 0.4, lean: 0.38, bounce: 0.6, breath: 1.5, keep: 0.5 },
+  style: { cadence: 17, stride: 1, knee: 1.35, arms: 0.5, armBias: 0.5, elbow: 0.4, lean: 0.38, bounce: 0.6, breath: 1.5, keep: 0.5 },
   idle: { hp: [0, -0.2, 0], ch: [-0.06, 0.14, 0], hd: [-0.08, 0.08, 0.06], uL: [-0.5, 0, -0.18], lL: [-1.25, 0, -0.5], uR: [-0.5, 0, 0.18], lR: [-1.25, 0, 0.5], tL: [-0.1, 0, 0.04], kL: [0.12, 0, 0], tR: [0.05, 0, -0.05], kR: [0.1, 0, 0] },
   idleExtra(g, t, k) { g('hd', 1, Math.max(0, Math.sin(t * 0.5)) * 0.25 * k); g('hd', 2, Math.sin(t * 0.8) * 0.04 * k); },
   air: { tL: [-1.1, 0, 0], kL: [1.6, 0, 0], tR: [0.4, 0, 0], kR: [0.4, 0, 0], uL: [0.5, 0, 0.4], uR: [0.5, 0, -0.4], lL: [-0.4, 0, 0], lR: [-0.4, 0, 0], ch: [0.1, 0, 0] },
   dead: { pos: [0, -0.77, 0.08], hp: [1.47, 0.2, 0], uL: [-1.8, 0, 0.9], uR: [-0.4, 0, -0.5], tL: [0, 0, 0.1], tR: [0, 0, -0.1], kL: [0.5, 0, 0], hd: [-0.2, 0.6, 0] },
+  // o mais rápido: tronco deitado, mãos nas mangas, só as pernas existem
+  gait: { duty: 0.24, kick: 0.16, lift: 0.08, width: 0.15, twist: 0.12, coil: 0.06, sway: 0.008, crouch: 0.1, heel: 0, head: 1, armL: 0.15, armR: 0.15 },
+  temper: { quick: 1.7, loose: 0.75, drag: 0.35, look: 1.2, shift: 0.7, hips: 0.45, sink: 0.5 },
+  run: { uL: [0.8, 0, 0.18], lL: [-0.2, 0, 0], uR: [0.8, 0, -0.18], lR: [-0.2, 0, 0], ch: [0.12, 0, 0], hd: [-0.22, 0, 0] },
+  fidgets: [
+    act(3, [0.25, { uR: [-1.75, 0.45, -0.65], lR: [-2.05, 0, 0], hd: [0.02, 0.1, 0.18], ease: 'out' }], [0.7, { uR: [-1.9, 0.3, -0.8], hd: [-0.14, 0.05, 0.05] }], [1.0, { uR: [-0.5, 0, 0.18], lR: [-1.25, 0, 0.5], hd: [-0.16, -0.2, -0.06], ease: 'out' }], [2.2, { hd: [-0.18, 0.2, 0.08] }], [2.5, {}]),
+    act(2.4, [0.2, { ch: [0, 0.3, 0], hd: [0, 0.55, 0], ease: 'out' }], [0.8, {}], [0.95, { ch: [0, -0.3, 0], hd: [0, -0.55, 0], ease: 'out' }], [1.5, {}], [1.65, { ch: [-0.08, 0.1, 0], hd: [-0.16, 0.05, 0.12], ease: 'out' }], [2.1, {}])],
   clips: {
     primary0: jab({ twist: 0.5, t: 0.07, end: 0.28, step: 0.4, open: -0.3 }), primary1: mirror(jab({ twist: 0.55, t: 0.07, end: 0.28, step: 0.4, open: -0.3 })), primary2: upper({ t: 0.08, end: 0.32, dip: 0.1 }),
     a1: rush({ time: 0.15, end: 0.34, lean: 0.6, arms: 'back' }),

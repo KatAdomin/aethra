@@ -1,4 +1,5 @@
 // Lento de propósito, como árvore: o braço esquerdo sempre guardado, o tronco vira antes das pernas.
+import { act } from './gestures.js';
 import { chop, finish, hook, lift, mirror, rush, seq, whole } from './build.js';
 export default finish({
   style: { cadence: 9.6, stride: 0.88, knee: 1.05, arms: 0.7, armBias: 0, elbow: 0.4, lean: 0.14, bounce: 1, breath: 1.1, keep: 0.55 },
@@ -6,6 +7,12 @@ export default finish({
   idleExtra(g, t, k) { g('ch', 2, Math.sin(t * 0.8) * 0.035 * k); g('hd', 2, -Math.sin(t * 0.8) * 0.05 * k); g('hL', 0, Math.sin(t * 1.3) * 0.15 * k); },
   air: { tL: [-0.7, 0, 0.08], kL: [0.9, 0, 0], tR: [0.1, 0, -0.08], kR: [0.7, 0, 0], uL: [-0.2, 0, 0.7], uR: [-0.2, 0, -0.7], lL: [-0.6, 0, 0], lR: [-0.6, 0, 0] },
   dead: { pos: [0, -0.75, 0], hp: [-1.5, 0, 0], uL: [-2.4, 0, 0.8], uR: [-0.2, 0, -0.9], tL: [-0.1, 0, 0.18], tR: [-0.3, 0, -0.16], kR: [0.7, 0, 0], hd: [0, -0.4, 0] },
+  // passos de árvore: demora a tirar o pé, e o tronco continua depois que a perna parou
+  gait: { duty: 0.4, kick: 0.16, lift: 0.14, width: 0.8, twist: 0.18, coil: 0.28, sway: 0.05, roll: 0.09, crouch: 0.04, heel: 0.1, head: 0.7, armL: 0.3 },
+  temper: { quick: 0.7, loose: 1.1, drag: 1.7, look: 0.7, shift: 1.5, hips: 0.5, sink: 1.2 },
+  fidgets: [
+    act(4, [0.7, { uR: [-1.2, 0, 0.05], lR: [-0.9, 0, 0], hR: [0.5, 0, 0], hd: [0.22, -0.12, 0.05], ch: [0.05, 0.08, 0] }], [1.5, { hR: [0.3, 0.3, 0], hd: [0.2, -0.1, 0.14] }], [2.2, { uR: [-1.5, 0, -0.2], lR: [-0.4, 0, 0], hR: [-0.3, 0, 0], hd: [-0.1, -0.15, 0], ch: [-0.06, -0.05, 0] }], [2.9, { uR: [-1.3, 0, -0.5] }], [3.5, {}]),
+    act(4.2, [0.9, { ch: [-0.14, 0, 0.1], sp: [-0.05, 0, 0.05], hd: [-0.3, 0, 0.05], uL: [0.1, 0, 0.5], uR: [0.1, 0, -0.5], hL: [-0.4, 0, 0], hR: [-0.4, 0, 0] }], [1.8, { ch: [-0.14, 0, -0.1], sp: [-0.05, 0, -0.05], hd: [-0.32, 0, -0.05] }], [2.8, { ch: [-0.1, 0, 0.05], hd: [-0.25, 0.1, 0] }], [3.6, {}])],
   clips: {
     primary0: mirror(hook({ twist: 0.7, t: 0.16, end: 0.52 })), primary1: hook({ twist: 0.8, t: 0.16, end: 0.52, high: 0.15 }), primary2: chop({ t: 0.08, hit: 0.09, end: 0.62, two: false, sink: 0.26 }),
     a1: rush({ time: 0.34, end: 0.68, lean: 0.55, arms: 'shoulder' }), a2: lift({ t: 0.36, hold: 0.35, end: 1.1, top: -2.1 }),

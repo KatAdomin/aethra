@@ -122,6 +122,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Trocar uma habilidade**: mude o `behavior` para outro que exista em `shared/sim/behaviors.js` ou, para movimento, em `MOBILITY` de `shared/physics.js`. Som e animação ficam em `client/src/audio.js` e `animations/character0X.js`. Os efeitos dos personagens 01 a 04 estão em `fx.js`; os dos demais, em `effects/character0X.js`. Armas que aparecem na mão durante o golpe estão em `props.js`. A quarta habilidade é sempre a suprema.
 
+**Mudar o jeito de um personagem se mexer**: os campos `gait`, `temper`, `run`, `reload` e `fidgets` do arquivo dele em `client/src/animations/`. O motor de movimento está em `client/src/motion/` e `client/src/animator.js`; veja `docs/ANIMACOES.md`.
+
 **Usar um modelo 3D próprio**: substitua `client/assets/characters/character0X.glb`. O arquivo precisa ter uma única malha com pele, olhar para +Z, medir cerca de 1,8 m e trazer estes 17 ossos sem rotação na pose de descanso: `hips spine chest neck head` e, para `L` e `R`, `upperArm lowerArm hand upperLeg lowerLeg foot`. Com outro esqueleto, ajuste `BONES` em `client/src/animator.js`.
 
 **Adicionar um personagem**: crie a definição e registre em `shared/characters/index.js`; crie as animações e registre em `client/src/animations/index.js`; acrescente sons em `audio.js`, ícones em `icons.js` e um arquivo em `effects/`, registrado em `effects/index.js`. `npm test` acusa o que faltar, menos os efeitos.

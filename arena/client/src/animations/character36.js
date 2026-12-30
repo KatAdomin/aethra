@@ -1,4 +1,5 @@
 // Ninguém ouve a música, mas dá para ver: quadril solto, ombros no tempo, e a corda sempre em movimento.
+import { act } from './gestures.js';
 import { back, finish, seq, skate, swing, unleash, whole } from './build.js';
 export default finish({
   style: { cadence: 11, stride: 0.9, knee: 1.25, arms: 0.8, armBias: 0.1, elbow: 0.75, lean: 0.24, bounce: 1.25, breath: 1.2, keep: 0.45 },
@@ -6,6 +7,12 @@ export default finish({
   idleExtra(g, t, k) { const b = Math.sin(t * 4.4); g('hp', 2, b * 0.05 * k); g('ch', 2, -b * 0.06 * k); g('hd', 0, Math.abs(Math.sin(t * 4.4)) * 0.08 * k); g('uL', 0, b * 0.12 * k); g('uR', 0, -b * 0.12 * k); g('hR', 1, Math.sin(t * 8.8) * 0.3 * k); },
   air: { tL: [-1, 0, 0.12], kL: [1.5, 0, 0], tR: [-0.1, 0, -0.12], kR: [0.8, 0, 0], uL: [-0.5, 0, 1], uR: [-1.2, 0, -0.8], lL: [-0.6, 0, 0], lR: [-0.6, 0, 0] },
   dead: { pos: [0, -0.77, 0], hp: [-1.48, 0.15, 0], uL: [-1.2, 0, 1], lL: [-0.6, 0, 0], uR: [-0.2, 0, -0.9], tL: [-0.5, 0, 0.15], kL: [1, 0, 0], tR: [0, 0, -0.15], hd: [0, -0.3, 0.1] },
+  // corre no tempo da música, ombro e quadril em sentidos contrários
+  gait: { duty: 0.29, kick: 0.25, lift: 0.18, width: 0.5, twist: 0.3, coil: 0.38, sway: 0.05, roll: 0.13, crouch: 0.05, heel: 0.05, toe: 0.12, head: 0.3 },
+  temper: { quick: 1, loose: 1.3, drag: 1.5, look: 0.9, shift: 1.8, hips: 0.55, sink: 0.8 },
+  fidgets: [
+    act(3.8, ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const s = i % 2 ? -1 : 1, u = i % 4 < 2 ? 1 : -1; return [0.3 + i * 0.36, { pos: [0.07 * s, -0.09, 0], hp: [0, 0.15 + 0.2 * s, 0.12 * s], ch: [0.04, -0.25 * s, -0.16 * s], hd: [0.02, 0.12 * s, 0.14 * s], tL: [-0.35 - 0.15 * s, 0, 0.12], kL: [0.5 + 0.2 * s, 0, 0], tR: [-0.35 + 0.15 * s, 0, -0.12], kR: [0.5 - 0.2 * s, 0, 0], uL: [u > 0 ? -1.5 : -0.4, 0, 0.6], lL: [-1.2, 0, 0], uR: [u > 0 ? -0.4 : -1.5, 0, -0.6], lR: [-1.2, 0, 0] }]; }), [3.3, {}]),
+    act(3, [0.35, { uR: [-1.6, 0.5, -0.65], lR: [-2.05, 0, 0], hd: [0.1, 0, 0.1] }], [0.7, { uR: [-1.75, 0.45, -0.6], hd: [-0.05, 0, -0.04] }], [1.1, { uR: [-1.4, 0, -0.4], lR: [-1.2, 0, 0], hR: [0, 0, 0.3], hd: [0, -0.1, 0.12] }], [1.3, { hR: [0.7, 0, 0], ease: 'out' }], [1.5, { hR: [-0.2, 0, 0] }], [1.7, { hR: [0.7, 0, 0], hd: [0.1, -0.1, -0.08], ease: 'out' }], [2.4, {}])],
   clips: {
     primary0: swing({ t: 0.14, end: 0.48, twist: 0.8, a: -1.5, prop: 'rope' }), primary1: back({ t: 0.14, end: 0.48, twist: 0.8, a: -1.5, prop: 'rope' }),
     primary2: { ...whole(seq(0.6, [0, { uR: [-2.7, 0, -0.3], lR: [-0.9, 0, 0], ch: [-0.15, -0.4, 0], uL: [-0.6, 0, 0.6], lL: [-0.7, 0, 0], tL: [-0.5, 0, 0], kL: [0.5, 0, 0], pos: [0, 0.02, 0] }], [0.14, { uR: [-1.1, 0, 0.2], lR: [0, 0, 0], ch: [0.3, 0.4, 0], uL: [0.3, 0, 0.5], tL: [-0.9, 0, 0], kL: [0.95, 0, 0], tR: [0.4, 0, 0], kR: [0.4, 0, 0], pos: [0, -0.14, 0.05], ease: 'out' }], [0.3, {}])), prop: 'rope' },

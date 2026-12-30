@@ -1,4 +1,5 @@
 // Gestos de quem apresenta um negócio: palmas abertas, um dedo no recibo certo, e um passo de lado antes da entrega.
+import { P, act, fling } from './gestures.js';
 import { clasp, finish, jump, lift, mirror, seq, whole } from './build.js';
 export default finish({
   style: { cadence: 10.6, stride: 0.82, knee: 1.1, arms: 0.55, armBias: 0.05, elbow: 0.6, lean: 0.22, bounce: 0.8, breath: 1.2, keep: 0.5 },
@@ -6,7 +7,15 @@ export default finish({
   idleExtra(g, t, k) { g('hR', 0, Math.sin(t * 1.8) * 0.2 * k); g('lR', 0, Math.sin(t * 0.9) * 0.08 * k); g('hd', 1, Math.sin(t * 0.6) * 0.12 * k); },
   air: { tL: [-0.8, 0, 0.08], kL: [1.2, 0, 0], tR: [0, 0, -0.08], kR: [0.7, 0, 0], uL: [-0.5, 0, 1], uR: [-0.5, 0, -1], lL: [-0.5, 0, 0], lR: [-0.5, 0, 0] },
   dead: { pos: [0, -0.76, 0], hp: [-1.48, 0, 0], uL: [-0.3, 0, 1.2], uR: [-0.3, 0, -1.2], tL: [-0.05, 0, 0.14], tR: [-0.35, 0, -0.14], kR: [0.8, 0, 0], hd: [0.05, -0.35, 0] },
+  // corre segurando os papéis: braços abertos para não perder nenhum recibo
+  gait: { duty: 0.31, kick: 0.24, lift: 0.14, width: 0.6, twist: 0.2, coil: 0.2, sway: 0.035, roll: 0.1, crouch: 0.045, heel: 0.05, toe: 0.12, head: 0.7 },
+  temper: { quick: 0.98, loose: 1.12, drag: 1.2, look: 1.1, shift: 1.2, hips: 0.35 },
+  reload: act(1.5, [0.22, { uL: [-0.9, 0, -0.15], lL: [-1.55, 0, 0], hL: [0.4, 0, 0], uR: [-0.95, 0, 0.35], lR: [-1.6, 0, 0], hd: [0.26, 0.05, 0] }], [0.38, { hR: [0, 0, 0.6] }], [0.5, { hR: [0, 0, -0.2] }], [0.62, { hR: [0, 0, 0.6], hd: [0.26, 0.05, 0.08] }], [0.74, { hR: [0, 0, -0.2] }], [0.86, { hR: [0, 0, 0.6] }], [1.05, { uR: [-1.4, 0, -0.1], lR: [-1.1, 0, 0], hR: [0.2, 0, 0], hd: [0.02, -0.1, 0.05], ease: 'out' }], [1.25, {}]),
+  fidgets: [
+    act(3.6, [0.4, { uL: [-0.95, 0, -0.05], lL: [-1.45, 0, 0], hL: [0.5, 0, 0], hd: [0.24, 0.15, 0] }], [0.8, { uR: [-0.95, 0, 0.35], lR: [-1.5, 0, 0], hR: [0.3, 0, 0] }], [1.1, { uR: [-0.95, 0, 0.2], hR: [-0.2, 0, 0] }], [1.4, { uR: [-0.95, 0, 0.35], hR: [0.3, 0, 0], hd: [0.24, 0.15, 0.1] }], [1.9, { ...P.chin, hd: [0.08, 0.1, -0.1] }], [2.6, { uR: [-1.3, 0, -0.3], lR: [-1.5, 0, 0], hR: [-0.3, 0, 0], hd: [-0.05, 0, 0.05], ease: 'out' }], [3.1, {}]),
+    act(3, [0.4, { uL: [-0.5, 0, 0.6], lL: [-0.9, 0, 0], hL: [0.6, 0, 0], uR: [-0.5, 0, -0.6], lR: [-0.9, 0, 0], hR: [0.6, 0, 0], ch: [-0.04, 0, 0.04], hd: [0.05, 0, 0.2] }], [0.7, { uL: [-0.6, 0, 0.7], uR: [-0.6, 0, -0.7], ch: [-0.08, 0, 0.05], ease: 'out' }], [1.5, { hd: [0.02, 0.15, -0.15] }], [2.4, {}])],
   clips: {
+    primary2: fling('over', { end: 0.48 }), primary3: { end: 0.5, keys: [[0, { ch: [0.04, -0.4, 0], uR: [-0.6, 0, -0.9], lR: [-1.4, 0, 0], hR: [0, 0, -0.5] }], [0.09, { ch: [0.06, 0.35, 0], uR: [-1.5, 0, 0.3], lR: [-0.15, 0, 0], hR: [0, 0, 0.5], uL: [0.2, 0, 0.5], ease: 'out' }], [0.24, { uR: [-1.3, 0, 0.6] }]] },
     primary0: seq(0.5, [0, { uR: [-1.1, 0, 0.5], lR: [-1.8, 0, 0], ch: [0, 0.35, 0] }], [0.09, { uR: [-1.5, 0, -0.35], lR: [-0.1, 0, 0], hR: [0, 0, -0.5], ch: [0.05, -0.25, 0], ease: 'out' }], [0.26, {}]),
     primary1: mirror(seq(0.5, [0, { uR: [-1.1, 0, 0.5], lR: [-1.8, 0, 0], ch: [0, 0.35, 0] }], [0.09, { uR: [-1.5, 0, -0.35], lR: [-0.1, 0, 0], hR: [0, 0, -0.5], ch: [0.05, -0.25, 0], ease: 'out' }], [0.26, {}])),
     a1: jump({ up: 0.16, land: 0.62, end: 1, arms: -1.5, turn: 1 }),

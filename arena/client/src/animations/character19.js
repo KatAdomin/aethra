@@ -1,4 +1,5 @@
 // Calma de quem já ganhou: quadril de lado, uma mão na cintura; o machado faz círculos largos e nunca para no meio.
+import { act } from './gestures.js';
 import { back, chop, finish, jump, point, seq, swing, whole } from './build.js';
 export default finish({
   style: { cadence: 11, stride: 0.86, knee: 1.15, arms: 0.7, armBias: 0, elbow: 0.7, lean: 0.14, bounce: 0.9, breath: 1.4, keep: 0.5 },
@@ -6,6 +7,14 @@ export default finish({
   idleExtra(g, t, k) { g('hd', 1, Math.sin(t * 0.5) * 0.12 * k); g('hp', 2, Math.sin(t * 0.9) * 0.015 * k); },
   air: { tL: [-0.8, 0, 0], kL: [1.2, 0, 0], tR: [0.25, 0, 0], kR: [0.5, 0, 0], uL: [-0.3, 0, 0.9], uR: [-0.6, 0, -0.7], lL: [-0.4, 0, 0], lR: [-0.6, 0, 0] },
   dead: { pos: [0, -0.77, 0], hp: [-1.48, 0.25, 0], uL: [-0.4, 0, 0.8], uR: [-2.3, 0, -0.6], tL: [0, 0, 0.05], tR: [-0.4, 0, 0], kR: [0.8, 0, 0], hd: [0.05, 0.45, 0] },
+  // desfila mesmo correndo: pés em linha, ombros parados, a trança faz o resto
+  gait: { duty: 0.3, kick: 0.26, lift: 0.14, width: 0.05, twist: 0.26, coil: 0.16, sway: 0.032, roll: 0.12, crouch: 0.02, armR: 0.4, head: 1 },
+  temper: { dive: 0.8, brace: 0.6, quick: 0.92, loose: 1.08, drag: 1.4, look: 1, shift: 1.6, hips: 0.45, sink: 0.7 },
+  run: { uL: [-0.05, 0, 0.16], lL: [-0.85, 0, 0], uR: [0.25, 0, -0.2], lR: [-0.35, 0, 0], ch: [-0.05, 0, 0], hd: [-0.03, 0, 0] },
+  fly: { hp: [0.05, 0, 0], ch: [-0.12, 0, 0], hd: [0.05, 0, 0], uL: [-2.3, 0, 0.95], lL: [-0.75, 0, 0], hL: [0.5, 0, 0], uR: [-2.3, 0, -0.95], lR: [-0.75, 0, 0], hR: [0.5, 0, 0], tL: [-0.12, 0, 0.02], kL: [0.25, 0, 0], tR: [-0.4, 0, -0.03], kR: [0.75, 0, 0], fL: [0.6, 0, 0], fR: [0.6, 0, 0] },
+  fidgets: [
+    act(3.4, [0.5, { uR: [-1.0, 0, -0.1], lR: [-1.6, 0, 0], hR: [-0.3, 0, 0], hd: [0.14, -0.15, 0.04] }], [0.8, { hR: [0.2, 0, 0.3] }], [1.0, { hR: [-0.3, 0, -0.2] }], [1.2, { hR: [0.2, 0, 0.3] }], [1.4, { hR: [-0.3, 0, -0.2], hd: [0.12, -0.12, 0.1] }], [1.9, { uR: [-1.1, 0.8, -0.35], lR: [-2.05, 0, 0], hd: [0, 0.2, 0.12] }], [2.8, {}]),
+    act(3.4, [0.5, { uR: [-1.4, 0.35, -0.15], lR: [-1.7, 0, 0], hd: [0.08, -0.05, -0.12] }], [1.0, { uR: [-0.8, 0.3, 0], lR: [-1.4, 0, 0], hd: [0.16, -0.05, -0.16] }], [1.5, { uR: [-0.3, 0.2, 0.05], lR: [-1.0, 0, 0], hd: [0.18, 0, -0.1] }], [2.0, { uR: [0.2, 0, -0.5], lR: [-0.4, 0, 0], hd: [-0.1, 0.25, 0.1], ch: [-0.08, 0.1, 0], ease: 'out' }], [2.9, {}])],
   clips: {
     primary0: swing({ t: 0.16, end: 0.56, two: true, twist: 0.95, prop: 'axe' }), primary1: back({ t: 0.16, end: 0.56, two: true, twist: 0.9, prop: 'axe' }), primary2: chop({ t: 0.07, hit: 0.11, end: 0.72, two: true, prop: 'axe', sink: 0.24 }),
     a1: jump({ up: 0.14, land: 0.5, end: 0.85, arms: -2.9 }),

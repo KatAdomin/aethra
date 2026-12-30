@@ -100,7 +100,7 @@ export class Showroom {
     return still;
   }
   /** Demonstra a animação e o preparo de uma habilidade (0 = ataque básico). */
-  demo(slot) { if (!this.ch) return; const a = this.ch.anim, combo = slot ? 0 : this.combo = ((this.combo ?? -1) + 1) % 3, clip = slot ? `a${slot}` : a.set.clips[`primary${combo}`] ? `primary${combo}` : 'primary0'; a.play(clip); this.prop?.use(clip); this.poseT = 12; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0], combo); const t = !slot && themeOf(this.skin); if (t) this.fx.later(0.22, () => { const a = this.ch.root.rotation.y; extra.hit(this.fx, t, new THREE.Vector3(Math.sin(a) * 0.9, 1.15, Math.cos(a) * 0.9), combo === 2); }); }
+  demo(slot) { if (!this.ch) return; const a = this.ch.anim, combo = slot ? 0 : this.combo = ((this.combo ?? -1) + 1) % (a.set.clips.primary3 ? 4 : 3), clip = slot ? `a${slot}` : a.set.clips[`primary${combo}`] ? `primary${combo}` : 'primary0'; a.play(clip); this.prop?.use(clip); this.poseT = 12; sfx(this.id, slot); this.fx.cast(this.id, slot, this.ch, [0, 0, 0], combo); const t = !slot && themeOf(this.skin); if (t) this.fx.later(0.22, () => { const a = this.ch.root.rotation.y; extra.hit(this.fx, t, new THREE.Vector3(Math.sin(a) * 0.9, 1.15, Math.cos(a) * 0.9), combo === 2); }); }
   update(dt, w, h) {
     this.t += dt; const quiet = calm(), k = this.cam ? 1 - Math.exp(-(quiet ? 60 : 5.5) * dt) : 1, P = this.company && this.mates.length ? { ...this.pad, t: this.pad.t + (this.mates.length > 2 ? 44 : 22) } : this.pad, fw = Math.max(120, w - P.l - P.r), fh = Math.max(120, h - P.t - P.b), R = this.rig, group = this.company ? this.mates.length : 0;
     // distância em que 1,95 m de personagem ocupa a fração pedida da área livre, sem cortar na largura

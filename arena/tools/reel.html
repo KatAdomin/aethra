@@ -1,0 +1,26 @@
+<body style="margin:0;background:#59616e"><script type="module">
+// Tiras de quadros das animações, para conferir de perto. Usado por tools/reel.mjs.
+import * as T from '/client/lib/three.module.min.js'; import { loadCharacter, Character, makeCreature } from '/client/src/character.js'; import general from '/client/src/animations/general.js'; import { holdProp } from '/client/src/props.js'; import { CHARACTERS } from '/shared/characters/index.js';
+const q = new URLSearchParams(location.search), rows = JSON.parse(q.get('rows')), W = +(q.get('w') || 150), H = +(q.get('h') || 190), n = +(q.get('n') || 12), video = q.get('video');
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W * n, H * rows.length); document.body.append(r.domElement); r.setScissorTest(true); r.setClearColor(0x59616e); r.autoClear = false;
+const tile = document.createElement('canvas'); tile.width = tile.height = 64; const tc = tile.getContext('2d'); tc.fillStyle = '#6b7482'; tc.fillRect(0, 0, 64, 64); tc.fillStyle = '#616a78'; tc.fillRect(0, 0, 32, 32); tc.fillRect(32, 32, 32, 32); const tx = new T.CanvasTexture(tile); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(100, 100); const grid = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tx }));
+const RUN = { run: { vz: 6.5 }, left: { vx: 6.5 }, right: { vx: -6.5 }, back: { vz: -6 }, diag: { vx: 4.6, vz: 4.6 } };
+const live = []; let i = 0; for (const row of rows) {
+  const { c, do: what = 'idle', from = 0.6, view = 'side', skip = 0 } = row, id = 'character' + String(c).padStart(2, '0'), ch = c === 'general' ? await makeCreature('general', general, { outline: 0x140f1e }) : new Character(id, await loadCharacter(id), { outline: 0x101018 }), s = new T.Scene(), prop = holdProp(ch); s.add(ch.root, grid.clone(), new T.HemisphereLight(0xffffff, 0x606880, 2.2)); const d = new T.DirectionalLight(0xffffff, 1.6); d.position.set(2, 4, 3); s.add(d);
+  const clip = ch.anim.set.clips[what], len = row.len || (clip ? (clip.end || clip.keys.at(-1)[0]) + 0.35 : RUN[what] ? 0.62 : { hit: 0.7, jump: 1.3, stop: 0.9, start: 0.7, dead: 1.7, reload: 1.6 }[what] || 2.4), melee = CHARACTERS[id]?.primary.behavior === 'melee' && /primary/.test(what);
+  const st = { ch, s, prop, what, t: 0, row, x: 0, y: 0, z: 0, yaw: 0, vy: 0, len, step(dt) {
+    let o = { ground: true, vx: 0, vz: 0, vy: 0, yaw: this.yaw }; const t = this.t; if (RUN[what]) o = { ...o, ...RUN[what] }; if (row.move) o = { ...o, ...RUN[row.move] }; const S = t - from;
+    if (what === 'jump') { o.vz = row.still ? 0 : 6; const u = S; if (u >= 0 && u < 0.86) { o.ground = false; o.vy = 9 - 21 * u; this.y = Math.max(0, 9 * u - 10.5 * u * u); } else this.y = 0; }
+    if (what === 'stop') { o.vz = S < 0.15 ? 6.5 : 0; } if (what === 'start') o.vz = S > 0 ? 6.5 : 0; if (what === 'turn') { this.yaw = Math.max(0, S) * 1.6; } if (what === 'zig') o.vx = Math.floor(t * 2) % 2 ? 6.5 : -6.5;
+    if (what === 'dead') o.dead = S > 0; if (what === 'reload') { o.reload = S > 0; o.reloadFor = 1.5; } if (what === 'stun') o.stun = S > 0; if (what === 'fly') { o.fly = true; o.ground = false; o.vz = row.still ? 0 : 9; this.y = 0.4; } if (what === 'hurt') o.hurt = 1;
+    if (what === 'hit' && S > -1e-6 && !this.hitOnce && (this.hitOnce = 1)) ch.anim.hit(1.4, row.hx || 0, row.hz ?? -1); if (what.startsWith('fidget') && t >= from && t < from + dt) { ch.anim.act = { c: ch.anim.R.fidgets[+what[6]], t: 0, speed: 1, hold: false, w: 0, soft: true }; }
+    if ((clip || /\./.test(what)) && t >= from && t < from + dt) { ch.anim.play(what, { speed: melee ? 1 / 1.6 : 1 }); prop?.use(what); if (melee) this.len = len * 1.6; }
+    this.x += o.vx * dt; this.z += o.vz * dt; ch.root.position.set(this.x, this.y, this.z); ch.root.rotation.y = this.yaw; ch.update(dt, o); prop?.update(dt); this.t += dt; } };
+  for (let k = 0; k < (from + skip) * 60; k++) st.step(1 / 60); live.push(st); i++;
+}
+const cam = new T.PerspectiveCamera(30, W / H, 0.05, 60), VIEW = { side: 1.25, front: 0.35, back: 2.7, left: -1.3 };
+window.shot = () => { r.setScissor(0, 0, W * n, H * rows.length); r.clear(); live.forEach((L, y) => { for (let k = 0; k < n; k++) { if (k) { const f = Math.max(1, Math.round(L.len * 60 / n)); for (let j = 0; j < f; j++) L.step(1 / 60); } paint(L, k, y); } }); };
+function paint(L, k, y) { const a = typeof L.row.view === 'number' ? L.row.view : VIEW[L.row.view || 'side'], p = L.ch.root.position, z = L.row.zoom || 1, D = 4.9 / z; const py = p.y * 0.75; cam.position.set(p.x + Math.sin(a) * D, 1.35 + py, p.z + Math.cos(a) * D); cam.lookAt(p.x, 0.98 + py + (z > 1 ? 0.35 : 0), p.z); const Y = (rows.length - 1 - y) * H; r.setViewport(k * W, Y, W, H); r.setScissor(k * W, Y, W, H); r.clear(); r.render(L.s, cam); }
+window.frame = () => { live.forEach((L, y) => { L.step(1 / 60); L.step(1 / 60); paint(L, y % n, Math.floor(y / n)); }); };
+if (!video) window.shot(); window.ready = 1;
+</script>

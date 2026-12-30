@@ -1,4 +1,5 @@
 // Solto, quase sem ossos: cabeça que tomba, braços que chicoteiam, movimentos que passam do ponto.
+import { P, act } from './gestures.js';
 import { finish, hook, jab, mirror, seq, unleash, whole } from './build.js';
 export default finish({
   style: { cadence: 11.4, stride: 0.9, knee: 1.4, arms: 1.1, armBias: 0.15, elbow: 0.25, lean: 0.3, bounce: 1.3, breath: 1.3, keep: 0.4 },
@@ -6,6 +7,12 @@ export default finish({
   idleExtra(g, t, k) { g('hd', 2, Math.sin(t * 0.9) * 0.16 * k); g('ch', 2, Math.sin(t * 0.9 + 1) * 0.05 * k); g('uL', 0, Math.sin(t * 1.2) * 0.09 * k); g('uR', 0, -Math.sin(t * 1.2) * 0.09 * k); },
   air: { tL: [-0.9, 0, 0.1], kL: [0.7, 0, 0], tR: [0.6, 0, -0.1], kR: [0.4, 0, 0], uL: [-0.8, 0, 1.2], uR: [0.6, 0, -1], lL: [-0.1, 0, 0], lR: [-0.1, 0, 0], ch: [-0.15, 0, 0.1] },
   dead: { pos: [0, -0.77, 0], hp: [-1.5, 0.1, 0.1], uL: [-2.6, 0, 0.7], uR: [-0.2, 0, -1.2], tL: [-0.1, 0, 0.3], tR: [-0.6, 0, -0.1], kR: [1.4, 0, 0], hd: [0.1, 0.2, 0.5] },
+  // corre como boneco de pano: braços que chegam um tempo depois, cabeça pendurada
+  gait: { duty: 0.28, kick: 0.32, lift: 0.17, width: 0.4, twist: 0.32, coil: 0.4, sway: 0.05, roll: 0.16, crouch: 0.07, heel: 0.05, head: 0.05 },
+  temper: { brace: 1.1, quick: 0.84, loose: 1.55, drag: 2, look: 1.4, shift: 1.8, hips: 0.5, sink: 1.1 },
+  fidgets: [
+    act(3.6, [0.4, { hd: [0.1, 0.2, 0.75], ch: [0, 0, 0.2] }], [0.9, { hd: [0.3, 0, 0.1], ch: [0.1, 0, 0] }], [1.3, { hd: [0.1, -0.2, -0.75], ch: [0, 0, -0.2] }], [1.8, { hd: [-0.3, 0, 0], ch: [-0.1, 0, 0], ...P.wide }], [2.2, { uL: [-1.3, 0, 0.3], lL: [-1.2, 0, 0], hL: [0, 0, 0], uR: [-1.3, 0, -0.3], lR: [-1.2, 0, 0], hR: [0, 0, 0], hd: [0.2, 0, 0.2] }], [2.5, { hL: [0.9, 0, 0], hR: [-0.9, 0, 0] }], [2.75, { hL: [-0.9, 0, 0], hR: [0.9, 0, 0] }], [3.1, {}]),
+    act(3.2, [0.5, { uR: [-1.5, 0, 0.2], lR: [-1.2, 0, 0], hR: [0.3, 0, 0], hd: [0.1, -0.2, 0.3] }], [0.7, { hR: [-0.9, 0, 0], lR: [-0.6, 0, 0] }], [0.95, { hR: [0.9, 0, 0], lR: [-1.7, 0, 0] }], [1.2, { hR: [-0.6, 0, 0], lR: [-0.9, 0, 0], hd: [0.15, -0.2, -0.2] }], [1.6, { sp: [0, 0.5, 0], ch: [0, 0.75, 0], hd: [0, -0.6, 0.3], uR: [-0.1, 0, -0.4], lR: [-0.1, 0, 0], hR: [0, 0, 0] }], [2.0, { sp: [0, -0.45, 0], ch: [0, -0.7, 0], hd: [0, 0.6, -0.3] }], [2.7, {}])],
   clips: {
     primary0: hook({ twist: 0.95, t: 0.13, high: -0.05 }), primary1: mirror(hook({ twist: 0.95, t: 0.13, high: 0.1 })),
     primary2: { ...jab({ twist: 0.7, low: 0.1, t: 0.13, end: 0.5, open: -0.8 }), turn: [0, 0.12, 1] },

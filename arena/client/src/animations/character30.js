@@ -1,4 +1,5 @@
 // Movimentos de máquina: param secos, sem balanço, e o corpo gira em volta do eixo como uma peça.
+import { act } from './gestures.js';
 import { chop, finish, jump, mirror, seq, unleash, whole } from './build.js';
 export default finish({
   style: { cadence: 9.4, stride: 0.74, knee: 1.15, arms: 0.5, armBias: 0, elbow: 0.75, lean: 0.12, bounce: 0.45, breath: 0.3, keep: 0.5 },
@@ -6,6 +7,14 @@ export default finish({
   idleExtra(g, t, k) { const s = Math.sin(t * 0.8); g('hd', 1, Math.sign(s) * Math.min(1, Math.abs(s) * 4) * 0.28 * k); g('hR', 1, Math.max(0, Math.sin(t * 1.7)) * 0.4 * k); },
   air: { tL: [-0.5, 0, 0.08], kL: [0.8, 0, 0], tR: [-0.1, 0, -0.08], kR: [0.6, 0, 0], uL: [0.3, 0, 0.5], uR: [0.3, 0, -0.5], lL: [-0.3, 0, 0], lR: [-0.3, 0, 0], ch: [0.12, 0, 0] },
   dead: { pos: [0, -0.74, 0], hp: [-1.5, 0, 0.1], uL: [-0.9, 0, 1.2], lL: [-1.2, 0, 0], uR: [0.2, 0, -0.9], tL: [-0.7, 0, 0.2], kL: [1.3, 0, 0], tR: [0, 0, -0.25], hd: [0.25, 0.5, 0.3] },
+  // pistões: joelho sobe reto, pé desce chapado, o tronco não sabe que as pernas correm
+  gait: { duty: 0.38, kick: 0.1, lift: 0.2, width: 0.95, twist: 0.05, coil: 0.06, sway: 0.03, roll: 0.03, crouch: 0.05, heel: 0, head: 1 },
+  temper: { brace: 1.2, quick: 1.5, loose: 0.6, drag: 0.15, look: 0, shift: 0.15, hips: 0.6, sink: 1.2 },
+  sway: 0,
+  reload: act(1.6, [0.15, { uR: [-1.2, 0, 0.1], lR: [-1.2, 0, 0], hd: [0.18, -0.2, 0], ease: 'out' }], [0.3, { uL: [-1.15, 0, -0.35], lL: [-1.35, 0, 0], ease: 'out' }], [0.5, { uL: [-0.9, 0, -0.2], lL: [-1.75, 0, 0], ease: 'out' }], [0.7, {}], [0.8, { uL: [-1.15, 0, -0.35], lL: [-1.35, 0, 0], ease: 'out' }], [0.95, { hR: [0, 1.5, 0], ease: 'out' }], [1.1, { hR: [0, 0, 0], ease: 'out' }], [1.25, { uR: [-1.5, 0, 0.12], lR: [-0.2, 0, 0], uL: [-0.05, 0, 0.2], lL: [-0.5, 0, 0], hd: [0, 0, 0], ease: 'out' }], [1.4, {}]),
+  fidgets: [
+    act(3.2, [0.15, { hd: [0, 0.7, 0], ease: 'out' }], [0.7, {}], [0.85, { hd: [0, -0.7, 0], ease: 'out' }], [1.4, {}], [1.55, { hd: [0.25, 0, 0], uR: [-1.1, 0, 0.05], lR: [-1.5, 0, 0], ease: 'out' }], [1.75, { hR: [0, 1.5, 0], ease: 'out' }], [2.0, { hR: [0, -1.5, 0], ease: 'out' }], [2.25, { hR: [0, 0, 0], ease: 'out' }], [2.7, {}]),
+    act(3, [0.15, { ch: [0, 0.6, 0], hd: [0, -0.6, 0], ease: 'out' }], [0.6, {}], [0.8, { ch: [0, -0.6, 0], hd: [0, 0.6, 0], ease: 'out' }], [1.25, {}], [1.4, { ch: [0.03, 0, 0], hd: [0, 0, 0], pos: [0, -0.12, 0], ease: 'out' }], [1.6, { pos: [0, 0, 0], ease: 'out' }], [2.4, {}])],
   clips: {
     primary0: seq(0.6, [0, { ch: [0, -0.2, 0], uR: [-1.5, 0, 0.14], lR: [-0.35, 0, 0], hR: [-1.2, 0, 0], uL: [-1.05, 0, -0.35], lL: [-1.1, 0, 0] }], [0.05, { lR: [0, 0, 0] }], [0.09, { lR: [-0.3, 0, 0] }], [0.13, { lR: [0, 0, 0] }], [0.17, { lR: [-0.3, 0, 0] }], [0.2, { lR: [0, 0, 0] }], [0.36, {}]),
     primary1: seq(0.6, [0, { ch: [0.03, -0.25, 0], uR: [-1.55, 0, 0.16], lR: [-0.35, 0, 0], hR: [-1.2, 0, 0], uL: [-1.05, 0, -0.35], lL: [-1.1, 0, 0] }], [0.05, { lR: [0, 0, 0] }], [0.09, { lR: [-0.3, 0, 0] }], [0.13, { lR: [0, 0, 0] }], [0.17, { lR: [-0.3, 0, 0] }], [0.2, { lR: [0, 0, 0] }], [0.36, {}]),

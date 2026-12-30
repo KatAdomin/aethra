@@ -1,12 +1,22 @@
 // Quase imóvel: mangas juntas, cabeça baixa em respeito. Ataca com um sopro ou um gesto mínimo da mão.
+import { act, fling } from './gestures.js';
 import { finish, lift, mirror, point, seq, skate, whole } from './build.js';
 export default finish({
-  style: { cadence: 11.4, stride: 0.6, knee: 0.9, arms: 0.2, armBias: 0.45, elbow: 0.9, lean: 0.1, bounce: 0.45, breath: 1.2, keep: 0.75 },
+  style: { cadence: 15.5, stride: 0.6, knee: 0.9, arms: 0.2, armBias: 0.45, elbow: 0.9, lean: 0.1, bounce: 0.45, breath: 1.2, keep: 0.75 },
   idle: { ch: [0.05, 0, 0], hd: [0.08, 0, 0], uL: [-0.55, 0, -0.2], lL: [-1.35, 0, -0.45], uR: [-0.55, 0, 0.2], lR: [-1.35, 0, 0.45], tL: [0, 0, 0.01], tR: [0, 0, -0.01] },
   idleExtra(g, t, k) { g('hd', 0, Math.sin(t * 0.6) * 0.03 * k); g('hd', 1, Math.sin(t * 0.37) * 0.1 * k); },
   air: { tL: [-0.3, 0, 0], kL: [0.6, 0, 0], tR: [0.05, 0, 0], kR: [0.5, 0, 0], uL: [-0.3, 0, 0.5], uR: [-0.3, 0, -0.5], lL: [-0.8, 0, 0], lR: [-0.8, 0, 0] },
   dead: { pos: [0, -0.78, 0], hp: [-1.48, 0.15, 0], uL: [-0.6, 0, 0.3], lL: [-1.2, 0, -0.4], uR: [-0.2, 0, -0.7], tL: [0, 0, 0.03], tR: [-0.15, 0, -0.03], kR: [0.3, 0, 0], hd: [0.05, -0.5, 0] },
+  // desliza: os pés mal saem do gelo e nada acima da cintura se mexe
+  gait: { duty: 0.44, kick: 0.09, lift: 0.04, width: 0.2, twist: 0.08, coil: 0.03, sway: 0.02, roll: 0.03, crouch: 0.03, heel: 0, head: 1, armL: 0.1, armR: 0.1 },
+  temper: { brace: 0.2, quick: 0.85, loose: 0.9, drag: 1, look: 0.5, shift: 0.4, hips: 0.2, sink: 0.4 },
+  run: { uL: [-0.5, 0, -0.18], lL: [-1.4, 0, -0.45], uR: [-0.5, 0, 0.18], lR: [-1.4, 0, 0.45], ch: [0.04, 0, 0], hd: [0.05, 0, 0] },
+  reload: act(1.4, [0.3, { uL: [-1.05, -0.3, -0.1], lL: [-1.8, 0, 0], hL: [0.5, 0, 0], uR: [-1.05, 0.3, 0.1], lR: [-1.8, 0, 0], hR: [0.5, 0, 0], hd: [0.14, 0, 0], ch: [-0.04, 0, 0] }], [0.55, { ch: [-0.1, 0, 0] }], [0.85, { ch: [0.1, 0, 0], hd: [0.2, 0, 0], ease: 'out' }], [1.12, { hd: [0.05, 0, 0] }]),
+  fidgets: [
+    act(3.4, [0.5, { uR: [-1.2, 0, 0.12], lR: [-1.3, 0, 0], hR: [0.6, 0, 0], hd: [0.2, -0.1, 0] }], [1.1, { hR: [0.6, 0.35, 0], hd: [0.2, -0.1, 0.1] }], [1.6, { hR: [0.2, 0, 0], ch: [0.1, 0, 0], hd: [0.12, -0.05, 0] }], [2.3, { uR: [-0.55, 0, 0.2], lR: [-1.35, 0, 0.45], hR: [0, 0, 0] }], [2.9, {}]),
+    act(3.2, [0.7, { hp: [0.1, 0, 0], sp: [0.26, 0, 0], ch: [0.2, 0, 0], hd: [0.2, 0, 0], pos: [0, 0, -0.05] }], [1.4, {}], [2.2, { hp: [0, 0, 0], sp: [0, 0, 0], ch: [0.03, 0, 0], hd: [0.02, 0.12, 0], pos: [0, 0, 0] }], [2.8, {}])],
   clips: {
+    primary2: fling('flick', { end: 0.34 }), primary3: { end: 0.36, keys: [[0, { ch: [-0.08, 0, 0], uL: [-1, 0.0, -0.1], lL: [-1.9, 0, 0], hL: [0.4, 0, 0], hd: [0.05, 0, 0] }], [0.07, { ch: [0.12, 0.05, 0], hd: [0.12, 0, 0], uL: [-1.25, 0, -0.05], lL: [-1.2, 0, 0], hL: [0.7, 0, 0], ease: 'out' }], [0.2, {}]] },
     primary0: point({ t: 0.06, end: 0.34, twist: 0.2, hand: -0.2 }), primary1: mirror(point({ t: 0.06, end: 0.34, twist: 0.2, hand: -0.2 })),
     a1: skate({ wide: 0.7, lean: 0.2, time: 0.34, end: 0.66 }), a2: lift({ t: 0.3, hold: 0.3, end: 1, top: -1.9, two: false }),
     // mão aberta diante da boca, soprando

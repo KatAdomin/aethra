@@ -1,12 +1,22 @@
 // Postura de cerimônia: mãos à frente do corpo, passos curtos, giros de dança com as mangas abertas.
+import { P, act, fling } from './gestures.js';
 import { finish, mirror, point, seq, skate, whole } from './build.js';
 export default finish({
-  style: { cadence: 11, stride: 0.72, knee: 1.1, arms: 0.35, armBias: 0.2, elbow: 0.7, lean: 0.14, bounce: 0.7, breath: 1.4, keep: 0.6 },
+  style: { cadence: 13.2, stride: 0.72, knee: 1.1, arms: 0.35, armBias: 0.2, elbow: 0.7, lean: 0.14, bounce: 0.7, breath: 1.4, keep: 0.6 },
   idle: { hp: [0, 0.08, 0], ch: [-0.03, -0.04, 0], hd: [0.05, -0.04, 0], uL: [-0.42, 0, -0.12], lL: [-0.95, 0, -0.35], uR: [-0.4, 0, 0.12], lR: [-0.95, 0, 0.35], tL: [0.02, 0, 0.02], tR: [-0.06, 0, -0.02], kR: [0.08, 0, 0] },
   idleExtra(g, t, k) { g('hd', 2, Math.sin(t * 0.7) * 0.05 * k); g('hp', 2, Math.sin(t * 0.7) * 0.012 * k); },
   air: { tL: [-0.55, 0, 0], kL: [0.9, 0, 0], tR: [0.15, 0, 0], kR: [0.6, 0, 0], uL: [-0.2, 0, 0.9], uR: [-0.2, 0, -0.9], lL: [-0.3, 0, 0], lR: [-0.3, 0, 0] },
   dead: { pos: [0, -0.77, 0], hp: [-1.48, -0.2, 0], uL: [-0.3, 0, 0.9], uR: [-1.9, 0, -0.4], lR: [-0.6, 0, 0], tL: [-0.05, 0, 0.05], tR: [-0.3, 0, -0.05], kR: [0.6, 0, 0], hd: [0.05, 0.5, 0] },
+  // passinhos de cerimônia, tronco parado e mangas que voam
+  gait: { duty: 0.36, kick: 0.17, lift: 0.08, width: 0.25, twist: 0.1, coil: 0.08, sway: 0.012, crouch: 0.03, heel: 0.08, head: 1 },
+  temper: { brace: 0.6, quick: 0.95, loose: 1.08, drag: 1.35, look: 0.8, shift: 0.8, hips: 0.3, sink: 0.7 },
+  run: { uL: [-0.25, 0, 0.32], lL: [-0.95, 0, -0.2], uR: [-0.25, 0, -0.32], lR: [-0.95, 0, 0.2], ch: [-0.04, 0, 0] },
+  reload: act(1.5, [0.3, { ...P.pray, hd: [0.24, 0, 0], ch: [0.1, 0, 0] }], [0.75, { hd: [0.28, 0, 0], sp: [0.08, 0, 0] }], [1.0, { uL: [-1.3, 0, 0.5], lL: [-0.6, 0, 0], uR: [-1.3, 0, -0.5], lR: [-0.6, 0, 0], hd: [-0.06, 0, 0], ch: [-0.06, 0, 0], sp: [0, 0, 0], ease: 'out' }], [1.25, {}]),
+  fidgets: [
+    act(3.4, [0.5, { uL: [-1.35, 0, 0.1], lL: [-1.0, 0, 0], hL: [0.3, 0, 0], uR: [-0.8, 0, 0.3], lR: [-1.5, 0, 0], ch: [0, 0.2, 0.04], hd: [0.08, 0.15, 0.08] }], [1.3, { uL: [-0.8, 0, -0.3], lL: [-1.5, 0, 0], hL: [0, 0, 0], uR: [-1.35, 0, -0.1], lR: [-1.0, 0, 0], hR: [0.3, 0, 0], ch: [0, -0.2, -0.04], hd: [0.08, -0.15, -0.08] }], [2.1, { ...P.pray, ch: [0.05, 0, 0], hd: [0.15, 0, 0] }], [2.8, {}]),
+    act(2.8, [0.35, { ...P.crossed, hd: [-0.06, 0.1, 0.12], ch: [-0.05, 0, 0] }], [0.9, { hd: [0.04, -0.2, -0.05] }], [1.3, { uR: [-1.2, 0.3, 0.05], lR: [-1.7, 0, 0], hR: [-0.2, 0, 0], hd: [0, -0.05, 0.05] }], [1.5, { hR: [0.4, 0, 0] }], [1.7, { hR: [-0.2, 0, 0] }], [1.9, { hR: [0.4, 0, 0] }], [2.4, {}])],
   clips: {
+    primary2: fling('cross', { end: 0.42 }), primary3: fling('under', { left: true, end: 0.42 }),
     primary0: point({ hand: -0.3, twist: 0.3, end: 0.4 }), primary1: mirror(point({ hand: -0.3, twist: 0.3, end: 0.4 })),
     a1: { ...skate({ wide: 1.35, lean: 0.1, time: 0.3, end: 0.66 }), turn: [0, 0.42, 1] },
     a2: seq(1, [0, { uL: [-0.8, 0, -0.35], lL: [-1.8, 0, 0], uR: [-0.8, 0, 0.35], lR: [-1.8, 0, 0], hd: [0.12, 0, 0] }], [0.25, { ch: [-0.15, 0, 0], hd: [-0.18, 0, 0], uL: [-1.5, 0, 0.55], lL: [-0.35, 0, 0], hL: [0.5, 0, 0], uR: [-1.5, 0, -0.55], lR: [-0.35, 0, 0], hR: [0.5, 0, 0], ease: 'out' }], [0.65, { uL: [-1.6, 0, 0.65], uR: [-1.6, 0, -0.65] }]),

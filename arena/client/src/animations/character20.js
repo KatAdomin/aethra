@@ -1,4 +1,5 @@
 // Desdém: queixo alto, mãos baixas, golpes curtos como quem espanta uma mosca. Só a suprema usa o corpo inteiro.
+import { P, act } from './gestures.js';
 import { back, finish, mirror, rush, seq, swing, whole } from './build.js';
 export default finish({
   style: { cadence: 10.4, stride: 0.95, knee: 1.15, arms: 0.8, armBias: 0, elbow: 0.45, lean: 0.12, bounce: 1, breath: 1.3, keep: 0.5 },
@@ -6,6 +7,12 @@ export default finish({
   idleExtra(g, t, k) { g('hd', 2, Math.sin(t * 0.6) * 0.06 * k); g('hR', 0, -Math.max(0, Math.sin(t * 1.6)) * 0.35 * k); },
   air: { tL: [-0.9, 0, 0.05], kL: [1.2, 0, 0], tR: [0.15, 0, 0], kR: [0.5, 0, 0], uL: [0.2, 0, 0.7], uR: [0.2, 0, -0.7], lL: [-0.4, 0, 0], lR: [-0.4, 0, 0], ch: [-0.05, 0, 0] },
   dead: { pos: [0, -0.76, 0], hp: [-1.5, 0.1, 0], uL: [-0.2, 0, 1.1], uR: [-1.6, 0, -0.2], lR: [-1.3, 0, 0], tL: [-0.05, 0, 0.15], tR: [-0.6, 0, -0.1], kR: [1.3, 0, 0], hd: [-0.05, -0.3, 0] },
+  // rei não corre: caça. Braços soltos, peito aberto, passadas enormes e sem esforço
+  gait: { duty: 0.26, kick: 0.25, lift: 0.17, width: 0.55, twist: 0.2, coil: 0.24, sway: 0.03, crouch: 0.03, toe: 0.12, heel: 0.2, head: 0.9 },
+  temper: { brace: 0.55, quick: 1.05, loose: 1.1, drag: 1.2, look: 0.9, shift: 1.2, hips: 0.48, sink: 0.6 },
+  fidgets: [
+    act(3.4, [0.4, { uR: [-1.15, 0, 0.1], lR: [-1.6, 0, 0], hR: [0.1, 0, 0], hd: [0.12, -0.12, 0.08] }], [0.8, { hR: [-0.6, 0, 0.3] }], [1.1, { hR: [0.4, 0, -0.3] }], [1.5, { ...P.chin, hd: [-0.05, -0.05, 0.22], ch: [-0.08, 0, 0] }], [2.4, { hd: [-0.12, 0.15, 0.18] }], [2.9, {}]),
+    act(3.2, [0.5, { ch: [-0.24, 0, 0], hd: [-0.4, 0, 0.05], ...P.wide }], [0.8, { ch: [-0.2, 0, 0] }], [0.95, { ch: [-0.27, 0, 0], hd: [-0.44, 0, 0.05] }], [1.1, { ch: [-0.2, 0, 0] }], [1.25, { ch: [-0.27, 0, 0] }], [1.6, { uR: [-1.0, 0.8, -0.35], lR: [-2.05, 0, 0], uL: [0.1, 0, 0.2], lL: [-0.3, 0, -0.1], hd: [0.1, 0, 0], ch: [0.04, 0, 0] }], [2.6, {}])],
   clips: {
     primary0: swing({ t: 0.1, end: 0.38, twist: 0.45 }), primary1: back({ t: 0.1, end: 0.38, twist: 0.45 }), primary2: mirror(swing({ t: 0.1, end: 0.46, twist: 0.8, a: -1.7 })),
     a1: rush({ time: 0.24, end: 0.55, lean: 0.4, arms: 'back' }),

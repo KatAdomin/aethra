@@ -100,6 +100,6 @@ export function holdProp(ch) {
     keep(v) { kept = v; },
     /** Chamar quando um golpe começa: só mostra a arma se a animação pedir. */
     use(clip) { const c = ch.anim.set.clips[clip]; if (c?.prop) t = Math.max(1.3, c.keys[c.keys.length - 1][0] + 0.25); },
-    update(dt) { t = Math.max(0, t - dt); k += (((kept ?? t > 0) ? 1 : 0) - k) * (1 - Math.exp(-22 * dt)); o.scale.setScalar(Math.max(0.01, k * size)); o.visible = k > 0.05; },
+    update(dt) { const A = ch.anim, own = A.load > 0.25 && A.set.reload?.prop || A.act?.soft && A.act.c.prop; if (own) t = Math.max(t, 0.12); t = Math.max(0, t - dt); k += (((kept ?? t > 0) ? 1 : 0) - k) * (1 - Math.exp(-22 * dt)); o.scale.setScalar(Math.max(0.01, k * size)); o.visible = k > 0.05; },
   };
 }

@@ -1,4 +1,5 @@
 // Costas curvadas, gestos pequenos; a energia toda aparece quando toca: a mão esquerda segura as cordas e a direita bate.
+import { P, act } from './gestures.js';
 import { finish, rush, seq, whole } from './build.js';
 const HOLD = { uL: [-0.95, 0, 0.45], lL: [-1.1, 0, 0], ch: [0.08, 0, 0], hd: [-0.1, 0.1, 0] };   // o braço do instrumento
 export default finish({
@@ -7,6 +8,13 @@ export default finish({
   idleExtra(g, t, k) { g('fR', 0, -Math.max(0, Math.sin(t * 5.2)) * 0.2 * k); g('hd', 0, Math.sin(t * 5.2) * 0.02 * k); },
   air: { tL: [-0.6, 0, 0.1], kL: [0.9, 0, 0], tR: [-0.2, 0, -0.1], kR: [0.8, 0, 0], uL: [-0.4, 0, 0.6], uR: [-0.4, 0, -0.6], lL: [-0.8, 0, 0], lR: [-0.8, 0, 0] },
   dead: { pos: [0, -0.77, 0.08], hp: [1.46, 0, 0], uL: [-2.2, 0, 0.6], uR: [-0.3, 0, -0.6], tL: [0.05, 0, 0.12], tR: [0, 0, -0.1], hd: [-0.2, 0.6, 0] },
+  // idoso apressado: arrasta o pé, tronco curvado, braços quase parados
+  gait: { duty: 0.42, kick: 0.13, lift: 0.07, width: 0.75, twist: 0.12, coil: 0.1, sway: 0.03, roll: 0.09, crouch: 0.08, heel: 0.1, toe: 0.25, head: 0.6 },
+  temper: { brace: 0.5, quick: 0.8, loose: 0.95, drag: 1, look: 0.9, shift: 0.8, hips: 0.25, sink: 1.3 },
+  reload: { ...act(1.5, [0.25, { uL: [-1.4, 0, 0.35], lL: [-1.0, 0, 0], uR: [-0.3, 0, 0.1], lR: [-1.35, 0, 0.7], hd: [0.05, 0.4, 0.15] }], [0.5, { hL: [0, 0.7, 0] }], [0.7, { hL: [0, -0.7, 0], hd: [0.05, 0.42, 0.2] }], [0.9, { hL: [0, 0.7, 0] }], [1.1, { hL: [0, 0, 0], uR: [-0.7, 0, 0.05], hd: [-0.1, 0.1, 0] }], [1.22, { uR: [-0.25, 0, 0.1], hd: [0.12, 0.1, 0], ease: 'out' }], [1.32, {}]), prop: 'guitar' },
+  fidgets: [
+    act(3.4, [0.5, { ...P.behind, ch: [-0.02, 0, 0], sp: [-0.02, 0, 0], hd: [-0.18, 0, 0] }], [1.0, { ch: [-0.16, 0, 0], sp: [-0.1, 0, 0], hd: [-0.3, 0, 0] }], [1.6, { ch: [-0.18, 0.12, 0] }], [2.1, { ch: [0.16, 0, 0], sp: [0.14, 0, 0], hd: [-0.1, 0.2, 0] }], [2.9, {}]),
+    act(3, [0.4, { uR: [-0.65, 0.85, -0.08], lR: [-1.95, 0, 0], hd: [-0.08, 0, 0] }], [0.8, { uR: [-0.45, 0.8, 0], lR: [-1.75, 0, 0] }], [1.2, { uR: [-0.65, 0.85, -0.08], lR: [-1.95, 0, 0], hd: [-0.05, 0.2, 0.06] }], [1.6, { uR: [-0.45, 0.8, 0], lR: [-1.75, 0, 0] }], [2.4, {}])],
   clips: {
     primary0: { prop: 'guitar', end: 0.5, keys: [[0, { ...HOLD, uR: [-0.75, 0, 0.05], lR: [-1.75, 0, 0.5] }], [0.09, { uR: [-0.3, 0, 0.1], lR: [-1.35, 0, 0.7], ch: [0.12, 0.1, 0], ease: 'out' }], [0.3, {}]] },
     primary1: { prop: 'guitar', end: 0.5, keys: [[0, { ...HOLD, uR: [-0.25, 0, 0.1], lR: [-1.3, 0, 0.7] }], [0.09, { uR: [-0.8, 0, 0], lR: [-1.8, 0, 0.4], ch: [0.05, -0.1, 0], hd: [-0.25, 0.15, 0], ease: 'out' }], [0.3, {}]] },
