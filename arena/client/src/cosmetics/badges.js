@@ -2,7 +2,8 @@
 // Aqui se desenha; o catálogo e as regras ficam em shared/cosmetics.js.
 import { esc, portrait } from '../dom.js';
 import { getItem } from '../../../shared/cosmetics.js';
-import { CHARACTERS, displayName } from '../../../shared/characters/index.js';
+import { formFrame } from './frames-form.js';
+import { CHARACTERS, CHARACTER_IDS, displayName } from '../../../shared/characters/index.js';
 
 const at = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * 360, i)).join('');
 const petal = (r, w, l) => `M32 ${32 - r}q${w} ${-l * 0.55} 0 ${-l}q${-w} ${l * 0.45} 0 ${l}`;
@@ -23,7 +24,7 @@ const ICONS = {
 };
 const rope = at(20, a => `<ellipse cx="50" cy="4.5" rx="8.5" ry="3.6" transform="rotate(${a} 50 50) rotate(24 50 4.5)" fill="#e8c88f" stroke="#7a4d2c" stroke-width="1.3"/>`);
 /** Molduras num quadro de 100; passam um pouco da borda do ícone. */
-const FRAMES = {
+export const FRAMES = {
   'frame.line': '<path d="M1.5 1.500h97v97h-97z" fill="none" stroke="#f6eee0" stroke-width="3"/>',
   'frame.corner': `<g fill="none" stroke="#f6eee0" stroke-width="6">${at(4, a => `<path d="M-1 26V-1h27" transform="rotate(${a} 50 50)"/>`)}</g>`,
   'frame.brush': '<path d="M-4 -2 38-5 103-3 104 40 101 104 52 102-5 105-3 60zM5 5 3 58 6 95l45-2 43 2 1-52L93 4 40 6z" fill="#120d26" fill-rule="evenodd"/><path d="M-4-2 38-5 24 3 5 5 4 30zM103 62l-2 42-34-1 27-8z" fill="#d8473d"/>',
@@ -33,12 +34,14 @@ const FRAMES = {
   'frame.beads': '<path d="M1 1h98v98H1z" fill="none" stroke="#2b1a10" stroke-width="2.500"/><g fill="#7a4526" stroke="#2b1a10" stroke-width="1.300"><circle cx="11.1" cy="1.0" r="5.200"/><circle cx="22.2" cy="1.0" r="5.200"/><circle cx="33.3" cy="1.0" r="5.200"/><circle cx="44.4" cy="1.0" r="5.200"/><circle cx="55.6" cy="1.0" r="5.200"/><circle cx="66.7" cy="1.0" r="5.200"/><circle cx="77.8" cy="1.0" r="5.200"/><circle cx="88.9" cy="1.0" r="5.200"/><circle cx="99.0" cy="11.1" r="5.200"/><circle cx="99.0" cy="22.2" r="5.200"/><circle cx="99.0" cy="33.3" r="5.200"/><circle cx="99.0" cy="44.4" r="5.200"/><circle cx="99.0" cy="55.6" r="5.200"/><circle cx="99.0" cy="66.7" r="5.200"/><circle cx="99.0" cy="77.8" r="5.200"/><circle cx="99.0" cy="88.9" r="5.200"/><circle cx="11.1" cy="99.0" r="5.200"/><circle cx="22.2" cy="99.0" r="5.200"/><circle cx="33.3" cy="99.0" r="5.200"/><circle cx="44.4" cy="99.0" r="5.200"/><circle cx="55.6" cy="99.0" r="5.200"/><circle cx="66.7" cy="99.0" r="5.200"/><circle cx="77.8" cy="99.0" r="5.200"/><circle cx="88.9" cy="99.0" r="5.200"/><circle cx="1.0" cy="11.1" r="5.200"/><circle cx="1.0" cy="22.2" r="5.200"/><circle cx="1.0" cy="33.3" r="5.200"/><circle cx="1.0" cy="44.4" r="5.200"/><circle cx="1.0" cy="55.6" r="5.200"/><circle cx="1.0" cy="66.7" r="5.200"/><circle cx="1.0" cy="77.8" r="5.200"/><circle cx="1.0" cy="88.9" r="5.200"/></g><g fill="#f1d795" stroke="#7a5a1c" stroke-width="1.500"><circle cx="1" cy="1" r="7.600"/><circle cx="99" cy="1" r="7.600"/><circle cx="1" cy="99" r="7.600"/><circle cx="99" cy="99" r="7.600"/></g><path d="M99 107v10M95 107l-2 9M103 107l2 9" stroke="#3f7d5a" stroke-width="2.600" stroke-linecap="round"/>',
   'frame.gold': '<path d="M0 0h100v100H0z" fill="none" stroke="#8a5a14" stroke-width="8"/><path d="M0 0h100v100H0z" fill="none" stroke="#f3c55f" stroke-width="5"/><path d="M6.5 6.500h87v87h-87z" fill="none" stroke="#ffe9a8" stroke-width="1.6"/><path d="M50-9 59 0l-9 9-9-9zM50 91l9 9-9 9-9-9zM-9 50 0 41l9 9-9 9zM91 50l9-9 9 9-9 9z" fill="#ffe9a8" stroke="#8a5a14" stroke-width="1.5"/>',
 };
-export const CARDS = ['card.map01', 'card.map02', 'card.map03', 'card.map04', 'card.waves', 'card.rays', 'card.slashes', 'card.aurora', 'card.parade'];
+for (const id of CHARACTER_IDS) FRAMES[`frame.m${id.slice(-2)}`] = formFrame(id.slice(-2), CHARACTERS[id].colors);
+const FORM_CARDS = CHARACTER_IDS.map(id => `card.m${id.slice(-2)}`);
+export const CARDS = ['card.map01', 'card.map02', 'card.map03', 'card.map04', 'card.waves', 'card.rays', 'card.slashes', 'card.aurora', 'card.parade', ...FORM_CARDS];
 export const BADGES = [...Object.keys(ICONS), ...Object.keys(FRAMES), ...CARDS];
 
 const svg = (inner, v) => `<svg viewBox="0 0 ${v} ${v}" aria-hidden="true">${inner}</svg>`;
 /** Ícone com moldura. p: { hero, l: aparência, b: { icon, frame } }. Sem ícone escolhido, é o retrato do personagem com a skin dele. */
 export const avatar = (p, alt = displayName(p.hero)) => `<span class="ava" style="--c:${CHARACTERS[p.hero]?.colors.main || '#6fd3ff'}" role="img" aria-label="${esc(alt)}">${ICONS[p.b?.icon] ? svg(ICONS[p.b.icon], 64) : `<img src="${portrait(p.hero, p.l?.skin)}" alt="">`}${FRAMES[p.b?.frame] ? `<i>${svg(FRAMES[p.b.frame], 100)}</i>` : ''}</span>`;
 /** Fundo do perfil. */
-export const cardArt = (id, hero) => `<span class="pcard-art" data-card="${CARDS.includes(id) ? id : ''}" style="--c:${CHARACTERS[hero]?.colors.main || '#6fd3ff'}${/^card\.map/.test(id) && CARDS.includes(id) ? `;background-image:url(${new URL(`../../assets/maps/${id.slice(5)}.webp`, import.meta.url).href})` : ''}"></span>`;
+export const cardArt = (id, hero) => `<span class="pcard-art" data-card="${CARDS.includes(id) ? id : ''}" ${FORM_CARDS.includes(id) ? 'data-of' : ''} style="--c:${CHARACTERS[hero]?.colors.main || '#6fd3ff'}${/^card\.m/.test(id) && CARDS.includes(id) ? `;background-image:url(${new URL(`../../assets/${FORM_CARDS.includes(id) ? 'perfis' : 'maps'}/${id.slice(5)}.webp`, import.meta.url).href})` : ''}"></span>`;
 export const titleText = id => getItem(id)?.name || '';

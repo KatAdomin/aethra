@@ -140,6 +140,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Cena de MVP**: quem ganha sai de `shared/mvp.js`; cada personagem tem a sua cena em `client/src/mvp/scenes/`. Um personagem novo precisa de uma. Tabela das cenas e como fazer: `docs/MVP.md`.
 
+**Formação**: a honra de cada personagem e as cinco recompensas ficam em `shared/formation.js`; os nomes das peças, em `shared/formation-items.js`. Uma skin de raridade `rare` vira sozinha a recompensa de 1.000 do personagem. Detalhes em `docs/FORMACAO.md`.
+
 **Voo e passivas**: o dano extra no ar e a altura máxima ficam em `flight`, em `shared/config.js`; os números e textos das passivas, em `shared/characters/passives.js`, e as regras, em `shared/sim/passives.js`. Tabela completa em `docs/VOO-E-PASSIVAS.md`.
 
 **Ritmo da luta**: vida, dano, curas, golpes de perto, pentes e recargas saem de `shared/characters/pace.js`, que multiplica as fichas de todos de uma vez. Explicação em `docs/RITMO-E-EFEITOS-DE-SKIN.md`.

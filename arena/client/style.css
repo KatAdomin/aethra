@@ -96,3 +96,5 @@ input:not([type=range]):not([type=checkbox]),select{background:rgba(10,7,26,.55)
 .mv{font:italic 700 15px/1 "Barlow C";background:#ffcf5a;color:#1a1030;padding:2px 7px 3px;margin-left:4px;clip-path:polygon(0 0,100% 0,calc(100% - 4px) 100%,0 100%)}.watch{width:100%;margin-bottom:12px}
 @media(max-width:560px){#score td:first-child{position:relative}#score .mv{position:absolute;left:6px;bottom:0;margin:0;font-size:9px;padding:1px 4px}}
 #ban.end{font-size:clamp(56px,10vw,132px);top:32%}#ban.ally{--t:var(--ally)}#ban.enemy{--t:var(--enemy)}
+
+.earned.mine{margin-bottom:4px}.earned.mine img{width:44px;height:44px;object-fit:cover;object-position:50% 20%}.earned.mine b{color:#ff9d5c}.earned.mine b.down{color:var(--enemy)}.earned.mine strong{color:#ffcf5a}@media (max-height:520px){.earned.mine img{width:30px;height:30px}}

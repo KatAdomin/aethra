@@ -6,6 +6,7 @@
 // client/src/animations/extras.js (animações) ou em client/assets/skins/ (skins, geradas por tools/build_skins.py). Nada muda nos arquivos dos personagens.
 import { CHARACTERS, CHARACTER_IDS, displayName } from './characters/index.js';
 import { SEASON } from './season.js';
+import { FORMATION } from './formation-items.js';
 
 export const CATEGORIES = [
   { id: 'skin', name: 'Skins' },
@@ -57,10 +58,13 @@ const KINDS = { casual: ['Casual', 'casual'], fighter: ['Combatente', 'fighter']
 
 /** Como se consegue: `gems` custa diamantes na Loja (skins, pelo preço da raridade); `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega,
  *  quando a meta é cumprida: `how` é o texto e `goal` é [o que conta em shared/record.js, quanto].
+ *  `form` vem da Formação, a honra de cada personagem (shared/formation.js); `of` diz de quem é, nas peças de perfil, que servem com qualquer um.
  *  `pass` só existe no passe de batalha (shared/pass.js): aparece na temporada dele (`season`) enquanto ela estiver aberta e, depois, só para quem o tem. */
 const item = (id, name, desc, more) => { const slot = id.split('.')[0]; return { id, slot, category: SLOTS[slot].category, name, desc, by: 'free', ...more }; };
 const prize = (id, name, desc, how, ...goal) => item(id, name, desc, { by: 'reward', how, goal });
 const season = (at, id, name, desc, more) => item(id, name, desc, { by: 'pass', season: at, how: 'Recompensa exclusiva do passe de batalha.', ...more });
+const form = ([id, [frame, card, title, arrival, how, finish, blow]]) => { const n = displayName(id), k = `m${id.slice(-2)}`, by = { by: 'form' }, mine = { ...by, of: id }, only = { ...by, character: id }; return [
+  item(`frame.${k}`, frame, `Moldura da Formação de ${n}.`, mine), item(`card.${k}`, card, `Perfil da Formação de ${n}.`, mine), item(`title.${k}`, title, `Título da Formação de ${n}.`, mine), item(`arrival.${k}`, arrival, how, only), item(`finish.${k}`, finish, blow, only)]; };
 const skin = (hero, kind, rarity, desc) => item(`skin.${hero}.${kind}`, KINDS[kind][0], desc, { character: hero, by: 'gems', rarity, set: KINDS[kind][1] });
 export const ITEMS = [
   skin('character01', 'casual', 'common', 'Blusão claro e largo, calça escura justa e tênis cinza. A venda continua no lugar.'),
@@ -87,6 +91,7 @@ export const ITEMS = [
   skin('character10', 'punk', 'epic', 'Jaqueta curta de oncinha com pelo, saia jeans, meia-calça rasgada, laço e botas.'),
   skin('character10', 'stage', 'legendary', 'Pronta para o show: gravata, mangas soltas, saia pregueada, meias altas e fones.'),
   ...CHARACTER_IDS.map(id => item(`skin.${id}`, 'Aparência original', 'O visual com que o personagem foi criado.', { character: id, by: 'starter' })),
+  ...Object.entries(FORMATION).flatMap(form),
   item('trail.sole', 'Solado', 'A marca escura do calçado, bem de leve.'),
   item('trail.light', 'Passo claro', 'A marca do calçado num tom claro da cor do personagem.'),
   item('trail.paw', 'Patinha', 'Uma patinha pequena no lugar do pé.'),
@@ -165,8 +170,8 @@ export const getItem = id => BY_ID.get(id);
 export const priceOf = i => i?.by === 'gems' ? RARITIES[i.rarity].price : 0;
 /** As skins de um conjunto. */
 export const inSet = id => ITEMS.filter(i => i.set === id);
-/** Aparece nas listas? Item do passe fechado só para quem já o tem. */
-export const listed = (i, bag) => i.by !== 'pass' || SEASON.open && i.season === SEASON.id || owns(bag, i);
+/** Aparece nas listas? Os da Formação e os do passe fechado, só para quem já os tem. */
+export const listed = (i, bag) => i.by === 'form' ? owns(bag, i) : i.by !== 'pass' || SEASON.open && i.season === SEASON.id || owns(bag, i);
 /** Nome completo: as skins levam o nome do personagem junto. */
 export const titleOf = i => i.slot === 'skin' && i.by !== 'starter' ? `${displayName(i.character)} ${i.name}` : i.name;
 /** Arquivo do modelo e do retrato, dentro de client/assets e sem extensão. Skin de outro personagem ou que não existe cai no original. */

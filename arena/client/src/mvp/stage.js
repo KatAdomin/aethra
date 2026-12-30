@@ -1,7 +1,7 @@
 // Palco das cenas de MVP: um filme curto, com o personagem, o cenário dele, a câmera por planos e o quadro final congelado como página de gibi.
 // Cada cena é um arquivo em scenes/ (o roteiro está explicado em docs/MVP.md). Aqui fica só o que todas usam.
 import * as THREE from '../../lib/three.module.min.js';
-import { makeCharacter } from '../character.js';
+import { PEN, makeCharacter } from '../character.js';
 import { holdProp } from '../props.js';
 import { Effects } from '../fx.js';
 import { sfx, ui } from '../audio.js';
@@ -126,4 +126,4 @@ export class Stage {
   dispose() { const K = this.ch.entry; this.ch.dispose(); this.fx.clear(); this.scene.traverse(o => { if (o.isSkinnedMesh) return; for (const m of [].concat(o.material || [])) { m.map?.dispose?.(); m.dispose(); } o.geometry?.dispose(); }); this.key.shadow?.map?.dispose(); this.ink.dispose(); this.done = true; return K; }
 }
 /** Monta a cena pronta para rodar. */
-export async function openStage(screen, id, skin, opt) { const [script, ch] = await Promise.all([loadScene(id), makeCharacter(id, { skin, outline: 0x0c0a14, width: 0.006 })]); return new Stage(screen, id, script, ch, opt); }
+export async function openStage(screen, id, skin, opt) { const [script, ch] = await Promise.all([loadScene(id), makeCharacter(id, { skin, outline: PEN, width: 0.009 })]); return new Stage(screen, id, script, ch, opt); }

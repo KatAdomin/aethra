@@ -6,6 +6,7 @@ import { claim, purchase, wear, publicLook, badgeOf } from '../shared/cosmetics.
 import { record, reap, emptyRecord, fixRecord, totals } from '../shared/record.js';
 import { STARTERS, buy, collect, claimRank, fixHonor, hasHero, settle } from '../shared/honor.js';
 import { fixElo, settleElo } from '../shared/rank.js';
+import { collectForm, formOf, shareOut } from '../shared/formation.js';
 import { SEASON } from '../shared/season.js';
 import { collectPass, earnXp, fixPass, openPlus } from '../shared/pass.js';
 
@@ -22,7 +23,7 @@ export class Accounts {
   constructor(store = new FileStore('accounts')) {
     this.store = store; this.byToken = new Map(); this.byName = new Map(); this.made = []; const old = Date.now() - IDLE_DAYS * DAY;
     // conta criada só por abrir a página, que nunca jogou nem voltou, sai depois de 90 dias
-    for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && !a.items && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); a.honor = fixHonor(a.honor); a.elo = fixElo(a.elo); claimRank(a.honor, a.elo); if (a.pass || SEASON.open) a.pass = fixPass(a.pass); if (!this.can(a, a.hero)) a.hero = STARTERS[0]; }   // contas de antes da honra
+    for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && !a.items && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); a.honor = fixHonor(a.honor); shareOut(a.honor, a.rec); a.elo = fixElo(a.elo); claimRank(a.honor, a.elo); if (a.pass || SEASON.open) a.pass = fixPass(a.pass); if (!this.can(a, a.hero)) a.hero = STARTERS[0]; }   // contas de antes da honra
   }
   get(id) { return typeof id === 'string' ? this.store.get(id) : undefined; }
   index(a, old) { if (old !== undefined) this.byName.get(old)?.delete(a); const k = fold(a.name); this.byName.has(k) ? this.byName.get(k).add(a) : this.byName.set(k, new Set([a])); if (old !== undefined && !this.byName.get(old)?.size) this.byName.delete(old); }
@@ -40,7 +41,7 @@ export class Accounts {
   update(a, { name, hero, open, show }) { if (name !== undefined) { const old = fold(a.name); a.name = cleanName(name); this.index(a, old); } if (typeof open === 'boolean') a.open = open; if (VIEWERS.includes(show)) a.show = show; if (this.can(a, hero)) a.hero = hero; this.store.touch(); }
   // ---- cosméticos: `items` e `looks` ficam na própria conta (contas antigas não tinham)
   /** Pedido do jogador: pegar ou comprar na Loja, usar, comprar personagem ou receber do Caminho da honra. Devolve o motivo quando não dá. */
-  bag(a, m) { const why = m.do === 'claim' ? claim(a, m.id) : m.do === 'gems' ? purchase(a, m.id) : m.do === 'wear' ? wear(a, m.hero, m.slot, m.id) : m.do === 'buy' ? buy(a.honor, m.hero) : m.do === 'collect' ? collect(a.honor, m.at, m.hero) : m.do === 'pass' ? collectPass(a, m.n, m.track) : m.do === 'plus' ? openPlus(a) : 'Não entendi o pedido.'; if (!why) this.store.touch(); return why; }
+  bag(a, m) { const why = m.do === 'claim' ? claim(a, m.id) : m.do === 'gems' ? purchase(a, m.id) : m.do === 'wear' ? wear(a, m.hero, m.slot, m.id) : m.do === 'buy' ? buy(a.honor, m.hero) : m.do === 'collect' ? collect(a.honor, m.at, m.hero) : m.do === 'form' ? collectForm(a, m.hero, m.at) : m.do === 'pass' ? collectPass(a, m.n, m.track) : m.do === 'plus' ? openPlus(a) : 'Não entendi o pedido.'; if (!why) this.store.touch(); return why; }
   /** Uma partida acabou para esta conta (Match.report). Soma no registro, entrega as recompensas cumpridas e, se a
    *  partida vale honra (open), acerta honra, moedas e o passe. ranked: vale Elo, mesmo saindo antes de a luta começar.
    *  Devolve { won, gain }, ou null se nada contou. */
@@ -53,7 +54,7 @@ export class Accounts {
   /** O que `who` pode ver do perfil de `a`. Nome, identificador, aparência e cartão são sempre públicos; estatísticas e partidas, conforme a escolha do dono. */
   profile(a, who) {
     const mine = a === who, show = a.show || 'all', see = mine || show === 'all' || show === 'friends' && !!a.friends?.includes(who?.id), rec = see && fixRecord(a.rec);
-    return { id: a.id, name: a.name, hero: a.hero, created: a.created, l: this.look(a, a.hero), b: this.badge(a), ...see ? { rec: totals(rec), log: rec.log, honor: { now: a.honor.now, top: a.honor.top, best: a.honor.best }, elo: { now: a.elo.now, top: a.elo.top } } : { closed: show } };
+    return { id: a.id, name: a.name, hero: a.hero, created: a.created, l: this.look(a, a.hero), b: this.badge(a), ...see ? { rec: totals(rec), log: rec.log, honor: { now: a.honor.now, top: a.honor.top, best: a.honor.best, by: Object.fromEntries(Object.keys(a.honor.by).map(id => [id, formOf(a.honor, id).now])) }, elo: { now: a.elo.now, top: a.elo.top } } : { closed: show } };
   }
   /** Aparência que os outros veem quando a conta usa este personagem. */
   look(a, hero) { return publicLook(a, hero); }

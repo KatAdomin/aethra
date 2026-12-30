@@ -1,7 +1,7 @@
 // Vitrine 3D: mostra o personagem escolhido no lobby e na escolha de personagem.
 // A câmera recebe só um enquadramento (`rig`) e as margens ocupadas pela interface (`pad`), e se ajusta sozinha.
 import * as THREE from '../lib/three.module.min.js';
-import { makeCharacter } from './character.js';
+import { PEN, makeCharacter } from './character.js';
 import { Effects } from './fx.js';
 import { themeOf, extra } from './effects/skins.js';
 import { holdProp } from './props.js';
@@ -61,14 +61,14 @@ export class Showroom {
   /** Troca o modelo se a skin mudou. Pode ser chamado à vontade. fresh: personagem novo na vitrine, com chegada. */
   async dress(fresh) {
     const id = this.id, skin = id && this.skin, model = id && modelOf(id, skin); if (fresh) this.fresh = true; if (this.model === model) return; this.model = model;
-    let c; try { c = await makeCharacter(id, { skin, outline: 0x0c0a14, width: 0.005 }); } catch (e) { if (this.model === model) this.model = null; if (fresh) throw e; return; } if (this.model !== model) return c.dispose();
+    let c; try { c = await makeCharacter(id, { skin, outline: PEN, width: 0.0085 }); } catch (e) { if (this.model === model) this.model = null; if (fresh) throw e; return; } if (this.model !== model) return c.dispose();
     const again = this.trial, first = this.fresh, turn = this.turn; this.fresh = false; this.endTrial(); this.ch?.dispose(); this.fx.clear(); this.ch = c; this.scene.add(c.root); this.prop = holdProp(c);
     const col = CHARACTERS[id].colors; this.ring.material.color.set(col.main); this.back.color.set(col.main); this.env.tint.value.set(col.main); c.u.fadeColor.value.set(col.main); this.enter = 0; this.turn = first ? 0 : turn; this.spin = 0; if (again) return this.preview(again.slot, again.item); this.pose(); if (!first) return this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5); const a = this.worn(id).arrival; if (a) arrive(this.fx, a, { x: 0, y: 0, z: 0 }, id); else this.fx.ring({ x: 0, y: 0, z: 0 }, col.main, 0.3, 1.6, 0.5);
   }
   /** Mostra os outros integrantes da equipe em volta. list: [{ id, name, hero, at }] */
   setMates(list) {
     this.mates = this.mates.filter(m => { const w = list.find(x => x.id === m.id && x.hero === m.hero && x.l?.skin === m.look?.skin); if (w) { m.name = w.name; m.look = w.l; return true; } m.gone = true; m.ch?.dispose(); return false; });
-    for (const p of list) if (!this.mates.some(m => m.id === p.id)) { const m = { id: p.id, name: p.name, hero: p.hero, look: p.l, ch: null, k: 0, t: 3 + Math.random() * 8 }; this.mates.push(m); makeCharacter(p.hero, { skin: p.l?.skin, outline: 0x0c0a14, width: 0.005 }).then(c => { if (m.gone) return c.dispose(); m.ch = c; c.u.fadeColor.value.set(CHARACTERS[p.hero].colors.main); this.scene.add(c.root); }, () => { m.gone = true; this.mates = this.mates.filter(x => x !== m); }); }
+    for (const p of list) if (!this.mates.some(m => m.id === p.id)) { const m = { id: p.id, name: p.name, hero: p.hero, look: p.l, ch: null, k: 0, t: 3 + Math.random() * 8 }; this.mates.push(m); makeCharacter(p.hero, { skin: p.l?.skin, outline: PEN, width: 0.0085 }).then(c => { if (m.gone) return c.dispose(); m.ch = c; c.u.fadeColor.value.set(CHARACTERS[p.hero].colors.main); this.scene.add(c.root); }, () => { m.gone = true; this.mates = this.mates.filter(x => x !== m); }); }
     this.mates.sort((a, b) => list.findIndex(x => x.id === a.id) - list.findIndex(x => x.id === b.id));
   }
   /** Nomes acima da equipe, em HTML. */
@@ -95,7 +95,7 @@ export class Showroom {
       const R = 1, ease = q => q * q * (3 - 2 * q), k = ease(Math.min(1, T.t / 0.6, (T.life - T.t) / 0.7)), v = 5.2 * Math.min(1, k * 1.5); T.a = (T.a ?? 0) + v / R * dt; const x = Math.sin(T.a) * R * k, z = Math.cos(T.a) * R * k; r.position.set(x, 0, z); r.rotation.y = T.a + Math.PI / 2; T.trail.update(dt, { ch: this.ch, p: r.position, on: k > 0.55, ground: true }); return { ground: true, vz: v };
     }
     if (T.slot === 'skin') { if (at(0.7)) this.demo(0); if (at(1.3)) this.demo(2); if (at(2.3)) this.demo(4); }   // skin com efeito próprio: ataque, habilidade e suprema
-    if (T.slot === 'arrival') { r.visible = T.t > 0.45; if (at(0.35)) arrive(this.fx, T.item, { x: 0, y: 0, z: 0 }, this.id); if (at(0.45)) this.enter = 0; }
+    if (T.slot === 'arrival') { r.visible = T.t > (this.ch.coming ? 0.36 : 0.45); if (at(0.35)) arrive(this.fx, T.item, { x: 0, y: 0, z: 0 }, this.id, this.ch); if (at(0.45) && !this.ch.coming) this.enter = 0; }
     if (T.slot === 'finish') { if (at(0.7)) { this.ch.anim.play('primary0'); this.prop?.use('primary0'); this.fx.cast(this.id, 0, this.ch, [0, 0, 0], 0); sfx(this.id, 0); } if (at(0.95)) { finish(this.fx, T.item, new THREE.Vector3(...FOE), this.id, this.id, AIM); if (T.foe) T.foe.root.visible = false; } const k = Math.min(1, T.t * 5, (T.life - T.t) * 3); r.rotation.y = AIM * k; r.position.x = SIDE * k; T.foe?.update(dt, still); }
     return still;
   }

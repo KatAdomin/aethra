@@ -3,7 +3,7 @@ import { read, write } from './wire.mjs'; import './locked.mjs'; import test fro
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { createHash } from 'node:crypto';
 import { HONOR, COINS, LOCKED, PASS_HERO, PRICE, ROAD, STAGES, STARTERS, buy, collect, emptyHonor, fixHonor, hasHero, ready, settle, stageState } from '../shared/honor.js';
 import { CHARACTER_IDS, displayName } from '../shared/characters/index.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { PROTOCOL } from '../shared/config.js'; import { RANKS } from '../shared/rank.js';
-const g = (r, more) => ({ r, t: 300, k: 0, x: 0, a: 0, dmg: 500, heal: 0, obj: 0, ...more });
+const g = (r, more) => ({ r, h: 'character01', t: 300, k: 0, x: 0, a: 0, dmg: 500, heal: 0, obj: 0, ...more });
 
 test('começam liberados os quatro primeiros', () => { assert.deepEqual(STARTERS.map(displayName), ['Gojou', 'Yuuji', 'Megumi', 'Nobara']); assert.equal(LOCKED.length, CHARACTER_IDS.length - 4 - (PASS_HERO ? 1 : 0) - RANKS.filter(r => r.hero).length); for (const id of STARTERS) assert.ok(hasHero(emptyHonor(), id)); for (const id of LOCKED) assert.ok(!hasHero(emptyHonor(), id)); });
 test('vitória 20, cada seguida 2 a mais, derrota tira 10 e zera a sequência', () => {
@@ -31,7 +31,8 @@ test('o personagem do passe não se compra nem sai do Caminho; quem o recebeu fi
   assert.equal(PASS_HERO, 'character40'); const h = emptyHonor(); h.coins = PRICE; h.top = 500; assert.ok(!LOCKED.includes(PASS_HERO)); assert.ok(!hasHero(h, PASS_HERO)); assert.match(buy(h, PASS_HERO), /passe/); assert.match(collect(h, 500, PASS_HERO), /Escolha/); assert.equal(h.coins, PRICE);
   h.heroes[PASS_HERO] = 5; assert.ok(hasHero(h, PASS_HERO)); assert.deepEqual(fixHonor(h).heroes, { [PASS_HERO]: 5 }, 'sobrevive à leitura da conta');
 });
-test('dado com defeito ou de conta antiga vira uma honra válida', () => { for (const x of [undefined, null, 5, 'a', [], { now: -3, got: 'x', heroes: null }]) assert.deepEqual(fixHonor(x), emptyHonor()); assert.deepEqual(fixHonor({ now: 30, top: 1e99, run: 2.5, got: [100, 100, 101], heroes: { character05: 1, character01: 1, outro: 1 } }), { ...emptyHonor(), now: 30, top: 30, got: [100], heroes: { character05: 1 } }); });
+test('dado com defeito ou de conta antiga vira uma honra válida', () => { const old = () => { const o = emptyHonor(); delete o.shared; return o; };   // sem a marca, a honra ainda vai ser dividida entre os personagens
+  for (const x of [undefined, null, 5, 'a', [], { now: -3, got: 'x', heroes: null }]) assert.deepEqual(fixHonor(x), x && typeof x === 'object' ? old() : emptyHonor()); assert.deepEqual(fixHonor({ now: 30, top: 1e99, run: 2.5, got: [100, 100, 101], heroes: { character05: 1, character01: 1, outro: 1 } }), { ...old(), now: 30, top: 30, got: [100], heroes: { character05: 1 } }); });
 test('na partida só entra quem está liberado, e quatro contas novas nunca repetem', async () => {
   await loadAll(); for (let seed = 1; seed < 30; seed++) { const m = new Match({ seed }), can = id => STARTERS.includes(id), p = [0, 1, 2, 3].map(i => m.addPlayer({ name: 'p' + i, team: 0, can })); assert.equal(new Set(p.map(x => x.hero)).size, 4); assert.ok(p.every(x => can(x.hero))); assert.equal(m.setHero(p[0].id, 'character08'), false); assert.ok(m.setHero(p[0].id, 'character02')); }
 });
@@ -60,7 +61,7 @@ test('servidor: compra, caminho, honra e volta de quem caiu', async t => {
     const w = await open({ t: 'join', mode: 'back', token, map: 'any' }); await until(() => w.got.welcome && k.closed); assert.equal(k.closed, 4001); assert.equal(w.got.welcome.id, id);
     w.ws.terminate(); await until(() => v.r.find(x => x.id === id)?.off); await until(() => !v.r.some(x => x.id === id)); const z = await open({ t: 'join', mode: 'back', token, map: 'any' }); await until(() => z.got.error); assert.match(z.got.error.msg, /já acabou/); z.ws.close(); v.ws.close();
   });
-  await t.test('outra pessoa vê a honra no perfil', async () => { a.send({ t: 'profile', id: 'BBBBBBBB' }); await until(() => a.got.profile); assert.deepEqual(a.got.profile.p.honor, { now: 480, top: 510, best: 1 }); });
+  await t.test('outra pessoa vê a honra no perfil', async () => { a.send({ t: 'profile', id: 'BBBBBBBB' }); await until(() => a.got.profile); assert.deepEqual(a.got.profile.p.honor, { now: 480, top: 510, best: 1, by: {} }); });
   p.kill('SIGTERM'); await new Promise(r => p.once('exit', r)); const d = JSON.parse(readFileSync(FILE, 'utf8')); assert.ok(d.BBBBBBBB.honor.heroes.character06); assert.equal(d.BBBBBBBB.honor.now, 480);
 });
 

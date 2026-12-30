@@ -1,5 +1,5 @@
 // Armas que aparecem na mão só durante os golpes (as folhas de referência mostram todos de mãos vazias).
-import * as THREE from '../lib/three.module.min.js';
+import * as THREE from '../lib/three.module.min.js'; import { inkShell } from './character.js';
 
 const solid = (color, emissive = 0) => new THREE.MeshLambertMaterial({ color, flatShading: true, emissive });
 const mesh = (g, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
@@ -92,7 +92,7 @@ const HELD = { character03: () => makeKatana(0x37d6c4, 0x1a1838), character04: m
 
 /** Prende a arma ao modelo (mão direita, ou o osso que ela pedir), se o personagem tiver uma. A arma cresce ao ser usada e some depois. */
 export function holdProp(ch) {
-  const make = HELD[ch.id]; if (!make) return null; const o = make(), size = o.scale.x; let t = 0, k = 0; o.visible = false; (ch.bones[o.userData.bone] || ch.bones.handR).add(o);
+  const make = HELD[ch.id]; if (!make) return null; const o = make(), size = o.scale.x; { const L = []; o.traverse(m => { if (m.isMesh && m.material.isMeshLambertMaterial && !m.material.transparent) L.push(m); }); for (const m of L) inkShell(m); } let t = 0, k = 0; o.visible = false; (ch.bones[o.userData.bone] || ch.bones.handR).add(o);
   let kept = null;
   return {
     object: o,

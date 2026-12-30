@@ -89,5 +89,6 @@ export class Lobby {
     const c = $('.cinfo', this.node), k = this.app.link; c.hidden = !open; $('.conn', this.node).setAttribute('aria-expanded', open); if (!open) return;
     c.innerHTML = k.state === 'online' ? `<dl><div><dt>Tempo de resposta</dt><dd>${Math.max(1, Math.round(k.rtt))} ms</dd></div><div><dt>Pessoas conectadas</dt><dd>${k.online}</dd></div><div><dt>Em partida</dt><dd>${k.playing}</dd></div></dl>` : k.state === 'disabled' ? '<p>Esta versão roda sem servidor. Dá para treinar e jogar contra bots; o online funciona no jogo hospedado.</p>' : k.state === 'connecting' ? '<p>Falando com o servidor.</p>' : '<p>O servidor não respondeu. O jogo tenta de novo sozinho. O treino funciona sem conexão.</p><button class="btn" data-retry>Tentar agora</button>';
   }
-  frame(room, w, h) { room.rig = RIGS[this.cur?.rig || 'home']; room.pad = measure(this.node, w, h); room.company = !this.cur || this.cur.id === 'team'; this.tags ||= $('.tags', this.node); room.label(this.tags, w, h); }
+  /** Durante a demonstração de uma chegada ou eliminação a fila de personagens sai da frente e a câmera usa o espaço dela. */
+  frame(room, w, h) { const T = room.trial; $('.foot', this.node).toggleAttribute('data-off', !!T?.life && (T.slot === 'arrival' || T.slot === 'finish')); room.rig = RIGS[this.cur?.rig || 'home']; room.pad = measure(this.node, w, h); room.company = !this.cur || this.cur.id === 'team'; this.tags ||= $('.tags', this.node); room.label(this.tags, w, h); }
 }

@@ -32,7 +32,7 @@ export async function copy(text) {
 export function measure(node, w, h) {
   const pad = { l: 0, r: 0, t: 0, b: 0 }, tall = h > w; if (!node) return pad;
   for (const e of node.querySelectorAll('[data-pad]')) {
-    const q = e.getBoundingClientRect(), k = e.dataset.pad; if (!q.width) continue;
+    const q = e.getBoundingClientRect(), k = e.dataset.pad; if (!q.width || 'off' in e.dataset) continue;
     if (k === 't' || 'qle'.includes(k) && tall) pad.t = Math.max(pad.t, q.bottom); else if (k === 'l' && !tall) pad.l = Math.max(pad.l, q.right); else if ((k === 'r' || k === 'e') && !tall) pad.r = Math.max(pad.r, w - q.left); else if (k === 'b' || k === 'r' || k === 'p' && tall) pad.b = Math.max(pad.b, h - q.top);
   }
   return pad;

@@ -3,6 +3,7 @@
 import { claim, emptyBag, getItem, lookOf, owns, purchase, titleOf, wear } from '../../shared/cosmetics.js';
 import { emptyRecord, record, reap } from '../../shared/record.js';
 import { buy, claimRank, collect, fixHonor, hasHero, ready, settle } from '../../shared/honor.js';
+import { collectForm, giftText, readyAll, readyOf, shareOut, stepState } from '../../shared/formation.js';
 import { fixElo, settleElo } from '../../shared/rank.js';
 import { SEASON } from '../../shared/season.js';
 import { LEVELS, collectPass, earnXp, fixPass, openPlus, waiting } from '../../shared/pass.js';
@@ -10,7 +11,7 @@ import { displayName } from '../../shared/characters/index.js';
 import { toast } from './toast.js';
 
 export class Closet {
-  constructor(app) { this.app = app; this.waiting = null; app.settings.bag ||= emptyBag(); app.settings.honor = fixHonor(app.settings.honor); app.settings.elo = fixElo(app.settings.elo); if (app.offline) claimRank(app.settings.honor, app.settings.elo); if (SEASON.open) app.settings.pass = fixPass(app.settings.pass); }
+  constructor(app) { this.app = app; this.waiting = null; app.settings.bag ||= emptyBag(); app.settings.honor = fixHonor(app.settings.honor); app.settings.elo = fixElo(app.settings.elo); if (app.offline) shareOut(app.settings.honor, app.settings.record); if (app.offline) claimRank(app.settings.honor, app.settings.elo); if (SEASON.open) app.settings.pass = fixPass(app.settings.pass); }
   /** Honra, moedas e personagens liberados. Sem conexão, os últimos números que o servidor mandou. */
   get honor() { return this.app.settings.honor; }
   /** Elo da Ranqueada e o passe da temporada, do mesmo jeito. */
@@ -21,6 +22,9 @@ export class Closet {
   get gifts() { return ready(this.honor).length; }
   /** O mesmo, no passe. */
   get passGifts() { return waiting(this.pass); }
+  /** Recompensas da Formação: todas, ou as de um personagem. */
+  get formGifts() { return readyAll(this.honor); }
+  formReady(hero) { return readyOf(this.honor, hero); }
   get bag() { return this.app.settings.bag; }
   /** Dá para mudar alguma coisa agora? */
   get open() { return this.app.offline || this.app.link.up; }
@@ -35,7 +39,7 @@ export class Closet {
   }
   earned(ids) { const L = ids.map(getItem).filter(Boolean); if (L.length) toast(`${L.length > 1 ? 'Recompensas novas' : 'Recompensa nova'}: ${L.map(i => i.name).join(', ')}.`, { kind: 'good', time: 9000 }); }
   /** Quantos itens foram pegos (sem contar os que todo mundo tem). */
-  get count() { return Object.keys(this.bag.items).filter(id => getItem(id) && getItem(id).by !== 'pass').length; }
+  get count() { return Object.keys(this.bag.items).filter(id => getItem(id) && !['pass', 'form'].includes(getItem(id).by)).length; }
 
   take(id) { this.ask({ do: 'claim', id }, () => claim(this.bag, id), `${titleOf(getItem(id))} está no seu inventário.`, () => this.has(id)); }
   /** Compra com diamantes. */
@@ -45,6 +49,8 @@ export class Closet {
   buy(hero) { this.unlock({ do: 'buy', hero }, () => buy(this.honor, hero)); }
   /** Recompensa do Caminho da honra, pelo id. hero: o escolhido, nas de personagem. */
   collect(at, hero) { if (hero) return this.unlock({ do: 'collect', at, hero }, () => collect(this.honor, at, hero)); this.ask({ do: 'collect', at }, () => collect(this.honor, at), String(at).startsWith('g') ? 'Diamantes recebidos.' : 'Moedas recebidas.', () => this.honor.got.includes(at)); }
+  /** Recompensa da Formação de um personagem. */
+  form(hero, at) { const what = giftText(hero, at, this.bag); this.ask({ do: 'form', hero, at }, () => collectForm(this.local, hero, at), `Recebido: ${what}.`, () => stepState(this.honor, hero, at) === 'got'); }
   /** A conta deste aparelho, na forma que as regras do passe esperam. */
   get local() { return { honor: this.honor, pass: this.pass, items: this.bag.items }; }
   passTake(n, track) { const r = LEVELS[n - 1]?.[track], done = r?.kind === 'hero' ? `${displayName(r.id)} agora é seu.` : r?.kind === 'item' ? `${titleOf(getItem(r.id))} está no seu inventário.` : 'Recompensa recebida.'; this.ask({ do: 'pass', n, track }, () => collectPass(this.local, n, track), done, () => this.pass.got.includes(track + n)); }

@@ -21,7 +21,7 @@ export const cost = i => `<span class="cost">${icon('gem')}${priceOf(i)}</span>`
 /** O conjunto de um item e quantas peças dele estão no inventário: { set, all, mine }. */
 export function setOf(id, closet) { const set = SETS.find(s => s.id === id), all = inSet(id); return { set, all, mine: all.filter(i => closet.has(i.id)).length }; }
 /** Total de itens que se consegue jogando. */
-export const TOTAL = ITEMS.filter(i => i.by !== 'starter' && i.by !== 'pass').length;
+export const TOTAL = ITEMS.filter(i => i.by !== 'starter' && i.by !== 'pass' && i.by !== 'form').length;
 export const offlineNote = app => app.closet.open ? app.offline ? '<p class="note">Versão de teste: o inventário fica salvo só neste aparelho.</p>' : '' : '<p class="note warn">Sem conexão com o servidor. Dá para ver tudo, mas pegar e trocar itens só quando ela voltar.</p>';
 export const wearer = (i, name) => SLOTS[i.slot].profile ? 'Usar no perfil' : SLOTS[i.slot].shared ? 'Usar esta mira' : `Usar em ${esc(name)}`;
 /** O que falta para uma recompensa, em texto e barra. rec: registro da conta, ou null sem conexão. */

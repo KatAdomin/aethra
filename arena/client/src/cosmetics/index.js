@@ -1,13 +1,17 @@
 // Desenho dos cosméticos na cena, na partida e na vitrine. Sem item no espaço, vale o padrão do jogo.
 import { CHARACTERS } from '../../../shared/characters/index.js';
 import { TRAILS } from './footprints.js';
-import { ARRIVALS } from './arrivals.js';
-import { FINISHES } from './finishes.js';
+import { ARRIVALS as BASE_ARRIVALS } from './arrivals.js';
+import { FINISHES as BASE_FINISHES } from './finishes.js';
+import { ENTRY, FORM_ARRIVALS } from './arrivals-form.js';
+import { FORM_FINISHES } from './finishes-form.js';
 import { BADGES } from './badges.js';
 
+const ARRIVALS = { ...BASE_ARRIVALS, ...FORM_ARRIVALS }, FINISHES = { ...BASE_FINISHES, ...FORM_FINISHES };
 const colors = hero => CHARACTERS[hero].colors;
 export const makeTrail = (fx, id, hero) => TRAILS[id]?.(fx, colors(hero)) || null;
-export function arrive(fx, id, p, hero) { if (ARRIVALS[id]) ARRIVALS[id](fx, p, colors(hero)); else fx.ring(p, '#bfe6ff', 0.3, 1.8, 0.5); }
+/** ch: o corpo que chega, para os surgimentos em que ele também se move. */
+export function arrive(fx, id, p, hero, ch = null) { if (ENTRY[id]) ch?.enter(ENTRY[id]); if (ARRIVALS[id]) ARRIVALS[id](fx, p, colors(hero)); else fx.ring(p, '#bfe6ff', 0.3, 1.8, 0.5); }
 /** hero: quem eliminou; victim: quem caiu. */
 export function finish(fx, id, p, hero, victim, yaw) { if (FINISHES[id]) FINISHES[id](fx, p, colors(hero), yaw); else fx.death(p, colors(victim).main); }
 /** Gestos que têm mais do que o movimento. */

@@ -4,6 +4,7 @@ import { CHARACTER_IDS } from './characters/index.js';
 import { MIN_TIME } from './record.js';
 import { RANKS, rankFor } from './rank.js';
 import { SEASON } from './season.js';
+import { earn, fixForms, formOf, total } from './formation.js';
 
 /** true: todos os personagens liberados para todo mundo, inclusive o do passe. Só não vale para os da Ranqueada (`hero`, em rank.js). Não mexe nas contas: voltando para false, cada uma fica com os que liberou de verdade. */
 const FREE = true;
@@ -30,13 +31,13 @@ export const STAGES = [
   ...Array.from({ length: Math.floor(END / GEMS.every) }, (_, i) => { const at = (i + 1) * GEMS.every; return { id: 'g' + at, at, kind: 'gems', gems: GEMS.amount }; }),
 ].sort((a, b) => a.at - b.at);
 
-/** now honra atual; top a maior já alcançada (vale para o Caminho); run vitórias seguidas; best a maior sequência;
+/** now honra atual, a soma da honra de todos os personagens; by a de cada um (shared/formation.js); old a de antes da Formação que não deu para dividir; shared a divisão já foi feita; top a maior já alcançada (vale para o Caminho); run vitórias seguidas; best a maior sequência;
  *  coins moedas; gems diamantes; got recompensas do Caminho já recebidas; heroes personagens liberados, com a data. */
-export const emptyHonor = () => ({ now: 0, top: 0, run: 0, best: 0, coins: 0, gems: 0, got: [], heroes: {} });
+export const emptyHonor = () => ({ now: 0, top: 0, run: 0, best: 0, coins: 0, gems: 0, got: [], heroes: {}, by: {}, old: 0, shared: 1 });
 /** Conta antiga, sem honra, ou dado com defeito: completa e limpa. */
 export function fixHonor(h) {
-  const o = emptyHonor(), int = v => Number.isSafeInteger(v) && v > 0 ? v : 0; if (!h || typeof h !== 'object') return o;
-  for (const k of ['now', 'top', 'run', 'best', 'coins', 'gems']) o[k] = int(h[k]); o.top = Math.max(o.top, o.now); o.best = Math.max(o.best, o.run);
+  const o = emptyHonor(), int = v => Number.isSafeInteger(v) && v > 0 ? v : 0; if (!h || typeof h !== 'object') return o; o.by = fixForms(h.by); o.old = int(h.old); if (!h.shared) delete o.shared;
+  for (const k of ['now', 'top', 'run', 'best', 'coins', 'gems']) o[k] = int(h[k]); if (o.shared) o.now = total(o); o.top = Math.max(o.top, o.now); o.best = Math.max(o.best, o.run);
   if (Array.isArray(h.got)) o.got = STAGES.map(s => s.id).filter(id => h.got.includes(id)); for (const id of CHARACTER_IDS) if (!STARTERS.includes(id) && Object.hasOwn(h.heroes || {}, id)) o.heroes[id] = h.heroes[id]; return o;
 }
 export const hasHero = (h, id) => ALL_FREE && LOCKED.includes(id) || STARTERS.includes(id) || Object.hasOwn(h?.heroes || {}, id);
@@ -45,14 +46,15 @@ export function claimRank(h, elo, now = Date.now()) { const L = RANKS.filter(r =
 /** Quanto vale a próxima vitória. */
 export const nextWin = h => HONOR.win + HONOR.streak * h.run;
 
-/** Uma partida que vale honra acabou (Match.report). Muda `h` e devolve o que aconteceu, ou null se ela foi curta demais para contar.
+/** Uma partida que vale honra acabou (Match.report). A honra vai para o personagem mais usado nela (g.h), e a da conta é a soma. A sequência de vitórias é da conta: trocar de personagem não zera.
+ *  Muda `h` e devolve o que aconteceu, ou null se ela foi curta demais para contar.
  *  Sair antes do fim conta como derrota e não dá moedas. Empate não mexe na honra nem na sequência. */
 export function settle(h, g) {
-  if (!g || g.t < MIN_TIME) return null; const was = h.now, broke = h.run, active = g.dmg + g.heal + g.obj + g.k + g.a > 0; let coins = 0;
-  if (g.r === 'w' && active) { h.now += nextWin(h); h.run++; h.best = Math.max(h.best, h.run); h.top = Math.max(h.top, h.now); }
-  else if (g.r === 'l' || g.r === 'q') { h.now = Math.max(0, h.now - HONOR.loss); h.run = 0; }
+  if (!g || g.t < MIN_TIME) return null; const was = h.now, broke = h.run, hero = CHARACTER_IDS.includes(g.h) ? g.h : null, active = g.dmg + g.heal + g.obj + g.k + g.a > 0; let coins = 0, form = null; const give = n => { if (hero) form = earn(h, hero, n); };
+  if (g.r === 'w' && active) { give(nextWin(h)); h.run++; h.best = Math.max(h.best, h.run); }
+  else if (g.r === 'l' || g.r === 'q') { give(-HONOR.loss); h.run = 0; }
   if (g.r !== 'q' && active) coins = COINS[g.r] + Math.min(COINS.bonus, Math.round(g.k * COINS.kill + g.a * COINS.assist + g.obj * COINS.objective));   // parado o tempo todo não ganha nada
-  h.coins += coins; return { r: g.r, honor: h.now - was, now: h.now, run: h.run, coins, ...active ? {} : { idle: 1 }, ...h.run ? {} : broke > 1 ? { broke } : {} };
+  h.coins += coins; return { r: g.r, honor: h.now - was, now: h.now, ...hero && { hero, form: form || { d: 0, now: formOf(h, hero).now } }, run: h.run, coins, ...active ? {} : { idle: 1 }, ...h.run ? {} : broke > 1 ? { broke } : {} };
 }
 
 /** 'got' recebida, 'ready' pronta para receber, 'far' ainda não alcançada. */
