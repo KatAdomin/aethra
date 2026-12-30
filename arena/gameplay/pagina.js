@@ -26,4 +26,5 @@ globalThis.filma = (k, draw) => { quadro(FR * k, draw); V.audio += 1 / 60; };
 globalThis.som = async () => { const b = await V.ctx.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1), o = new Int16Array(L.length * 2); for (let i = 0; i < L.length; i++) { o[i * 2] = Math.max(-1, Math.min(1, L[i])) * 32767; o[i * 2 + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; } const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 /** A cena de MVP do jogo. */
 globalThis.cena = async (hero, look, stats, secs, gfx) => { const A = app(); Object.assign(A.settings.gfx, fromPreset('ultra', devicePixelRatio), { auto: false }, gfx || {}); A.screen.apply(); A.loop = () => {}; await nap(50); A.lobby.exit(); V.on = true; V.t = 1e7; V.sound(secs); unlockAudio(); A.mvp.play({ hero, skin: look?.skin, name: 'Você', mine: true, stats }); while (!A.mvp.stage) { V.step(1); await nap(20); } await nap(300); };
+document.head.insertAdjacentHTML('beforeend', '<style>#toasts,.toast,#toast{display:none!important}</style>');
 globalThis.pronto = 1;

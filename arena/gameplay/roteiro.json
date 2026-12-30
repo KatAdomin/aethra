@@ -13,6 +13,6 @@
 {"id":"m.hana","dur":0.825,"de":70.4,"jogo":{"hero":"character41","mode":"elimination","map":"map02","seed":50}},
 {"id":"m.panda","dur":0.825,"de":33.2,"jogo":{"hero":"character08","mode":"elimination","map":"map01","seed":50}},
 {"id":"fim1","dur":5.1,"de":313.6,"slow":[[1.8,2.6,0.4]],"jogo":{"hero":"character20","mode":"elimination","map":"map02","seed":4}},
-{"id":"fim2","dur":10.1,"de":321.0,"slow":[[7.05,9.2,0.25]],"jogo":{"hero":"character20","mode":"elimination","map":"map02","seed":4}},
+{"id":"fim2","dur":10.1,"de":321.0,"slow":[[6.65,11,0.2]],"jogo":{"hero":"character20","mode":"elimination","map":"map02","seed":4}},
 {"id":"mvp","dur":6.35,"mvp":{"hero":"character20","stats":{"kills":17,"deaths":6,"assists":9,"damage":22972,"healing":0,"objective":0}}}
 ] }
