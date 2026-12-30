@@ -1,0 +1,2 @@
+/** Onde fica a boca de cada um, a partir do osso da cabeça (metros). */
+export const CARACA = { character35: { y: 0.014, w: 0.05 }, character34: { y: 0.0235, w: 0.038 }, character20: { y: 0.014, w: 0.058 }, character25: { y: 0.0085, w: 0.046 }, character19: { y: 0.048, w: 0.04, x: -0.004 }, character15: { y: 0.034, w: 0.05 }, character01: { y: 0.035, w: 0.046 }, character40: { y: 0.034, w: 0.055 }, character12: { y: 0.026, w: 0.056 }, character09: { y: 0.04, w: 0.05 }, character02: { y: 0.032, w: 0.046 }, character04: { y: 0.01, w: 0.04 } };

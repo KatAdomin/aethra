@@ -1,0 +1,1 @@
+const o = {}; for (let i = 1; i <= 41; i++) { const n = String(i).padStart(2, '0'); o['zapv.c' + n] = { scene: 'character' + n, from: 0, dur: 140, n: 1, hand: 0.6, light: {}, look: { exp: 0.56, con: 0.3, sat: 1.05, bloom: 0.2, paint: 0 } }; } export default o;
