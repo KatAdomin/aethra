@@ -10,7 +10,7 @@ export class Call {
   pips(o) { const T = this.g.team, row = t => Array.from({ length: o.g }, (_, i) => ({ cls: `dot ${i < o.s[t] ? side(t, T) : ''}`, k: 0, kc: 'transparent', t: '' })); return [...row(T).reverse(), ...row(1 - T)]; }
   text(o) {
     const T = this.g.team; if (o.pz > 0) return o.lw === T ? 'Ponto seu. De volta para a base' : `Ponto de ${this.foe}. De volta para a base`; if (o.lk > 0) return `Começa em ${Math.ceil(o.lk)}`;
-    return o.ov ? 'Empate: a próxima eliminação decide' : `Primeiro a ${o.g} pontos · ${this.foe} leva ${String(DUEL.power).replace('.', ',')}× de dano`;
+    return o.ov ? 'Empate: a próxima eliminação decide' : `Primeiro a ${o.g} pontos`;
   }
   event([k, a, b]) {
     const g = this.g; if (k === 'unlock') { g.hud.banner('Lutem!', 'neutral'); snd('capture', 0.7); return true; } if (k === 'fresh') { g.face(); return true; } if (k !== 'round') return false;
