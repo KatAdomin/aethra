@@ -25,10 +25,10 @@ export const squad = (L, size = CONFIG.teamSize) => Array.from({ length: size },
 /** Marca nas fichas quem da equipe está com cada personagem. */
 export function mark(node, L) {
   const by = new Map(); for (const p of L) if (p.hero && (p.me || !by.has(p.hero))) by.set(p.hero, p);
-  node.querySelectorAll('.card[data-h]').forEach(c => { const p = by.get(c.dataset.h), t = p ? p.me ? 'Você' : p.name.replace(/ \(bot\)$/, '') : ''; if ((c.dataset.by || '') === t) return; if (t) c.dataset.by = t; else delete c.dataset.by; c.classList.toggle('mate', !!p && !p.me); });
+  node.querySelectorAll('.card[data-h]').forEach(c => { const p = by.get(c.dataset.h), t = p ? p.me ? 'Você' : p.name.replace(/ \(bot\)$/, '') : ''; if ((c.dataset.by || '') === t) return; if (t) c.dataset.by = t; else delete c.dataset.by; c.classList.toggle('ours', !!p && !p.me); });
 }
 /** Personagem ao acaso entre os que podem ser escolhidos agora. */
-export function random(node, not) { const L = [...node.querySelectorAll('.card[data-h]:not(:disabled):not(.shut):not(.banned):not(.taken):not(.mate)')].map(c => c.dataset.h).filter(h => h !== not); return L[Math.floor(Math.random() * L.length)]; }
+export function random(node, not) { const L = [...node.querySelectorAll('.card[data-h]:not(:disabled):not(.shut):not(.banned):not(.taken):not(.ours)')].map(c => c.dataset.h).filter(h => h !== not); return L[Math.floor(Math.random() * L.length)]; }
 
 /** Partida normal e treino. info: { all, solo, rival (quem está do outro lado, na Chamada), starting, code, invite, onPick, onDone, onLeave, onBack }. */
 export class SelectScreen {

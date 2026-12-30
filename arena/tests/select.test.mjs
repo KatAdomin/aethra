@@ -30,3 +30,7 @@ test('fichas: todos os personagens, com o sorteio bem no meio da fileira de baix
   const h = tiles('character01', () => ({})), cols = +/--cols:(\d+)/.exec(h)[1], cells = [...h.matchAll(/<i><\/i>|class="card [lrm][^>]*?(data-h="(\w+)"|data-any)/g)].map(x => x[2] || (x[1] ? '?' : '')); assert.equal(cols % 2, 1); assert.equal(cells.filter(c => c && c !== '?').length, CHARACTER_IDS.length); assert.equal(new Set(cells.filter(Boolean)).size, CHARACTER_IDS.length + 1); assert.equal(cells.indexOf('?'), cols + (cols >> 1));
 });
 test('plaqueta tem quatro números para todos', () => { for (const id of CHARACTER_IDS) { const s = stats(id); assert.equal(s.length, 4); assert.ok(s.every(([, , v]) => /^\d+([,.]\d+)?( m)?$/.test(String(v))), id + JSON.stringify(s)); } });
+test('a marca da equipe nas fichas não pega o estilo de outra peça da interface', async () => {
+  const { readFileSync } = await import('node:fs'), read = f => readFileSync(new URL(`../client/${f}`, import.meta.url), 'utf8'), cls = /toggle\('(\w+)', !!p && !p\.me\)/.exec(read('src/select.js'))[1];
+  const uses = [...(read('style.css') + read('lobby.css')).matchAll(new RegExp(`[^{},\\s]*(?: [^{},]*)?\\.${cls}\\b`, 'g'))].map(m => m[0]); assert.ok(uses.length); for (const u of uses) assert.match(u, /\.tiles \.card/, u);
+});

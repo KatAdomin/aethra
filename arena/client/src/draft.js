@@ -56,7 +56,7 @@ export class DraftScreen {
   grid(d, busy) {
     const own = d?.p[this.game.id]; if (own && own !== this.sel) { this.sel = own; markCard(this.node, own); this.node.style.setProperty('--c', CHARACTERS[own].colors.main); }   // acabou o tempo: ficou com o sorteado
     const gone = new Set(d ? [...d.b.flat(), ...Object.values(d.p)].filter(Boolean) : []), bans = new Set(d ? d.b.flat() : []), ban = d?.s === 'ban', C = this.app.closet, open = new Set(ban ? options(gone) : options(gone, h => C.can(h)));
-    this.node.querySelectorAll('.card[data-h]').forEach(c => { const h = c.dataset.h; c.classList.toggle('banned', bans.has(h)); c.classList.toggle('taken', gone.has(h) && !bans.has(h) && (!c.dataset.by || h !== own && !c.matches('.mate'))); c.classList.toggle('shut', !gone.has(h) && !open.has(h)); });
+    this.node.querySelectorAll('.card[data-h]').forEach(c => { const h = c.dataset.h; c.classList.toggle('banned', bans.has(h)); c.classList.toggle('taken', gone.has(h) && !bans.has(h) && (!c.dataset.by || h !== own && !c.matches('.ours'))); c.classList.toggle('shut', !gone.has(h) && !open.has(h)); });
     const has = d?.p[this.game.id], ok = open.has(this.sel), name = shortName(this.sel); this.go.disabled = !busy || !ok; this.none.hidden = !(busy && ban); this.go.textContent = has ? 'Escolhido' : !d ? 'Aguarde' : !busy ? this.mine ? 'Enviado' : ban ? 'Banimentos' : 'Aguarde a vez' : ok ? ban ? `Banir ${name}` : `Escolher ${name}` : gone.has(this.sel) ? 'Fora desta partida' : 'Bloqueado';
   }
 }
