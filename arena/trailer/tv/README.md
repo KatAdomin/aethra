@@ -9,6 +9,7 @@
 | `som.py`, `trilha.py` | instrumentos, efeitos, arranjo e mistura (`dist/tv/trilha.wav`) |
 | `corte.js` | a montagem: plano, quadros e canal |
 | `comp.html`, `comp.mjs` | grafismos de cada canal, troca de canal, parede de TVs, créditos |
+| `suave.py`, `filme.sh` | segura piscadas (roda dentro do `filme.sh`) e junta imagem e som |
 | `esporte.json`, `caca.*`, `grava.mjs` | partidas reais contra bots para o canal 38: procura os lances e grava |
 | `../shots/` | os planos em 3D; `tvkit.js`, `sets.js` e `bocas.js` são o estúdio, os cenários e a sincronia labial |
 
