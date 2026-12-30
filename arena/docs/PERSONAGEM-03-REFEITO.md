@@ -10,7 +10,7 @@ Passa a lutar de perto. O mergulho nas sombras, a passiva e o lobo não mudaram.
 | **Ave do Trovão** (11 s) | A ave sai da sombra e voa até o oponente na mira. Atravessa quem encontra, causa 60 de dano elétrico e paralisa por 1,1 s. |
 | **Ritual da Roda** (suprema) | 2,8 s parado fazendo o ritual. No fim, o colosso chega com 2250 de vida e luta por 18 s. |
 
-- **Vida:** de 800 para 1060.
+- **Vida:** de 810 para 1060.
 - **Interromper o ritual:** só matando. Atordoar ou silenciar não para. Se ele cair no meio, a suprema é perdida.
 - **Colosso:** varre com a lâmina (135), bate os dois punhos no chão (192, em área) e salta em quem está longe (156). Todo golpe tem preparo visível. Tem barra de vida em cima, pode ser derrubado e a mira do toque gruda nele. O dano dele não carrega a suprema.
 - **Cura:** o Megumi não cura mais; a zona que curava saiu com o kit antigo.
