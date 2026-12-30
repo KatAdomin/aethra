@@ -12,17 +12,17 @@ def build(m, sh):
         for y, xa, xb, a, b in rows:
             for i in range(n):
                 t = 2 * math.pi * (i + rnd.uniform(-.3, .3)) / n; s, c = math.sin(t), math.cos(t); q = (abs(s) ** 2.4 + abs(c) ** 2.4) ** (-1 / 2.4); z0, z1 = Zs(a, b); p = np.array([(xa + xb) / 2 - B.CX + (xb - xa) / 2 * s * q, y + rnd.uniform(-6, 6), (z0 + z1) / 2 + (z1 - z0) / 2 * c * q]); o = np.array([s, 0, c]); u = np.array([c, rnd.uniform(-.12, .12), -s]); L = ln * rnd.uniform(.8, 1.25); k = wd * rnd.uniform(.8, 1.25)
-                d = np.array([0, 1, 0]) + o * tilt * rnd.uniform(.5, 1.4) + u * rnd.uniform(-.18, .18); d /= np.linalg.norm(d); e = p + d * L; flat(m, [p - u * k * .8, p + u * k * .8, e + u * k, e - u * k * .9 + d * rnd.uniform(-5, 5)], 2.4, weight, solid(*mint) if rnd.rand() < .09 else w4, o + np.array([0, -.3, 0]))
+                d = np.array([0, 1, 0]) + o * tilt * rnd.uniform(.5, 1.4) + u * rnd.uniform(-.18, .18); d /= np.linalg.norm(d); e = p + d * L; m.tag = 'strip'; flat(m, [p - u * k * .8, p + u * k * .8, e + u * k, e - u * k * .9 + d * rnd.uniform(-5, 5)], 2.4, weight, solid(*mint) if rnd.rand() < .09 else w4, o + np.array([0, -.3, 0])); m.tag = None
     # túnica
     tun = [(300, 160, 350, 558, 706), (350, 152, 356, 546, 706), (420, 146, 364, 540, 700), (480, 138, 372, 535, 706), (540, 126, 384, 530, 716), (590, 124, 386, 532, 712)]
     R = wide(m, tun, lambda p: w_torso(p) if p[1] < 440 else w_skirt(p), zone(lambda x, y, z, n: abs(n[0]) > .6 or n[2] < 0, w4, P('fb', squeeze=lim([300, 400, 590], [80, 84, 110]))), n=24, k=9, cap0=False, cap1=False); lining(m, R[-1], w_skirt, (paper[0], paper[0]), depth=60, k=.94)
     C = curve(tun, at=(345, 392, 438, 484, 530, 572)); wt = lambda p: w_torso(p) if p[1] < 440 else w_skirt(p)
-    strips([(y, a + 3, b - 3, c + 3, d - 3) for y, a, b, c, d in C], wt, 1, 26, 44, 9)
+    strips([(y, a + 3, b - 3, c + 3, d - 3) for y, a, b, c, d in C], wt, 1, 26, 44, 12, .4)
     # capa
     wc = lambda p: (lambda a: {'chest': 1 - a, 'upperArmL' if p[0] > 0 else 'upperArmR': a})(.75 * smooth(60, 130, abs(p[0])) * smooth(170, 240, p[1]))
     capa = [(146, 208, 300, 612, 694), (158, 176, 332, 598, 712), (174, 142, 366, 584, 728), (196, 112, 396, 571, 738), (225, 92, 416, 556, 748), (262, 82, 426, 545, 752), (300, 80, 428, 542, 748)]
     R = wide(m, capa, wc, zone(lambda x, y, z, n: abs(n[0]) > .7 or n[2] < 0 and y > 200, w4, P('fb', ymin={0: 160, 2: 176}, squeeze=lambda p: p[0] * .9)), n=26, k=9, cap0=True, cap1=False); lining(m, R[-1], wc, (paper[0], paper[0]), depth=60, k=.93)
-    C = curve(capa, at=(150, 172, 200, 234, 270)); strips([(y, a + 2, b - 2, c + 2, d - 2) for y, a, b, c, d in C[:2]], wc, 2, 20, 34, 8, .9); strips([(y, a + 2, b - 2, c + 2, d - 2) for y, a, b, c, d in C[2:]], wc, 3, 32, 46, 9, .5)
+    C = curve(capa, at=(150, 172, 200, 234, 270)); strips([(y, a + 2, b - 2, c + 2, d - 2) for y, a, b, c, d in C[:2]], wc, 2, 20, 34, 11, .85); strips([(y, a + 2, b - 2, c + 2, d - 2) for y, a, b, c, d in C[2:]], wc, 3, 32, 44, 12, .42)
     # braços, pernas e pés
     s3 = solid(*m.skin); arm(m, 'RL', [(240, 118, 166, 614, 672), (320, 100, 148, 612, 668), (376, 92, 143, 612, 666), (402, 85, 138, 608, 662), (428, 81, 134, 604, 658), (454, 82, 126, 602, 652), (480, 82, 119, 602, 645), (512, 82, 114, 602, 640)], 508, 99, 598, 642, k=1.08, paint=s3)
     tubes(m, [(540, 160, 240, 582, 696), (600, 157, 236, 580, 690), (636, 156, 228, 583, 684), (662, 161, 222, 592, 685), (688, 163, 217, 614, 694), (714, 158, 220, 630, 704), (740, 154, 224, 641, 710), (766, 156, 222, 646, 708), (792, 160, 214, 652, 704), (818, 163, 208, 656, 701), (844, 165, 204, 659, 699), (896, 164, 201, 662, 699), (932, 156, 204, 654, 704)], w_leg, k=14, n=12, side_from=0, ymin={k: 640 for k in range(4)}, keep=.88)

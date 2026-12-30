@@ -5,6 +5,8 @@ AXES = dict(CX=276., CB=1001., ZL=645., ZR=1357., GROUND=995, SCALE=.00184, HEAD
 def build(m, sh):
     m.skin = tones(sh, (254, 104, 300, 122)); hair = tones(sh, (960, 40, 1040, 110), 4); cloth = tones(sh, (220, 330, 300, 430)); m.dark = cloth[0]
     m.joints = {'chest': (0, 325, 0), 'neck': (0, 160, -6), 'head': (0, 138, 0), 'upperArmR': (-84, 208, -28), 'lowerArmR': (-104, 352, -28), 'handR': (-138, 492, -4), 'upperLegR': (-46, 495, 4), 'lowerLegR': (-68, 710, -8), 'footR': (-88, 925, -30)}
+    def w_skirt(p):                                            # passo curto: a saia vai junto com a perna, que não atravessa o pano
+        y = p[1]; leg = .97 * smooth(400, 640, y); l = smooth(-13, 13, p[0]); b = smooth(360, 410, y); q = .75 * smooth(700, 840, y); return {'spine': 1 - b, 'hips': b * (1 - leg)} | {f'{o}Leg{s}': b * leg * j * h for s, j in (('L', l), ('R', 1 - l)) for o, h in (('upper', 1 - q), ('lower', q))}
     nape(m, [(118, 21, 628, 668), (160, 24, 626, 676)])
     body(m, [(142, 38, 616, 684), (155, 39.5, 615, 685), (172, 44, 612, 687)], W_NECK, P('fb', squeeze=lambda p: p[0] * .93, ymin={0: 153, 2: 150}), k=4, tilt=3, cap0=False, cap1=False)
     R = body(m, [(162, 40, 616, 686), (174, 60, 614, 688), (188, 82, 612, 692), (202, 88, 608, 698), (222, 84, 596, 700), (246, 75, 581, 697), (270, 69, 574, 696), (298, 61, 584, 695), (324, 56, 586, 694), (346, 56, 588, 694), (362, 62, 588, 693), (402, 75, 582, 692), (448, 88, 576, 702)], k=16, n=22, cap1=False, paint=P('fb', ymin={0: 170, 2: 168}, ymax={0: 442, 2: 442}, squeeze=lim([165, 195, 246, 300, 345, 400, 448], [48, 84, 68, 56, 52, 70, 82])))
