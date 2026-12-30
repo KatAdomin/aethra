@@ -1,19 +1,24 @@
 // Desenha a logo do jogo (a mesma do trailer) nas imagens de client/assets/logo. Uso: node tools/logo.mjs
-import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { createRequire } from 'node:module';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
 const R = path.resolve(import.meta.dirname, '..'), OUT = path.join(R, 'client/assets/logo'), b = await pw.chromium.launch(), p = await b.newPage(), uri = f => 'data:image/webp;base64,' + fs.readFileSync(path.join(R, 'trailer/arte', f)).toString('base64');
 await p.addScriptTag({ type: 'module', content: fs.readFileSync(path.join(R, 'trailer/logo.js'), 'utf8').replace(/export /g, '') + ';Object.assign(globalThis, { GLYPH, glyph, WORD, widths, talho });' }); await p.waitForFunction(() => globalThis.talho);
 const made = await p.evaluate(async ([D, E]) => {
   const load = async s => { const i = new Image(); i.src = s; await i.decode(); return i; }, W = [await load(D), await load(E)], RED = '#d11f10', INK = '#0b090d', CREAM = '#fbf3e4', out = {};
-  const canvas = (w, h, opt) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', opt)]; };
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
   /** O X: cada talho é uma janela para um dos dois mundos; gap: a fresta que separa o de cima. */
   const xis = (x, cx, cy, h, gap, back, flat) => { const tint = [['#ff7aa8', '#8a5cff', '#2f6bff'], ['#ffe27a', '#ffb52e', '#ff7a1c']]; [0, 1].forEach(i => { if (i && gap) { x.save(); talho(x, 1, cx, cy, h, 1); x.lineWidth = gap * 2; x.lineJoin = 'miter'; x.strokeStyle = back || '#000'; if (!back) x.globalCompositeOperation = 'destination-out'; x.stroke(); x.restore(); } x.save(); talho(x, i, cx, cy, h, 1); x.clip(); if (flat) { const g = x.createLinearGradient(cx, cy - h * 0.6, cx, cy + h * 0.6); tint[i].forEach((c, j) => g.addColorStop(j / 2, c)); x.fillStyle = g; x.fillRect(cx - h, cy - h, h * 2, h * 2); x.restore(); return; } const s = h * 2.1 / W[i].height; x.imageSmoothingQuality = 'high'; x.drawImage(W[i], cx - W[i].width * s / 2, cy - W[i].height * s / 2, W[i].width * s, W[i].height * s); x.restore(); }); };
   const word = (x, ox, oy, s, col) => { const w = widths(s); x.fillStyle = col; WORD.forEach((c, i) => { glyph(x, c, ox + w[i], oy, s); x.fill(); }); return w[6]; };
   // nome inteiro, com fundo transparente: letras claras para o lobby, escuras sobre o corte vermelho para o carregamento
   { const s = 2.4, w = widths(s)[6], [c, x] = canvas(Math.round(w + 400), 460); word(x, 26, 112, s, CREAM); xis(x, w + 190, 246, 292, 9, null, true); out['name.webp'] = c.toDataURL('image/webp', 0.92); }
   { const s = 2.4, w = widths(s)[6], [c, x] = canvas(Math.round(w + 500), 470), Z = c.width, H = c.height; x.fillStyle = RED; x.beginPath(); x.moveTo(34, 26); x.lineTo(Z - 4, 4); x.lineTo(Z - 40, H - 22); x.lineTo(2, H - 4); x.fill(); word(x, 82, 112, s, INK); xis(x, w + 246, 242, 284, 6, RED); out['logo.webp'] = c.toDataURL('image/webp', 0.92); }
-  const icon = (n, o = {}) => { const [c, x] = canvas(n, n, { alpha: false }),   // sem transparência: o iPhone pintaria o fundo de preto
-    k = (o.safe ? 0.8 : 1) * n; x.fillStyle = RED; x.fillRect(0, 0, n, n); if (n < 100) xis(x, n / 2, n * 0.54, n * 0.62, n * 0.03, RED, true); else { const s = k * 0.86 / widths(1)[6]; word(x, n / 2 - widths(s)[6] / 2 + s * 6, n / 2 + k * 0.23, s, INK); xis(x, n / 2, n / 2 - k * 0.085, k * 0.48, k * 0.009, RED); } return c.toDataURL('image/png'); };
+  const icon = (n, o = {}) => { const [c, x] = canvas(n, n), k = (o.safe ? 0.8 : 1) * n; x.fillStyle = RED; x.fillRect(0, 0, n, n); if (n < 100) xis(x, n / 2, n * 0.54, n * 0.62, n * 0.03, RED, true); else { const s = k * 0.86 / widths(1)[6]; word(x, n / 2 - widths(s)[6] / 2 + s * 6, n / 2 + k * 0.23, s, INK); xis(x, n / 2, n / 2 - k * 0.085, k * 0.48, k * 0.009, RED); } return { n, px: [...x.getImageData(0, 0, n, n).data].filter((_, i) => i % 4 < 3) }; };
   out['icon-48.png'] = icon(48); for (const n of [180, 192, 512]) out[`icon-${n}.png`] = icon(n); out['icon-mask-512.png'] = icon(512, { safe: 1 }); return out;
 }, [uri('mundo-d.webp'), uri('mundo-e.webp')]);
-for (const [f, u] of Object.entries(made)) { fs.writeFileSync(path.join(OUT, f), Buffer.from(u.split(',')[1], 'base64')); console.log(f, fs.statSync(path.join(OUT, f)).size); } await b.close();
+/** PNG sem canal de transparência: com ele, o iPhone pinta o fundo do atalho de preto. */
+function png({ n, px }) {
+  const L = n * 3, raw = Buffer.alloc((L + 1) * n), at = (x, y) => x < 0 || y < 0 ? 0 : px[y * L + x]; for (let y = 0; y < n; y++) { raw[y * (L + 1)] = 4; for (let x = 0; x < L; x++) { const a = at(x - 3, y), b = at(x, y - 1), c = x < 3 ? 0 : at(x - 3, y - 1), p = a + b - c, A = Math.abs(p - a), B = Math.abs(p - b), C = Math.abs(p - c); raw[y * (L + 1) + 1 + x] = px[y * L + x] - (A <= B && A <= C ? a : B <= C ? b : c); } }
+  const part = (t, d) => { const o = Buffer.alloc(12 + d.length); o.writeUInt32BE(d.length); o.write(t, 4); d.copy(o, 8); o.writeUInt32BE(zlib.crc32(o.subarray(4, 8 + d.length)), 8 + d.length); return o; }, head = Buffer.alloc(13); head.writeUInt32BE(n, 0); head.writeUInt32BE(n, 4); head[8] = 8; head[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', head), part('IDAT', zlib.deflateSync(raw, { level: 9 })), part('IEND', Buffer.alloc(0))]);
+}
+for (const [f, u] of Object.entries(made)) { fs.writeFileSync(path.join(OUT, f), u.px ? png(u) : Buffer.from(u.split(',')[1], 'base64')); console.log(f, fs.statSync(path.join(OUT, f)).size); } await b.close();
