@@ -1077,5 +1077,5 @@ DEFAULT_AXES = {k: globals()[k] for k in ('CX', 'CB', 'ZL', 'ZR', 'ZRH', 'SIDE1'
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for i in [int(a) for a in sys.argv[1:]] or range(1, 11):
-        globals().update(DEFAULT_AXES | AXES.get(i, {})); sh = Sheet(i); mesh = Mesh(); globals()[f'character{i:02d}'](mesh, sh)
-        write_glb(OUT / f'character{i:02d}.glb', f'Character{i:02d}', mesh, atlas(sh, mesh)); portrait(sh, i)
+        import refit; refit.make(i)                             # o modelo do jogo passa pelo encaixe fino; as funções daqui dão a malha de partida (e a base das skins)
+        globals().update(DEFAULT_AXES | AXES.get(i, {})); portrait(Sheet(i), i)

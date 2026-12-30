@@ -167,8 +167,9 @@ def build(i):
     if i in AXES: ax, fn = AXES[i], globals()[f'character{i}']
     else: q = importlib.import_module(f'cast.character{i}'); ax, fn = q.AXES, q.build
     B.JOINTS = BASE + getattr(q if i not in AXES else None, 'BONES', []); B.JI = {n: k for k, (n, _, _) in enumerate(B.JOINTS)}   # ossos a mais (asas, auréola)
-    B.__dict__.update(B.DEFAULT_AXES | {k: v for k, v in ax.items() if k != 'FACE'}); sh = Sheet(i); m = Mesh(); fn(m, sh)
-    B.write_glb(B.OUT / f'character{i}.glb', f'Character{i}', m, B.atlas(sh, m), compact=i in CAST)
+    B.__dict__.update(B.DEFAULT_AXES | {k: v for k, v in ax.items() if k != 'FACE'}); sh = Sheet(i); import refit
+    if i in refit.SPEC: refit.make(i)                           # já refeito com o encaixe fino (refit.py)
+    else: m = Mesh(); fn(m, sh); B.write_glb(B.OUT / f'character{i}.glb', f'Character{i}', m, B.atlas(sh, m), compact=i in CAST)
     if i not in AXES and hasattr(q, 'portrait'): q.portrait(B.OUT / f'character{i}.webp')
     else: B.portrait(sh, i, ax.get('FACE'))
 
