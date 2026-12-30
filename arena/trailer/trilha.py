@@ -241,7 +241,7 @@ for i in range(6): dry.add(L + .5 + i * .104, clack(.25, 760), .32, -.6 + i * .2
 fx.add(B(LOGO + 7) - .5, whoosh(.5, 300, 5000, .95), .4)
 z = at('todo'); k1, k2 = z + 20 / FPS, z + 75 / FPS
 for k in (k1, k2): dry.add(k, handclap(), 1.7); fx.add(k, handclap(), .9); dry.add(k + .02, whoosh(.16, 3000, 700, .2), .5)
-dry.add(k2 + .04, clack(.4, 700), .7); ens((z + 100 / FPS) / BEAT, .9, True, 50); ens((z + 105 / FPS) / BEAT, 1.2, True, 46); sub.add(z + 105 / FPS, boom(1.8, 100, 32), .7)
+dry.add(k2 + .04, clack(.4, 700), .7); ens((z + 90 / FPS) / BEAT, 1.6, True, 48); sub.add(z + 90 / FPS, boom(2.2, 100, 32), .7)
 
 # ---------- mixagem ----------
 hall, room = ir(3.6, 3800), ir(1.1, 5500, .008); st, br, co, jp = orq
