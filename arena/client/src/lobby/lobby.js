@@ -33,7 +33,7 @@ const STATE = { online: 'Online', connecting: 'Conectando', down: 'Sem conexão'
 export class Lobby {
   constructor(root, app) {
     this.app = app; this.cur = null; this.code = ''; this.shown = false;
-    const n = this.node = el(`<div id="lobby" hidden><header class="topbar" data-pad="t"><button class="brand" data-go="" aria-label="Início">Kaisen X</button>
+    const n = this.node = el(`<div id="lobby" hidden><header class="topbar" data-pad="t"><button class="brand" data-go="" aria-label="Início"><img src="${new URL('../../assets/logo/name.webp', import.meta.url)}" width="1490" height="460" alt="Kaisen X"></button>
       <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge || s.gifts ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
       <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button>${fullButton()}<button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>

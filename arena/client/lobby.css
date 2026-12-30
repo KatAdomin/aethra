@@ -6,7 +6,7 @@
 
 /* barra */
 .topbar{position:absolute;inset:0 0 auto;height:var(--bar);padding:var(--st) calc(16px + var(--sr)) 0 calc(20px + var(--sl));display:flex;align-items:stretch;gap:22px;background:var(--ink);z-index:1}
-.brand{white-space:nowrap;font:italic 700 34px/1 "Barlow C","Arial Narrow",sans-serif;letter-spacing:-.01em;padding:0 4px}
+.brand{flex:none;padding:0 4px;line-height:0}.brand img{display:block;width:auto;height:46px}
 .topbar nav{display:flex;flex:1;min-width:0}
 .topbar nav button{position:relative;padding:0 13px;font-weight:600;font-size:20px;color:var(--mute);white-space:nowrap;transition:color .15s}
 .topbar nav svg,.topbar nav .short{display:none}
@@ -96,7 +96,7 @@
 /* janela estreita, deitada */
 @media (max-width:1120px) and (min-aspect-ratio:1/1){.foot .card small{display:none}}
 @media (max-width:860px) and (min-aspect-ratio:1/1){.foot .cards{gap:4px}.foot .card{padding:0}.foot .card span{display:none}}
-@media (max-width:1120px){.topbar{gap:10px}.topbar nav button{padding:0 9px;font-size:18px}.conn span{display:none}.chip{max-width:130px}.brand{font-size:28px}}
+@media (max-width:1120px){.topbar{gap:10px}.topbar nav button{padding:0 9px;font-size:18px}.conn span{display:none}.chip{max-width:130px}.brand img{height:38px}}
 @media (max-width:860px) and (min-aspect-ratio:1/1){.topbar nav button{padding:0 7px;font-size:17px}.chip .nm{display:none}.chip{padding:0}.topbar{gap:6px;padding-left:calc(12px + var(--sl));padding-right:calc(10px + var(--sr))}.tools{gap:4px}.conn{padding:0 6px;min-width:36px;justify-content:center}}
 @media (max-width:700px) and (min-aspect-ratio:1/1){.brand{display:none}.topbar nav button{font-size:15px;padding:0 5px}.topbar nav button::after{left:4px;right:4px}}
 @media (max-height:520px){.foot{left:calc(12px + var(--sl));right:calc(min(420px,50vw) + var(--sr) + 10px)}.foot .cards{gap:4px}.foot .card{padding:0}.foot .card img{height:52px}.foot .card span{display:none}#lobby{--bar:calc(48px + var(--st))}.home{padding-bottom:calc(16px + var(--sb));padding-inline:calc(22px + var(--sl)) calc(22px + var(--sr))}.who h2{font-size:52px}.who p{font-size:17px}.switch{margin-top:6px}.switch button{width:44px;height:44px}.start{gap:7px;width:min(230px,30vw)}.what{font-size:16px}.what b{font-size:23px}.what i{font-size:15px}.start .main{font-size:30px;min-height:56px}.start .btn:not(.main){min-height:44px}.panel{width:calc(min(420px,50vw) + var(--sr))}.panel header{min-height:44px;padding-top:6px;padding-left:18px}.panel h2{font-size:28px}.panel .body{padding-left:18px;padding-right:calc(18px + var(--sr))}.panel .body>div{gap:10px}.panel .btn{min-height:44px}.foot{bottom:calc(10px + var(--sb));left:calc(14px + var(--sl))}.pid b{font-size:25px}#toasts{top:calc(54px + var(--st))}}
@@ -107,7 +107,7 @@
 /* em pé: navegação embaixo, painel como folha */
 @media (max-aspect-ratio:1/1){
   #lobby{--nav:calc(62px + var(--sb))}
-  .topbar{padding-left:calc(14px + var(--sl));padding-right:calc(10px + var(--sr))}.tools{margin-left:auto}.brand{font-size:32px}.conn span{display:inline}.chip{max-width:140px}
+  .topbar{padding-left:calc(14px + var(--sl));padding-right:calc(10px + var(--sr))}.tools{margin-left:auto}.brand img{height:34px}.conn span{display:inline}.chip{max-width:140px}
   .topbar nav{position:fixed;inset:auto 0 0;height:var(--nav);padding:0 4px var(--sb);background:var(--ink)}.topbar nav button{flex:1 1 0;min-width:0;padding:0;font-size:14px;display:grid;justify-items:center;align-content:center;gap:4px}.topbar nav svg{display:block;width:23px;height:23px}.topbar nav button::after{bottom:auto;top:0;left:22%;right:22%}.topbar nav .short{display:inline}.topbar nav span:has(+.short){display:none}
   .home{flex-direction:column;align-items:stretch;justify-content:flex-end;gap:16px;padding:0 calc(18px + var(--sr)) calc(var(--nav) + 16px) calc(18px + var(--sl))}.who{display:grid;grid-template-columns:1fr auto;align-items:end}.who h2{font-size:60px}.who p{grid-row:2;grid-column:1/3;font-size:18px}.switch{margin:0;gap:8px}.switch i{display:none}.start{width:auto;grid-template-columns:2fr 1fr}.what{grid-column:1/3;font-size:17px;grid-template-columns:auto 1fr auto;min-height:44px;align-items:center}.what b{grid-column:auto;font-size:22px}.start .main{min-height:60px;font-size:32px}
   .panel{top:auto;left:0;width:auto;bottom:var(--nav);height:min(54vh,520px)}.panel.in>*{animation-name:sheet}.panel h2{font-size:34px}.panel header{padding:8px 8px 2px 18px;min-height:48px}.panel .body{padding:4px 18px 18px}
