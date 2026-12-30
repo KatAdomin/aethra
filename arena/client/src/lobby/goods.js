@@ -11,7 +11,7 @@ import { ITEMS, RARITIES, SETS, SLOTS, inSet, priceOf } from '../../../shared/co
 export const still = slot => !!SLOTS[slot].shared;
 /** Imagem do item: retrato, a própria peça, ou uma captura do efeito dentro do jogo (tools/capturas.mjs). me: { hero, l }, para as peças que dependem do personagem. */
 export const picture = (i, me = { hero: 'character01' }) => i.slot === 'icon' || i.slot === 'frame' ? `<span class="sample">${avatar({ ...me, b: { [i.slot]: i.id } }, '')}</span>` : i.slot === 'card' ? `<span class="sample">${cardArt(i.id, me.hero)}</span>` : i.slot === 'title' ? `<span class="sample word"><b>${esc(i.id ? i.name : '…')}</b></span>`
-  : i.slot === 'skin' ? `<img src="${portrait(i.character, i.id)}" alt="">` : i.slot === 'aim' ? `<span class="sample">${crosshair(i.id)}</span>` : `<img src="${new URL(`../../assets/cosmetics/${i.id}.webp`, import.meta.url).href}" alt="" loading="lazy">`;
+  : i.slot === 'skin' ? `<img src="${portrait(i.character, i.id)}" alt="">` : i.slot === 'aim' ? `<span class="sample">${crosshair(i.id)}</span>` : `<img src="${globalThis.ARENA_PICS?.[i.id] || new URL(`../../assets/cosmetics/${i.id}.webp`, import.meta.url).href}" alt="" loading="lazy">`;
 /** Aviso de que a skin troca os efeitos dos golpes. */
 export const powers = i => { const t = themeOf(i.id); return t ? `<p class="powers" style="--a:${t.main};--b:${t.alt}"><b>Efeitos próprios: ${esc(t.name)}</b>${esc(t.note)}</p>` : ''; };
 /** Selo da raridade: sempre com o nome, para não depender só da cor. */
