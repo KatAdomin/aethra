@@ -1,0 +1,18 @@
+{ "bpm": 96, "fps": 60, "cenas": [
+{"id":"abre","dur":3.2,"de":212.7,"slow":[[2.25,3.4,0.3]],"jogo":{"hero":"character20","mode":"elimination","map":"map02","seed":4}},
+{"id":"gojo","dur":10.1,"de":71.25,"slow":[[3.72,5.2,0.35]],"jogo":{"hero":"character01","mode":"altar","map":"map01","seed":34}},
+{"id":"itadori","dur":10.1,"de":97.0,"slow":[[8.95,10.4,0.35]],"jogo":{"hero":"character02","mode":"elimination","map":"map04","seed":6}},
+{"id":"kashimo","dur":8.85,"de":37.3,"slow":[[7.65,9.0,0.35]],"jogo":{"hero":"character31","mode":"elimination","map":"map03","seed":30}},
+{"id":"geto","dur":7.6,"de":82.7,"jogo":{"hero":"character40","mode":"zones","map":"map01","seed":33,"look":{"skin":"skin.character40.monk"}}},
+{"id":"m.maki","dur":1.45,"de":53.0,"jogo":{"hero":"character06","mode":"elimination","map":"map01","seed":60}},
+{"id":"m.toji","dur":1.45,"de":86.05,"jogo":{"hero":"character28","mode":"elimination","map":"map02","seed":60}},
+{"id":"m.nobara","dur":1.45,"de":42.85,"jogo":{"hero":"character04","mode":"elimination","map":"map02","seed":50}},
+{"id":"m.dagon","dur":1.45,"de":75.25,"jogo":{"hero":"character18","mode":"elimination","map":"map04","seed":60}},
+{"id":"m.ishigori","dur":0.825,"de":60.35,"jogo":{"hero":"character24","mode":"elimination","map":"map03","seed":60}},
+{"id":"m.megumi","dur":0.825,"de":73.8,"jogo":{"hero":"character03","mode":"elimination","map":"map04","seed":50}},
+{"id":"m.hana","dur":0.825,"de":70.4,"jogo":{"hero":"character41","mode":"elimination","map":"map02","seed":50}},
+{"id":"m.panda","dur":0.825,"de":33.2,"jogo":{"hero":"character08","mode":"elimination","map":"map01","seed":50}},
+{"id":"fim1","dur":5.1,"de":313.6,"slow":[[1.8,2.6,0.4]],"jogo":{"hero":"character20","mode":"elimination","map":"map02","seed":4}},
+{"id":"fim2","dur":10.1,"de":321.0,"slow":[[7.05,9.2,0.25]],"jogo":{"hero":"character20","mode":"elimination","map":"map02","seed":4}},
+{"id":"mvp","dur":6.35,"mvp":{"hero":"character20","stats":{"kills":17,"deaths":6,"assists":9,"damage":22972,"healing":0,"objective":0}}}
+] }

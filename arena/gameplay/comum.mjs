@@ -1,0 +1,9 @@
+// Abre o jogo com o relógio trocado. Serve os arquivos do projeto sem o servidor da partida.
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
+let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
+export const ROOT = path.resolve(import.meta.dirname, '..'), MIME = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.webmanifest': 'application/json' };
+export async function abre({ w = 1920, h = 1080, url = '/client/index.html' } = {}) {
+  const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }); await new Promise(k => srv.listen(0, k));
+  const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: w, height: h } })).newPage(), at = `http://localhost:${srv.address().port}`;
+  p.on('pageerror', e => console.log('ERRO', e.message.slice(0, 300), (e.stack || '').split('\n')[1])); await p.addInitScript({ path: path.join(import.meta.dirname, 'tempo.js') }); await p.goto(at + url); await p.waitForFunction(() => window.arena?.lobby?.shown && !document.getElementById('boot'), null, { timeout: 90000 }); await p.evaluate(() => import('/gameplay/pagina.js')); return { p, b, srv, fim: async () => { await b.close(); srv.close(); } };
+}

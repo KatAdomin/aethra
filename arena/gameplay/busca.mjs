@@ -1,0 +1,10 @@
+// Procura boas jogadas: joga muitas partidas sem desenhar e pontua cada janela. Uso: node busca.mjs saida.json segundos semente0 quantas '{"hero":…,"mode":…,"map":…}'…
+import fs from 'node:fs'; import { abre } from './comum.mjs'; const [out, secs, s0, n, ...J] = process.argv.slice(2), all = []; const WIN = 13;
+for (const j of J.map(x => JSON.parse(x))) for (let seed = +s0; seed < +s0 + +n; seed++) {
+  const t0 = Date.now(), { p, fim } = await abre({ w: 480, h: 270 }); let L = [], info;   // página nova por partida: assim ela se repete igual na gravação
+  try { info = await p.evaluate(o => partida(o), { ...j, seed }); for (let k = 0; k < +secs / 10; k++) { const r = await p.evaluate(() => corre(600)); L.push(...r.log); if (r.phase !== 'play') break; } } catch (e) { console.log('falhou', j.hero, seed, e.message.slice(0, 200)); await fim(); continue; } await fim();
+  const me = info.id, K = L.filter(e => e[1] === 'kill' && e[2] === me && e[3] !== me), D = L.filter(e => e[1] === 'kill' && e[3] === me), C = L.filter(e => e[1] === 'cast' && e[2] === me), H = L.filter(e => e[1] === 'dmg' && e[2] === me && e[3] !== me), W = [];
+  for (let t = 4; t < +secs - WIN; t += 1) { const i = (A, q = 0) => A.filter(e => e[0] >= t + q && e[0] < t + WIN); if (D.some(e => e[0] > t - 0.5 && e[0] < t + WIN + 0.5)) continue; const k = i(K), u = i(C).filter(e => e[3] === 4), sk = new Set(i(C).map(e => e[3])), dm = i(H).reduce((a, e) => a + e[4], 0), uk = k.filter(e => u.some(q => e[0] - q[0] >= 0 && e[0] - q[0] < 4)).length; W.push({ t, k: k.map(e => e[0]), u: u.map(e => e[0]), sk: sk.size, dm: Math.round(dm), s: k.length * 5 + uk * 5 + u.length * 4 + sk.size * 1.2 + dm / 180 }); }
+  W.sort((a, b) => b.s - a.s); const pick = []; for (const w of W) if (pick.length < 3 && pick.every(q => Math.abs(q.t - w.t) > 9)) pick.push(w); for (const w of pick) all.push({ ...j, seed, ...w }); console.log(j.hero, j.mode, j.map, seed, 'K', K.length, 'D', D.length, 'melhor', JSON.stringify(pick[0]), ((Date.now() - t0) / 1000).toFixed(1) + 's');
+}
+all.sort((a, b) => b.s - a.s); fs.writeFileSync(out, JSON.stringify(all.slice(0, 40), null, 0));
