@@ -37,7 +37,7 @@ export class Lobby {
       <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge || s.gifts ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
       <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button>${fullButton()}<button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
-      <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><div class="who" data-pad="p"><h2></h2><p></p><div class="switch"><button data-turn="-1" aria-label="Personagem anterior">${icon('prev')}</button><i></i><button data-turn="1" aria-label="Próximo personagem">${icon('next')}</button></div></div>
+      <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><div class="who" data-pad="p"><h2></h2><p></p></div>
         <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span></span><i>Trocar</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
       <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><aside class="foot" data-pad="s" hidden></aside></div>`);
     root.append(n); syncFull(n);
@@ -48,7 +48,7 @@ export class Lobby {
     });
     addEventListener('keydown', e => {
       if (!this.shown || app.screens.name || e.target.matches?.('input,select')) return; if (e.key === 'Escape') { if (!$('.cinfo', n).hidden) this.info(false); else if (this.cur) this.go(''); }
-      if (!e.target.closest?.('[role=radiogroup],[role=tablist]') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) this.turn(e.key === 'ArrowLeft' ? -1 : 1);
+      if (BROWSE.includes(this.cur?.id) && !e.target.closest?.('[role=radiogroup],[role=tablist]') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) this.turn(e.key === 'ArrowLeft' ? -1 : 1);
     });
     const k = app.link; k.addEventListener('stats', () => this.status()); k.addEventListener('me', () => this.changed('name')); k.addEventListener('social', () => this.people('social')); k.addEventListener('found', e => this.cur?.refresh?.('found', e.detail)); k.addEventListener('profile', e => this.cur?.refresh?.('profile', e.detail)); k.addEventListener('note', e => notify(app, e.detail));
     k.addEventListener('state', e => { const { state, was } = e.detail; this.status(); this.people('link'); if (this.shown && state === 'down' && was === 'online' && performance.now() - this.since > 1500) toast('A conexão com o servidor caiu. Tentando de novo.', { kind: 'bad' }); if (this.shown && state === 'online' && this.lost) toast('Conectado de novo.', { kind: 'good' }); this.lost = state === 'down' ? was === 'online' || this.lost : state === 'online' ? false : this.lost; });
@@ -63,8 +63,8 @@ export class Lobby {
     const foot = s?.foot?.(this.app); f.hidden = !foot; f.innerHTML = foot || ''; p.dataset.pad = s?.split ? 'd' : 'r'; $('[aria-checked=true]', f)?.scrollIntoView({ block: 'center' });
     if (!s) return; const h = $('h2', p); h.textContent = s.title; h.hidden = !!s.bare; $('.body', p).replaceChildren(s.render(this.app, this, arg)); $('.body', p).scrollTop = 0; s.spot?.($('.body', p)); if (!same) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
   }
-  /** Na tela inicial giram só os liberados; em Personagens e na Loja, todos. */
-  turn(d) { const a = this.app, L = this.cur && BROWSE.includes(this.cur.id) ? CHARACTER_IDS : CHARACTER_IDS.filter(h => a.closet.can(h)); a.setHero(L[(L.indexOf(a.hero) + d + L.length) % L.length]); }
+  /** Personagem anterior ou seguinte, nas seções em que dá para olhar todos. */
+  turn(d) { const a = this.app, L = CHARACTER_IDS; a.setHero(L[(L.indexOf(a.hero) + d + L.length) % L.length]); }
   /** Honra, moedas e quanto falta para a próxima recompensa. */
   purse() {
     const C = this.app.closet, h = C.honor, s = STAGES.find(x => stageState(h, x) === 'far'), n = C.gifts, from = STAGES[STAGES.indexOf(s) - 1]?.at || 0, k = s ? (h.top - from) / (s.at - from) : 1;
@@ -72,7 +72,7 @@ export class Lobby {
   }
   changed(what) {
     const a = this.app, id = a.hero, n = this.node, d = CHARACTERS[id]; n.style.setProperty('--c', d.colors.main); $('.chip .face', n).innerHTML = avatar({ hero: a.settings.hero, l: a.closet.look(a.settings.hero), b: badgeOf(a.closet.bag) }, 'Perfil'); a.showroom.dress(); $('.chip .nm', n).textContent = a.playerName();
-    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; { const L = CHARACTER_IDS.filter(h => a.closet.can(h)); $('.switch i', n).textContent = `${L.indexOf(id) + 1} de ${L.length}`; } this.purse(); for (const x of SECTIONS) if (x.gifts && !x.hidden) { const b = $(`nav [data-go=${x.id}]`, n), c = x.gifts(a), i = $('.badge', b); i.hidden = !c; i.textContent = c; b.setAttribute('aria-label', c ? `${x.label}, ${c === 1 ? 'uma recompensa pronta' : `${c} recompensas prontas`}` : x.label); } if (this.shown) this.cur?.refresh?.(what);
+    $('.what b', n).textContent = modeName(a.settings.mode); $('.what span', n).textContent = placeName(a); $('.who h2', n).textContent = displayName(id); $('.who p', n).textContent = `${ROLES[d.role]} · ${d.tag}`; this.purse(); for (const x of SECTIONS) if (x.gifts && !x.hidden) { const b = $(`nav [data-go=${x.id}]`, n), c = x.gifts(a), i = $('.badge', b); i.hidden = !c; i.textContent = c; b.setAttribute('aria-label', c ? `${x.label}, ${c === 1 ? 'uma recompensa pronta' : `${c} recompensas prontas`}` : x.label); } if (this.shown) this.cur?.refresh?.(what);
   }
   /** Equipe na tela inicial, contadores da barra e texto do botão Jogar. */
   people(what) {

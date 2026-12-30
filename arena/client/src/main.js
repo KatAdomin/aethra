@@ -118,8 +118,6 @@ class App {
     const g = this.game, r = g && [...g.roster.values()].find(p => p.m); if (!r || document.hidden || this.screens.name) return false;
     this.mvp.play({ hero: r.hero, skin: r.l?.skin, name: r.name, mine: r.id === g.id, stats: r.s }, 1.9).then(() => { if (this.game === g && g.lastPhase === 'ended') done(); }); return true;
   }
-  /** Vê a cena de um personagem pelo lobby. */
-  watch(hero) { if (!this.game && !this.mvp.on) this.mvp.play({ hero, skin: this.closet.look(hero).skin, name: displayName(hero) }); }
   gesture() { if (this.game?.me && !(this.game.me.dead > 0)) this.game.session.gesture(); }
   openHelp() { this.lobby.exit(); this.screens.help(() => this.toLobby()); }
 }

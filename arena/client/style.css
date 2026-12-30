@@ -93,7 +93,7 @@ input:not([type=range]):not([type=checkbox]),select{background:rgba(10,7,26,.55)
 #mvp .skip{position:absolute;right:calc(22px + var(--sr));top:calc(clamp(18px,7.4vh,74px) + 14px + var(--st));pointer-events:auto;min-height:46px;padding:8px 20px;background:rgba(15,11,34,.86);font-weight:600;font-size:20px;display:flex;align-items:center;gap:10px}#mvp .skip:hover{background:#0f0b22}#mvp kbd{font:600 15px/1 "Barlow C";border:1px solid var(--line);padding:4px 7px;color:var(--mute)}#mvp.tap kbd{display:none}
 @media (max-aspect-ratio:1/1){#mvp .who{left:calc(14px + var(--sl));max-width:86vw}#mvp.still .who{translate:0 -132px}#mvp.still .skip{top:calc(10px + var(--st))}#mvp .feats{right:calc(14px + var(--sr))}}@media (max-height:520px){#mvp .who{left:calc(16px + var(--sl));bottom:calc(clamp(18px,7.4vh,74px) + 8px + var(--sb))}#mvp .feats{bottom:calc(10px + var(--sb));gap:4px}#mvp li{padding-block:4px 5px}#mvp p{padding-block:6px 8px}}
 @media (prefers-reduced-motion:reduce){#mvp .bar,#mvp .who,#mvp.still li{animation:none}}
-.mv{font:italic 700 15px/1 "Barlow C";background:#ffcf5a;color:#1a1030;padding:2px 7px 3px;margin-left:4px;clip-path:polygon(0 0,100% 0,calc(100% - 4px) 100%,0 100%)}.watch{width:100%;margin-bottom:12px}
+.mv{font:italic 700 15px/1 "Barlow C";background:#ffcf5a;color:#1a1030;padding:2px 7px 3px;margin-left:4px;clip-path:polygon(0 0,100% 0,calc(100% - 4px) 100%,0 100%)}
 @media(max-width:560px){#score td:first-child{position:relative}#score .mv{position:absolute;left:6px;bottom:0;margin:0;font-size:9px;padding:1px 4px}}
 #ban.end{font-size:clamp(56px,10vw,132px);top:32%}#ban.ally{--t:var(--ally)}#ban.enemy{--t:var(--enemy)}
 

@@ -4,9 +4,10 @@
 
 - À esquerda, todos os personagens em três por fileira, com rolagem. Os bloqueados têm cadeado e o que já rendeu honra mostra o número.
 - Tocar em um deles põe o personagem na base. Arrastar a cena gira.
-- Embaixo da base fica a ficha: papel, atributos, passiva, ataque, habilidades, Formação e a cena de MVP. Tocar em uma habilidade mostra a animação.
+- Embaixo da base fica a ficha: papel, atributos, passiva, ataque, habilidades e Formação. Tocar em uma habilidade mostra a animação.
 - Celular deitado: não cabe embaixo, então a ficha vai para a direita.
 - A Personalização usa a mesma lista.
+- O personagem só é trocado por aqui ou na Personalização: a tela inicial não tem botões para isso.
 
 ## Antes da batalha
 

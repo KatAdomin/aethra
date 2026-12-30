@@ -27,8 +27,6 @@ As cenas são originais: a referência foi a linguagem, não os desenhos.
 
 O fim da partida passou de 12 para 22 s (24 s na Ranqueada), para sobrar tempo de ler o placar. No treino não há MVP. Se o modelo ou a cena não carregar em 5 s, o placar abre direto. Quem volta para uma partida que já acabou também vai direto ao placar.
 
-**No lobby**: Personagens, botão "Ver cena de MVP". Funciona também com personagem bloqueado.
-
 ## Quem ganha
 
 | Conta | Vale |
