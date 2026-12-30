@@ -144,6 +144,8 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Cena de MVP**: quem ganha sai de `shared/mvp.js`; cada personagem tem a sua cena em `client/src/mvp/scenes/`. Um personagem novo precisa de uma. Tabela das cenas e como fazer: `docs/MVP.md`.
 
+**Ranking global**: `Accounts.standings()` e `Accounts.ranking()` em `server/accounts.js` põem todas as contas em ordem de honra; a tela é `client/src/lobby/sections/ranking.js`. Empates dividem a posição, a lista vem de 50 em 50 e se atualiza a cada 20 s com a tela aberta. Só vão os dados públicos (nome, personagem, cartão, grau e honra).
+
 **Formação**: a honra de cada personagem e as cinco recompensas ficam em `shared/formation.js`; os nomes das peças, em `shared/formation-items.js`. Uma skin de raridade `rare` vira sozinha a recompensa de 1.000 do personagem. Detalhes em `docs/FORMACAO.md`.
 
 **Voo e passivas**: o dano extra no ar e a altura máxima ficam em `flight`, em `shared/config.js`; os números e textos das passivas, em `shared/characters/passives.js`, e as regras, em `shared/sim/passives.js`. Tabela completa em `docs/VOO-E-PASSIVAS.md`.

@@ -5,12 +5,12 @@ import { CHARACTERS } from '../shared/characters/index.js';
 import { claim, purchase, wear, publicLook, badgeOf } from '../shared/cosmetics.js';
 import { record, reap, emptyRecord, fixRecord, totals } from '../shared/record.js';
 import { STARTERS, buy, collect, claimRank, endCall, fixHonor, hasHero, settle } from '../shared/honor.js';
-import { fixElo, settleElo } from '../shared/rank.js';
+import { fixElo, rankOf, settleElo } from '../shared/rank.js';
 import { collectForm, formOf, shareOut } from '../shared/formation.js';
 import { SEASON } from '../shared/season.js';
 import { collectPass, earnXp, fixPass, openPlus, owed } from '../shared/pass.js';
 
-const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', DAY = 86400e3, MAX = 50000, IDLE_DAYS = 90, PER_MINUTE = 120;
+const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', DAY = 86400e3, MAX = 50000, IDLE_DAYS = 90, PER_MINUTE = 120, FRESH = 3000, PAGE = 50;
 const digest = t => createHash('sha256').update(t).digest('hex');
 export const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || 'Jogador';
 /** Nome sem acento nem maiúscula, para procurar. */
@@ -21,7 +21,7 @@ export const validHero = id => typeof id === 'string' && Object.hasOwn(CHARACTER
 
 export class Accounts {
   constructor(store = new FileStore('accounts')) {
-    this.store = store; this.byToken = new Map(); this.byName = new Map(); this.made = []; const old = Date.now() - IDLE_DAYS * DAY;
+    this.store = store; this.byToken = new Map(); this.byName = new Map(); this.made = []; this.board = null; const old = Date.now() - IDLE_DAYS * DAY;
     // conta criada só por abrir a página, que nunca jogou nem voltou, sai depois de 90 dias
     for (const a of [...store.values()]) if (!a.joins && !a.friends?.length && !a.items && a.seen < old) store.delete(a.id); else { this.byToken.set(a.key, a); this.index(a); a.honor = fixHonor(a.honor); shareOut(a.honor, a.rec); a.elo = fixElo(a.elo); claimRank(a.honor, a.elo); if (a.pass || SEASON.open) a.pass = fixPass(a.pass); owed(a); if (!this.can(a, a.hero)) a.hero = STARTERS[0]; }   // contas de antes da honra
   }
@@ -36,7 +36,7 @@ export class Accounts {
     const now = Date.now(); this.made = this.made.filter(t => now - t < 60000); if (this.made.length >= PER_MINUTE || this.store.size >= MAX) return null; this.made.push(now);
     let id; do id = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''); while (this.store.has(id));
     const token = randomBytes(24).toString('base64url'), a = { id, key: digest(token), name: cleanName(name), hero: this.can(null, hero) ? hero : STARTERS[0], created: now, seen: now, joins: 0, honor: fixHonor(), elo: fixElo(), ...SEASON.open ? { pass: fixPass() } : {} };
-    this.store.set(id, a); this.byToken.set(a.key, a); this.index(a); return { account: a, token };
+    this.store.set(id, a); this.byToken.set(a.key, a); this.index(a); this.board = null; return { account: a, token };
   }
   update(a, { name, hero, open, show }) { if (name !== undefined) { const old = fold(a.name); a.name = cleanName(name); this.index(a, old); } if (typeof open === 'boolean') a.open = open; if (VIEWERS.includes(show)) a.show = show; if (this.can(a, hero)) a.hero = hero; this.store.touch(); }
   // ---- cosméticos: `items` e `looks` ficam na própria conta (contas antigas não tinham)
@@ -46,6 +46,7 @@ export class Accounts {
    *  partida vale honra (open), acerta honra, moedas e o passe. ranked: vale Elo, mesmo saindo antes de a luta começar.
    *  Devolve { won, gain }, ou null se nada contou. */
   finished(a, report, open, ranked) {
+    this.board = null;                                                  // a honra vai mudar: o próximo pedido do Ranking já vem com a ordem nova
     const rec = a.rec ? fixRecord(a.rec) : emptyRecord(), ok = record(rec, report), elo = ranked ? settleElo(a.elo, report) : null; if (!ok && !elo) return null; if (elo) { const L = claimRank(a.honor, a.elo); if (L.length) elo.heroes = L; } if (ok) a.rec = rec; const won = ok ? reap(a, rec) : [], h = ok && open ? settle(a.honor, report) : null, xp = h && a.pass ? earnXp(a.pass, report) : null;
     this.store.touch(); return { won, gain: h || elo ? { ...h || { r: report.r, honor: 0, now: a.honor.now, run: a.honor.run, coins: 0 }, ...elo && { elo }, ...xp && { xp } } : null };
   }
@@ -53,6 +54,17 @@ export class Accounts {
   called(a, hero, report) { const call = endCall(a.honor, hero, report); if (!call) return null; this.store.touch(); return { r: report.r, honor: 0, now: a.honor.now, run: a.honor.run, coins: 0, call }; }
   /** Ícone, moldura e título em uso, para as listas. */
   badge(a) { return badgeOf(a); }
+  // ---- Ranking global
+  /** Todas as contas, da maior honra para a menor. Quem empata divide a posição; na lista, vem antes quem já chegou mais alto e, depois, a conta mais antiga. Vale por alguns segundos, para não ordenar a cada pedido. */
+  standings(now = Date.now()) {
+    if (this.board && now - this.board.at < FRESH) return this.board; const list = [...this.store.values()].map(a => ({ a, honor: a.honor.now })).sort((x, y) => y.honor - x.honor || y.a.honor.top - x.a.honor.top || x.a.created - y.a.created), at = new Map();
+    list.forEach((x, i) => { x.place = i && list[i - 1].honor === x.honor ? list[i - 1].place : i + 1; at.set(x.a.id, x); }); return this.board = { at: now, list, of: at };
+  }
+  /** Uma folha do Ranking a partir de `from`, e a posição de `who`. A honra e a posição são públicas; o resto do perfil segue a escolha do dono. */
+  ranking(who, from = 0) {
+    from = Number.isSafeInteger(from) && from > 0 ? from : 0; const { list, of } = this.standings(), me = of.get(who?.id), up = me && me.place > 1 ? list[me.place - 2] : null;
+    return { from, size: PAGE, total: list.length, list: list.slice(from, from + PAGE).map(({ a, honor, place }) => ({ id: a.id, name: a.name, hero: a.hero, l: this.look(a, a.hero), b: this.badge(a), rank: rankOf(a.elo.now).n, honor, place })), ...me && { me: { place: me.place, honor: me.honor, ...up && { next: { name: up.a.name, d: up.honor - me.honor + 1 } } } } };
+  }
   /** O que `who` pode ver do perfil de `a`. Nome, identificador, aparência e cartão são sempre públicos; estatísticas e partidas, conforme a escolha do dono. */
   profile(a, who) {
     const mine = a === who, show = a.show || 'all', see = mine || show === 'all' || show === 'friends' && !!a.friends?.includes(who?.id), rec = see && fixRecord(a.rec);

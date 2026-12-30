@@ -29,7 +29,7 @@ export class Link extends EventTarget {
         this.me = m.me; this.online = m.online; this.playing = m.playing; this.set('online'); this.tell('hello', { newer: m.v > PROTOCOL || !!(m.b && globalThis.ARENA_BUILD && m.b !== globalThis.ARENA_BUILD), back: !!m.back }); this.ping(); }
       else if (m.t === 'me') { this.me = m.me; this.tell('me'); }
       else if (m.t === 'social') { this.social = m; this.tell('social'); }
-      else if (m.t === 'found' || m.t === 'profile' || m.t === 'earned' || m.t === 'gain' || m.t === 'note' || m.t === 'go') this.tell(m.t, m);
+      else if (m.t === 'found' || m.t === 'profile' || m.t === 'ranking' || m.t === 'earned' || m.t === 'gain' || m.t === 'note' || m.t === 'go') this.tell(m.t, m);
       else if (m.t === 'lobby') { this.online = m.online; this.playing = m.playing; this.tell('stats'); }
       else if (m.t === 'pong') { const d = performance.now() - m.ts; this.rtt = this.rtt ? this.rtt * 0.6 + d * 0.4 : d; this.tell('stats'); }
       else if (m.t === 'error') this.tell('problem', m.msg);

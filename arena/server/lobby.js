@@ -164,9 +164,9 @@ export class Lobby {
       this.links.delete(ws); s.room.join(ws, a?.name ?? cleanName(m.name), s.team); if (!a) return; this.accounts.played(a); this.social.changed(a.id);
       for (const id of s.crew) { s.room.hold(id, s.room.match.players.get(ws.pid).team); this.link(id)?.send(JSON.stringify({ t: 'go', code: s.room.code, by: a.name })); } return;
     }
-    if (ws.account && !r && ['find', 'friend', 'party', 'at', 'profile'].includes(m.t)) {
+    if (ws.account && !r && ['find', 'friend', 'party', 'at', 'profile', 'ranking'].includes(m.t)) {
       const now = performance.now(), a = ws.account; ws.calls = Math.min(15, (ws.calls ?? 15) + (now - (ws.called || now)) / 1000); ws.called = now; if (ws.calls < 1) return fail('Muitos pedidos seguidos. Espere alguns segundos.'); ws.calls--;
-      if (m.t === 'profile') { const b = this.accounts.get(m.id); ws.send(JSON.stringify({ t: 'profile', id: String(m.id).slice(0, 40), p: b ? this.accounts.profile(b, a) : null })); } else if (m.t === 'find') this.social.find(a, m.q); else if (m.t === 'friend') this.social.friend(a, m); else if (m.t === 'party') this.social.team(a, m); else { ws.training = m.v === 'train'; this.social.changed(a.id); } return;
+      if (m.t === 'ranking') ws.send(JSON.stringify({ t: 'ranking', ...this.accounts.ranking(a, m.from) })); else if (m.t === 'profile') { const b = this.accounts.get(m.id); ws.send(JSON.stringify({ t: 'profile', id: String(m.id).slice(0, 40), p: b ? this.accounts.profile(b, a) : null })); } else if (m.t === 'find') this.social.find(a, m.q); else if (m.t === 'friend') this.social.friend(a, m); else if (m.t === 'party') this.social.team(a, m); else { ws.training = m.v === 'train'; this.social.changed(a.id); } return;
     }
     if (m.t === 'ping' && !r) return ws.send(JSON.stringify({ t: 'pong', ts: num(m.ts, 0, 1e15) }));
     if (!r) return;

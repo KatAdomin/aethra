@@ -23,10 +23,11 @@ import { badgeOf } from '../../../shared/cosmetics.js';
 import settings from './sections/settings.js';
 import honor, { num } from './sections/honor.js';
 import call, { callBox } from './sections/call.js';
+import ranking, { ordinal } from './sections/ranking.js';
 import pass from './sections/pass.js';
 import { STAGES, stageState } from '../../../shared/honor.js';
 
-export const SECTIONS = [play, heroes, shop, wardrobe, pass, friends, team, profile, player, settings, honor, call];
+export const SECTIONS = [play, heroes, shop, wardrobe, pass, friends, team, profile, player, settings, honor, call, ranking];
 /** Seções em que dá para olhar um personagem bloqueado. */
 const BROWSE = ['heroes', 'shop', 'wardrobe', 'honor', 'call'];
 const STATE = { online: 'Online', connecting: 'Conectando', down: 'Sem conexão', disabled: 'Teste local' };
@@ -38,7 +39,7 @@ export class Lobby {
       <nav aria-label="Lobby" data-pad="p">${SECTIONS.filter(s => !s.hidden).map(s => `<button data-go="${s.id}" aria-label="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span>${s.short ? `<span class="short">${esc(s.short)}</span>` : ''}${s.badge || s.gifts ? '<b class="badge" hidden></b>' : ''}</button>`).join('')}</nav>
       <div class="tools"><button class="conn" aria-expanded="false"><i></i><span></span></button><button class="chip" data-go="profile"><span class="face"></span><span class="nm"></span></button>${fullButton()}<button class="gear" data-go="settings" aria-label="Configurações">${icon('gear')}</button></div></header>
       <div class="cinfo" hidden></div><div class="tags" aria-hidden="true"></div>
-      <main class="home"><button class="purse" data-pad="q" data-go="honor"></button><button class="callbox" data-pad="p" data-go="call"></button>
+      <main class="home"><div class="corner"><button class="purse" data-pad="q" data-go="honor"></button><button class="hallgo" data-go="ranking">${icon('ranking')}<b>Ranking</b><em hidden></em></button></div><button class="callbox" data-pad="p" data-go="call"></button>
         <div class="start" data-pad="p"><div class="crew" hidden></div><button class="what" data-go="play"><b></b><span></span><i>Trocar</i></button><button class="btn main" data-now="${app.offline ? 'bots' : 'quick'}">Jogar</button><button class="btn" data-now="train">Treinar</button></div></main>
       <section class="panel" data-pad="r" hidden><header><h2 tabindex="-1"></h2><button class="close" data-go="" aria-label="Fechar">×</button></header><div class="body"></div></section><aside class="foot" data-pad="s" hidden></aside></div>`);
     root.append(n); syncFull(n);
@@ -51,11 +52,13 @@ export class Lobby {
       if (!this.shown || app.screens.name || e.target.matches?.('input,select')) return; if (e.key === 'Escape') { if (!$('.cinfo', n).hidden) this.info(false); else if (this.cur) this.go(''); }
       if (BROWSE.includes(this.cur?.id) && !e.target.closest?.('[role=radiogroup],[role=tablist]') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) this.turn(e.key === 'ArrowLeft' ? -1 : 1);
     });
-    const k = app.link; k.addEventListener('stats', () => this.status()); k.addEventListener('me', () => this.changed('name')); k.addEventListener('social', () => this.people('social')); k.addEventListener('found', e => this.cur?.refresh?.('found', e.detail)); k.addEventListener('profile', e => this.cur?.refresh?.('profile', e.detail)); k.addEventListener('note', e => notify(app, e.detail));
+    const k = app.link; k.addEventListener('stats', () => this.status()); k.addEventListener('me', () => this.changed('name')); k.addEventListener('social', () => this.people('social')); k.addEventListener('found', e => this.cur?.refresh?.('found', e.detail)); k.addEventListener('profile', e => this.cur?.refresh?.('profile', e.detail)); k.addEventListener('hello', () => this.shown && this.askPlace()); k.addEventListener('ranking', e => { const p = e.detail.me?.place, b = $('.hallgo em', n); b.hidden = !p; b.textContent = p ? ordinal(p) : ''; this.cur?.refresh?.('ranking', e.detail); }); k.addEventListener('note', e => notify(app, e.detail));
     k.addEventListener('state', e => { const { state, was } = e.detail; this.status(); this.people('link'); if (this.shown && state === 'down' && was === 'online' && performance.now() - this.since > 1500) toast('A conexão com o servidor caiu. Tentando de novo.', { kind: 'bad' }); if (this.shown && state === 'online' && this.lost) toast('Conectado de novo.', { kind: 'good' }); this.lost = state === 'down' ? was === 'online' || this.lost : state === 'online' ? false : this.lost; });
   }
   /** Mostra o lobby; volta para a seção em que o jogador estava. */
-  enter() { this.shown = true; this.since = performance.now(); this.node.hidden = false; this.node.classList.remove('in'); void this.node.offsetWidth; this.node.classList.add('in'); this.go(this.cur?.id || ''); this.changed('hero'); this.status(); this.people(); }
+  enter() { this.shown = true; this.since = performance.now(); this.node.hidden = false; this.node.classList.remove('in'); void this.node.offsetWidth; this.node.classList.add('in'); this.go(this.cur?.id || ''); this.changed('hero'); this.status(); this.people(); if (this.cur?.id !== 'ranking') this.askPlace(); }
+  /** A posição no Ranking, para o botão da tela inicial. */
+  askPlace() { if (this.app.link.up) this.app.link.send({ t: 'ranking' }); }
   exit() { this.shown = false; this.cur?.leave?.(this.app); clearToasts(); this.node.hidden = true; this.info(false); }
   /** arg vai para a seção: a Loja, por exemplo, abre já filtrada. */
   go(id, arg) {

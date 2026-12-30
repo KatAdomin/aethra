@@ -69,6 +69,7 @@ const P = {
   pass: '<path d="M6 14h52v11a7 7 0 0 0 0 14v11H6V39a7 7 0 0 0 0-14z" fill="currentColor"/><path d="m32 20 3.600 8 8.400 1-6.300 5.500 1.900 8.500L32 38.500 24.400 43l1.900-8.500L20 29l8.400-1z" fill="#171330"/>',
   honor: '<path d="M32 3 58 13v18c0 16-11 25-26 31C17 56 6 47 6 31V13z" fill="currentColor"/><path d="M32 14l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#171330"/>',
   coin: '<circle cx="32" cy="32" r="27" fill="currentColor"/><circle cx="32" cy="32" r="20" fill="none" stroke="#171330" stroke-width="4"/><path d="M32 19 44 32 32 45 20 32z" fill="#171330"/>',
+  ranking: '<path d="M18 6h28v5h12c0 13-5 20-15 21-2 5-5 7-8 8v8h9v8H20v-8h9v-8c-3-1-6-3-8-8C11 31 6 24 6 11h12zm0 10h-6c1 5 3 8 7 10-1-3-1-6-1-10zm28 0c0 4 0 7-1 10 4-2 6-5 7-10z" fill="currentColor"/>',
   call: '<path d="M12 30h40v29H12z" fill="currentColor"/><path d="M20 30V17a12 12 0 0 1 23-5" fill="none" stroke="currentColor" stroke-width="7"/><path d="M52 8l6-5M55 17h8" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
   lock: '<path d="M12 28h40v31H12z" fill="currentColor"/><path d="M20 28v-9a12 12 0 0 1 24 0v9" fill="none" stroke="currentColor" stroke-width="7"/>',
   feather: '<path d="M56 6Q26 8 14 32q-4 9-2 18L4 60l4 2 9-10q26 0 34-22l-9 2 11-9q3-8 3-17z" fill="currentColor"/><path d="M46 17 15 51" stroke="#0b0e1a" stroke-width="3" stroke-linecap="round"/>',
