@@ -1,9 +1,9 @@
-# Mede o brilho de cada quadro: acusa quadro preto solto e piscadas (mais de 3 idas e vindas de brilho num segundo).
+# Uso: clarao.py [pasta]. Mede o brilho de cada quadro: acusa quadro preto solto e piscadas (mais de 3 idas e vindas de brilho num segundo).
 import os,sys
 import numpy as np
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
-D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../dist/trailer/quadros/'); F=sorted(os.listdir(D)); K=[int(f[:5]) for f in F]
+D=os.path.join(os.path.dirname(os.path.abspath(__file__)),sys.argv[1] if len(sys.argv)>1 else '../dist/trailer/quadros/'); F=sorted(os.listdir(D)); K=[int(f[:5]) for f in F]
 def m(f): im=Image.open(D+f).convert('L'); im.draft('L',(240,135)); return np.asarray(im.resize((48,27)),float)/255
 with ThreadPoolExecutor(4) as p: A=np.array(list(p.map(m,F)))**2.2
 g=dict(zip(K,A)); Y={k:a.mean() for k,a in g.items()}

@@ -1,4 +1,8 @@
-# Trailer de Kaisen X
+# Trailers de Kaisen X
+
+O trailer de lançamento (148 segundos, a TV de 41 canais) fica em `tv/` e tem o seu próprio `README.md`. Os dois usam o mesmo motor (`film.js`, `render.mjs`, `page.html`) e a mesma pasta `shots/`.
+
+## Primeiro trailer
 
 Filme de 101 segundos (1920×1080, 24 q/s, 96 BPM) desenhado quadro a quadro com os modelos do jogo.
 
