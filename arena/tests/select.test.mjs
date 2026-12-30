@@ -34,3 +34,7 @@ test('a marca da equipe nas fichas não pega o estilo de outra peça da interfac
   const { readFileSync } = await import('node:fs'), read = f => readFileSync(new URL(`../client/${f}`, import.meta.url), 'utf8'), cls = /toggle\('(\w+)', !!p && !p\.me\)/.exec(read('src/select.js'))[1];
   const uses = [...(read('style.css') + read('lobby.css')).matchAll(new RegExp(`[^{},\\s]*(?: [^{},]*)?\\.${cls}\\b`, 'g'))].map(m => m[0]); assert.ok(uses.length); for (const u of uses) assert.match(u, /\.tiles \.card/, u);
 });
+test('telas de carregamento: o sorteio da abertura, os arquivos e o enquadramento batem com o total', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs'), at = f => new URL(`../client/${f}`, import.meta.url), n = +/ARTS = (\d+)/.exec(readFileSync(at('src/loading.js'), 'utf8'))[1], html = readFileSync(at('index.html'), 'utf8'), css = readFileSync(at('style.css'), 'utf8');
+  assert.equal(readdirSync(at('assets/loading/')).filter(f => /^screen\d\d\.webp$/.test(f)).length, n); assert.equal(+/Math\.random\(\)\*(\d+)/.exec(html)[1], n); assert.equal(+/n=n%(\d+)\+1/.exec(html)[1], n); for (let i = 1; i <= n; i++) assert.ok(css.includes(`.a${i}{object-position`), `a${i}`);
+});

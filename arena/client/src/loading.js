@@ -2,9 +2,9 @@
 // aparece antes de qualquer módulo; aqui ficam as seguintes. Para somar uma arte: assets/loading/screenNN.webp, ARTS e o ponto dela em style.css (.art).
 import { el, esc } from './dom.js';
 
-export const ARTS = 3;
+export const ARTS = 4;
 const url = n => new URL(`../assets/loading/screen0${n}.webp`, import.meta.url).href;
-const TIPS = ['Cada vitória seguida vale 2 de honra a mais que a anterior.', 'Todos os personagens estão liberados: experimente um novo no treinamento.', 'As cruzes verdes recuperam vida.', 'Seis segundos sem levar dano e a vida começa a voltar.', 'Dá para trocar de personagem dentro da base, sem esperar cair.', 'A suprema carrega mais rápido causando dano e curando aliados.', 'No treino dá para testar qualquer personagem, até os que você ainda não tem.', 'Caiu a conexão? Seu lugar na partida fica guardado por um minuto.'];
+const TIPS = ['Cada vitória seguida vale 2 de honra a mais que a anterior.', 'A cada 5 vitórias, a Chamada deixa você lutar para libertar um personagem.', 'As cruzes verdes recuperam vida.', 'Seis segundos sem levar dano e a vida começa a voltar.', 'Dá para trocar de personagem dentro da base, sem esperar cair.', 'A suprema carrega mais rápido causando dano e curando aliados.', 'No treino dá para testar qualquer personagem, até os que você ainda não tem.', 'Caiu a conexão? Seu lugar na partida fica guardado por um minuto.'];
 let last = globalThis.ARENA_ART || 1, shown = 0;
 /** Sorteia uma arte diferente da última. */
 const next = () => { let n = 1 + Math.floor(Math.random() * (ARTS - 1)); if (n >= last) n++; return last = n; };

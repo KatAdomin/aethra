@@ -154,7 +154,7 @@ O servidor decide tudo (posição, acerto, dano, recarga). O navegador só envia
 
 **Equilíbrio**: `node tools/balance.mjs run medida.jsonl 300` joga centenas de partidas de bots em todos os modos e mapas, e `node tools/balance.mjs show medida.jsonl` mostra vitórias, dano e cura de cada personagem. O acerto individual fica em `TRIM`, em `shared/characters/pace.js`.
 
-**Somar uma tela de carregamento**: `client/assets/loading/screen04.webp`, `ARTS` em `client/src/loading.js`, o número no sorteio de `client/index.html` e uma linha `.a4{object-position:...}` em `client/style.css`.
+**Somar uma tela de carregamento**: `client/assets/loading/screen05.webp`, `ARTS` em `client/src/loading.js`, o número no sorteio de `client/index.html` e uma linha `.a5{object-position:...}` em `client/style.css`.
 
 **Trocar a logo**: os arquivos ficam em `client/assets/logo/` (180, 192, 512 e 48 pontos, sem transparência, mais a versão com margem para o Android). O nome embaixo do ícone está em `client/index.html` e `client/app.webmanifest`.
 

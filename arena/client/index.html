@@ -12,7 +12,7 @@
 <div id="boot" class="loadart" data-art="assets/loading/"><div class="lbox"><img class="seal" src="assets/logo/logo.webp" width="1590" height="470" alt="Kaisen X"><h2>Carregando personagens</h2><div class="lbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i><u></u></i><b>0%</b></div><p id="bootmsg"></p></div></div>
 <script>
 // arte da abertura, sorteada: antes dos módulos, para aparecer logo. Não repete a da última vez.
-(function(){var n=1+Math.floor(Math.random()*3),b=document.getElementById('boot'),i=new Image();try{if(n==localStorage['arena.art'])n=n%3+1;localStorage['arena.art']=n}catch(e){}window.ARENA_ART=n;i.className='art a'+n;i.alt='';i.src=b.dataset.art+'screen0'+n+'.webp';b.prepend(i)})();
+(function(){var n=1+Math.floor(Math.random()*4),b=document.getElementById('boot'),i=new Image();try{if(n==localStorage['arena.art'])n=n%4+1;localStorage['arena.art']=n}catch(e){}window.ARENA_ART=n;i.className='art a'+n;i.alt='';i.src=b.dataset.art+'screen0'+n+'.webp';b.prepend(i)})();
 </script>
 <noscript>O jogo precisa de JavaScript.</noscript>
 <script>
