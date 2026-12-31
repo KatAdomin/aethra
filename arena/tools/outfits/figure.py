@@ -79,15 +79,15 @@ def coat(m, T, hem_, open_=None, name='coat', inner=((20, 18, 26), (28, 26, 36))
     """Casaco ou saia de barra livre. T: (linha, meia largura, pf, pb); hem_: linha da barra (número ou função do ângulo); open_: (linha, meia abertura)."""
     Q = [(y, B.CX - h, B.CX + h, a, b) for y, h, a, b in T]
     with tag(m, 'body' + name if not name.startswith(('collar', 'gear')) else name): drape(m, Q, hem_ if callable(hem_) else lambda a: hem_, weight or w_torso, P('all'), solid(*inner), n=n, k=k, open_=opening(Q, open_) if open_ else None, **kw)
-def footwear(m, sh, top, sole, bottom, split=None, k=(.97, .95, .92, .9), x=None, z=None, ankle=None):
-    """Calçado medido na folha: contorno de cima, bico e calcanhar. top: linha do cano; sole: alto da sola; bottom: chão."""
+def footwear(m, sh, top, sole, bottom, split=None, k=(.97, .95, .92, .9), x=None, z=None, ankle=None, toe=None):
+    """Calçado medido na folha: contorno de cima, bico e calcanhar. top: linha do cano; sole: alto da sola; bottom: chão; toe: contorno do peito do pé na vista de lado [(linha, x)]."""
     ys = np.linspace(sole, top + (sole - top) * .16, 4); low = np.arange(sole - 26, sole + 10, 4); inn, out = [], []
     for y in low:
         for q in mean_front(sh, y):
             if not (q := [r for r in q if r[1] > 20]): continue
             inn.append(min(r[0] for r in q)); out.append(max(r[1] for r in q))
     x0, x1 = x or (B.CX - np.percentile(out, 90), B.CX - np.percentile(inn, 10)); S = [side(sh, y) for y in low if spans(sh, y, 1)]; a, b = z or (min(s[0] for s in S), max(s[1] for s in S)); t = ankle or (lambda r: (r[1], r[2], r[3], r[4]))(leg_rows(sh, [top], crotch=0)[0])
-    lv = [(y, float(np.clip(side(sh, y)[0], a + 2 + i * 3, t[2] - 1)), c) for i, (y, c) in enumerate(zip(ys, k))]
+    lv = [(y, float(np.clip(lerp(y, *zip(*toe)) if toe else side(sh, y)[0], a + 2 + i * 3, t[2] - 1)), c) for i, (y, c) in enumerate(zip(ys, k))]
     with tag(m, 'shoe'): shoes(m, sole, (x0, x1, a, b), lv, (top, *t, 0), bottom, split=split or sole)
 def slipper(m, F, ground, sole, heel, vamp, mouth=.6, upper=((22, 21, 28), (34, 32, 42)), edge=((118, 112, 124), (150, 144, 156)), inner=None, name='slip', shift=8):
     """Sapatilha baixa aberta em cima, de cor lisa. F: (x0, x1, pf, pb) na folha; sole, heel e vamp: linhas do alto da sola, do calcanhar e do peito do pé; mouth: onde a boca acaba (0 calcanhar, 1 bico)."""

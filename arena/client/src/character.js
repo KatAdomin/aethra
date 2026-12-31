@@ -53,6 +53,8 @@ function bodyMaterial(map, sway) {
 /** Traço de nanquim: a casca do modelo, virada do avesso, empurrada para fora. A largura cresce com a distância, para o traço ter quase a mesma espessura na tela de perto e de longe,
  *  e varia um pouco ao longo do corpo, como linha desenhada à mão. A casca
  *  fica um pouco mais funda que o modelo, para não furar as emendas da roupa. extra: quanto mais fundo ainda (o aro da equipe, em volta do nanquim). */
+/** Corpo de luz ou de água: o nanquim preto engoliria os raios e respingos finos, então o traço é da cor do corpo e mais leve. */
+const SKIN_PEN = { 'skin.character31.thunder': [0x8a5a00, 0.55], 'skin.character29.water': [0x2b5f96, 0.6] };
 function outlineMaterial(color, width, sway, extra = 0) {
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }); m.userData.w = { value: width };
   m.onBeforeCompile = s => { s.uniforms.ow = m.userData.w; Object.assign(s.uniforms, sway?.u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 onormal;uniform float ow;${sway ? LOOSE : ''}`)
@@ -73,6 +75,7 @@ function averaged(g) {
 }
 export class Character {
   constructor(id, gltf, { outline = null, width = 0.011, team = null, skin = null, set = null } = {}) {
+    if (outline !== null && SKIN_PEN[skin]) { outline = SKIN_PEN[skin][0]; width *= SKIN_PEN[skin][1]; }
     this.id = id; this.set = set; this.skin = skin; this.def = CHARACTERS[id]; this.entry = gltf.entry; if (this.entry) { this.entry.used++; this.entry.last = ++turn; } this.root = new THREE.Group(); this.model = clone(gltf.scene); this.root.add(this.model); this.bones = {};
     let body = null; this.model.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) body = o; });
     this.sway = new Sway(this); this.material = bodyMaterial(body.material.map, this.sway); body.material = this.material; body.castShadow = true; body.frustumCulled = false; this.body = body;

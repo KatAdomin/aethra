@@ -1,7 +1,7 @@
 // Cosméticos: catálogo com desenho de verdade, regras do inventário, gravação na conta e o que os outros jogadores recebem.
 import { read, write } from './wire.mjs'; import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import path from 'node:path'; import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import WebSocket from 'ws';
 import { CATEGORIES, ITEMS, SLOTS, SLOT_IDS, claim, wear, grant, owns, getItem, lookOf, publicLook, emptyBag, modelOf, titleOf, purchase, priceOf, inSet, RARITIES, RARITY_IDS, SETS } from '../shared/cosmetics.js'; import { CHARACTERS, CHARACTER_IDS, displayName } from '../shared/characters/index.js';
-import { STAGES, emptyHonor } from '../shared/honor.js'; import { PROTOCOL } from '../shared/config.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { DRAWN } from '../client/src/cosmetics/index.js'; import { EXTRAS } from '../client/src/animations/extras.js'; import { BONES } from '../client/src/animator.js';
+import { STAGES, emptyHonor } from '../shared/honor.js'; import { giftsOf } from '../shared/formation.js'; import { PROTOCOL } from '../shared/config.js'; import { Match } from '../shared/sim/match.js'; import { loadAll } from '../shared/maps/index.js'; import { DRAWN } from '../client/src/cosmetics/index.js'; import { EXTRAS } from '../client/src/animations/extras.js'; import { BONES } from '../client/src/animator.js';
 await loadAll();
 
 test('catálogo: cada item tem espaço, texto, desenho e imagem; nenhum mexe em atributos', () => {
@@ -16,7 +16,7 @@ test('catálogo: cada item tem espaço, texto, desenho e imagem; nenhum mexe em 
 });
 test('skins: cada uma tem modelo e retrato, com os mesmos ossos do original, e só serve no próprio personagem', () => {
   const file = (at, ext) => new URL(`../client/assets/${at}.${ext}`, import.meta.url), bones = at => { const b = readFileSync(file(at, 'glb')); assert.equal(b.toString('latin1', 0, 4), 'glTF'); const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); return j.skins[0].joints.map(n => j.nodes[n].name); };
-  const L = ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter'); assert.equal(L.length, 40);
+  const L = ITEMS.filter(i => i.slot === 'skin' && i.by !== 'starter'); assert.equal(L.length, 54);
   for (const i of L) {
     const at = modelOf(i.character, i.id), other = CHARACTER_IDS.find(c => c !== i.character); assert.equal(at, `skins/${i.id.slice(5)}`); assert.ok(existsSync(file(at, 'webp')), `sem retrato: ${i.id}`); assert.deepEqual(bones(at), bones(modelOf(i.character)));
     assert.equal(titleOf(i), `${displayName(i.character)} ${i.name}`); assert.equal(modelOf(other, i.id), modelOf(other)); const b = emptyBag(); assert.match(wear(b, i.character, 'skin', i.id), /inventário/); assert.match(claim(b, i.id), i.by === 'pass' ? /recompensa/ : /diamantes/); assert.ok(grant(b, i.id)); assert.equal(typeof wear(b, other, 'skin', i.id), 'string'); assert.equal(wear(b, i.character, 'skin', i.id), null); assert.deepEqual(publicLook(b, i.character), { skin: i.id }); assert.deepEqual(publicLook(b, other), {});
@@ -26,7 +26,8 @@ test('skins: cada uma tem modelo e retrato, com os mesmos ossos do original, e s
 test('raridades e conjuntos: toda skin da Loja tem os dois, e só elas custam diamantes', () => {
   const L = ITEMS.filter(i => i.by === 'gems'); assert.deepEqual(L.map(i => i.id), ITEMS.filter(i => i.slot === 'skin' && !['starter', 'pass'].includes(i.by)).map(i => i.id)); assert.ok(ITEMS.every(i => i.by === 'gems' ? RARITIES[i.rarity] && SETS.some(s => s.id === i.set) : !i.set && priceOf(i) === 0 && !!i.rarity === (i.by === 'pass' && i.slot === 'skin')));
   assert.deepEqual(RARITY_IDS.map(r => RARITIES[r].price).sort((a, b) => a - b), RARITY_IDS.map(r => RARITIES[r].price), 'quanto mais rara, mais cara'); for (const r of RARITY_IDS) assert.ok(L.some(i => i.rarity === r)); for (const s of SETS) assert.ok(inSet(s.id).length > 1, s.id); assert.equal(SETS.flatMap(s => inSet(s.id)).length, L.length);
-  const road = STAGES.reduce((n, s) => n + (s.gems || 0), 0), all = L.reduce((n, i) => n + priceOf(i), 0); assert.ok(all <= road, `as skins custam ${all} e o Caminho da honra inteiro dá ${road}`);
+  const road = STAGES.reduce((n, s) => n + (s.gems || 0), 0), free = new Set(CHARACTER_IDS.map(id => giftsOf(id, 1000)[0]).filter(Boolean)), all = L.reduce((n, i) => n + (free.has(i) ? 0 : priceOf(i)), 0);   // a primeira rara de cada um sai de graça na Formação
+  assert.ok(all <= road, `fora as raras da Formação, as skins custam ${all} e o Caminho da honra inteiro dá ${road}`);
 });
 test('comprar com diamantes: cobra uma vez, recusa sem saldo e não mexe no resto', () => {
   const a = { ...emptyBag(), honor: { ...emptyHonor(), gems: 9, coins: 5000 } }, id = 'skin.character06.casual'; assert.match(purchase(a, id), /Falta/); assert.deepEqual([a.items, a.honor.gems], [{}, 9]);

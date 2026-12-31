@@ -36,12 +36,22 @@ Toda skin Rara, Épica ou Lendária tem um tema em `client/src/effects/skins.js`
 | Casual (`character05`) | Rara | Chuva na janela | Cortes em azul-chuva, com gotas de luz e círculos de poça no chão. |
 | Rua (`character07`) | Rara | Sinal fechado | O som sai em verde-ácido e preto, com traços de grafite a cada acerto. |
 | Casual (`character11`) | Rara | Café com leite | O sangue vira cobre queimado e creme, em fitas que se desfazem no ar. |
+| Casual (`character41`) | Rara | Algodão-doce | A luz fica rosa e as penas vêm com laços de brilho e corações. |
+| Rua (`character16`) | Rara | Corrente de ouro | O fogo sai branco e dourado, e cada explosão espalha moedas e brilho. |
 | Combatente (`character12`) | Rara | Tatame | Pancadas brancas e azuis que levantam poeira de treino. |
 | Roqueiro (`character14`) | Rara | Bis no porão | Acordes em vermelho de amplificador, com faíscas de palheta. |
-| Rua (`character16`) | Rara | Corrente de ouro | O fogo sai branco e dourado, e cada explosão espalha moedas e brilho. |
 | Carmesim (`character17`) | Rara | Rosa em brasa | As raízes ficam rubras, e as pétalas queimam antes de cair. |
 | Pedra (`character18`) | Rara | Fundo do abismo | A água vira cinza-ardósia e carrega pedras. O chão racha na suprema. |
-| Casual (`character41`) | Rara | Algodão-doce | A luz fica rosa e as penas vêm com laços de brilho e corações. |
+| Punk (`character22`) | Rara | Gelo no amplificador | O gelo sai ameixa e prata, com faíscas de guitarra e cacos de vinil. |
+| Quimono (`character24`) | Rara | Bairro das lanternas | O feixe vira luz de lanterna. Folhas de bordo caem e lanternas sobem na suprema. |
+| Juiz (`character25`) | Rara | Sessão aberta | Golpes em vinho e marfim. Papéis do processo voam a cada acerto forte. |
+| Roqueiro (`character29`) | Rara | Garagem | As águas-vivas brilham em verde-ácido, com notas e palhetas pulando no ritmo. |
+| Mordomo (`character30`) | Rara | Jantar servido | Tiros em azul-porcelana e prata, com talheres girando e a mesa posta na suprema. |
+| Roça (`character31`) | Rara | Tempo de colheita | O raio fica cor de trigo. Folhas, palha e flores pulam a cada golpe. |
+| Retalhos (`character32`) | Rara | Caixa de costura | Botões, retalhos e linha colorida saltam de cada pancada. |
+| Terno (`character36`) | Rara | Clube de jazz | Marfim, ouro e azul de óculos escuro. O chão vira teclado de piano na suprema. |
+| Escocês (`character38`) | Rara | Terras altas | Recibos em tartã verde e vermelho, vento de charneca e cardos ao acertar. |
+| Exército (`character39`) | Rara | Trincheira | Explosões em verde-oliva e laranja, com terra e estilhaços voando. |
 | Inverno (`character04`) | Épica | Tarde de tricô | Pregos de açúcar: tudo em rosa e creme, com corações e pompons. |
 | Inverno (`character19`) | Épica | Outono nas montanhas | O machado levanta folhas secas em vinho e cobre. |
 | Inverno (`character27`) | Épica | Música nos fones | O céu quebra em verde-água, com notas que saem de cada acerto. |
@@ -49,16 +59,20 @@ Toda skin Rara, Épica ou Lendária tem um tema em `client/src/effects/skins.js`
 | Quimono (`character28`) | Épica | Dobradura | Lâminas de papel branco e tinta azul. Tsurus voam a cada golpe forte. |
 | Punk (`character10`) | Épica | Volume no máximo | Rosa-choque e amarelo, com raios de guitarra e manchas de onça. |
 | Inverno (`character05`) | Épica | Cachecol ao vento | Cortes em azul-royal que congelam o ar. Os flocos seguem cada lua lançada. |
-| Traje Tang (`character07`) | Épica | Ano-novo lunar | O som estoura como rojão, em vermelho e ouro, com lanternas subindo. |
 | Natal (`character11`) | Épica | Noite de Natal | Dardos de fita vermelha e verde. Presentes e neve caem a cada golpe forte. |
+| Traje Tang (`character07`) | Épica | Ano-novo lunar | O som estoura como rojão, em vermelho e ouro, com lanternas subindo. |
 | Quimono (`character12`) | Épica | Glicínias | Socos em lilás e ouro velho. Cachos de glicínia caem e um leque se abre na suprema. |
 | Punk (`character41`) | Épica | Anjo do porão | Penas pretas e vinho, com cruzes de prata. O halo pisca como neon. |
+| Corpo de Água (`character29`) | Épica | Maré alta | Tudo vira água viva: respingos no tiro, bolhas na cura e um redemoinho na suprema. |
+| Exército (`character36`) | Épica | Honras militares | Verde-oliva e ouro: fitas e estrelas de condecoração, com salva de tiros na suprema. |
 | Gala (`character13`) | Lendária | Baile das estrelas | O canto vira noite: pérolas, constelações e um céu aberto no chão durante a suprema. |
 | Gala (`character26`) | Lendária | Rosa escarlate | Cada soco solta pétalas vermelhas. Na suprema, uma rosa gigante se abre aos pés dela. |
 | Quimono (`character20`) | Lendária | Lua sobre as cerejeiras | Cortes de luar e flores de cerejeira. A suprema acontece debaixo de uma lua cheia. |
 | Estrela Virtual (`character10`) | Lendária | Turnê final | Luz de palco, estrelas e corações. Na suprema, os holofotes acendem e chove confete. |
-| Velho Oeste (`character11`) | Lendária | Duelo ao pôr do sol | Cada dardo vira tiro de duelo. Na suprema, o sol se põe no deserto e a poeira sobe. |
 | Monge (`character40`) | Lendária | Caminho do monge | As maldições saem em ouro e jade. Contas giram em volta dele e um lótus se abre na suprema. |
+| Velho Oeste (`character11`) | Lendária | Duelo ao pôr do sol | Cada dardo vira tiro de duelo. Na suprema, o sol se põe no deserto e a poeira sobe. |
+| Cavaleiro (`character30`) | Lendária | Juramento | Tiros viram lanças de luz esmeralda. Um brasão se abre e espadas sobem do chão na suprema. |
+| Corpo de Raio (`character31`) | Lendária | Raio encarnado | O corpo é o próprio raio. Descargas douradas em cada passo e uma tempestade na suprema. |
 
 Na Loja, abrir a skin já mostra ataque, habilidade e suprema com o efeito dela.
 

@@ -51,12 +51,15 @@ export const SETS = [
   { id: 'tradition', name: 'Tradição', desc: 'Quimonos e túnicas de tecido pesado.' },
   { id: 'winter', name: 'Inverno', desc: 'Lã, pelo e cachecol.' },
   { id: 'wild', name: 'Outra Forma', desc: 'O corpo inteiro muda, não só a roupa.' },
+  { id: 'army', name: 'Tropa', desc: 'Farda, coturno e continência.' },
+  { id: 'office', name: 'Ofícios', desc: 'Cada um com o seu trabalho fora da arena.' },
   { id: 'fighter', name: 'Combate', desc: 'Roupa leve, de treino.' },
   { id: 'casual', name: 'Dia de Folga', desc: 'O que cada um veste longe da arena.' },
 ];
 /** Tipo da skin (o fim do id): o nome dela e o conjunto. */
 const KINDS = { casual: ['Casual', 'casual'], fighter: ['Combatente', 'fighter'], winter: ['Inverno', 'winter'], gala: ['Gala', 'gala'], kimono: ['Quimono', 'tradition'], punk: ['Punk', 'stage'], stage: ['Estrela Virtual', 'stage'], monk: ['Monge'],
-  street: ['Rua', 'casual'], tang: ['Traje Tang', 'tradition'], xmas: ['Natal', 'winter'], cowboy: ['Velho Oeste', 'stage'], rock: ['Roqueiro', 'stage'], crimson: ['Carmesim', 'wild'], stone: ['Pedra', 'wild'] };
+  street: ['Rua', 'casual'], tang: ['Traje Tang', 'tradition'], xmas: ['Natal', 'winter'], cowboy: ['Velho Oeste', 'stage'], rock: ['Roqueiro', 'stage'], crimson: ['Carmesim', 'wild'], stone: ['Pedra', 'wild'],
+  water: ['Corpo de Água', 'wild'], thunder: ['Corpo de Raio', 'wild'], patch: ['Retalhos', 'wild'], judge: ['Juiz', 'office'], butler: ['Mordomo', 'office'], farm: ['Roça', 'office'], suit: ['Terno', 'gala'], army: ['Exército', 'army'], knight: ['Cavaleiro', 'tradition'], kilt: ['Escocês', 'tradition'] };
 
 /** Como se consegue: `gems` custa diamantes na Loja (skins, pelo preço da raridade); `starter` todo jogador já tem; `free` se pega na Loja; `reward` só o servidor entrega,
  *  quando a meta é cumprida: `how` é o texto e `goal` é [o que conta em shared/record.js, quanto].
@@ -108,6 +111,20 @@ export const ITEMS = [
   skin('character12', 'kimono', 'epic', 'Quimono lilás xadrez, casaco roxo por cima, leque na faixa e sandálias.'),
   skin('character41', 'punk', 'epic', 'Touca com estrela, suéter listrado, colar de cruz, saia longa de pregas e botas de fivela.'),
   skin('character11', 'cowboy', 'legendary', 'Chapéu de aba larga, bandana vermelha, jaqueta escura, jeans surrado de boca larga e coldre.'),
+  skin('character22', 'punk', 'rare', 'Jaqueta de couro larga, top de renda, saia ameixa com corrente, meia escura e botas de plataforma.'),
+  skin('character24', 'kimono', 'rare', 'Quimono azul-marinho com ondas de um lado, faixa larga, sandálias de madeira e o topete desfeito.'),
+  skin('character25', 'judge', 'rare', 'Juiz à moda antiga: juba e barba brancas, toga preta de manga enorme e peitilho de babados.'),
+  skin('character29', 'rock', 'rare', 'Jaqueta de couro com tachas, camiseta de caveira, corrente no cinto, jeans rasgado e botas pesadas.'),
+  skin('character30', 'butler', 'rare', 'Fraque de cauda, colete estampado com corrente, plastrão com pedra verde e luvas brancas.'),
+  skin('character31', 'farm', 'rare', 'Chapéu de palha com os coques para fora, jardineira azul, corda na cintura e botas.'),
+  skin('character32', 'patch', 'rare', 'Boneco de feltro com costura aparente, olhos de botão, jaqueta e calça de retalhos.'),
+  skin('character36', 'suit', 'rare', 'Terno escuro aberto sobre gola rolê, corrente e argolas douradas, boina branca e óculos azuis.'),
+  skin('character38', 'kilt', 'rare', 'Kilt xadrez, manto preso por broche no ombro, camisa bufante, meia alta e sapato de fivela.'),
+  skin('character39', 'army', 'rare', 'Túnica verde-oliva de gola alta, suspensórios e cinto de couro, calça bufante e botas marrons.'),
+  skin('character36', 'army', 'epic', 'Farda de gala verde-oliva, quepe, medalhas no peito e a bandeira no braço.'),
+  skin('character29', 'water', 'epic', 'O corpo inteiro é água: ondas correndo pela pele, respingos no ar e poças nos pés.'),
+  skin('character31', 'thunder', 'legendary', 'Vira o próprio raio: corpo aceso em amarelo, cachecol e descargas saltando para todo lado.'),
+  skin('character30', 'knight', 'legendary', 'Armadura preta com friso de bronze, capa forrada de vinho, jabô e uma pedra verde.'),
   ...CHARACTER_IDS.map(id => item(`skin.${id}`, 'Aparência original', 'O visual com que o personagem foi criado.', { character: id, by: 'starter' })),
   ...Object.entries(FORMATION).flatMap(form),
   item('trail.sole', 'Solado', 'A marca escura do calçado, bem de leve.'),

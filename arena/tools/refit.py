@@ -120,7 +120,7 @@ def make(i, out=B.OUT, look=None):
     with Q.using(**S.get('swap', {})): fn(m, sh)
     m.more = len(getattr(mod, 'BONES', [])); ink(sh, int(m.rings[-1][0][1]) + 12 if hasattr(m, 'rings') else 200)
     if 'paint' not in S: S['paint'] = B.solid(*(B.HAIR[i] if i in B.HAIR else S.get('tone', (90, 80, 90))))
-    H = hair(m, sh, S); f = fit.Fit(m, sh); f.skin = S.get('skin', isskin); before = f.score()
+    H = hair(m, sh, S); f = fit.Fit(m, sh); f.skin = S.get('skin', isskin) if S.get('hairskin', True) else None; before = f.score()
     out_ = f.group == 'extra'
     if S.get('nohand'):                                        # mãos juntas na folha: no jogo os braços ficam soltos, com a pele lisa
         for g in set(f.group):
@@ -173,7 +173,7 @@ def make(i, out=B.OUT, look=None):
     noskin = lambda s, a, v: (a[..., 0] < 105) | (a[..., 0] - a[..., 2] < 12)
     sk = S.get('skin', isskin)
     def noskinhair(s, a, v):
-        q = ndimage.binary_dilation(sk(a)) if sk else np.zeros(a.shape[:2], bool)
+        q = ndimage.binary_dilation(sk(a)) if sk and S.get('hairskin', True) else np.zeros(a.shape[:2], bool)   # hairskin=False: cabelo da mesma cor da pele
         return q | ((a[..., 0] > a[..., 2] + 2) & (a.max(2) > 45)) if cold else (ndimage.binary_dilation(np.isin(f.L[v], [k for k, g in enumerate(f.names) if g.startswith(('face', 'ear', 'neck'))])) if S.get('veil') else q) | (a[..., 0] < S.get('dim', 0))
     def blob(a, y0, y1):                                     # manchas largas da cor do cabelo (traço fino da roupa ou do olho não conta)
         q = S.get('blob'); M = np.zeros(a.shape[:2], bool)
@@ -190,6 +190,7 @@ def make(i, out=B.OUT, look=None):
     no = lambda n, v: next((np.broadcast_to(rej[g](sh.a.astype(int), np.arange(sh.a.shape[0])[:, None], v), sh.a.shape[:2]) for g in rej if n.startswith(g)), np.zeros(sh.a.shape[:2], bool))
     hq = np.concatenate([sh.a[np.isin(f.L[v], [k for k, g in enumerate(f.names) if g.startswith('hair')])] for v in range(4)]); hq = np.median(hq, 0) if len(hq) else np.zeros(3)
     f.bake(seal=4 if last else 0, bases={'face': lambda c: np.abs(c - tone).max(2) < 30} | ({'hair': lambda c: np.abs(c - hq).max(2) < 34} | {n: (lambda t: lambda c: np.abs(c - t).max(2) < 30)(np.median(q, 0)) for n in sorted((n for n in set(f.names) if n.startswith(S.get('pure', ('?',)))), key=len, reverse=True) if len(q := np.concatenate([sh.a[(f.L[v] == f.names.index(n)) & ~no(n, v)] for v in range(4)])) > 50} if last else {}), reject=(lambda R: {k: lines(q) if skin_ and k.startswith(('body', 'arm', 'leg', 'hand', 'collar', 'nape', 'gear')) else q for k in {**{k: 0 for k in rej}, **R} for q in (extra(k, R.get(k)),)})({'face': noeye, 'hair': noskinhair} | ({'hand': S.get('glove') or noskin, 'leg': lambda s, a, v: nohand(s, a, v) | dirt(s, a, v) | (S['legs'](a) if 'legs' in S else False), 'body': lambda s, a, v: nohand(s, a, v) | dirt(s, a, v) | nearhair(v) | (blob(a, 100, 215) if not new else False), 'arm': lambda s, a, v: nearhair(v)} if sk else {}) | {'ear': S.get('ears', noskin)} | ({'nape': (lambda s, a, v: ndimage.binary_dilation(noskin(s, a, v) | (~sk(a)), iterations=5)) if skin_ else noskin} if new and sk and not S.get('ink') else {})), bias={'face': face, 'shoe': lambda x, y, z: 1.6, 'hair': S.get('hair_bias') or (lambda x, y, z: 2.4 if e and z > e[3] + 6 and abs(x) < e[2] + 4 else 1.0)} | ({'body': S.get('body', 1.45), 'nape': 1.45} if new else {}), flat=('neck',) + S.get('flat', ()), share={'face': ('face', 'hair', 'gear'), 'body': ('body',), 'collar': ('collar', 'body', 'torus', 'gear'), 'torus': ('torus', 'gear', 'button', 'collar')} | ({'hand': ('hand', 'arm')} if new else {}) | ({'arm': ('arm', 'hand')} if S.get('bare') else {}) | ({'body': ('body', 'arm'), 'arm': ('arm', 'body')} if S.get('mix') else {})); out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    if 'lift' in S: f.atlas = Image.fromarray((255 * (np.asarray(f.atlas) / 255) ** S['lift']).astype(np.uint8))   # roupa escura demais: clareia sem mudar o tom
     if look:
         f.atlas.save(Path(look) / f'atlas{i}.png'); rng = np.random.RandomState(1).randint(60, 255, (len(f.names) + 1, 3)); L = sum((l >= 0) * (l + 1) for l in f.L); Image.fromarray(np.where((L > 0)[..., None], rng[L], 0).astype('uint8')).save(Path(look) / f'label{i}.png')
     if skin_ and S.get('level', True): f.level(B.GROUND)
